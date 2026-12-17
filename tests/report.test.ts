@@ -4,7 +4,7 @@ import { newGame } from '../src/game/state.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { calculate } from '../src/game/calclog.ts';
 import { nextTurn, stageNames, stages, type StageName, type Stage } from '../src/game/turn.ts';
-import { yearlyReport, countryAddresses } from '../src/game/report.ts';
+import { yearlyReport, countryAddresses, reportText } from '../src/game/report.ts';
 import type { GameState } from '../src/game/state.ts';
 
 function setThreshold(g: GameState, t: number): void {
@@ -129,4 +129,36 @@ test('the report reads only: the state is unchanged', () => {
   assert.equal(JSON.stringify(g), before);
   assert.equal(countryAddresses(A).length, 2 + 13 + 3 + 8 + 3 + 13);
   assert.ok(stageNames.length === 9);
+});
+
+test('plain-text report', () => {
+  const g = newGame(5);
+  const A = g.countries[0].data.id;
+  const k0 = g.countries[0].people.children;
+  playTurn(g, (s) => {
+    calculate(s, { rule: 'production', section: '7', subject: A, inputs: { workers: 10 }, result: { output: 1200 },
+      moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 1200 }] });
+    calculate(s, { rule: 'trade', section: '22', subject: A, inputs: {}, result: {},
+      moves: [{ from: `${A}.money`, to: `${g.countries[1].data.id}.money`, amount: 200 }] });
+  });
+  playTurn(g, (s) => {
+    calculate(s, { rule: 'production', section: '7', subject: A, inputs: {}, result: {},
+      moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 250 }] });
+    calculate(s, { rule: 'population', section: '8', subject: A, inputs: {}, result: {},
+      sets: [{ address: `${A}.people.children`, value: k0 - 1 }] });
+  });
+  assert.deepEqual(reportText(yearlyReport(g, 1, A)), [
+    `Yearly report: ${A}, turn 1 (significant change: 0% or more)`,
+    'money: 0 → 1,000 (+1,000, from 0)',
+    '  why: production (section 7, calculation 1) +1,200; inputs: workers 10; result: output 1,200',
+    '  why: trade (section 22, calculation 2) −200; inputs: none; result: none',
+  ]);
+  setThreshold(g, 0.05);
+  assert.deepEqual(reportText(yearlyReport(g, 2, A)), [
+    `Yearly report: ${A}, turn 2 (significant change: 5% or more)`,
+    'money: 1,000 → 1,250 (+250, +25%)',
+    '  why: production (section 7, calculation 3) +250; inputs: none; result: none',
+    'Smaller changes: 1',
+  ]);
+  assert.deepEqual(reportText(yearlyReport(g, 3, A)).slice(1), ['No significant changes.']);
 });

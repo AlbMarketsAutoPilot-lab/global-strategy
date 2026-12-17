@@ -137,3 +137,48 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   }
   return { turn, countryId, threshold, significant, smallerChanges };
 }
+
+function num(n: number): string {
+  const sign = n < 0 ? '−' : '';
+  const a = Math.abs(n);
+  const [whole, frac] = String(a).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return sign + grouped + (frac === undefined ? '' : `.${frac}`);
+}
+
+function signed(n: number): string {
+  return n > 0 ? `+${num(n)}` : num(n);
+}
+
+function percent(share: number): string {
+  const p = Math.round(share * 1000) / 10;
+  return `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}%`;
+}
+
+function namedNumbers(rec: Record<string, number>): string {
+  const parts: string[] = [];
+  for (const k of Object.keys(rec)) parts.push(`${k} ${num(rec[k])}`);
+  return parts.length === 0 ? 'none' : parts.join(', ');
+}
+
+/**
+ * The report as plain-text lines, for example:
+ *   money: 1,000 → 1,250 (+250, +25%)
+ *     why: production (section 7, calculation 1) +300; inputs: workers 10; result: output 300
+ */
+export function reportText(r: YearlyReport): string[] {
+  const lines = [`Yearly report: ${r.countryId}, turn ${r.turn} (significant change: ${Math.round(r.threshold * 1000) / 10}% or more)`];
+  if (r.significant.length === 0) lines.push('No significant changes.');
+  const prefix = `${r.countryId}.`;
+  for (const l of r.significant) {
+    const name = l.address.startsWith(prefix) ? l.address.slice(prefix.length) : l.address;
+    const share = l.share === null ? 'from 0' : percent(l.share);
+    lines.push(`${name}: ${num(l.start)} → ${num(l.end)} (${signed(l.change)}, ${share})`);
+    for (const x of l.reasons) {
+      const where = x.calcId === null ? 'no calculation' : `section ${x.section}, calculation ${x.calcId}`;
+      lines.push(`  why: ${x.rule} (${where}) ${signed(x.amount)}; inputs: ${namedNumbers(x.inputs)}; result: ${namedNumbers(x.result)}`);
+    }
+  }
+  if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
+  return lines;
+}
