@@ -173,6 +173,8 @@ writeFileSync(new URL('../src/maps/sea140.ts', import.meta.url), [
 ].join('\n'));
 
 const nameOf = (id: string) => map140.find((m) => m.id === id)!.name;
+// Owner's added links that the rule had already found (counted once).
+const already = added.filter(([a, b]) => links.some((l) => key(l.a, l.b) === key(a, b)));
 const at = (p: P) => toLatLon(p).map((v) => v.toFixed(1)).join(', ');
 const none = map140.filter((m) => m.landNeighbours.length === 0 && nb.get(m.id)!.size === 0).map((m) => m.name);
 const lines = [
@@ -184,8 +186,9 @@ const lines = [
   'belong to one country only (coast points kept about every 5 km). The check does not see whether the line',
   'between the two coasts crosses land, so please look for pairs on different seas.',
   '',
-  `**Totals:** ${coastal.size} coastal countries · ${links.length} sea links from the rule · ${added.length} added by the owner · ` +
-    `${DROP.length} dropped by the owner`,
+  `**Totals:** ${coastal.size} coastal countries · ${links.length} sea links from the rule` +
+    `${already.length ? ` (${already.map(([a, b]) => `${nameOf(a)} – ${nameOf(b)}`).join(', ')} already among them)` : ''}` +
+    ` · ${added.length - already.length} new added by the owner · ${DROP.length} dropped by the owner`,
   '',
   `Countries with no land or sea neighbour: ${none.join(', ') || 'none'}.`,
   `Coastal countries with no coast line found in the shapes: ${noCoast.map(nameOf).join(', ') || 'none'}.`,

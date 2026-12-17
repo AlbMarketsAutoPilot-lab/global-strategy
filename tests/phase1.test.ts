@@ -56,7 +56,7 @@ test('the Totals lines in docs/map140.md and docs/sea140.md match the data', () 
   const coastal = countries140.filter((c) => c.coastal).length;
   const real = map140.reduce((n, m) => n + m.members.length, 0);
   assert.match(doc('map140.md'), new RegExp(`140 countries · ${real} real countries · ${land / 2} land links · ${lonely} countries`));
-  const t = doc('sea140.md').match(/(\d+) coastal countries · (\d+) sea links from the rule · (\d+) added by the owner/)!;
+  const t = doc('sea140.md').match(/(\d+) coastal countries · (\d+) sea links from the rule[^·]* · (\d+) new added by the owner/)!;
   assert.equal(Number(t[1]), coastal);
   assert.equal(Number(t[2]) + Number(t[3]), sea / 2);
 });
