@@ -76,9 +76,14 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
   const b = play(SEED);
   assert.equal(a.turn, TURNS + 1);
   assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
-  assert.equal(a.ledger.moves.length, 0);
-  // Since Phase 3 step 1 stage 4 logs births, deaths and ageing for every country, every turn.
-  assert.equal(a.calcLog.entries.length, TURNS * a.countries.length * 3);
+  // Since Phase 3 step 2 the only moves are workers joining or leaving through outside.population.workers.
+  assert.ok(a.ledger.moves.length > 0);
+  for (const m of a.ledger.moves) {
+    assert.equal(m.kind, 'workers');
+    assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
+  }
+  // Stage 4 logs births, deaths, ageing and workforce for every country, every turn.
+  assert.equal(a.calcLog.entries.length, TURNS * a.countries.length * 4);
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {

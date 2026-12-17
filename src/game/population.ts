@@ -92,8 +92,9 @@ export function populationChange(start: People, inputs: PopulationInputs, s: Set
 
 /**
  * Stage 4 part (section 41): births, deaths and ageing for every country, with the neutral inputs until Phases 4, 6
- * and 7. All counts come from the start-of-turn people; each country gets three logged calculations (births, deaths,
- * ageing) that set its people values. Workforce and workers are not changed here (Phase 3 step 2).
+ * and 7. All counts come from the start-of-turn people; each country gets four logged calculations: births, deaths
+ * and ageing set its people values, then workforce moves its workers through outside.population.workers so that the
+ * workforce follows working age (Phase 3 step 2).
  */
 export function populationStage(state: GameState, inputs: PopulationInputs = neutralInputs): void {
   const s = state.settings;
@@ -132,6 +133,27 @@ export function populationStage(state: GameState, inputs: PopulationInputs = neu
         { address: p('elderly'), value: c.people.elderly + r.agedToElderly },
       ],
     });
+    const w = workforceChange({ ...c.workers }, r, s);
+    const moves: { from: string; to: string; amount: number; reason: string }[] = [];
+    const out = 'outside.population.workers';
+    const leave = (taken: Workers, reason: string) => {
+      for (const k of skillKeys) if (taken[k] > 0) moves.push({ from: `${id}.workers.${k}`, to: out, amount: taken[k], reason });
+    };
+    leave(w.deaths, 'deaths');
+    leave(w.retirement, 'retirement');
+    leave(w.rounding, 'rounding to working age');
+    if (w.newWorkers > 0) moves.push({ from: out, to: `${id}.workers.unskilled`, amount: w.newWorkers, reason: 'new workers' });
+    calculate(state, {
+      rule: 'workforce', section: '8', subject: id,
+      inputs: { workingAge: c.people.workingAge, workforceShare: s.workforceShare, workforce: c.workforce,
+        workingAgeDeaths: r.deaths.workingAge, agedToElderly: r.agedToElderly },
+      result: { target: w.target, newWorkers: w.newWorkers,
+        deathsUnskilled: w.deaths.unskilled, deathsSkilled: w.deaths.skilled, deathsExpert: w.deaths.expert,
+        retiredUnskilled: w.retirement.unskilled, retiredSkilled: w.retirement.skilled, retiredExpert: w.retirement.expert,
+        roundingUnskilled: w.rounding.unskilled, roundingSkilled: w.rounding.skilled, roundingExpert: w.rounding.expert },
+      moves,
+    });
+    if (c.workforce !== w.target) throw new Error(`${id} workforce ${c.workforce} does not match its target ${w.target}`);
   }
 }
 

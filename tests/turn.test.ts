@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../src/game/state.ts';
 import { settings } from '../src/game/settings.ts';
-import { snapshot } from '../src/game/ledger.ts';
+import { snapshot, totalsByKind } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate } from '../src/game/calclog.ts';
 import { nextTurn, stageNames, stages, checkStageOrder, type StageName, type Stage } from '../src/game/turn.ts';
 
@@ -46,8 +46,12 @@ test('20 turns in a row pass their checks', () => {
   const g = newGame(5);
   for (let i = 0; i < 20; i++) nextTurn(g);
   assert.equal(g.turn, 21);
-  // Stage 4 changes only people (Phase 3 step 1); the accounts are untouched.
-  assert.deepEqual(snapshot(g).balances, snapshot(newGame(5)).balances);
+  // Stage 4 changes people and workers (Phase 3 steps 1 and 2); money, debt and stocks are untouched, and the
+  // total of each kind is unchanged.
+  const now = snapshot(g).balances;
+  const start = snapshot(newGame(5)).balances;
+  for (const a of Object.keys(start)) if (!a.includes('.workers.')) assert.equal(now[a] ?? 0, start[a], a);
+  assert.deepEqual(totalsByKind(snapshot(g)), totalsByKind(snapshot(newGame(5))));
   assert.notDeepEqual(calcSnapshot(g).values, calcSnapshot(newGame(5)).values);
 });
 

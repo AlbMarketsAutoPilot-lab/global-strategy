@@ -46,7 +46,7 @@ test('bad input is refused', () => {
   assert.throws(() => populationChange({ children: 0, workingAge: 0, elderly: 0 }, { ...neutralInputs, happiness: NaN }), /finite/);
 });
 
-test('stage 4: three logged calculations per country, every change explained, same seed same result', async () => {
+test('stage 4: four logged calculations per country, every change explained, same seed same result', async () => {
   const { newGame } = await import('../src/game/state.ts');
   const { nextTurn } = await import('../src/game/turn.ts');
   const { yearlyReport } = await import('../src/game/report.ts');
@@ -57,14 +57,38 @@ test('stage 4: three logged calculations per country, every change explained, sa
   const g0 = newGame(42);
   const c0 = g0.countries[0];
   const start = { ...c0.people };
+  const startWorkers = { ...c0.workers };
   nextTurn(g0); // nextTurn itself fails if any change is not logged or the totals do not balance
   const entries = g0.calcLog.entries.filter((e) => e.subject === c0.data.id);
-  assert.deepEqual(entries.map((e) => e.rule), ['births', 'deaths', 'ageing']);
-  assert.deepEqual(c0.people, populationChange(start, neutralInputs).end);
-  assert.equal(g0.calcLog.entries.length, g0.countries.length * 3);
+  assert.deepEqual(entries.map((e) => e.rule), ['births', 'deaths', 'ageing', 'workforce']);
+  const r = populationChange(start, neutralInputs);
+  assert.deepEqual(c0.people, r.end);
+  assert.deepEqual(c0.workers, workforceChange(startWorkers, r).end);
+  assert.equal(g0.calcLog.entries.length, g0.countries.length * 4);
+  // Every worker move is made by the workforce calculation and goes through outside.population.workers.
+  const wf = entries[3];
+  assert.ok(wf.moveIds.length > 0);
+  for (const m of g0.ledger.moves) {
+    assert.equal(m.kind, 'workers');
+    assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
+    assert.ok(m.calcId !== undefined);
+    if (m.from === 'outside.population.workers') assert.match(m.to, /\.workers\.unskilled$/, 'new workers join as unskilled');
+  }
   const report = yearlyReport(g0, 1, c0.data.id);
-  assert.equal(report.significant.length, 3, 'children, working age and elderly each explained');
-  assert.deepEqual(g0.countries[0].workers, newGame(42).countries[0].workers, 'workers change only in step 2');
+  assert.ok(report.significant.length >= 3, 'children, working age and elderly each explained');
+});
+
+test('20 turns: each country workforce = round(working age × workforceShare) after each turn', async () => {
+  const { newGame } = await import('../src/game/state.ts');
+  const { nextTurn } = await import('../src/game/turn.ts');
+  const g = newGame(7);
+  for (let t = 0; t <= 20; t++) {
+    for (const c of g.countries) {
+      assert.equal(c.workforce, Math.round(c.people.workingAge * g.settings.workforceShare), `${c.data.id} turn ${g.turn}`);
+      assert.equal(c.workers.unskilled + c.workers.skilled + c.workers.expert, c.workforce);
+    }
+    if (t < 20) nextTurn(g);
+  }
 });
 
 test('workforce follows working age: deaths and retirement leave in proportion, new workers join as unskilled', () => {
