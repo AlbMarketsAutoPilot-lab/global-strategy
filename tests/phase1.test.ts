@@ -60,3 +60,11 @@ test('the Totals lines in docs/map140.md and docs/sea140.md match the data', () 
   assert.equal(Number(t[1]), coastal);
   assert.equal(Number(t[2]) + Number(t[3]), sea / 2);
 });
+
+test('the Totals line in docs/countries140.md matches the data', () => {
+  const multi = countries140.filter((c) => c.members.length > 1).length;
+  const coastal = countries140.filter((c) => c.coastal).length;
+  const people = countries140.reduce((n, c) => n + c.population, 0).toLocaleString('en-GB');
+  assert.ok(doc('countries140.md').includes(
+    `**Totals:** 140 countries · ${multi} combined · ${140 - multi} single-member · ${coastal} coastal · world population ${people}`));
+});

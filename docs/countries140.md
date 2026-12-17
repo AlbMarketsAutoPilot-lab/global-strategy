@@ -2,6 +2,8 @@
 
 Made by `node scripts/merge-build.ts` from `src/data/countries-raw.ts` and `src/maps/map140.ts`. Full values: `src/data/countries140.ts`.
 
+**Totals:** 140 countries · 22 combined · 118 single-member · 109 coastal · world population 8,097,892,629
+
 ## Method (section 4.2)
 
 - Added up: population, land area, coastline and the 13 resource values (forest still in km², the timber factor is open).

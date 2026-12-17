@@ -128,6 +128,8 @@ writeFileSync('docs/countries140.md', `# The 140 map countries, real units (Phas
 
 Made by \`node scripts/merge-build.ts\` from \`src/data/countries-raw.ts\` and \`src/maps/map140.ts\`. Full values: \`src/data/countries140.ts\`.
 
+**Totals:** ${rows.length} countries · ${multi.length} combined · ${single.length} single-member · ${rows.filter((r) => r.coastal).length} coastal · world population ${fmt(rows.reduce((n, r) => n + r.sums.population, 0))}
+
 ## Method (section 4.2)
 
 - Added up: population, land area, coastline and the 13 resource values (forest still in km², the timber factor is open).
