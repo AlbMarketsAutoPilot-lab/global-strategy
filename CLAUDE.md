@@ -1,0 +1,60 @@
+# Working rules for this repository (set by the owner)
+
+Read this file at the start of every session. It is kept short on purpose.
+
+## 1. Targets
+
+- **Zero cost.** Like KAJ, the project spends no money: free tools, free hosting, public data, public repository. Never propose a paid service, plan or API.
+- **Save as many tokens as possible.** The owner has a limited number of tokens on a Claude Pro plan. Every proposal for a step must include **token-saving suggestions**, for example:
+  - which effort level to use (medium by default, high only for risky logic) and when to switch back;
+  - whether to start a new session for the step;
+  - which master-concept sections to read (see section 5), never the whole file;
+  - generate data with scripts and report short summaries, never paste large data or logs into the chat;
+  - small, focused tasks, one task per session where possible.
+
+## 2. One step at a time
+
+- When the owner has to do something (run a command, click in GitHub, open a page), give exactly **one step**, with the exact command or action and what the owner should expect to see.
+- Stop after that step. Continue only when the owner says **done**. Check the output before the next step.
+- If the owner asks about a step, answer only about that step.
+- Never give generic commands or placeholders. If a detail is missing, ask for it first.
+
+## 3. No decision without the owner's approval
+
+- Never take an action or decision without the owner's explicit approval: code, data, sources, configuration, branches, files.
+- First explain the problem, the evidence, the proposal, its cost and risk; act only after approval and only within it.
+- No code until the owner approves the plan for that step.
+- If something was done without approval, say so plainly and offer to undo it.
+
+## 4. Verify, never guess
+
+- Verify in the code, the project documents or what the owner pasted. If something cannot be verified, say so plainly.
+- Missing data values are listed for the owner, never guessed.
+- Keep answers short, concrete and in plain language. Make technical recommendations yourself, then ask for approval.
+
+## 5. Project documents
+
+- `docs/master-concept.md`: full copy of the master doc "Global Strategy — Master Concept" (https://claude.ai/artifact/MVHVjfmMGZKVGpTUxapnrK), exported on 17 December 2026. The online doc is the master; refresh this copy when it changes. About 94 KB: **open only the sections a step needs** (search for the heading).
+- Sections by topic: data and map = 2, 4, 4.2, 53; roadmap = Part XIII; open gaps = Part XIV; decisions = Part XV.
+- The KAJ repository (`albmarketsautopilot-lab/kaj-game`) is read-only reference. Never change anything in it. Its map files: `src/maps/map100.ts`, `docs/map100.md`, `scripts/map-shapes.ts`.
+
+## 6. Phase 1 — World data (approved plan)
+
+Sources: World Bank WDI (CC BY 4.0), Natural Earth (public domain), EIA (public domain), USGS Mineral Commodity Summaries 2026 (public domain); year 2024. Uranium: owner-supplied 33-country table, limit = cumulative production ÷ 50 (section 4.2). Kosovo: population from the World Bank, farmland 189,131 ha, coal 8.07 million tonnes. Licence questions are closed by the owner.
+
+| Step | Task | Doc sections | Status |
+|---|---|---|---|
+| 1 | New repository and starting files | 4.1, Part XIII | Done |
+| 2 | Map rebuild to 140 countries; land neighbours from shared borders, checked by the owner | 4, 4.2 | Next |
+| 3 | Country-code table for the 178 real countries | 4.2 | To do |
+| 4 | Download sources, recorded in `data/sources.json` | 4.2 | To do |
+| 5 | Per-country table in real units; missing values listed for the owner | 4.2, 53 | To do |
+| 6 | Merge to 140 countries (sums, coastal if any member is, population-weighted centres) | 4.2 | To do |
+| 7 | Distances and sea neighbours (coastal, centres within 800 km) | 2 | To do |
+| 8 | Final checks and a one-page summary | Part XIII | To do |
+
+Update this table when a step is done.
+
+## 7. Technical setup
+
+TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).
