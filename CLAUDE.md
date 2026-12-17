@@ -49,8 +49,8 @@ Sources: World Bank WDI (CC BY 4.0), Natural Earth (public domain), EIA (public 
 | 3 | Country-code table for the 178 real countries | 4.2 | Done |
 | 4 | Download sources, recorded in `data/sources.json` | 4.2 | Done |
 | 5 | Per-country table in real units; missing values listed for the owner | 4.2, 53 | Done |
-| 6 | Merge to 140 countries (sums, coastal if any member is, population-weighted centres) | 4.2 | Next |
-| 7 | Distances and sea neighbours (coastal, centres within 800 km) | 2 | To do |
+| 6 | Merge to 140 countries (sums, coastal if any member is, population-weighted centres) | 4.2 | Done |
+| 7 | Distances and sea neighbours (coastal, centres within 800 km) | 2 | Next |
 | 8 | Final checks and a one-page summary | Part XIII | To do |
 
 Update this table when a step is done.
