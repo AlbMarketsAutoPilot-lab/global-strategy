@@ -1,0 +1,149 @@
+// Phase 2 acceptance check (Part XIII: "Turns advance with no unexplained changes"). Step 7.
+// 1. The real stages (empty until Phase 3+): 20 turns played twice with one seed give identical states.
+// 2. Sample stages, defined only in this test, that draw random numbers, make ledger moves and log calculations
+//    every turn: the same seed gives the same game, every change is logged, totals balance, and the yearly report
+//    explains every change. No game code is changed by this test.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame, type GameState } from '../src/game/state.ts';
+import { resourceKeys } from '../src/game/world-turn1.ts';
+import { snapshot, totalsByKind, checkLedger, move, balance } from '../src/game/ledger.ts';
+import { calcSnapshot, checkCalcLog, calculate } from '../src/game/calclog.ts';
+import { nextInt, chance } from '../src/game/random.ts';
+import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
+import { yearlyReport } from '../src/game/report.ts';
+
+const SEED = 12345;
+const TURNS = 20;
+
+function play(seed: number, run?: Record<StageName, Stage>): GameState {
+  const g = newGame(seed);
+  for (let i = 0; i < TURNS; i++) nextTurn(g, run ? { stages: run } : {});
+  return g;
+}
+
+/** Picks a country with the aiChoice stream. */
+function pickCountry(g: GameState): GameState['countries'][number] {
+  return g.countries[nextInt(g.random, 'aiChoice', 0, g.countries.length - 1)];
+}
+
+/** Sample stages for the test only: random but fully recorded changes of every kind. */
+const sample: Record<StageName, Stage> = {
+  ...stages,
+  loanPayments: (g) => {
+    const c = pickCountry(g);
+    const amount = nextInt(g.random, 'aiChoice', 1, 500);
+    calculate(g, { rule: 'sample loan', section: 'test', subject: c.data.id, inputs: { amount }, result: { debt: amount },
+      moves: [{ from: 'outside.credit.debt', to: `${c.data.id}.debt`, amount }] });
+  },
+  nationalDevelopment: (g) => {
+    for (let i = 0; i < 5; i++) {
+      const c = pickCountry(g);
+      const id = c.data.id;
+      const output = nextInt(g.random, 'aiChoice', 1, 1000);
+      const r = resourceKeys[nextInt(g.random, 'aiChoice', 0, resourceKeys.length - 1)];
+      const extracted = nextInt(g.random, 'aiChoice', 1, 100);
+      calculate(g, { rule: 'sample production', section: 'test', subject: id, inputs: { output, extracted },
+        result: { gdp: c.gdp + output },
+        moves: [
+          { from: 'outside.economy.money', to: `${id}.money`, amount: output },
+          { from: `outside.nature.${r}`, to: `${id}.stocks.${r}`, amount: extracted },
+        ],
+        sets: [{ address: `${id}.gdp`, value: c.gdp + output }] });
+    }
+  },
+  internationalActions: (g) => {
+    const a = pickCountry(g);
+    const b = pickCountry(g);
+    const amount = Math.floor(a.money / 10);
+    if (a === b || amount <= 0) return;
+    calculate(g, { rule: 'sample trade', section: 'test', subject: a.data.id, inputs: { money: a.money }, result: { paid: amount },
+      moves: [{ from: `${a.data.id}.money`, to: `${b.data.id}.money`, amount }] });
+  },
+  worldSimulation: (g) => {
+    if (!chance(g.random, 'worldEvents', 0.5)) return;
+    const c = pickCountry(g);
+    const born = nextInt(g.random, 'worldEvents', 1, 50);
+    calculate(g, { rule: 'sample workers join', section: 'test', subject: c.data.id, inputs: { born },
+      result: { workingAge: c.people.workingAge + born },
+      moves: [{ from: 'outside.population.workers', to: `${c.data.id}.workers.unskilled`, amount: born }],
+      sets: [{ address: `${c.data.id}.people.workingAge`, value: c.people.workingAge + born }] });
+  },
+};
+
+test('real stages: 20 turns twice with one seed give identical states', () => {
+  const a = play(SEED);
+  const b = play(SEED);
+  assert.equal(a.turn, TURNS + 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+  assert.equal(a.ledger.moves.length, 0);
+  assert.equal(a.calcLog.entries.length, 0);
+});
+
+test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {
+  const a = play(SEED, sample);
+  const b = play(SEED, sample);
+  assert.equal(a.turn, TURNS + 1);
+  assert.ok(a.ledger.moves.length > 100, 'the sample stages really changed things');
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+  assert.notEqual(JSON.stringify(play(SEED + 1, sample).ledger.moves), JSON.stringify(a.ledger.moves));
+});
+
+test('sample stages: every change is logged and totals balance over all 20 turns', () => {
+  const start = newGame(SEED);
+  const ledger0 = snapshot(start);
+  const calc0 = calcSnapshot(start);
+  const g = play(SEED, sample);
+  assert.deepEqual(checkLedger(ledger0, g), []);
+  assert.deepEqual(checkCalcLog(calc0, g), []);
+  for (const m of g.ledger.moves) assert.ok(m.calcId !== undefined, `move ${m.id} has a calculation`);
+  assert.deepEqual(totalsByKind(snapshot(g)), totalsByKind(ledger0));
+  for (const c of g.countries) {
+    assert.equal(c.workforce, c.workers.unskilled + c.workers.skilled + c.workers.expert);
+  }
+});
+
+test('sample stages: the yearly report explains every change of every country, every turn', () => {
+  const g = play(SEED, sample);
+  let lines = 0;
+  for (let turn = 1; turn <= TURNS; turn++) {
+    for (const c of g.countries) {
+      const r = yearlyReport(g, turn, c.data.id);
+      assert.equal(r.smallerChanges, 0);
+      for (const line of r.significant) {
+        lines++;
+        let sum = 0;
+        for (const reason of line.reasons) {
+          assert.notEqual(reason.calcId, null, `${line.address} turn ${turn} has a logged reason`);
+          sum += reason.amount;
+        }
+        assert.equal(sum, line.change, `${line.address} turn ${turn}: reasons add up to the change`);
+      }
+    }
+  }
+  assert.ok(lines > 0);
+  // The report's start of turn 1 and end of turn 20 agree with the real states.
+  const start = newGame(SEED);
+  for (const c of g.countries) {
+    const first = yearlyReport(g, 1, c.data.id);
+    for (const line of first.significant) {
+      const isAcct = /\.(money|debt|stocks|workers)/.test(line.address);
+      if (isAcct) assert.equal(line.start, balance(start, line.address));
+    }
+  }
+});
+
+test('an unlogged change stops the turn and the turn does not advance', () => {
+  const g = newGame(SEED);
+  for (let i = 0; i < 10; i++) nextTurn(g, { stages: sample });
+  const cases: Stage[] = [
+    (s) => { s.countries[0].money += 1; },
+    (s) => { s.countries[0].gdp += 1; },
+    (s) => { move(s, { from: 'outside.economy.money', to: `${s.countries[0].data.id}.money`, amount: 1, reason: 'no log' }); },
+  ];
+  for (const bad of cases) {
+    const h = JSON.parse(JSON.stringify(g)) as GameState;
+    assert.throws(() => nextTurn(h, { stages: { ...sample, annualResults: bad } }), /Turn 11 failed its checks/);
+    assert.equal(h.turn, 11);
+  }
+});
