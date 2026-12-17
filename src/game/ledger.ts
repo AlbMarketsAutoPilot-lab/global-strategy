@@ -52,8 +52,8 @@ export function newLedger(): Ledger {
   return { nextId: 1, moves: [], outside: {} };
 }
 
-/** The game state as the ledger needs it. */
-export type Accounts = GameState & { ledger: Ledger };
+/** The game state: the ledger is kept in it (state.ledger). */
+export type Accounts = GameState;
 
 function isKind(k: string): k is Kind {
   return k === 'money' || k === 'debt' || k === 'workers' || (resourceKeys as readonly string[]).includes(k);
@@ -201,4 +201,83 @@ export function move(state: Accounts, m: { from: string; to: string; amount: num
   state.ledger.nextId++;
   state.ledger.moves.push(rec);
   return rec;
+}
+
+/** Every account balance at one moment, and how far the move numbers had got. Plain data. */
+export interface Snapshot {
+  nextId: number;
+  /** Balance by address; an address missing here is 0. */
+  balances: Record<string, number>;
+}
+
+function kindOfAddress(address: string): Kind {
+  const p = address.split('.');
+  if (p[0] === 'outside') return p[2] as Kind;
+  if (p[0] === 'alliance') return 'money';
+  if (p[1] === 'stocks') return p[2] as Kind;
+  return p[1] as Kind; // money, debt or workers
+}
+
+/** Takes a snapshot of every account: country money, debt, stocks and workers; alliance budgets; outside accounts. */
+export function snapshot(state: Accounts): Snapshot {
+  const b: Record<string, number> = {};
+  for (const c of state.countries) {
+    const id = c.data.id;
+    b[`${id}.money`] = c.money;
+    b[`${id}.debt`] = c.debt;
+    for (const r of resourceKeys) b[`${id}.stocks.${r}`] = c.stocks[r];
+    for (const k of skillKeys) b[`${id}.workers.${k}`] = c.workers[k];
+  }
+  for (const a of state.alliances) b[`alliance.${a.id}.budget`] = a.budget;
+  for (const addr of Object.keys(state.ledger.outside)) b[addr] = state.ledger.outside[addr];
+  return { nextId: state.ledger.nextId, balances: b };
+}
+
+/** Total of each kind across all accounts, outside accounts included. Recorded moves never change it. */
+export function totalsByKind(s: Snapshot): Record<string, number> {
+  const t: Record<string, number> = {};
+  for (const addr of Object.keys(s.balances)) {
+    const k = kindOfAddress(addr);
+    t[k] = (t[k] ?? 0) + s.balances[addr];
+  }
+  return t;
+}
+
+/**
+ * Checks the accounts against an earlier snapshot (section 42 rule 3). Returns the problems found; an empty list
+ * means the accounts balance:
+ * - every balance now equals its balance then plus the recorded moves in between (nothing changed without a move);
+ * - the total of each kind is unchanged;
+ * - the moves in between are all there, numbered without gaps, each counted once;
+ * - every country's workforce equals the sum of its workers.
+ */
+export function checkLedger(before: Snapshot, state: Accounts): string[] {
+  const problems: string[] = [];
+  const now = snapshot(state);
+  const expected: Record<string, number> = { ...before.balances };
+  let id = before.nextId;
+  for (const m of state.ledger.moves) {
+    if (m.id < before.nextId) continue;
+    if (m.id !== id) problems.push(`Move ${id} is missing or out of order (found ${m.id})`);
+    id = m.id + 1;
+    expected[m.from] = (expected[m.from] ?? 0) - m.amount;
+    expected[m.to] = (expected[m.to] ?? 0) + m.amount;
+  }
+  if (id !== now.nextId) problems.push(`Moves ${id} to ${now.nextId - 1} are missing from the record`);
+  const addresses = new Set([...Object.keys(expected), ...Object.keys(now.balances)]);
+  for (const addr of addresses) {
+    const want = expected[addr] ?? 0;
+    const got = now.balances[addr] ?? 0;
+    if (want !== got) problems.push(`${addr} is ${got}, but the recorded moves give ${want}`);
+  }
+  const t0 = totalsByKind(before);
+  const t1 = totalsByKind(now);
+  for (const k of new Set([...Object.keys(t0), ...Object.keys(t1)])) {
+    if ((t0[k] ?? 0) !== (t1[k] ?? 0)) problems.push(`Total ${k} changed from ${t0[k] ?? 0} to ${t1[k] ?? 0}`);
+  }
+  for (const c of state.countries) {
+    const sum = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+    if (c.workforce !== sum) problems.push(`${c.data.id} workforce is ${c.workforce}, but its workers add up to ${sum}`);
+  }
+  return problems;
 }

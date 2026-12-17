@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../src/game/state.ts';
 import { settings } from '../src/game/settings.ts';
-import { balance, move, newLedger, roundDown, splitAmount, unitOf, type Accounts } from '../src/game/ledger.ts';
+import { balance, checkLedger, move, roundDown, snapshot, splitAmount, totalsByKind, unitOf, type Accounts } from '../src/game/ledger.ts';
 
 function game(): Accounts {
-  const g = { ...newGame(7), ledger: newLedger() };
+  const g = newGame(7);
   g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0 });
   return g;
 }
@@ -98,4 +98,64 @@ test('splitAmount gives whole units that add up exactly', () => {
   }
   assert.throws(() => splitAmount(10, [0.5, 0.4], 1));
   assert.throws(() => splitAmount(15, [1], 10));
+});
+
+test('a new game starts with an empty ledger, and its totals are the starting workforce and zero for the rest', () => {
+  const g = newGame(7);
+  assert.deepEqual(g.ledger, { nextId: 1, moves: [], outside: {} });
+  const t = totalsByKind(snapshot(g));
+  let workforce = 0;
+  for (const c of g.countries) workforce += c.workforce;
+  assert.equal(t.workers, workforce);
+  for (const k of Object.keys(t)) if (k !== 'workers') assert.equal(t[k], 0, k);
+});
+
+test('after many recorded moves the accounts balance and the totals are unchanged', () => {
+  const g = game();
+  const before = snapshot(g);
+  for (const c of g.countries) {
+    const id = c.data.id;
+    move(g, { from: 'outside.economy.money', to: `${id}.money`, amount: 1000, reason: 'production' });
+    move(g, { from: `${id}.money`, to: 'alliance.a1.budget', amount: 250, reason: 'contribution' });
+    move(g, { from: 'outside.nature.fishT', to: `${id}.stocks.fishT`, amount: 3, reason: 'fishing' });
+    move(g, { from: 'outside.credit.debt', to: `${id}.debt`, amount: 40, reason: 'loan' });
+    move(g, { from: `${id}.workers.unskilled`, to: `${id}.workers.skilled`, amount: 2, reason: 'education' });
+    move(g, { from: `${id}.workers.expert`, to: 'outside.population.workers', amount: 1, reason: 'retirement' });
+  }
+  assert.deepEqual(checkLedger(before, g), []);
+  assert.deepEqual(totalsByKind(snapshot(g)), totalsByKind(before));
+});
+
+test('a change made without a move is caught', () => {
+  const g = game();
+  const before = snapshot(g);
+  move(g, { from: 'outside.economy.money', to: 'spain.money', amount: 100, reason: 'production' });
+  g.countries[0].money += 5;
+  const problems = checkLedger(before, g);
+  assert.ok(problems.some((p) => p.includes('recorded moves give')), problems.join('\n'));
+  assert.ok(problems.some((p) => p.startsWith('Total money changed')), problems.join('\n'));
+});
+
+test('a missing or repeated move is caught', () => {
+  const g = game();
+  const before = snapshot(g);
+  move(g, { from: 'outside.economy.money', to: 'spain.money', amount: 100, reason: 'a' });
+  move(g, { from: 'outside.economy.money', to: 'spain.money', amount: 100, reason: 'b' });
+  const removed = g.ledger.moves.pop()!;
+  assert.ok(checkLedger(before, g).length > 0);
+  g.ledger.moves.push(removed, removed);
+  assert.ok(checkLedger(before, g).length > 0);
+});
+
+test('a workforce that does not match its workers is caught', () => {
+  const g = game();
+  const before = snapshot(g);
+  g.countries[0].workforce += 1;
+  assert.ok(checkLedger(before, g).some((p) => p.includes('workforce')));
+});
+
+test('the game state with its ledger saves as JSON and loads back unchanged', () => {
+  const g = game();
+  move(g, { from: 'outside.nature.coalKt', to: 'uk.stocks.coalKt', amount: 106, reason: 'extraction' });
+  assert.deepEqual(JSON.parse(JSON.stringify(g)), g);
 });
