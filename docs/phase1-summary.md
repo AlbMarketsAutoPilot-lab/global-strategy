@@ -1,7 +1,7 @@
 # Phase 1 — World data: summary (step 8)
 
 Phase 1 turns the KAJ 100-turn map into **140 countries** with real-world data for **2024**. All values are
-real units; nothing is scaled for the game yet. Checked by `npm test` (45 tests, all passing on 17 December 2026).
+real units; nothing is scaled for the game yet. Checked by `npm test` (52 tests, all passing on 17 December 2026, step 9 included).
 
 ## Result
 
@@ -27,6 +27,7 @@ real units; nothing is scaled for the game yet. Checked by `npm test` (45 tests,
 | `src/data/countries140.ts` | 140 countries: population, land, coast, centre, 13 resources | `docs/countries140.md` |
 | `src/maps/sea140.ts` | sea neighbours | `docs/sea140.md` |
 | `src/maps/distance.ts` | great-circle km between country centres (worked out when needed) | — |
+| `src/game/settings.ts`, `src/game/world-turn1.ts` | turn-1 world state and its settings (step 9) | `docs/world-turn1.md` |
 | `data/sources.json` | every source, URL, file size, SHA-256, licence | — |
 
 Each data file is made by a script in `scripts/` and is not edited by hand. Downloaded files go in `data/raw/`
@@ -64,10 +65,6 @@ Each data file is made by a script in `scripts/` and is not edited by hand. Down
 
 1. **Timber factor:** forest is still in km²; the factor that turns it into timber is not set.
 2. **Kosovo forest:** 0 until the owner gives a figure.
-3. **Turn-1 starting record (new step 9, owner, 17 December 2026):** Phase 1 also lists an initial world state.
-   The 8-step plan ends with the data and checks, so step 9 builds it from this data plus the fixed starting
-   values: neighbours and distances calculated; the same age split and workers 89% unskilled, 10% skilled,
-   1% expert for every country (section 8); 0 for GDP before turn 1, industry, infrastructure, science,
-   military, culture, diplomatic influence and extraction capacity (sections 2 and 7); no relationships,
-   alliances or loans. Values still open (the starting constant, the age split rates) become clearly marked
-   settings, set later by testing.
+3. **Turn-1 starting record (step 9, done 17 December 2026):** `src/game/world-turn1.ts` builds the turn-1 world
+   from the data files and `src/game/settings.ts` (review: `docs/world-turn1.md`, made by `scripts/world-build.ts`).
+   Still open, set later by testing: constant A (1,000), age split (25% / 65% / 10%), workforce share (70%).

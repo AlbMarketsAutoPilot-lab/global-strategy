@@ -1,0 +1,63 @@
+// Writes docs/world-turn1.md (the owner's review page for the turn-1 world, Phase 1 step 9).
+// The world itself is not stored: src/game/world-turn1.ts builds it from the data files and src/game/settings.ts.
+import { writeFileSync } from 'node:fs';
+import { buildTurn1World, resourceKeys } from '../src/game/world-turn1.ts';
+
+const w = buildTurn1World();
+const s = w.settings;
+const fmt = (n: number) => n.toLocaleString('en-US');
+const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
+const sum = (f: (c: (typeof w.countries)[number]) => number) => w.countries.reduce((a, c) => a + f(c), 0);
+
+const links = sum((c) => c.landNeighbours.length + c.seaNeighbours.length) / 2;
+const allKm = w.countries.flatMap((c) => [...c.landNeighbours, ...c.seaNeighbours].map((n) => n.km));
+const zerosOk = w.countries.every((c) =>
+  [c.gdp, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence].every((v) => v === 0)
+  && resourceKeys.every((k) => c.extractionCapacity[k] === 0)
+  && c.relationships.length + c.alliances.length + c.loans.length === 0);
+
+const sorted = [...w.countries].sort((a, b) => b.data.population - a.data.population);
+// Largest, second largest, middle and smallest by population.
+const samples = [sorted[0], sorted[1], sorted[Math.floor(sorted.length / 2)], sorted[sorted.length - 1]];
+
+const out = `# Turn-1 world state (Phase 1 step 9)
+
+Made by \`scripts/world-build.ts\`. Do not edit by hand. The world is built by \`src/game/world-turn1.ts\` from
+\`src/data/countries140.ts\`, \`src/maps/map140.ts\`, \`src/maps/sea140.ts\`, \`src/maps/distance.ts\` and
+\`src/game/settings.ts\`; it is not stored, so changing a setting changes the world. Sections 2, 7 and 8.
+
+## Settings
+
+| Setting | Value | Status |
+| --- | --- | --- |
+| Constant A (money units per effective worker per year, section 7) | ${fmt(s.productionConstantA)} | OPEN — to test |
+| Age split: children / working age / elderly (section 8) | ${pct(s.ageSplit.children)} / ${pct(s.ageSplit.workingAge)} / ${pct(s.ageSplit.elderly)} | OPEN — to test |
+| Workforce share of working age (section 8) | ${pct(s.workforceShare)} | OPEN — to test |
+| Workers: unskilled / skilled / expert (section 8) | ${pct(s.skillSplit.unskilled)} / ${pct(s.skillSplit.skilled)} / ${pct(s.skillSplit.expert)} | Fixed by the owner |
+
+Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with
+the largest remainders, so the groups add up exactly to the population and to the workforce.
+
+## World totals
+
+| Item | Value |
+| --- | --- |
+| Turn | ${w.turn} |
+| Countries | ${w.countries.length} |
+| Population | ${fmt(sum((c) => c.data.population))} |
+| Children / working age / elderly | ${fmt(sum((c) => c.people.children))} / ${fmt(sum((c) => c.people.workingAge))} / ${fmt(sum((c) => c.people.elderly))} |
+| Workforce | ${fmt(sum((c) => c.workforce))} |
+| Unskilled / skilled / expert | ${fmt(sum((c) => c.workers.unskilled))} / ${fmt(sum((c) => c.workers.skilled))} / ${fmt(sum((c) => c.workers.expert))} |
+| Neighbour links (land + sea) | ${links} |
+| Shortest / longest neighbour distance, km | ${fmt(Math.round(Math.min(...allKm)))} / ${fmt(Math.round(Math.max(...allKm)))} |
+| GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity | ${zerosOk ? 'all 0' : 'NOT all 0'} |
+| Relationships, alliances, loans | ${zerosOk ? 'none' : 'SOME FOUND'} |
+
+## Sample countries
+
+| Country | Population | Children | Working age | Elderly | Workforce | Unskilled | Skilled | Expert | Land / sea neighbours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+${samples.map((c) => `| ${c.data.name} | ${fmt(c.data.population)} | ${fmt(c.people.children)} | ${fmt(c.people.workingAge)} | ${fmt(c.people.elderly)} | ${fmt(c.workforce)} | ${fmt(c.workers.unskilled)} | ${fmt(c.workers.skilled)} | ${fmt(c.workers.expert)} | ${c.landNeighbours.length} / ${c.seaNeighbours.length} |`).join('\n')}
+`;
+writeFileSync(new URL('../docs/world-turn1.md', import.meta.url), out);
+console.log('docs/world-turn1.md written');
