@@ -1,0 +1,81 @@
+// The turn engine (Phase 2 step 5, section 41): one turn is one year. nextTurn runs the 9 stages in the order set by
+// settings.turnStageOrder (OPEN), checks that every change is recorded and explained, then moves to the next turn.
+// The stages are empty until Phase 3+ fills them in.
+import type { GameState } from './state.ts';
+import { checkLedger, snapshot } from './ledger.ts';
+import { calcSnapshot, checkCalcLog } from './calclog.ts';
+
+/** The 9 stages of section 41, in the order the section lists them. */
+export const stageNames = [
+  'nationalReport',
+  'taxesAndBudget',
+  'workforce',
+  'nationalDevelopment',
+  'loanPayments',
+  'internationalActions',
+  'aiDecisions',
+  'worldSimulation',
+  'annualResults',
+] as const;
+export type StageName = (typeof stageNames)[number];
+
+/** A stage changes the state only through ledger moves and logged calculations (calculate in calclog.ts). */
+export type Stage = (state: GameState) => void;
+
+/** The stages as they stand now: all empty until Phase 3+. */
+export const stages: Record<StageName, Stage> = {
+  nationalReport: () => {},
+  taxesAndBudget: () => {},
+  workforce: () => {},
+  nationalDevelopment: () => {},
+  loanPayments: () => {},
+  internationalActions: () => {},
+  aiDecisions: () => {},
+  worldSimulation: () => {},
+  annualResults: () => {},
+};
+
+/** Checks a stage order: every stage of section 41 exactly once, nothing else. Returns the problems found. */
+export function checkStageOrder(order: readonly string[]): string[] {
+  const problems: string[] = [];
+  const known = stageNames as readonly string[];
+  const seen = new Set<string>();
+  for (const name of order) {
+    if (!known.includes(name)) problems.push(`Unknown stage: ${name}`);
+    else if (seen.has(name)) problems.push(`Stage listed twice: ${name}`);
+    seen.add(name);
+  }
+  for (const name of stageNames) if (!seen.has(name)) problems.push(`Stage missing: ${name}`);
+  return problems;
+}
+
+export interface TurnOptions {
+  /** Stage order; default settings.turnStageOrder of the game. */
+  order?: readonly string[];
+  /** Stage functions; default the stages above. Tests can pass their own. */
+  stages?: Record<StageName, Stage>;
+}
+
+/**
+ * Plays one turn: runs the stages in order, then checks the accounts (checkLedger) and the calculation log
+ * (checkCalcLog) for the whole turn. Moves and calculations made in the turn carry its number. If the order is
+ * wrong or a check finds a problem, it stops with an error and the turn number does not advance. Changes the state
+ * in place and returns the stages run, in order.
+ */
+export function nextTurn(state: GameState, options: TurnOptions = {}): StageName[] {
+  const order = options.order ?? state.settings.turnStageOrder;
+  const orderProblems = checkStageOrder(order);
+  if (orderProblems.length > 0) throw new Error(`Bad stage order: ${orderProblems.join('; ')}`);
+  const run = options.stages ?? stages;
+  const ledgerBefore = snapshot(state);
+  const calcBefore = calcSnapshot(state);
+  const ran: StageName[] = [];
+  for (const name of order as readonly StageName[]) {
+    run[name](state);
+    ran.push(name);
+  }
+  const problems = [...checkLedger(ledgerBefore, state), ...checkCalcLog(calcBefore, state)];
+  if (problems.length > 0) throw new Error(`Turn ${state.turn} failed its checks: ${problems.join('; ')}`);
+  state.turn += 1;
+  return ran;
+}

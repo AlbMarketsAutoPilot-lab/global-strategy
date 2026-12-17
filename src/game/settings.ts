@@ -22,6 +22,20 @@ export const settings = {
    *  move in whole money units, every resource in whole units of its own measure; workers are always whole people.
    *  Only whole numbers (1, 10, 1000 …) are accepted, so totals add up exactly. */
   roundingUnit: { money: 1, resources: 1 },
+  /** OPEN — final order not chosen (section 41: "The exact order may change to avoid calculation dependencies and
+   *  unfair timing"). The order nextTurn runs the 9 stages in; each stage must appear exactly once. Until the owner
+   *  decides, the order given in section 41. */
+  turnStageOrder: [
+    'nationalReport', //        1 national report
+    'taxesAndBudget', //        2 taxes and budget allocation
+    'workforce', //             3 workforce allocation
+    'nationalDevelopment', //   4 production, consumption, investment, research, infrastructure, population, happiness
+    'loanPayments', //          5 loan payments and default check
+    'internationalActions', //  6 diplomacy, trade, loans, intelligence, alliance and permitted military actions
+    'aiDecisions', //           7 AI decisions
+    'worldSimulation', //       8 trade, alliances, alliance income split, diplomacy, military interactions
+    'annualResults', //         9 annual results, explaining each significant change
+  ],
 } as const;
 
 export type Settings = typeof settings;
