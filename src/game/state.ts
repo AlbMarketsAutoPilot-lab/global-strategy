@@ -1,0 +1,34 @@
+// The game state (Phase 2 step 1, sections 2, 20, 24, 25 and 41): the turn-1 world plus the game record (seed,
+// turn) and the alliances. A new game has no alliances; every country starts with no money, debt or stocks.
+import { buildTurn1World, type WorldState } from './world-turn1.ts';
+import { settings as defaultSettings, type Settings } from './settings.ts';
+
+export type MembershipType = 'voluntary' | 'forced';
+
+export interface AllianceMember {
+  countryId: string;
+  /** Voluntary pays 25%, forced 50% of its national budget (settings.allianceContribution, section 25). */
+  type: MembershipType;
+}
+
+/** One alliance type (section 20). It has a budget, never a GDP (section 24). */
+export interface AllianceState {
+  id: string;
+  name: string;
+  leaderId: string;
+  members: AllianceMember[];
+  /** Alliance budget, money units: member contributions and income, kept or lent (section 24). */
+  budget: number;
+}
+
+export interface GameState extends WorldState {
+  /** The recorded random seed; the same seed replays the same game (sections 39, 53.1). Chosen in step 2. */
+  seed: number;
+  alliances: AllianceState[];
+}
+
+/** Starts a new game on turn 1 with the given seed (a whole number, 0 or more). */
+export function newGame(seed: number, s: Settings = defaultSettings): GameState {
+  if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
+  return { seed, ...buildTurn1World(s), alliances: [] };
+}

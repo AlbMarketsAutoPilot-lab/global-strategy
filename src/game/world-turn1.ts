@@ -39,9 +39,17 @@ export interface CountryState {
   extractionCapacity: Record<ResourceKey, number>;
   /** Yearly timber, m³ = forest km² × settings.timberM3PerKm2, rounded to whole m³ (section 4.2). */
   timberM3: number;
+  /** National money (budget account), money units. 0 at the start (sections 2, 7). */
+  money: number;
+  /** Money owed on loans, money units. 0 at the start (Part VIII). */
+  debt: number;
+  /** Stored resources, one per resource key (forestKm2 = stored timber, m³). Units of the others are set in
+   *  Phase 4. 0 at the start. */
+  stocks: Record<ResourceKey, number>;
+  /** The alliance the country belongs to; at most one (sections 20, 25). None at the start. */
+  allianceId: string | null;
   /** None at the start (section 2). */
   relationships: string[];
-  alliances: string[];
   loans: string[];
 }
 
@@ -79,7 +87,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
   const countries = countries140.map((c): CountryState => {
     const [children, workingAge, elderly] = splitWhole(c.population, [s.ageSplit.children, s.ageSplit.workingAge, s.ageSplit.elderly]);
     const workforce = Math.floor(workingAge * s.workforceShare);
-    const extractionCapacity = Object.fromEntries(resourceKeys.map((k) => [k, 0])) as Record<ResourceKey, number>;
+    const zeros = () => Object.fromEntries(resourceKeys.map((k) => [k, 0])) as Record<ResourceKey, number>;
     return {
       data: c,
       landNeighbours: withKm(c.id, land.get(c.id) ?? []),
@@ -88,9 +96,10 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       workforce,
       workers: splitWorkers(workforce, s),
       gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
-      extractionCapacity,
+      extractionCapacity: zeros(),
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
-      relationships: [], alliances: [], loans: [],
+      money: 0, debt: 0, stocks: zeros(), allianceId: null,
+      relationships: [], loans: [],
     };
   });
   return { turn: 1, settings: s, countries };

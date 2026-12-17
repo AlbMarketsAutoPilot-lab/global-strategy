@@ -14,7 +14,8 @@ const allKm = w.countries.flatMap((c) => [...c.landNeighbours, ...c.seaNeighbour
 const zerosOk = w.countries.every((c) =>
   [c.gdp, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence].every((v) => v === 0)
   && resourceKeys.every((k) => c.extractionCapacity[k] === 0)
-  && c.relationships.length + c.alliances.length + c.loans.length === 0);
+  && c.money === 0 && c.debt === 0 && resourceKeys.every((k) => c.stocks[k] === 0)
+  && c.allianceId === null && c.relationships.length + c.loans.length === 0);
 
 const sorted = [...w.countries].sort((a, b) => b.data.population - a.data.population);
 // Largest, second largest, middle and smallest by population.
@@ -35,6 +36,7 @@ Made by \`scripts/world-build.ts\`. Do not edit by hand. The world is built by \
 | Workforce share of working age (section 8) | ${pct(s.workforceShare)} | OPEN — to test |
 | Workers: unskilled / skilled / expert (section 8) | ${pct(s.skillSplit.unskilled)} / ${pct(s.skillSplit.skilled)} / ${pct(s.skillSplit.expert)} | Fixed by the owner |
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | ${fmt(s.timberM3PerKm2)} | Fixed by the owner |
+| Alliance contribution: voluntary / forced member, share of national budget (section 25) | ${pct(s.allianceContribution.voluntary)} / ${pct(s.allianceContribution.forced)} | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with
 the largest remainders, so the groups add up exactly to the population and to the workforce.
@@ -52,7 +54,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Timber, m³ per year | ${fmt(sum((c) => c.timberM3))} |
 | Neighbour links (land + sea) | ${links} |
 | Shortest / longest neighbour distance, km | ${fmt(Math.round(Math.min(...allKm)))} / ${fmt(Math.round(Math.max(...allKm)))} |
-| GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity | ${zerosOk ? 'all 0' : 'NOT all 0'} |
+| GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity, money, debt, stocks | ${zerosOk ? 'all 0' : 'NOT all 0'} |
 | Relationships, alliances, loans | ${zerosOk ? 'none' : 'SOME FOUND'} |
 
 ## Sample countries

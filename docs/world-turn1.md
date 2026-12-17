@@ -13,6 +13,7 @@ Made by `scripts/world-build.ts`. Do not edit by hand. The world is built by `sr
 | Workforce share of working age (section 8) | 70% | OPEN — to test |
 | Workers: unskilled / skilled / expert (section 8) | 89% / 10% / 1% | Fixed by the owner |
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | 100 | Fixed by the owner |
+| Alliance contribution: voluntary / forced member, share of national budget (section 25) | 25% / 50% | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with
 the largest remainders, so the groups add up exactly to the population and to the workforce.
@@ -30,7 +31,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Timber, m³ per year | 4,128,194,650 |
 | Neighbour links (land + sea) | 491 |
 | Shortest / longest neighbour distance, km | 152 / 8,900 |
-| GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity | all 0 |
+| GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity, money, debt, stocks | all 0 |
 | Relationships, alliances, loans | none |
 
 ## Sample countries

@@ -66,6 +66,6 @@ test('GDP, industry, infrastructure, science, military, culture, influence and e
 
 test('no relationships, alliances or loans', () => {
   for (const c of world.countries) {
-    assert.deepEqual([c.relationships, c.alliances, c.loans], [[], [], []]);
+    assert.deepEqual([c.relationships, c.loans, c.allianceId], [[], [], null]);
   }
 });

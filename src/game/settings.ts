@@ -13,6 +13,8 @@ export const settings = {
   /** Fixed by the owner (section 4.2): yearly timber in m³ per km² of forest, the same for every country. World
    *  average: about 4 billion m³ of wood removed per year ÷ 40.6 million km² of forest (FAO), rounded to 100. */
   timberM3PerKm2: 100,
+  /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
+  allianceContribution: { voluntary: 0.25, forced: 0.50 },
 } as const;
 
 export type Settings = typeof settings;
