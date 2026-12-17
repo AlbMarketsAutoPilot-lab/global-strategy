@@ -51,7 +51,7 @@ Geography can make things possible or cheaper (a coastline allows maritime acces
 1. **Trade transport cost**, added to the price of what is bought: 2% + 0.001% per km between area centres. Neighbours pay a flat 2%. Landlocked countries pay +5% on trade with non-neighbours. Transport and logistics and Space and satellites research lower it.
 2. **Infrastructure cost multiplier** = 0.75 + 0.25 × (area per person ÷ world average area per person), between 0.75 and 2.
 3. **Coast** makes possible the fish resource, the sea war domain, and trade without transit cost.
-4. **Neighbours** come from the map. Coastal areas whose nearest coasts are within **800 km** across sea are sea neighbours, so islands have neighbours (owner, 17 December 2026: measured coast to coast, not centre to centre; France and the Netherlands count only their European coasts; New Zealand–Australia added by hand). Trade distances stay between area centres. List: `docs/sea140.md`.
+4. **Neighbours** come from the map. Coastal areas whose nearest coasts are within **800 km** across sea are sea neighbours, so islands have neighbours (owner, 17 December 2026: measured coast to coast, not centre to centre; France and the Netherlands count only their European coasts; New Zealand–Australia added by hand; Georgia–Iran, Georgia–Kazakhstan, Jordan–Turkey, Kazakhstan–Turkey and Greece–Russia dropped because land lies between the coasts). Trade distances stay between area centres. List: `docs/sea140.md`.
 
 | Example: a small coastal country buys oil from | Transport cost |
 | --- | --- |
@@ -827,9 +827,9 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 
 | Stage | Budget per person | Unlocks |
 | --- | --- | --- |
-| 1. Kingdom (start) | \~100 | Taxes; budget for Economy, Education (skilled course), Health, Defense, Diplomacy and Spying; workforce; trade; war with neighbours; alliances (creating, joining, and forced membership by capture or default) |
-| 2 | 200 | Science research, culture and generic wonders, loans |
-| 3 | 400 | Ministries and ministers' reports, graphs and data |
+| 1. Kingdom (start) | \~100 | Taxes; budget for Economy, Education (skilled course), Health, Defense, Diplomacy and Spying; workforce; trade and contact with immediate neighbours only (land or sea); war with neighbours; alliances (creating, joining, and forced membership by capture or default) |
+| 2 | 200 | Science research, culture and generic wonders, loans; trade and contact with every country on the same continent |
+| 3 | 400 | Ministries and ministers' reports, graphs and data; trade and contact with any country in the world |
 | 4 | 800 | Expert education course, spy actions, advanced system-of-government rules |
 | 5 | 1,600 | World Wonder and "Discovery of eternal life" (each also keeps its own conditions) |
 

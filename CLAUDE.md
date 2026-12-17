@@ -34,7 +34,7 @@ Read this file at the start of every session. It is kept short on purpose.
 
 ## 5. Project documents
 
-- `docs/master-concept.md`: full copy of the master doc "Global Strategy — Master Concept" (https://claude.ai/artifact/MVHVjfmMGZKVGpTUxapnrK), exported on 17 December 2026. The online doc is the master; refresh this copy when it changes. About 94 KB: **open only the sections a step needs** (search for the heading).
+- `docs/master-concept.md`: the master concept. Since 17 December 2026 this repository file is the only master; the old online doc is no longer used. About 94 KB: **open only the sections a step needs** (search for the heading).
 - Sections by topic: data and map = 2, 4, 4.2, 53; roadmap = Part XIII; open gaps = Part XIV; decisions = Part XV.
 - The KAJ repository (`albmarketsautopilot-lab/kaj-game`) is read-only reference. Never change anything in it. Its map files: `src/maps/map100.ts`, `docs/map100.md`, `scripts/map-shapes.ts`.
 
@@ -50,8 +50,8 @@ Sources: World Bank WDI (CC BY 4.0), Natural Earth (public domain), EIA (public 
 | 4 | Download sources, recorded in `data/sources.json` | 4.2 | Done |
 | 5 | Per-country table in real units; missing values listed for the owner | 4.2, 53 | Done |
 | 6 | Merge to 140 countries (sums, coastal if any member is, population-weighted centres) | 4.2 | Done |
-| 7 | Distances and sea neighbours (coastal, centres within 800 km) | 2 | Next |
-| 8 | Final checks and a one-page summary | Part XIII | To do |
+| 7 | Distances and sea neighbours (coastal, nearest coasts within 800 km, owner's added and dropped pairs) | 2, 44 | Done |
+| 8 | Final checks and a one-page summary | Part XIII | Next |
 
 Update this table when a step is done.
 

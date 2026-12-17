@@ -15,7 +15,10 @@ import { countries140 } from '../src/data/countries140.ts';
 const LIMIT_KM = 800;
 // Owner's decisions ('a – b', ids sorted).
 const ADD: string[] = ['australia – new-zealand'];
-const DROP: string[] = [];
+// Dropped: land lies between the two coasts, so they are not direct neighbours (owner, 17 December 2026).
+const DROP: string[] = [
+  'georgia – iran', 'georgia – kazakhstan', 'jordan – turkey', 'kazakhstan – turkey', 'greece – russia',
+];
 // Countries measured on their European land only: pieces outside lon -25..45, lat 35..72 are left out.
 const EUROPE_ONLY = new Set(['france', 'netherlands']);
 const inEurope = (ring: number[][]) => ring.every(([lon, lat]) => lon > -25 && lon < 45 && lat > 35 && lat < 72);

@@ -37,3 +37,9 @@ test('the Americas reach the other continents', () => {
   assert.ok(sea.get('usa')!.includes('russia'));
   assert.ok(sea.get('canada')!.includes('denmark'));
 });
+
+test('owner decisions: pairs with land between the coasts are dropped', () => {
+  for (const [a, b] of [['georgia', 'iran'], ['georgia', 'kazakhstan'], ['jordan', 'turkey'], ['kazakhstan', 'turkey'], ['greece', 'russia']]) {
+    assert.ok(!sea.get(a)!.includes(b), `${a} – ${b}`);
+  }
+});
