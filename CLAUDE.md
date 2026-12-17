@@ -72,6 +72,21 @@ Acceptance test (Part XIII): turns advance with no unexplained changes. Open val
 
 Update this table when a step is done.
 
+## 6c. Phase 3 — Population and workforce (approved plan, 17 December 2026)
+
+Acceptance test (Part XIII): no country allocates more people than it has. Open values become clearly marked settings, never guessed. Fixed by the owner (17 December 2026): new workers join as unskilled; people are rounded to the nearest whole person (as in the section 8 example). Inputs from later phases stay neutral until then: happiness H = 0 (Phase 6), food factor = 1 (Phase 4), health level = 0 (Phase 7). Employment (Phase 5) and education spending (Phase 6) are left out.
+
+| Step | Task | Doc sections | Open values (settings) | Status |
+|---|---|---|---|---|
+| 1 | Births, deaths, ageing in `src/game/population.ts` (stage 4), all from start-of-turn values, every change logged; test reproduces the section 8 example table | 8, 41, 42 | `birthRate` 2.6%, `deathRates` 0.5/0.3/6%, `ageingShares` 1/15 and 1/45 (OPEN, to test) | Open |
+| 2 | Workforce follows working age (× `workforceShare`); new workers join as unskilled; deaths and retirement taken from each skill level in proportion; ledger moves via `outside.population` | 8, 42.3 | `workforceShare` (OPEN) | Open |
+| 3 | Migration and brain drain: emigration at H < 0 (skilled twice their share); world emigrants split in whole people to countries with H > +20 by (H − 20) × population; nobody created or lost | 8, 42.3 | `emigrationDivisor` 2,000 (OPEN); `emigrantsWithNoDestination` when no country has H > +20 (OPEN, not in the concept) | Open |
+| 4 | Workforce allocation in `src/game/workforce.ts` (stage 3): each skill level to industry, agriculture, services, military, administration, research, teaching; only allowed jobs per level; never more than a level has; at most 20% of a sector moves per turn; over-allocation refused with a reason | 8, 41 | `startAllocation` (OPEN; until decided, everyone unassigned); whether the 20% limit applies to the first allocation (OPEN) | Open |
+| 5 | Education: skilled course (4 turns) and expert course (6 turns), 1 teacher per 20 students; students and teachers leave the workforce; graduates tracked by year group | 8 | course lengths and teacher ratio (OPEN, to test); enrolment 0 until a player or AI chooses; students who die or emigrate during a course (OPEN, not in the concept); cost charged from Phase 6 | Open |
+| 6 | Acceptance check: 20 turns twice with one seed identical; no country, level or sector over-allocated; over-allocation refused; population change = births − deaths ± migration; world migration nets to 0; `docs/phase3-summary.md` | Part XIII | — | Open |
+
+Update this table when a step is done.
+
 ## 7. Technical setup
 
 TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).
