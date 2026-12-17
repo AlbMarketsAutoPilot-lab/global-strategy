@@ -68,7 +68,7 @@ Acceptance test (Part XIII): turns advance with no unexplained changes. Open val
 | 4 | Calculation log: each change records rule, inputs and result; `src/game/calclog.ts` | 41 (item 9), 42.5 | — | Done |
 | 5 | Turn engine: `nextTurn(state)` runs the 9 stages of section 41 in order (stages empty until Phase 3+); `src/game/turn.ts` | 41 | final stage order (`settings.turnStageOrder`, OPEN) | Done |
 | 6 | Yearly report per country, built from the log, explaining every significant change; `src/game/report.ts` | 41 (items 1, 9), 42.5 | "significant change" threshold (`settings.significantChange`, OPEN; 0 = every change shown) | Done |
-| 7 | Acceptance check: 20 turns twice with one seed are identical; every change logged; totals balance; `docs/phase2-summary.md` | Part XIII | — | To do |
+| 7 | Acceptance check: 20 turns twice with one seed are identical; every change logged; totals balance; `docs/phase2-summary.md` | Part XIII | — | Done |
 
 Update this table when a step is done.
 
