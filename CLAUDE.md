@@ -56,6 +56,22 @@ Sources: World Bank WDI (CC BY 4.0), Natural Earth (public domain), EIA (public 
 
 Update this table when a step is done.
 
+## 6b. Phase 2 — Simulation foundation (approved plan, 17 December 2026)
+
+Acceptance test (Part XIII): turns advance with no unexplained changes. Open values become clearly marked settings, never guessed.
+
+| Step | Task | Doc sections | Open values (settings) | Status |
+|---|---|---|---|---|
+| 1 | Game state: game record (seed, turn), country state (money, stocks, debt), alliance record (empty at start) | 2, 20, 24, 25, 41 | — | To do |
+| 2 | Seeded random numbers: fixed generator, seed stored in the state, one stream per purpose; same seed gives the same game | 39, 42.6, 53.1 | how the start seed is chosen | To do |
+| 3 | Accounting and rounding: every change of money, resource, worker or debt is a recorded move (from, to, amount, reason); totals must balance | 42.3 | rounding unit for money and resources | To do |
+| 4 | Calculation log: each change records rule, inputs and result | 41 (item 9), 42.5 | — | To do |
+| 5 | Turn engine: `nextTurn(state)` runs the 9 stages of section 41 in order (stages empty until Phase 3+) | 41 | final stage order | To do |
+| 6 | Yearly report per country, built from the log, explaining every significant change | 41 (items 1, 9), 42.5 | "significant change" threshold | To do |
+| 7 | Acceptance check: 20 turns twice with one seed are identical; every change logged; totals balance; `docs/phase2-summary.md` | Part XIII | — | To do |
+
+Update this table when a step is done.
+
 ## 7. Technical setup
 
 TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).
