@@ -51,7 +51,8 @@ Sources: World Bank WDI (CC BY 4.0), Natural Earth (public domain), EIA (public 
 | 5 | Per-country table in real units; missing values listed for the owner | 4.2, 53 | Done |
 | 6 | Merge to 140 countries (sums, coastal if any member is, population-weighted centres) | 4.2 | Done |
 | 7 | Distances and sea neighbours (coastal, nearest coasts within 800 km, owner's added and dropped pairs) | 2, 44 | Done |
-| 8 | Final checks and a one-page summary | Part XIII | Next |
+| 8 | Final checks and a one-page summary (`docs/phase1-summary.md`) | Part XIII | Done |
+| 9 | Turn-1 world state from the data file and the fixed starting values; open values as clearly marked settings (added by the owner, 17 December 2026) | 2, 7, 8, Part XIII | Next |
 
 Update this table when a step is done.
 
