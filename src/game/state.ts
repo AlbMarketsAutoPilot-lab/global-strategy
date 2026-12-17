@@ -2,6 +2,7 @@
 // turn) and the alliances. A new game has no alliances; every country starts with no money, debt or stocks.
 import { buildTurn1World, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
+import { newRandomState, type RandomState } from './random.ts';
 
 export type MembershipType = 'voluntary' | 'forced';
 
@@ -22,13 +23,16 @@ export interface AllianceState {
 }
 
 export interface GameState extends WorldState {
-  /** The recorded random seed; the same seed replays the same game (sections 39, 53.1). Chosen in step 2. */
+  /** The recorded random seed; the same seed replays the same game (sections 39, 53.1). How the start seed is
+   *  chosen is OPEN (settings.startSeed). */
   seed: number;
+  /** Current position of every random stream, one per purpose (random.ts). Saved with the game. */
+  random: RandomState;
   alliances: AllianceState[];
 }
 
 /** Starts a new game on turn 1 with the given seed (a whole number, 0 or more). */
 export function newGame(seed: number, s: Settings = defaultSettings): GameState {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
-  return { seed, ...buildTurn1World(s), alliances: [] };
+  return { seed, random: newRandomState(seed), ...buildTurn1World(s), alliances: [] };
 }

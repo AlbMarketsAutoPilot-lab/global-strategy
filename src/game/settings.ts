@@ -15,6 +15,9 @@ export const settings = {
   timberM3PerKm2: 100,
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
+  /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start
+   *  or typed in by the player. Until the owner decides, newGame(seed) needs an explicit seed. */
+  startSeed: null,
 } as const;
 
 export type Settings = typeof settings;

@@ -63,7 +63,7 @@ Acceptance test (Part XIII): turns advance with no unexplained changes. Open val
 | Step | Task | Doc sections | Open values (settings) | Status |
 |---|---|---|---|---|
 | 1 | Game state: game record (seed, turn), country state (money, stocks, debt), alliance record (empty at start); `src/game/state.ts` | 2, 20, 24, 25, 41 | — | Done |
-| 2 | Seeded random numbers: fixed generator, seed stored in the state, one stream per purpose; same seed gives the same game | 39, 42.6, 53.1 | how the start seed is chosen | To do |
+| 2 | Seeded random numbers: fixed generator, seed stored in the state, one stream per purpose; same seed gives the same game | 39, 42.6, 53.1 | how the start seed is chosen (`settings.startSeed`, OPEN) | Done |
 | 3 | Accounting and rounding: every change of money, resource, worker or debt is a recorded move (from, to, amount, reason); totals must balance | 42.3 | rounding unit for money and resources | To do |
 | 4 | Calculation log: each change records rule, inputs and result | 41 (item 9), 42.5 | — | To do |
 | 5 | Turn engine: `nextTurn(state)` runs the 9 stages of section 41 in order (stages empty until Phase 3+) | 41 | final stage order | To do |
