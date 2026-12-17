@@ -87,6 +87,22 @@ Acceptance test (Part XIII): no country allocates more people than it has. Open 
 
 Update this table when a step is done.
 
+## 6d. Phase 4 — Resources (approved plan, 17 December 2026)
+
+Acceptance test (Part XIII): no extracting, using or selling what a country does not have. Open values become clearly marked settings, never guessed. The data file is still in real units (`docs/phase1-summary.md`); game units are set in step 1. Energy as a sector output, food production and trade, sector needs and sales in GDP wait for Phase 5; until then needs come from test orders.
+
+| Step | Task | Doc sections | Open values (settings) | Status |
+|---|---|---|---|---|
+| 1 | Game units and yearly limits: one conversion per resource from real units to game units; each country's yearly limit per resource = its real data in game units (timber = `timberM3`, uranium as in the data file, fish only if coastal); nothing extracted yet | 4.2, 53 | `resourceUnits`: real units per game unit for each of the 13 (OPEN, not in the concept) | |
+| 2 | Extraction capacity: raised only by an order (player, AI or test), never above the yearly limit; each turn (stage 4) extraction = smaller of capacity and limit, moved `nature` → country stock, every move logged; orders over the limit refused with a reason | 6, 7, 53 | `capacityCost` per unit and who pays (OPEN; no money until Phase 5, test orders only); `capacityBuildTurns` (OPEN); `capacityWear` (OPEN; capital wears 5% a turn, section 6); `extractionNeedsCapacity` for farmland and water (OPEN) | |
+| 3 | Use: `useResources(country, needs, reason)` takes from stocks only what is there; returns the supply share (production formula "Supply") and logs any shortfall; energy fuel = oil, gas or coal, or uranium ×0.1, or lithium ×0.2 with Renewable energy | 6, 53 | `fuelChoiceOrder` (OPEN, not in the concept) | |
+| 4 | Stocks (reserves): what happens at the end of a turn to resources extracted but not used or sold | 53 | `stockCarryOver`: kept, lost, or kept up to a cap (OPEN, not in the concept) | |
+| 5 | Prices: base price = K ÷ world yearly limit; price = base × last turn's world demand ÷ supply, between 0.5× and 3× base; known before decisions | 53 | `priceK` so "a typical resource costs about A" (OPEN: meaning of typical, e.g. median); `firstTurnDemandSupply` (OPEN; proposed 1) | |
+| 6 | Trade: only surplus after home use is sold; buyer pays price + transport and cannot pay more than it has; alliance members pay no transport; when demand exceeds supply every buyer gets the same share; resources and money move country to country through the ledger | 17, 53 | `transportCostPerKm` (OPEN); buyer–seller matching (OPEN: pooled world market or nearest seller first); where transport money goes (OPEN; proposed `economy`); trade stage (OPEN; proposed stage 8) | |
+| 7 | Acceptance check: 20 turns twice with one seed identical; no stock below 0; no extraction above capacity or limit, no use above holdings, no sale above surplus; impossible orders refused with a logged reason; totals balance; `docs/phase4-summary.md` | Part XIII | — | |
+
+Update this table when a step is done.
+
 ## 7. Technical setup
 
 TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).
