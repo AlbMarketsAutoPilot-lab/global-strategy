@@ -51,7 +51,7 @@ Geography can make things possible or cheaper (a coastline allows maritime acces
 1. **Trade transport cost**, added to the price of what is bought: 2% + 0.001% per km between area centres. Neighbours pay a flat 2%. Landlocked countries pay +5% on trade with non-neighbours. Transport and logistics and Space and satellites research lower it.
 2. **Infrastructure cost multiplier** = 0.75 + 0.25 × (area per person ÷ world average area per person), between 0.75 and 2.
 3. **Coast** makes possible the fish resource, the sea war domain, and trade without transit cost.
-4. **Neighbours** come from the map. Coastal areas whose centres are within **800 km** across sea are sea neighbours, so islands have neighbours.
+4. **Neighbours** come from the map. Coastal areas whose nearest coasts are within **800 km** across sea are sea neighbours, so islands have neighbours (owner, 17 December 2026: measured coast to coast, not centre to centre; France and the Netherlands count only their European coasts; New Zealand–Australia added by hand). Trade distances stay between area centres. List: `docs/sea140.md`.
 
 | Example: a small coastal country buys oil from | Transport cost |
 | --- | --- |
@@ -817,7 +817,7 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 | Left (as in KAJ) | Own country and neighbours; once in an alliance, the whole alliance as one big country. Changes as borders change. | Military actions. Only neighbours can be attacked. |
 | Right (as in KAJ) | Whole world | Contact and trade with any country |
 
-**Neighbour rules.** A country can attack only a neighbour, and can join or form an alliance only with neighbours (neighbour of any member). Alliances that border each other can attack each other, even if the leader countries do not border. Seven areas have no land neighbours (Iceland, Sri Lanka, Japan, Philippines, Madagascar, Caribbean, New Zealand), so coastal areas get **sea neighbours** within 800 km across sea (section 2). An independent country can borrow only from a neighbour or from an alliance it borders.
+**Neighbour rules.** A country can attack only a neighbour, and can join or form an alliance only with neighbours (neighbour of any member). Alliances that border each other can attack each other, even if the leader countries do not border. Eight areas have no land neighbours (Iceland, Sri Lanka, Japan, Philippines, Madagascar, Caribbean, Australia, New Zealand), so coastal areas get **sea neighbours** whose nearest coasts are within 800 km across sea (section 2). The Americas connect with the rest of the world from the start through Russia–United States (Bering Strait) and Canada–Denmark & Greenland. An independent country can borrow only from a neighbour or from an alliance it borders.
 
 **Turns.** Each turn shows tasks (set taxes, spread the budget and others). As in Civilization 6, a turn cannot end until every task is done. Each task opens a popup with a guide and the actions it allows. Budget, culture, science and the other areas can be opened at any time. Taxes and budget change once per turn.
 
@@ -834,6 +834,8 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 | 5 | 1,600 | World Wonder and "Discovery of eternal life" (each also keeps its own conditions) |
 
 Once unlocked, always unlocked. The same thresholds apply to the AI. With 3–5% growth, stage 3 comes around turn 35, stage 4 around turn 55 and stage 5 around turn 75.
+
+**Reach of contact by stage — Agreed (owner, 17 December 2026).** In stage 1 the map is greyed out and a player can communicate only with its immediate neighbours, land or sea (as KAJ's walking moves). In stage 2 a player can communicate with every country on the same continent (continents split as in KAJ). Only in stage 3 can a player communicate with any country in the world, for trade and everything else.
 
 **Data and graphs.** Every turn is recorded (needed anyway for explainable results), so players get Capitalism Lab-style graphs and tables to manage by data.
 

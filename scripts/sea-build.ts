@@ -3,7 +3,8 @@
 // Data: Natural Earth 1:10m admin-0 countries, v5.1.1 (public domain), the same file as step 2 (data/sources.json).
 // Rule (owner, 17 December 2026): two coastal countries that are not land neighbours are sea neighbours when
 // their nearest coast points are within 800 km. Coast = border lines that belong to one country only.
-// Owner's manual links are in ADD; pairs the owner rejects go in DROP.
+// Owner's manual links are in ADD; pairs the owner rejects go in DROP. France and the Netherlands count only
+// their European coasts (owner, 17 December 2026), as their overseas land links were dropped in step 2.
 // Writes src/maps/sea140.ts (the sea neighbours) and docs/sea140.md (the owner's review page).
 import { readFileSync, writeFileSync } from 'node:fs';
 // @ts-ignore: no types
@@ -15,6 +16,9 @@ const LIMIT_KM = 800;
 // Owner's decisions ('a – b', ids sorted).
 const ADD: string[] = ['australia – new-zealand'];
 const DROP: string[] = [];
+// Countries measured on their European land only: pieces outside lon -25..45, lat 35..72 are left out.
+const EUROPE_ONLY = new Set(['france', 'netherlands']);
+const inEurope = (ring: number[][]) => ring.every(([lon, lat]) => lon > -25 && lon < 45 && lat > 35 && lat < 72);
 
 // Same name matching as scripts/map-build.ts (step 2).
 const ALIASES: Record<string, string> = {
@@ -51,6 +55,7 @@ for (const f of source.features) {
   if (!country) continue;
   const polys: number[][][][] = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
   for (const p of polys) {
+    if (EUROPE_ONLY.has(country) && !inEurope(p[0])) continue;
     pieceCountry.push(country);
     polygons.push({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: p } });
   }
@@ -185,6 +190,7 @@ const lines = [
   '## Owner\'s decisions',
   '',
   `- Added: ${ADD.join('; ') || 'none'}`,
+  `- Measured on European coasts only: ${[...EUROPE_ONLY].map(nameOf).join(', ')} (overseas land left out)`,
   `- Dropped: ${DROP.join('; ') || 'none'}`,
   '',
   '## Sea links from the rule (nearest coasts, km; nearest points lat, lon)',
