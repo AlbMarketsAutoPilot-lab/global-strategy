@@ -1,0 +1,94 @@
+// The turn-1 world state (Phase 1 step 9, sections 2, 7 and 8). Built from the data files and src/game/settings.ts
+// when needed, not stored, so changing a setting changes the world. Every country follows the same rules: only
+// real population, geography and resources differ; everything else starts at 0 or empty.
+import { countries140, type Country140 } from '../data/countries140.ts';
+import { map140 } from '../maps/map140.ts';
+import { sea140 } from '../maps/sea140.ts';
+import { distanceKm } from '../maps/distance.ts';
+import { settings as defaultSettings, type Settings } from './settings.ts';
+
+/** The 13 resources; extraction capacity starts at 0 for each (section 7). */
+export const resourceKeys = [
+  'farmlandHa', 'waterKm3', 'fishT', 'forestKm2', 'oilKbd', 'gasBcm', 'coalKt',
+  'ironOreKt', 'copperKt', 'bauxiteKt', 'rareEarthsT', 'lithiumT', 'uraniumTu',
+] as const;
+export type ResourceKey = (typeof resourceKeys)[number];
+
+export interface Neighbour {
+  id: string;
+  /** great-circle km between the two centres */
+  km: number;
+}
+
+export interface CountryState {
+  /** Real data, copied unchanged from src/data/countries140.ts. */
+  data: Country140;
+  landNeighbours: Neighbour[];
+  seaNeighbours: Neighbour[];
+  people: { children: number; workingAge: number; elderly: number };
+  workforce: number;
+  workers: { unskilled: number; skilled: number; expert: number };
+  /** 0 before turn 1 (section 7). */
+  gdp: number;
+  industry: number;
+  infrastructure: number;
+  science: number;
+  military: number;
+  culture: number;
+  diplomaticInfluence: number;
+  extractionCapacity: Record<ResourceKey, number>;
+  /** None at the start (section 2). */
+  relationships: string[];
+  alliances: string[];
+  loans: string[];
+}
+
+export interface WorldState {
+  turn: number;
+  settings: Settings;
+  countries: CountryState[];
+}
+
+/**
+ * Splits a whole number by shares into whole numbers that add up exactly to it: each part is rounded down,
+ * then the people left over go one each to the parts with the largest remainders (ties: earlier part first).
+ */
+export function splitWhole(total: number, shares: readonly number[]): number[] {
+  const raw = shares.map((s) => total * s);
+  const parts = raw.map((r) => Math.floor(r));
+  let left = total - parts.reduce((a, b) => a + b, 0);
+  const order = raw.map((r, i) => ({ i, rem: r - Math.floor(r) })).sort((a, b) => b.rem - a.rem || a.i - b.i);
+  for (let k = 0; left > 0; k++, left--) parts[order[k % order.length].i]++;
+  return parts;
+}
+
+/** Workers by skill from a workforce (section 8 example: 4,565,906 → 4,063,656 / 456,591 / 45,659). */
+export function splitWorkers(workforce: number, s: Settings = defaultSettings) {
+  const [unskilled, skilled, expert] = splitWhole(workforce, [s.skillSplit.unskilled, s.skillSplit.skilled, s.skillSplit.expert]);
+  return { unskilled, skilled, expert };
+}
+
+/** Builds the turn-1 world from the data files and the given settings. */
+export function buildTurn1World(s: Settings = defaultSettings): WorldState {
+  const land = new Map(map140.map((m) => [m.id, m.landNeighbours]));
+  const sea = new Map(sea140.map((x) => [x.id, x.seaNeighbours]));
+  const withKm = (id: string, list: readonly string[]): Neighbour[] => list.map((n) => ({ id: n, km: distanceKm(id, n) }));
+
+  const countries = countries140.map((c): CountryState => {
+    const [children, workingAge, elderly] = splitWhole(c.population, [s.ageSplit.children, s.ageSplit.workingAge, s.ageSplit.elderly]);
+    const workforce = Math.floor(workingAge * s.workforceShare);
+    const extractionCapacity = Object.fromEntries(resourceKeys.map((k) => [k, 0])) as Record<ResourceKey, number>;
+    return {
+      data: c,
+      landNeighbours: withKm(c.id, land.get(c.id) ?? []),
+      seaNeighbours: withKm(c.id, sea.get(c.id) ?? []),
+      people: { children, workingAge, elderly },
+      workforce,
+      workers: splitWorkers(workforce, s),
+      gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
+      extractionCapacity,
+      relationships: [], alliances: [], loans: [],
+    };
+  });
+  return { turn: 1, settings: s, countries };
+}
