@@ -18,6 +18,10 @@ export const settings = {
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start
    *  or typed in by the player. Until the owner decides, newGame(seed) needs an explicit seed. */
   startSeed: null,
+  /** Fixed by the owner (section 42 rule 3, 17 December 2026): the smallest amount the accounts hold. Money and debt
+   *  move in whole money units, every resource in whole units of its own measure; workers are always whole people.
+   *  Only whole numbers (1, 10, 1000 …) are accepted, so totals add up exactly. */
+  roundingUnit: { money: 1, resources: 1 },
 } as const;
 
 export type Settings = typeof settings;
