@@ -31,6 +31,14 @@ export const settings = {
    *  unassigned workers. false = unassigned is not a sector, so unassigned workers (turn 1 and new workers every turn)
    *  can always be placed freely. */
   moveLimitAppliesToUnassigned: false,
+  /** OPEN — to test (section 8 course table; Phase 3 step 5). Course length in turns and students per teacher.
+   *  Skilled course: unskilled students, skilled teachers; expert course: skilled students, expert teachers. A year
+   *  group enrolled on turn t graduates at the start of stage 3 on turn t + length. */
+  courses: { skilled: { length: 4, studentsPerTeacher: 20 }, expert: { length: 6, studentsPerTeacher: 20 } },
+  /** OPEN — not in the concept (owner, 17 December 2026: false until decided). Whether expert teachers may also teach
+   *  the skilled course (section 8: a higher level can fill a lower job, but the course table names skilled
+   *  teachers). false = each course is taught only by its own teacher level. */
+  expertsTeachSkilledCourse: false,
   /** Fixed by the owner (section 8): every country starts with these worker shares. Shares add up to 1. */
   skillSplit: { unskilled: 0.89, skilled: 0.10, expert: 0.01 },
   /** Fixed by the owner (section 4.2): yearly timber in m³ per km² of forest, the same for every country. World

@@ -8,14 +8,17 @@
 //   is always allowed;
 // - the students place is not a job: allocation orders never move workers into or out of it (Phase 3 step 5);
 // - never more workers than the place holds (no over-allocation);
+// - teachers may leave teaching only while those left are enough for their course's students (Phase 3 step 5);
 // - at most settings.sectorMoveLimit (20%) of a sector's workers leave it per turn, all levels together, measured at
 //   the start of stage 3 and rounded down; unassigned workers are not limited unless
 //   settings.moveLimitAppliesToUnassigned (OPEN, false).
-// Until players and the AI exist (later phases) there are no orders, so stage 3 changes nothing.
+// Until players and the AI exist (later phases) there are no orders and no enrolment, so stage 3 changes nothing
+// except graduation of year groups already studying.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { placeKeys, sectorKeys, skillKeys, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
+import { enrol, graduate, teacherReason, type EnrolmentOrder, type EnrolmentResult } from './education.ts';
 
 /** The sectors each level may work in (section 8 table). */
 export const allowedSectors: Record<SkillKey, readonly SectorKey[]> = {
@@ -73,7 +76,7 @@ export function refusalReason(state: GameState, c: CountryState, o: WorkforceOrd
   if (limited(state, o.from) && o.amount > left[o.from]) {
     return `move limit: at most ${left[o.from]} more people may leave ${o.from} this turn (${state.settings.sectorMoveLimit * 100}% of its workers at the start of the stage)`;
   }
-  return '';
+  return teacherReason(state, c, o.level, o.from, o.amount);
 }
 
 /**
@@ -81,14 +84,12 @@ export function refusalReason(state: GameState, c: CountryState, o: WorkforceOrd
  * section 8): done = one ledger move; refused = no change and the reason in the entry's note. The 20% limit counts
  * all orders of the turn together, from the sector sizes before the first order.
  */
-export function allocate(state: GameState, countryId: string, orders: readonly WorkforceOrder[]): OrderResult[] {
+export function allocate(state: GameState, countryId: string, orders: readonly WorkforceOrder[], shared: Record<PlaceKey, number> | null = null): OrderResult[] {
   let c: CountryState | null = null;
   for (const x of state.countries) if (x.data.id === countryId) c = x;
   if (c === null) throw new Error(`Unknown country: ${countryId}`);
   const country = c;
-  const start = placeTotals(country);
-  const left = {} as Record<PlaceKey, number>;
-  for (const p of placeKeys) left[p] = Math.floor(start[p] * state.settings.sectorMoveLimit + 1e-9);
+  const left = shared ?? moveAllowance(state, country);
   const out: OrderResult[] = [];
   for (const o of orders) {
     const reason = refusalReason(state, country, o, left);
@@ -116,16 +117,37 @@ export function allocate(state: GameState, countryId: string, orders: readonly W
   return out;
 }
 
+/** How many people may leave each place this turn: settings.sectorMoveLimit of its workers now, rounded down. */
+export function moveAllowance(state: GameState, c: CountryState): Record<PlaceKey, number> {
+  const start = placeTotals(c);
+  const left = {} as Record<PlaceKey, number>;
+  for (const p of placeKeys) left[p] = Math.floor(start[p] * state.settings.sectorMoveLimit + 1e-9);
+  return left;
+}
+
 /** Orders for each country; none until players and the AI exist. */
 export type OrdersOf = (countryId: string) => readonly WorkforceOrder[];
 const noOrders: OrdersOf = () => [];
+/** Enrolment orders for each country; none (enrolment 0) until a player or the AI chooses. */
+export type EnrolmentOf = (countryId: string) => readonly EnrolmentOrder[];
+const noEnrolment: EnrolmentOf = () => [];
 
-/** Stage 3 (section 41): every country's orders, country by country. Returns what happened to each order. */
-export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders): OrderResult[] {
+/**
+ * Stage 3 (section 41), country by country: graduation (Phase 3 step 5), then the allocation orders, then the
+ * enrolment orders. The 20% move limit counts allocation and enrolment together, from the place sizes after
+ * graduation. Returns what happened to each order.
+ */
+export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
   const all: OrderResult[] = [];
+  const enrolled: EnrolmentResult[] = [];
   for (const c of state.countries) {
+    graduate(state, c);
     const orders = ordersOf(c.data.id);
-    if (orders.length > 0) for (const r of allocate(state, c.data.id, orders)) all.push(r);
+    const enrolment = enrolmentOf(c.data.id);
+    if (orders.length === 0 && enrolment.length === 0) continue;
+    const left = moveAllowance(state, c);
+    if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
+    if (enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
   }
-  return all;
+  return { orders: all, enrolment: enrolled };
 }

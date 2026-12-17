@@ -92,9 +92,9 @@ test('yearGroupSets refuses a move into the students place that is not an enrolm
   assert.throws(() => yearGroupSets(c, [{ from: 'outside.population.workers', to: `${c.data.id}.workers.unskilled.students`, amount: 1 }]));
 });
 
-// 20 turns with students in several year groups and migration: students who die, retire or emigrate leave in
+// 4 turns (before the first graduation, turn 5) with students in several year groups and migration: students who die, retire or emigrate leave in
 // proportion (option 1a), their year groups shrink in proportion, and every check passes each turn.
-function play(seed: number): GameState {
+function play(seed: number, turns: number): GameState {
   const g = newGame(seed);
   const n = g.countries.length;
   const h = (id: string) => { const i = g.countries.findIndex((c) => c.data.id === id); return i % 3 === 0 ? -40 : i % 3 === 1 ? 50 : 0; };
@@ -107,12 +107,12 @@ function play(seed: number): GameState {
   }
   assert.ok(n > 0);
   const run = { ...stages, nationalDevelopment: (st: GameState) => populationStage(st, (id) => ({ ...neutralInputs, happiness: h(id) })) };
-  for (let t = 0; t < 20; t++) nextTurn(g, { stages: run }); // nextTurn stops on any ledger or log problem
+  for (let t = 0; t < turns; t++) nextTurn(g, { stages: run }); // nextTurn stops on any ledger or log problem
   return g;
 }
 
-test('20 turns: students leave in proportion with their year groups; nobody created or lost; same seed, same result', () => {
-  const g = play(7);
+test('4 turns: students leave in proportion with their year groups; nobody created or lost; same seed, same result', () => {
+  const g = play(7, 4);
   let shrank = 0;
   for (const c of g.countries) {
     for (const course of courseKeys) {
@@ -130,5 +130,164 @@ test('20 turns: students leave in proportion with their year groups; nobody crea
   assert.ok(studentMoves.some((m) => m.reason === 'deaths'));
   assert.ok(studentMoves.some((m) => m.reason === 'retirement'));
   assert.ok(g.calcLog.entries.some((e) => e.rule === 'emigration' && e.changes.some((ch) => ch.address.includes('.education.'))));
-  assert.equal(JSON.stringify(play(7)), JSON.stringify(g));
+  assert.equal(JSON.stringify(play(7, 4)), JSON.stringify(g));
+});
+
+// Phase 3 step 5 part B: graduation and enrolment in stage 3.
+import { enrol, courseCapacity, type EnrolmentOrder } from '../src/game/education.ts';
+import { workforceStage, type WorkforceOrder } from '../src/game/workforce.ts';
+
+/** The largest country, so that the section 8 example numbers fit. */
+function big(g: GameState) {
+  let c = g.countries[0];
+  for (const x of g.countries) if (x.workforce > c.workforce) c = x;
+  return c;
+}
+
+test('teachers limit enrolment: 100,000 skilled-course students need 5,000 skilled teachers (section 8 example)', () => {
+  const g = newGame(11);
+  const c = big(g);
+  const id = c.data.id;
+  assert.equal(courseCapacity(g, c, 'skilled'), 0);
+  assert.equal(enrol(g, id, [{ course: 'skilled', from: 'unassigned', amount: 1 }])[0].done, false); // no teachers
+  allocate(g, id, [{ level: 'skilled', from: 'unassigned', to: 'teaching', amount: 4999 }]);
+  let r = enrol(g, id, [{ course: 'skilled', from: 'unassigned', amount: 100000 }]);
+  assert.equal(r[0].done, false);
+  assert.match(r[0].reason, /too few teachers/);
+  allocate(g, id, [{ level: 'skilled', from: 'unassigned', to: 'teaching', amount: 1 }]);
+  const before = c.jobs.unskilled.unassigned;
+  r = enrol(g, id, [{ course: 'skilled', from: 'unassigned', amount: 100000 }, { course: 'skilled', from: 'unassigned', amount: 1 }]);
+  assert.deepEqual(r.map((x) => x.done), [true, false]);
+  assert.equal(c.jobs.unskilled.students, 100000);
+  assert.equal(c.jobs.unskilled.unassigned, before - 100000);
+  assert.deepEqual(c.education.skilled, { 1: 100000 });
+  const e = g.calcLog.entries.find((x) => x.id === r[0].calcId);
+  assert.equal(e?.result.graduationTurn, 5);
+  assert.match(e?.note ?? '', /Phase 6/);
+  // students and teachers hold no other job: the workforce count is unchanged, nobody created or lost
+  assert.equal(c.workers.unskilled + c.workers.skilled + c.workers.expert, c.workforce);
+});
+
+test('expert course: skilled students, expert teachers; a teacher may not leave while students need them', () => {
+  const g = newGame(12);
+  const c = big(g);
+  const id = c.data.id;
+  allocate(g, id, [{ level: 'expert', from: 'unassigned', to: 'teaching', amount: 10 }]);
+  assert.equal(enrol(g, id, [{ course: 'expert', from: 'unassigned', amount: 200 }])[0].done, true);
+  assert.equal(c.jobs.skilled.students, 200);
+  const out = allocate(g, id, [{ level: 'expert', from: 'teaching', to: 'research', amount: 1 }]);
+  assert.equal(out[0].done, false);
+  assert.match(out[0].reason, /teachers needed/);
+  // skilled teachers teach only the skilled course; experts do not teach it (expertsTeachSkilledCourse false)
+  assert.equal(courseCapacity(g, c, 'skilled'), 0);
+  assert.equal(enrol(g, id, [{ course: 'skilled', from: 'unassigned', amount: 1 }])[0].done, false);
+});
+
+test('enrolment refusals are logged with a reason and change nothing', () => {
+  const g = newGame(13);
+  const c = big(g);
+  const id = c.data.id;
+  allocate(g, id, [{ level: 'skilled', from: 'unassigned', to: 'teaching', amount: 100 }]);
+  const jobs = JSON.stringify(c.jobs);
+  const bad = [
+    { course: 'doctor', from: 'unassigned', amount: 1 },
+    { course: 'skilled', from: 'nowhere', amount: 1 },
+    { course: 'skilled', from: 'students', amount: 1 },
+    { course: 'skilled', from: 'unassigned', amount: 0 },
+    { course: 'skilled', from: 'unassigned', amount: 1.5 },
+    { course: 'skilled', from: 'industry', amount: 1 },
+  ] as unknown as EnrolmentOrder[];
+  const r = enrol(g, id, bad);
+  for (const x of r) {
+    assert.equal(x.done, false);
+    assert.ok(x.reason.length > 0);
+    assert.match(g.calcLog.entries.find((e) => e.id === x.calcId)?.note ?? '', /^refused/);
+  }
+  assert.equal(JSON.stringify(c.jobs), jobs);
+  assert.throws(() => courseCapacity({ ...g, settings: { ...g.settings, expertsTeachSkilledCourse: true } } as unknown as GameState, c, 'skilled'));
+});
+
+test('the 20% move limit counts allocation and enrolment together', () => {
+  const g = newGame(14);
+  const c = big(g);
+  const id = c.data.id;
+  allocate(g, id, [
+    { level: 'unskilled', from: 'unassigned', to: 'industry', amount: 1000 },
+    { level: 'skilled', from: 'unassigned', to: 'teaching', amount: 1000 },
+  ]);
+  const res = workforceStage(g,
+    (x) => x === id ? [{ level: 'unskilled', from: 'industry', to: 'agriculture', amount: 150 }] : [],
+    (x) => x === id ? [{ course: 'skilled', from: 'industry', amount: 51 }, { course: 'skilled', from: 'industry', amount: 50 }] : []);
+  assert.equal(res.orders[0].done, true);
+  assert.deepEqual(res.enrolment.map((x) => x.done), [false, true]);
+  assert.match(res.enrolment[0].reason, /move limit/);
+});
+
+// Full turns: enrolment on chosen turns, graduation on the right turn, every check of nextTurn passing.
+function playEducation(seed: number, turns: number, enrolOn: (turn: number) => boolean): GameState {
+  const g = newGame(seed);
+  const teach: WorkforceOrder[] = [
+    { level: 'skilled', from: 'unassigned', to: 'teaching', amount: 0 },
+    { level: 'expert', from: 'unassigned', to: 'teaching', amount: 0 },
+  ];
+  const run = {
+    ...stages,
+    workforce: (s: GameState) => {
+      workforceStage(s,
+        (id) => {
+          if (s.turn !== 1) return [];
+          const c = s.countries.find((x) => x.data.id === id)!;
+          return teach.map((o) => ({ ...o, amount: Math.floor(c.jobs[o.level].unassigned / 10) })).filter((o) => o.amount > 0);
+        },
+        (id) => {
+          if (!enrolOn(s.turn)) return [];
+          const c = s.countries.find((x) => x.data.id === id)!;
+          const room = (course: 'skilled' | 'expert', level: 'unskilled' | 'skilled') =>
+            Math.min(c.jobs[level].unassigned, Math.floor((courseCapacity(s, c, course) - c.jobs[level].students) / 4));
+          const o: EnrolmentOrder[] = [];
+          const a = room('skilled', 'unskilled'), b = room('expert', 'skilled');
+          if (a > 0) o.push({ course: 'skilled', from: 'unassigned', amount: a });
+          if (b > 0) o.push({ course: 'expert', from: 'unassigned', amount: b });
+          return o;
+        });
+    },
+  };
+  for (let t = 0; t < turns; t++) nextTurn(g, { stages: run }); // stops on any ledger or log problem
+  return g;
+}
+
+test('graduates arrive on the right turn and join the next level: enrolled turn 2 → skilled turn 6, expert turn 8', () => {
+  // teachers are placed on turn 1; orders are given before stage 3 runs, so enrolment starts on turn 2
+  const g = playEducation(15, 8, (t) => t === 2);
+  const grads = g.calcLog.entries.filter((e) => e.rule === 'graduation');
+  assert.ok(grads.some((e) => e.turn === 6) && grads.some((e) => e.turn === 8)); // both courses graduate
+  for (const e of grads) {
+    const note = e.note ?? '';
+    if (note.startsWith('skilled course')) assert.equal(e.turn, 6);
+    else if (note.startsWith('expert course')) assert.equal(e.turn, 8);
+    else assert.fail(note);
+  }
+  for (const c of g.countries) {
+    for (const k of skillKeys) assert.equal(c.jobs[k].students, 0, `${c.data.id} ${k}`);
+    for (const course of courseKeys) assert.deepEqual(c.education[course], {});
+  }
+  const enrolled = g.calcLog.entries.filter((e) => e.rule === 'enrolment').reduce((n, e) => n + e.result.enrolled, 0);
+  const graduated = grads.reduce((n, e) => n + e.result.graduates, 0);
+  const left = g.ledger.moves.filter((m) => m.from.endsWith('.students') && !m.reason.endsWith('graduation')).reduce((n, m) => n + m.amount, 0);
+  assert.ok(enrolled > 0);
+  assert.equal(enrolled, graduated + left); // every student graduates or leaves (death, retirement, emigration)
+  const gm = g.ledger.moves.filter((m) => m.reason.endsWith('graduation'));
+  for (const m of gm) assert.match(m.to, m.reason.startsWith('skilled') ? /\.workers\.skilled\.unassigned$/ : /\.workers\.expert\.unassigned$/);
+});
+
+test('20 turns with enrolment every turn: teachers never short at enrolment, totals balance, same seed same result', () => {
+  const g = playEducation(16, 20, () => true);
+  const done = g.calcLog.entries.filter((e) => e.rule === 'enrolment' && e.result.enrolled > 0);
+  assert.ok(done.length > 0);
+  for (const e of done) assert.ok(e.inputs.studentsBefore + e.result.enrolled <= e.inputs.teachers * e.inputs.studentsPerTeacher);
+  for (const c of g.countries) {
+    assert.equal(c.workers.unskilled + c.workers.skilled + c.workers.expert, c.workforce);
+    assert.equal(c.workforce, Math.round(c.people.workingAge * g.settings.workforceShare));
+  }
+  assert.equal(JSON.stringify(playEducation(16, 20, () => true)), JSON.stringify(g));
 });

@@ -223,7 +223,7 @@ function playOrders(seed: number, turns: number) {
     ...stages,
     workforce: (s: GameState) => {
       const startSize = new Map(s.countries.map((c) => [c.data.id, JSON.parse(JSON.stringify(c.jobs))]));
-      const r = workforceStage(s, ordersFor(s));
+      const r = workforceStage(s, ordersFor(s)).orders;
       results.push(r);
       for (const c of s.countries) {
         const before = startSize.get(c.data.id);
@@ -264,6 +264,6 @@ test('20 turns with orders: limits hold, nothing over-allocated, totals balance,
 test('stage 3 with no orders changes nothing', () => {
   const g = newGame(2);
   const before = JSON.stringify(g);
-  assert.deepEqual(workforceStage(g), []);
+  assert.deepEqual(workforceStage(g), { orders: [], enrolment: [] });
   assert.equal(JSON.stringify(g), before);
 });
