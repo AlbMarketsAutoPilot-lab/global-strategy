@@ -4,6 +4,7 @@
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import type { GameState } from './state.ts';
 import { calculate } from './calclog.ts';
+import { yearGroupSets } from './education.ts';
 import { splitAmount, skillKeys, placeKeys, takeFromPlaces, type SkillKey, type Places } from './ledger.ts';
 
 export interface People {
@@ -107,6 +108,8 @@ export const migrationAccount = 'outside.migration.workers';
  *    would-be sender gets an "emigration" calculation that records that nobody left (emigrantsWithNoDestination);
  * 3. each country: workforce (Phase 3 step 2) moves its workers through outside.population.workers so that the
  *    workforce follows working age.
+ * Leavers come from every place of their level in proportion, students included; the students' year groups shrink
+ * in proportion in the same calculation (Phase 3 step 5, option 1a).
  */
 export function populationStage(state: GameState, inputsOf: InputsOf = neutralFor): void {
   const s = state.settings;
@@ -178,6 +181,7 @@ export function populationStage(state: GameState, inputsOf: InputsOf = neutralFo
         retiredUnskilled: w.retirement.unskilled, retiredSkilled: w.retirement.skilled, retiredExpert: w.retirement.expert,
         roundingUnskilled: w.rounding.unskilled, roundingSkilled: w.rounding.skilled, roundingExpert: w.rounding.expert },
       moves,
+      sets: yearGroupSets(c, moves),
     });
     if (c.workforce !== w.target) throw new Error(`${id} workforce ${c.workforce} does not match its target ${w.target}`);
   }
@@ -238,7 +242,7 @@ function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: M
         emigrationDivisor: s.emigrationDivisor, workingAge: c.people.workingAge, workforceShare: s.workforceShare,
         brainDrainSkilled: brainDrainWeights.skilled, brainDrainExpert: brainDrainWeights.expert },
       result: { emigrants: e.people, workersUnskilled: e.workers.unskilled, workersSkilled: e.workers.skilled, workersExpert: e.workers.expert },
-      sets: [{ address: `${e.id}.people.workingAge`, value: c.people.workingAge - e.people }],
+      sets: [{ address: `${e.id}.people.workingAge`, value: c.people.workingAge - e.people }, ...yearGroupSets(c, moves)],
       moves,
     });
   }

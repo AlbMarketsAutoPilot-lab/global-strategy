@@ -7,11 +7,12 @@
 //   <country>.gdp  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3
 //   <country>.people.<children|workingAge|elderly>
 //   <country>.extractionCapacity.<resource>
+//   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CountryState, ResourceKey } from './world-turn1.ts';
 import { resourceKeys } from './world-turn1.ts';
-import { move, rollbackTo, type Move } from './ledger.ts';
+import { courseKeys, move, rollbackTo, type CourseKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
@@ -84,6 +85,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
   if (p.length === 3 && p[1] === 'extractionCapacity' && (resourceKeys as readonly string[]).includes(p[2])) {
     const r = p[2] as ResourceKey;
     return { get: () => c.extractionCapacity[r], set: (v) => { c.extractionCapacity[r] = v; } };
+  }
+  if (p.length === 4 && p[1] === 'education' && (courseKeys as readonly string[]).includes(p[2]) && /^[1-9][0-9]*$/.test(p[3])) {
+    const g = c.education[p[2] as CourseKey];
+    const key = p[3];
+    return { get: () => g[key] ?? 0, set: (v) => { if (v === 0) delete g[key]; else g[key] = v; } };
   }
   if (p.length >= 2 && (p[1] === 'money' || p[1] === 'debt' || p[1] === 'stocks' || p[1] === 'workers' || p[1] === 'workforce')) {
     throw new Error(`${address} is a ledger account: change it with a move, not a set`);
@@ -210,6 +216,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];
     for (const k of peopleKeys) v[`${id}.people.${k}`] = c.people[k];
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
+    for (const course of courseKeys) for (const t of Object.keys(c.education[course])) v[`${id}.education.${course}.${t}`] = c.education[course][t];
   }
   return { nextCalcId: state.calcLog.nextId, nextMoveId: state.ledger.nextId, values: v };
 }
@@ -236,7 +243,7 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
     id = e.id + 1;
     entryIds.add(e.id);
     for (const ch of e.changes) {
-      if (expected[ch.address] !== ch.before) {
+      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group is 0
         problems.push(`Calculation ${e.id} (${e.rule}) found ${ch.address} at ${ch.before}, but it was ${expected[ch.address]}`);
       }
       expected[ch.address] = ch.after;
@@ -244,7 +251,7 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
   }
   if (id !== now.nextCalcId) problems.push(`Calculations ${id} to ${now.nextCalcId - 1} are missing from the log`);
   for (const addr of new Set([...Object.keys(expected), ...Object.keys(now.values)])) {
-    if (expected[addr] !== now.values[addr]) {
+    if ((expected[addr] ?? 0) !== (now.values[addr] ?? 0)) {
       problems.push(`${addr} is ${now.values[addr]}, but the logged changes give ${expected[addr]}`);
     }
   }

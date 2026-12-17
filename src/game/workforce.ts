@@ -6,6 +6,7 @@
 // - only the jobs a level may do (section 8 table): unskilled in agriculture, industry, services and military; skilled
 //   also in administration and teaching (skilled-course teachers); expert in every sector. Going back to unassigned
 //   is always allowed;
+// - the students place is not a job: allocation orders never move workers into or out of it (Phase 3 step 5);
 // - never more workers than the place holds (no over-allocation);
 // - at most settings.sectorMoveLimit (20%) of a sector's workers leave it per turn, all levels together, measured at
 //   the start of stage 3 and rounded down; unassigned workers are not limited unless
@@ -63,6 +64,7 @@ export function refusalReason(state: GameState, c: CountryState, o: WorkforceOrd
   if (!isIn(skillKeys, o.level)) return `unknown level: ${String(o.level)}`;
   if (!isIn(placeKeys, o.from)) return `unknown place: ${String(o.from)}`;
   if (!isIn(placeKeys, o.to)) return `unknown place: ${String(o.to)}`;
+  if (o.from === 'students' || o.to === 'students') return 'students enter and leave their place only by enrolment and graduation (education)';
   if (o.from === o.to) return `from and to are the same place: ${o.from}`;
   if (!Number.isSafeInteger(o.amount) || o.amount <= 0) return `amount must be a whole number of people, more than 0: ${o.amount}`;
   if (o.to !== 'unassigned' && !allowedSectors[o.level].includes(o.to)) return `${o.level} workers cannot work in ${o.to} (section 8)`;

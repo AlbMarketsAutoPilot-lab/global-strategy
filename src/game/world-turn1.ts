@@ -6,7 +6,7 @@ import { map140 } from '../maps/map140.ts';
 import { sea140 } from '../maps/sea140.ts';
 import { distanceKm } from '../maps/distance.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
-import type { Places, SkillKey } from './ledger.ts';
+import type { CourseKey, Places, SkillKey } from './ledger.ts';
 
 /** The 13 resources; extraction capacity starts at 0 for each (section 7). */
 export const resourceKeys = [
@@ -32,6 +32,10 @@ export interface CountryState {
   workers: { unskilled: number; skilled: number; expert: number };
   /** Workers by level and place (unassigned or a sector); the ledger accounts <country>.workers.<level>.<place>. */
   jobs: Record<SkillKey, Places>;
+  /** Year groups of each course (Phase 3 step 5, section 8): students still studying by the turn they enrolled, as
+   *  text keys ("3" = enrolled on turn 3). Each course's groups add up to its students place; an empty group is
+   *  removed. Value addresses <country>.education.<course>.<turn> (calclog.ts). */
+  education: Record<CourseKey, Record<string, number>>;
   /** 0 before turn 1 (section 7). */
   gdp: number;
   industry: number;
@@ -84,7 +88,7 @@ export function splitWorkers(workforce: number, s: Settings = defaultSettings) {
 
 /** One level's places with everyone unassigned (settings.startAllocation "allUnassigned", Phase 3 step 4). */
 function unassigned(n: number): Places {
-  return { unassigned: n, industry: 0, agriculture: 0, services: 0, military: 0, administration: 0, research: 0, teaching: 0 };
+  return { unassigned: n, industry: 0, agriculture: 0, services: 0, military: 0, administration: 0, research: 0, teaching: 0, students: 0 };
 }
 
 /** Builds the turn-1 world from the data files and the given settings. */
@@ -107,6 +111,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       workforce,
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
+      education: { skilled: {}, expert: {} },
       gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       extractionCapacity: zeros(),
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),

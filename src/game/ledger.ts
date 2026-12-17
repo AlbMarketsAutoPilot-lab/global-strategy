@@ -5,7 +5,8 @@
 //
 // Account addresses (plain text, saved with the game):
 //   <country>.money   <country>.debt   <country>.stocks.<resource>   <country>.workers.<skill>.<place>
-//   (place = unassigned or one of the 7 sectors; Phase 3 step 4, approved by the owner on 17 December 2026)
+//   (place = unassigned, one of the 7 sectors, or students; Phase 3 step 4, approved by the owner on 17 December
+//   2026; students added in Phase 3 step 5, owner's request: students have their own place in the account)
 //   alliance.<id>.budget
 //   outside.<name>.<kind>   e.g. outside.nature.coalKt, outside.population.workers
 import type { GameState } from './state.ts';
@@ -29,9 +30,17 @@ export type SkillKey = (typeof skillKeys)[number];
 export const sectorKeys = ['industry', 'agriculture', 'services', 'military', 'administration', 'research', 'teaching'] as const;
 export type SectorKey = (typeof sectorKeys)[number];
 
-/** Where a worker of one level can be: not yet allocated, or in one sector. */
-export const placeKeys = ['unassigned', ...sectorKeys] as const;
+/** Where a worker of one level can be: not yet allocated, in one sector, or studying (Phase 3 step 5). Students
+ *  count in their level but hold no job; they enter and leave this place only by enrolment and graduation (and, like
+ *  every place, by deaths, retirement and emigration in proportion; owner, option 1a, 17 December 2026). */
+export const placeKeys = ['unassigned', ...sectorKeys, 'students'] as const;
 export type PlaceKey = (typeof placeKeys)[number];
+
+/** The two courses of section 8, named by the level their graduates reach (Phase 3 step 5). */
+export const courseKeys = ['skilled', 'expert'] as const;
+export type CourseKey = (typeof courseKeys)[number];
+/** The level a course's students come from (section 8): unskilled for the skilled course, skilled for the expert. */
+export const courseStudentLevel: Record<CourseKey, SkillKey> = { skilled: 'unskilled', expert: 'skilled' };
 
 /** Workers of one level in each place. */
 export type Places = Record<PlaceKey, number>;
@@ -40,6 +49,7 @@ export type Places = Record<PlaceKey, number>;
 export function allUnassigned(count: number): Places {
   const p = { unassigned: count } as Places;
   for (const k of sectorKeys) p[k] = 0;
+  p.students = 0;
   return p;
 }
 
@@ -318,7 +328,8 @@ export function totalsByKind(s: Snapshot): Record<string, number> {
  * - every balance now equals its balance then plus the recorded moves in between (nothing changed without a move);
  * - the total of each kind is unchanged;
  * - the moves in between are all there, numbered without gaps, each counted once;
- * - every country's level totals equal the sum of their places, and its workforce the sum of its workers.
+ * - every country's level totals equal the sum of their places, and its workforce the sum of its workers;
+ * - every country's students of each course equal the sum of the course's year groups, and experts never study.
  */
 export function checkLedger(before: Snapshot, state: Accounts): string[] {
   const problems: string[] = [];
@@ -351,6 +362,13 @@ export function checkLedger(before: Snapshot, state: Accounts): string[] {
     }
     const sum = c.workers.unskilled + c.workers.skilled + c.workers.expert;
     if (c.workforce !== sum) problems.push(`${c.data.id} workforce is ${c.workforce}, but its workers add up to ${sum}`);
+    for (const course of courseKeys) {
+      let groups = 0;
+      for (const n of Object.values(c.education[course])) groups += n;
+      const students = c.jobs[courseStudentLevel[course]].students;
+      if (groups !== students) problems.push(`${c.data.id} ${course}-course year groups add up to ${groups}, but ${students} are studying`);
+    }
+    if (c.jobs.expert.students !== 0) problems.push(`${c.data.id} has ${c.jobs.expert.students} expert students, but no course takes experts`);
   }
   return problems;
 }

@@ -128,7 +128,7 @@ test('the report reads only: the state is unchanged', () => {
   const before = JSON.stringify(g);
   yearlyReport(g, 1, A);
   assert.equal(JSON.stringify(g), before);
-  assert.equal(countryAddresses(A).length, 2 + 13 + 3 * 8 + 8 + 3 + 13);
+  assert.equal(countryAddresses(A).length, 2 + 13 + 3 * 9 + 8 + 3 + 13); // 9 places per level since Phase 3 step 5 (students)
   assert.ok(stageNames.length === 9);
 });
 
