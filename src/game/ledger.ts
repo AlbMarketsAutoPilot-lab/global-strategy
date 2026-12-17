@@ -203,6 +203,24 @@ export function move(state: Accounts, m: { from: string; to: string; amount: num
   return rec;
 }
 
+/** Undoes every move numbered `nextId` or later, newest first, as if they had never been made: balances, workforce,
+ *  the record and the move numbers go back. Only for a calculation that failed part-way (calclog.ts). */
+export function rollbackTo(state: Accounts, nextId: number): void {
+  const moves = state.ledger.moves;
+  while (moves.length > 0 && moves[moves.length - 1].id >= nextId) {
+    const m = moves.pop() as Move;
+    const from = resolve(state, m.from);
+    const to = resolve(state, m.to);
+    from.set(from.get() + m.amount);
+    to.set(to.get() - m.amount);
+    for (const s of [from, to]) {
+      const c = s.workersOf;
+      if (c) c.workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+    }
+  }
+  state.ledger.nextId = nextId;
+}
+
 /** Every account balance at one moment, and how far the move numbers had got. Plain data. */
 export interface Snapshot {
   nextId: number;

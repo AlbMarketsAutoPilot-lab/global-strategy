@@ -4,6 +4,7 @@ import { buildTurn1World, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { newRandomState, type RandomState } from './random.ts';
 import { newLedger, type Ledger } from './ledger.ts';
+import { newCalcLog, type CalcLog } from './calclog.ts';
 
 export type MembershipType = 'voluntary' | 'forced';
 
@@ -32,10 +33,13 @@ export interface GameState extends WorldState {
   alliances: AllianceState[];
   /** Every recorded move and the outside account balances (ledger.ts, section 42 rule 3). Empty at the start. */
   ledger: Ledger;
+  /** Every calculation: rule, inputs, result and the changes it made (calclog.ts, section 42 rule 5). Empty at
+   *  the start. */
+  calcLog: CalcLog;
 }
 
 /** Starts a new game on turn 1 with the given seed (a whole number, 0 or more). */
 export function newGame(seed: number, s: Settings = defaultSettings): GameState {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
-  return { seed, random: newRandomState(seed), ...buildTurn1World(s), alliances: [], ledger: newLedger() };
+  return { seed, random: newRandomState(seed), ...buildTurn1World(s), alliances: [], ledger: newLedger(), calcLog: newCalcLog() };
 }
