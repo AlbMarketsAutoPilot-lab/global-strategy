@@ -25,7 +25,8 @@ test('default threshold is 0 (every change shown)', () => {
 
 test('a turn with no changes gives an empty report', () => {
   const g = newGame(1);
-  nextTurn(g);
+  const empty = Object.fromEntries(stageNames.map((n) => [n, () => {}])) as Record<StageName, Stage>;
+  nextTurn(g, { stages: empty });
   const id = g.countries[0].data.id;
   const r = yearlyReport(g, 1, id);
   assert.deepEqual(r, { turn: 1, countryId: id, threshold: 0, significant: [], smallerChanges: 0 });

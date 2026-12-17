@@ -2,6 +2,8 @@
 // and rounded to the nearest whole person (owner, 17 December 2026). Rates are OPEN settings (settings.ts); the
 // fixed numbers of the agreed formula (+20 and ÷200 for happiness, ÷10 for health, ×2 for famine) stay here.
 import { settings as defaultSettings, type Settings } from './settings.ts';
+import type { GameState } from './state.ts';
+import { calculate } from './calclog.ts';
 
 export interface People {
   children: number;
@@ -85,4 +87,49 @@ export function populationChange(start: People, inputs: PopulationInputs, s: Set
     if (end[k] < 0) throw new Error(`People ${k} would fall below 0 (${end[k]})`);
   }
   return { births, deaths, agedToWorkingAge, agedToElderly, end };
+}
+
+/**
+ * Stage 4 part (section 41): births, deaths and ageing for every country, with the neutral inputs until Phases 4, 6
+ * and 7. All counts come from the start-of-turn people; each country gets three logged calculations (births, deaths,
+ * ageing) that set its people values. Workforce and workers are not changed here (Phase 3 step 2).
+ */
+export function populationStage(state: GameState, inputs: PopulationInputs = neutralInputs): void {
+  const s = state.settings;
+  for (const c of state.countries) {
+    const id = c.data.id;
+    const start: People = { ...c.people };
+    const r = populationChange(start, inputs, s);
+    const p = (k: keyof People) => `${id}.people.${k}`;
+    calculate(state, {
+      rule: 'births', section: '8', subject: id,
+      inputs: { workingAge: start.workingAge, birthRate: s.birthRate, happiness: inputs.happiness,
+        happinessFactor: happinessFactor(inputs.happiness), foodFactor: foodFactor(inputs.foodRatio) },
+      result: { births: r.births },
+      sets: [{ address: p('children'), value: c.people.children + r.births }],
+    });
+    calculate(state, {
+      rule: 'deaths', section: '8', subject: id,
+      inputs: { children: start.children, workingAge: start.workingAge, elderly: start.elderly,
+        rateChildren: s.deathRates.children, rateWorkingAge: s.deathRates.workingAge, rateElderly: s.deathRates.elderly,
+        healthFactor: healthFactor(inputs.healthLevel), famineFactor: famineFactor(inputs.foodShortageShare) },
+      result: { children: r.deaths.children, workingAge: r.deaths.workingAge, elderly: r.deaths.elderly },
+      sets: [
+        { address: p('children'), value: c.people.children - r.deaths.children },
+        { address: p('workingAge'), value: c.people.workingAge - r.deaths.workingAge },
+        { address: p('elderly'), value: c.people.elderly - r.deaths.elderly },
+      ],
+    });
+    calculate(state, {
+      rule: 'ageing', section: '8', subject: id,
+      inputs: { children: start.children, workingAge: start.workingAge,
+        shareToWorkingAge: s.ageingShares.childrenToWorkingAge, shareToElderly: s.ageingShares.workingAgeToElderly },
+      result: { toWorkingAge: r.agedToWorkingAge, toElderly: r.agedToElderly },
+      sets: [
+        { address: p('children'), value: c.people.children - r.agedToWorkingAge },
+        { address: p('workingAge'), value: c.people.workingAge + r.agedToWorkingAge - r.agedToElderly },
+        { address: p('elderly'), value: c.people.elderly + r.agedToElderly },
+      ],
+    });
+  }
 }

@@ -35,7 +35,8 @@ test('a bad stage order is refused and the turn does not advance', () => {
 test('with empty stages a turn changes nothing but the turn number', () => {
   const g = newGame(3);
   const before = JSON.parse(JSON.stringify(g));
-  nextTurn(g);
+  const empty = Object.fromEntries(stageNames.map((n) => [n, () => {}])) as Record<StageName, Stage>;
+  nextTurn(g, { stages: empty });
   assert.equal(g.turn, 2);
   before.turn = 2;
   assert.deepEqual(JSON.parse(JSON.stringify(g)), before);
@@ -45,8 +46,9 @@ test('20 turns in a row pass their checks', () => {
   const g = newGame(5);
   for (let i = 0; i < 20; i++) nextTurn(g);
   assert.equal(g.turn, 21);
+  // Stage 4 changes only people (Phase 3 step 1); the accounts are untouched.
   assert.deepEqual(snapshot(g).balances, snapshot(newGame(5)).balances);
-  assert.deepEqual(calcSnapshot(g).values, calcSnapshot(newGame(5)).values);
+  assert.notDeepEqual(calcSnapshot(g).values, calcSnapshot(newGame(5)).values);
 });
 
 test('moves logged in a stage carry the turn number; an unlogged change fails the turn', () => {

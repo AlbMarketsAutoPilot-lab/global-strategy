@@ -45,3 +45,24 @@ test('bad input is refused', () => {
   assert.throws(() => populationChange({ children: 1.5, workingAge: 0, elderly: 0 }, neutralInputs), /whole number/);
   assert.throws(() => populationChange({ children: 0, workingAge: 0, elderly: 0 }, { ...neutralInputs, happiness: NaN }), /finite/);
 });
+
+test('stage 4: three logged calculations per country, every change explained, same seed same result', async () => {
+  const { newGame } = await import('../src/game/state.ts');
+  const { nextTurn } = await import('../src/game/turn.ts');
+  const { yearlyReport } = await import('../src/game/report.ts');
+  const play = () => { const g = newGame(42); for (let i = 0; i < 20; i++) nextTurn(g); return g; };
+  const a = play();
+  const b = play();
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+  const g0 = newGame(42);
+  const c0 = g0.countries[0];
+  const start = { ...c0.people };
+  nextTurn(g0); // nextTurn itself fails if any change is not logged or the totals do not balance
+  const entries = g0.calcLog.entries.filter((e) => e.subject === c0.data.id);
+  assert.deepEqual(entries.map((e) => e.rule), ['births', 'deaths', 'ageing']);
+  assert.deepEqual(c0.people, populationChange(start, neutralInputs).end);
+  assert.equal(g0.calcLog.entries.length, g0.countries.length * 3);
+  const report = yearlyReport(g0, 1, c0.data.id);
+  assert.equal(report.significant.length, 3, 'children, working age and elderly each explained');
+  assert.deepEqual(g0.countries[0].workers, newGame(42).countries[0].workers, 'workers change only in step 2');
+});

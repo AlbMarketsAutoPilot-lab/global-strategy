@@ -1,5 +1,5 @@
 // Phase 2 acceptance check (Part XIII: "Turns advance with no unexplained changes"). Step 7.
-// 1. The real stages (empty until Phase 3+): 20 turns played twice with one seed give identical states.
+// 1. The real stages (stage 4 runs population since Phase 3 step 1): 20 turns played twice with one seed give identical states.
 // 2. Sample stages, defined only in this test, that draw random numbers, make ledger moves and log calculations
 //    every turn: the same seed gives the same game, every change is logged, totals balance, and the yearly report
 //    explains every change. No game code is changed by this test.
@@ -77,7 +77,8 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
   assert.equal(a.turn, TURNS + 1);
   assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
   assert.equal(a.ledger.moves.length, 0);
-  assert.equal(a.calcLog.entries.length, 0);
+  // Since Phase 3 step 1 stage 4 logs births, deaths and ageing for every country, every turn.
+  assert.equal(a.calcLog.entries.length, TURNS * a.countries.length * 3);
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {
