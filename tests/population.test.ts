@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { populationChange, neutralInputs, happinessFactor, foodFactor, healthFactor, famineFactor } from '../src/game/population.ts';
+import { populationChange, workforceChange, takeInProportion, neutralInputs, happinessFactor, foodFactor, healthFactor, famineFactor } from '../src/game/population.ts';
 
 test('section 8 example table: 10 million people, H = 40, enough food, health level 0, 20,000 immigrants', () => {
   const start = { children: 2_500_000, workingAge: 6_500_000, elderly: 1_000_000 };
@@ -65,4 +65,40 @@ test('stage 4: three logged calculations per country, every change explained, sa
   const report = yearlyReport(g0, 1, c0.data.id);
   assert.equal(report.significant.length, 3, 'children, working age and elderly each explained');
   assert.deepEqual(g0.countries[0].workers, newGame(42).countries[0].workers, 'workers change only in step 2');
+});
+
+test('workforce follows working age: deaths and retirement leave in proportion, new workers join as unskilled', () => {
+  // 10 million people, neutral inputs; workforce 4,550,000 = 6,500,000 × 70%, split 89/10/1.
+  const r = populationChange({ children: 2_500_000, workingAge: 6_500_000, elderly: 1_000_000 }, neutralInputs);
+  const start = { unskilled: 4_049_500, skilled: 455_000, expert: 45_500 };
+  const w = workforceChange(start, r);
+  // End working age 6,502,723 × 70% = 4,551,906.1 → 4,551,906.
+  assert.equal(r.end.workingAge, 6_502_723);
+  assert.equal(w.target, 4_551_906);
+  // Deaths 19,500 × 70% = 13,650; retirement 144,444 × 70% = 101,110.8 → 101,111.
+  assert.deepEqual(w.deaths, { unskilled: 12_149, skilled: 1_365, expert: 136 }); // 13,650 split 89/10/1 (largest remainder)
+  assert.equal(w.deaths.unskilled + w.deaths.skilled + w.deaths.expert, 13_650);
+  assert.equal(w.retirement.unskilled + w.retirement.skilled + w.retirement.expert, 101_111);
+  assert.deepEqual(w.rounding, { unskilled: 0, skilled: 0, expert: 0 });
+  // New workers = 4,551,906 − (4,550,000 − 13,650 − 101,111) = 116,667, all unskilled.
+  assert.equal(w.newWorkers, 116_667);
+  assert.equal(w.end.skilled, start.skilled - w.deaths.skilled - w.retirement.skilled);
+  assert.equal(w.end.expert, start.expert - w.deaths.expert - w.retirement.expert);
+  assert.equal(w.end.unskilled + w.end.skilled + w.end.expert, w.target);
+});
+
+test('rounding above the target: the extra leave in proportion, nobody joins', () => {
+  const change = { births: 0, deaths: { children: 0, workingAge: 0, elderly: 0 }, agedToWorkingAge: 0, agedToElderly: 0,
+    end: { children: 0, workingAge: 10, elderly: 0 } };
+  const w = workforceChange({ unskilled: 8, skilled: 1, expert: 1 }, change); // target round(7) = 7
+  assert.equal(w.target, 7);
+  assert.equal(w.rounding.unskilled + w.rounding.skilled + w.rounding.expert, 3);
+  assert.equal(w.newWorkers, 0);
+  assert.equal(w.end.unskilled + w.end.skilled + w.end.expert, 7);
+});
+
+test('taking in proportion never takes more than a level has, nor more than all workers', () => {
+  assert.deepEqual(takeInProportion({ unskilled: 5, skilled: 0, expert: 1 }, 6), { unskilled: 5, skilled: 0, expert: 1 });
+  assert.deepEqual(takeInProportion({ unskilled: 5, skilled: 0, expert: 1 }, 99), { unskilled: 5, skilled: 0, expert: 1 });
+  assert.deepEqual(takeInProportion({ unskilled: 0, skilled: 0, expert: 0 }, 3), { unskilled: 0, skilled: 0, expert: 0 });
 });

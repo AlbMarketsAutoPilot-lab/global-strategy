@@ -4,6 +4,7 @@
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import type { GameState } from './state.ts';
 import { calculate } from './calclog.ts';
+import { splitAmount, skillKeys, type SkillKey } from './ledger.ts';
 
 export interface People {
   children: number;
@@ -132,4 +133,60 @@ export function populationStage(state: GameState, inputs: PopulationInputs = neu
       ],
     });
   }
+}
+
+export type Workers = Record<SkillKey, number>;
+
+export interface WorkforceChange {
+  /** Workforce at the end = working age at the end × workforceShare, rounded to the nearest whole person. */
+  target: number;
+  /** Workers who died, taken from each level in proportion to its workers. */
+  deaths: Workers;
+  /** Workers who became elderly, taken from each level in proportion to its workers. */
+  retirement: Workers;
+  /** Extra leavers when rounding leaves the workforce above its target (only in very small countries). */
+  rounding: Workers;
+  /** New workers; they all join as unskilled. */
+  newWorkers: number;
+  /** Workers by level at the end. */
+  end: Workers;
+}
+
+function total(w: Workers): number {
+  return w.unskilled + w.skilled + w.expert;
+}
+
+/** Takes `count` workers (at most all of them) from the levels in proportion to the workers each has, in whole
+ *  people that add up exactly (largest remainder). No level loses more than it has. */
+export function takeInProportion(workers: Workers, count: number): Workers {
+  const all = total(workers);
+  const n = Math.min(count, all);
+  if (n <= 0) return { unskilled: 0, skilled: 0, expert: 0 };
+  const [unskilled, skilled, expert] = splitAmount(n, skillKeys.map((k) => workers[k] / all), 1);
+  return { unskilled, skilled, expert };
+}
+
+/**
+ * Workforce follows working age (Phase 3 step 2, section 8) for one country and one turn. Working-age deaths and
+ * retirement leave the workforce × share, each from every level in proportion; then new workers join as unskilled
+ * so that the workforce ends at round(working age at the end × share). If rounding leaves it above that, the extra
+ * leave in proportion too.
+ */
+export function workforceChange(start: Workers, change: PopulationChange, s: Settings = defaultSettings): WorkforceChange {
+  for (const k of skillKeys) {
+    if (!Number.isSafeInteger(start[k]) || start[k] < 0) throw new Error(`Workers ${k} must be a whole number, 0 or more: ${start[k]}`);
+  }
+  const target = Math.round(change.end.workingAge * s.workforceShare);
+  const w: Workers = { ...start };
+  const takeOut = (count: number): Workers => {
+    const t = takeInProportion(w, count);
+    for (const k of skillKeys) w[k] -= t[k];
+    return t;
+  };
+  const deaths = takeOut(Math.round(change.deaths.workingAge * s.workforceShare));
+  const retirement = takeOut(Math.round(change.agedToElderly * s.workforceShare));
+  const rounding = takeOut(Math.max(0, total(w) - target));
+  const newWorkers = target - total(w);
+  w.unskilled += newWorkers;
+  return { target, deaths, retirement, rounding, newWorkers, end: w };
 }

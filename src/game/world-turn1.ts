@@ -86,7 +86,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
 
   const countries = countries140.map((c): CountryState => {
     const [children, workingAge, elderly] = splitWhole(c.population, [s.ageSplit.children, s.ageSplit.workingAge, s.ageSplit.elderly]);
-    const workforce = Math.floor(workingAge * s.workforceShare);
+    const workforce = Math.round(workingAge * s.workforceShare); // nearest whole person (owner, 17 December 2026)
     const zeros = () => Object.fromEntries(resourceKeys.map((k) => [k, 0])) as Record<ResourceKey, number>;
     return {
       data: c,

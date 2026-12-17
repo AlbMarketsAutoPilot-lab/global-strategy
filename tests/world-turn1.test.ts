@@ -42,7 +42,7 @@ test('age groups add up to the population; workforce and workers add up', () => 
   for (const c of world.countries) {
     const p = c.people;
     assert.equal(p.children + p.workingAge + p.elderly, c.data.population, c.data.id);
-    assert.equal(c.workforce, Math.floor(p.workingAge * settings.workforceShare));
+    assert.equal(c.workforce, Math.round(p.workingAge * settings.workforceShare));
     const w = c.workers;
     assert.equal(w.unskilled + w.skilled + w.expert, c.workforce, c.data.id);
     for (const v of [p.children, p.workingAge, p.elderly, w.unskilled, w.skilled, w.expert]) assert.ok(Number.isInteger(v) && v >= 0);
@@ -50,7 +50,7 @@ test('age groups add up to the population; workforce and workers add up', () => 
 });
 
 test('section 8 example: 6,522,723 working age → 4,565,906 workforce → 4,063,656 / 456,591 / 45,659', () => {
-  const workforce = Math.floor(6522723 * settings.workforceShare);
+  const workforce = Math.round(6522723 * settings.workforceShare);
   assert.equal(workforce, 4565906);
   assert.deepEqual(splitWorkers(workforce), { unskilled: 4063656, skilled: 456591, expert: 45659 });
   assert.deepEqual(splitWhole(10000000, [0.25, 0.65, 0.10]), [2500000, 6500000, 1000000]);
