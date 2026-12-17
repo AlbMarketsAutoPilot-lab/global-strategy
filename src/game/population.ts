@@ -90,25 +90,42 @@ export function populationChange(start: People, inputs: PopulationInputs, s: Set
   return { births, deaths, agedToWorkingAge, agedToElderly, end };
 }
 
+/** Inputs of each country this turn; the default gives every country the neutral inputs. */
+export type InputsOf = (countryId: string) => PopulationInputs;
+const neutralFor: InputsOf = () => neutralInputs;
+
+/** The outside account that migrating workers pass through; it must end every turn where it started. */
+export const migrationAccount = 'outside.migration.workers';
+
 /**
- * Stage 4 part (section 41): births, deaths and ageing for every country, with the neutral inputs until Phases 4, 6
- * and 7. All counts come from the start-of-turn people; each country gets four logged calculations: births, deaths
- * and ageing set its people values, then workforce moves its workers through outside.population.workers so that the
- * workforce follows working age (Phase 3 step 2).
+ * Stage 4 part (section 41): population and workforce for every country, with the neutral inputs until Phases 4, 6
+ * and 7 (tests can pass their own). Three rounds, all counts from the start-of-turn people:
+ * 1. each country: births, deaths and ageing (three logged calculations that set its people values);
+ * 2. the world: migration (Phase 3 step 3): one "emigration" calculation per country that loses people and one
+ *    "immigration" calculation per country that takes them in; workers keep their level and move through
+ *    outside.migration.workers, which ends the round where it started. When nobody can take emigrants in, each
+ *    would-be sender gets an "emigration" calculation that records that nobody left (emigrantsWithNoDestination);
+ * 3. each country: workforce (Phase 3 step 2) moves its workers through outside.population.workers so that the
+ *    workforce follows working age.
  */
-export function populationStage(state: GameState, inputs: PopulationInputs = neutralInputs): void {
+export function populationStage(state: GameState, inputsOf: InputsOf = neutralFor): void {
   const s = state.settings;
+  const changes = new Map<string, PopulationChange>();
+  const startPopulation = new Map<string, number>();
+  const p = (id: string, k: keyof People) => `${id}.people.${k}`;
   for (const c of state.countries) {
     const id = c.data.id;
+    const inputs = inputsOf(id);
     const start: People = { ...c.people };
+    startPopulation.set(id, start.children + start.workingAge + start.elderly);
     const r = populationChange(start, inputs, s);
-    const p = (k: keyof People) => `${id}.people.${k}`;
+    changes.set(id, r);
     calculate(state, {
       rule: 'births', section: '8', subject: id,
       inputs: { workingAge: start.workingAge, birthRate: s.birthRate, happiness: inputs.happiness,
         happinessFactor: happinessFactor(inputs.happiness), foodFactor: foodFactor(inputs.foodRatio) },
       result: { births: r.births },
-      sets: [{ address: p('children'), value: c.people.children + r.births }],
+      sets: [{ address: p(id, 'children'), value: c.people.children + r.births }],
     });
     calculate(state, {
       rule: 'deaths', section: '8', subject: id,
@@ -117,9 +134,9 @@ export function populationStage(state: GameState, inputs: PopulationInputs = neu
         healthFactor: healthFactor(inputs.healthLevel), famineFactor: famineFactor(inputs.foodShortageShare) },
       result: { children: r.deaths.children, workingAge: r.deaths.workingAge, elderly: r.deaths.elderly },
       sets: [
-        { address: p('children'), value: c.people.children - r.deaths.children },
-        { address: p('workingAge'), value: c.people.workingAge - r.deaths.workingAge },
-        { address: p('elderly'), value: c.people.elderly - r.deaths.elderly },
+        { address: p(id, 'children'), value: c.people.children - r.deaths.children },
+        { address: p(id, 'workingAge'), value: c.people.workingAge - r.deaths.workingAge },
+        { address: p(id, 'elderly'), value: c.people.elderly - r.deaths.elderly },
       ],
     });
     calculate(state, {
@@ -128,12 +145,20 @@ export function populationStage(state: GameState, inputs: PopulationInputs = neu
         shareToWorkingAge: s.ageingShares.childrenToWorkingAge, shareToElderly: s.ageingShares.workingAgeToElderly },
       result: { toWorkingAge: r.agedToWorkingAge, toElderly: r.agedToElderly },
       sets: [
-        { address: p('children'), value: c.people.children - r.agedToWorkingAge },
-        { address: p('workingAge'), value: c.people.workingAge + r.agedToWorkingAge - r.agedToElderly },
-        { address: p('elderly'), value: c.people.elderly + r.agedToElderly },
+        { address: p(id, 'children'), value: c.people.children - r.agedToWorkingAge },
+        { address: p(id, 'workingAge'), value: c.people.workingAge + r.agedToWorkingAge - r.agedToElderly },
+        { address: p(id, 'elderly'), value: c.people.elderly + r.agedToElderly },
       ],
     });
-    const w = workforceChange({ ...c.workers }, r, s);
+  }
+
+  migrationStage(state, inputsOf, startPopulation);
+
+  for (const c of state.countries) {
+    const id = c.data.id;
+    const r = changes.get(id) as PopulationChange;
+    const after: PopulationChange = { ...r, end: { ...c.people } };
+    const w = workforceChange({ ...c.workers }, after, s);
     const moves: { from: string; to: string; amount: number; reason: string }[] = [];
     const out = 'outside.population.workers';
     const leave = (taken: Workers, reason: string) => {
@@ -155,6 +180,63 @@ export function populationStage(state: GameState, inputs: PopulationInputs = neu
     });
     if (c.workforce !== w.target) throw new Error(`${id} workforce ${c.workforce} does not match its target ${w.target}`);
   }
+}
+
+/** Round 2 of stage 4: world migration (section 8), logged and moved as populationStage describes. */
+function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: Map<string, number>): void {
+  const s = state.settings;
+  const list: MigrationCountry[] = [];
+  const happiness = new Map<string, number>();
+  for (const c of state.countries) {
+    const h = inputsOf(c.data.id).happiness;
+    happiness.set(c.data.id, h);
+    list.push({ id: c.data.id, population: startPopulation.get(c.data.id) as number, workingAge: c.people.workingAge,
+      happiness: h, workers: { ...c.workers } });
+  }
+  const plan = migrationPlan(list, s);
+  const before = state.ledger.outside[migrationAccount] ?? 0;
+  if (plan.noDestination) {
+    for (const m of list) {
+      const would = emigrationCount(m.population, m.happiness, m.workingAge, s);
+      if (would <= 0) continue;
+      calculate(state, {
+        rule: 'emigration', section: '8', subject: m.id,
+        inputs: { population: m.population, happiness: m.happiness, emigrationDivisor: s.emigrationDivisor,
+          wouldLeave: would, countriesAboveThreshold: 0 },
+        result: { emigrants: 0, noDestinationStayHome: 1 },
+      });
+    }
+    return;
+  }
+  for (const e of plan.emigration) {
+    const c = state.countries.find((x) => x.data.id === e.id) as (typeof state.countries)[number];
+    const moves: { from: string; to: string; amount: number; reason: string }[] = [];
+    for (const k of skillKeys) if (e.workers[k] > 0) moves.push({ from: `${e.id}.workers.${k}`, to: migrationAccount, amount: e.workers[k], reason: 'emigration' });
+    calculate(state, {
+      rule: 'emigration', section: '8', subject: e.id,
+      inputs: { population: startPopulation.get(e.id) as number, happiness: happiness.get(e.id) as number,
+        emigrationDivisor: s.emigrationDivisor, workingAge: c.people.workingAge, workforceShare: s.workforceShare,
+        brainDrainSkilled: brainDrainWeights.skilled, brainDrainExpert: brainDrainWeights.expert },
+      result: { emigrants: e.people, workersUnskilled: e.workers.unskilled, workersSkilled: e.workers.skilled, workersExpert: e.workers.expert },
+      sets: [{ address: `${e.id}.people.workingAge`, value: c.people.workingAge - e.people }],
+      moves,
+    });
+  }
+  for (const i of plan.immigration) {
+    const c = state.countries.find((x) => x.data.id === i.id) as (typeof state.countries)[number];
+    const moves: { from: string; to: string; amount: number; reason: string }[] = [];
+    for (const k of skillKeys) if (i.workers[k] > 0) moves.push({ from: migrationAccount, to: `${i.id}.workers.${k}`, amount: i.workers[k], reason: 'immigration' });
+    calculate(state, {
+      rule: 'immigration', section: '8', subject: i.id,
+      inputs: { worldEmigrants: plan.worldEmigrants, population: startPopulation.get(i.id) as number,
+        happiness: happiness.get(i.id) as number, threshold: immigrationThreshold },
+      result: { immigrants: i.people, workersUnskilled: i.workers.unskilled, workersSkilled: i.workers.skilled, workersExpert: i.workers.expert },
+      sets: [{ address: `${i.id}.people.workingAge`, value: c.people.workingAge + i.people }],
+      moves,
+    });
+  }
+  const after = state.ledger.outside[migrationAccount] ?? 0;
+  if (after !== before) throw new Error(`World migration does not net to 0: ${migrationAccount} changed by ${after - before}`);
 }
 
 export type Workers = Record<SkillKey, number>;

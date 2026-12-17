@@ -88,3 +88,83 @@ test('bad input is refused', () => {
   assert.throws(() => migrationPlan([{ ...country('AAA', 10, -1), population: 1.5 }]));
   assert.throws(() => migrationPlan([{ ...country('AAA', 10, -1), happiness: Number.NaN }]));
 });
+
+// Stage 4 with migration: tests give countries their own H (happiness is neutral, H = 0, until Phase 6).
+const hOf = (id: string) => { let n = 0; for (const ch of id) n += ch.charCodeAt(0); return n % 3 === 0 ? -30 : n % 3 === 1 ? 50 : 0; };
+
+async function playWithMigration(seed: number, turns: number, h: (id: string) => number = hOf) {
+  const { newGame } = await import('../src/game/state.ts');
+  const { nextTurn, stages } = await import('../src/game/turn.ts');
+  const { populationStage, neutralInputs } = await import('../src/game/population.ts');
+  const run = { ...stages, nationalDevelopment: (s: Parameters<typeof populationStage>[0]) => populationStage(s, (id) => ({ ...neutralInputs, happiness: h(id) })) };
+  const g = newGame(seed);
+  for (let t = 0; t < turns; t++) { nextTurn(g, { stages: run }); }
+  return g;
+}
+
+test('20 turns with migration: world nets to 0, workforce follows working age, totals balance, every change logged', async () => {
+  const { newGame } = await import('../src/game/state.ts');
+  const { nextTurn, stages } = await import('../src/game/turn.ts');
+  const { populationStage, neutralInputs, migrationAccount } = await import('../src/game/population.ts');
+  const g = newGame(11);
+  const run = { ...stages, nationalDevelopment: (s: typeof g) => populationStage(s, (id) => ({ ...neutralInputs, happiness: hOf(id) })) };
+  let migrated = 0;
+  for (let t = 0; t < 20; t++) {
+    const turn = g.turn;
+    nextTurn(g, { stages: run }); // fails if a change is not logged or the totals do not balance
+    const entries = g.calcLog.entries.filter((e) => e.turn === turn);
+    let out = 0, inn = 0;
+    for (const e of entries) {
+      if (e.rule === 'emigration') out += e.result.emigrants;
+      if (e.rule === 'immigration') inn += e.result.immigrants;
+    }
+    assert.ok(out > 0, `turn ${turn}: someone emigrates`);
+    assert.equal(out, inn, `turn ${turn}: world emigrants = world immigrants`);
+    migrated += out;
+    let wOut = 0, wIn = 0;
+    for (const m of g.ledger.moves) if (m.turn === turn) {
+      if (m.to === migrationAccount) wOut += m.amount;
+      if (m.from === migrationAccount) wIn += m.amount;
+      assert.ok(m.calcId !== undefined, 'every move belongs to a logged calculation');
+    }
+    assert.ok(wOut > 0);
+    assert.equal(wOut, wIn, `turn ${turn}: migrating workers net to 0`);
+    assert.equal(g.ledger.outside[migrationAccount] ?? 0, 0);
+    for (const c of g.countries) {
+      assert.equal(c.workforce, Math.round(c.people.workingAge * g.settings.workforceShare), `${c.data.id} turn ${turn}`);
+      assert.equal(c.workers.unskilled + c.workers.skilled + c.workers.expert, c.workforce);
+    }
+  }
+  assert.ok(migrated > 0);
+});
+
+test('migration: senders lose and receivers gain working age; H = 0 countries unchanged by migration', async () => {
+  const { newGame } = await import('../src/game/state.ts');
+  const { nextTurn, stages } = await import('../src/game/turn.ts');
+  const { populationStage, neutralInputs } = await import('../src/game/population.ts');
+  const g = newGame(3);
+  const run = { ...stages, nationalDevelopment: (s: typeof g) => populationStage(s, (id) => ({ ...neutralInputs, happiness: hOf(id) })) };
+  nextTurn(g, { stages: run });
+  for (const c of g.countries) {
+    const rules = g.calcLog.entries.filter((e) => e.subject === c.data.id).map((e) => e.rule);
+    const h = hOf(c.data.id);
+    if (h < 0) assert.deepEqual(rules, ['births', 'deaths', 'ageing', 'emigration', 'workforce']);
+    else if (h === 0) assert.deepEqual(rules, ['births', 'deaths', 'ageing', 'workforce']);
+    else assert.ok(rules.join() === 'births,deaths,ageing,immigration,workforce' || rules.join() === 'births,deaths,ageing,workforce');
+  }
+});
+
+test('no country above +20: emigrants stay home, logged, nothing moves', async () => {
+  const g = await playWithMigration(5, 1, (id) => (hOf(id) < 0 ? -30 : 10));
+  const em = g.calcLog.entries.filter((e) => e.rule === 'emigration');
+  assert.ok(em.length > 0);
+  for (const e of em) { assert.equal(e.result.emigrants, 0); assert.equal(e.result.noDestinationStayHome, 1); }
+  assert.equal(g.calcLog.entries.filter((e) => e.rule === 'immigration').length, 0);
+  assert.ok(!g.ledger.moves.some((m) => m.reason === 'emigration' || m.reason === 'immigration'));
+});
+
+test('same seed, same migration result', async () => {
+  const a = await playWithMigration(9, 20);
+  const b = await playWithMigration(9, 20);
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+});

@@ -17,6 +17,7 @@ export const outsideNames = [
   'economy', //    money created by production or spent outside the game's accounts
   'population', // workers who join or leave the workforce (births, deaths, ageing)
   'credit', //     debt taken on or repaid
+  'migration', //  workers moving between countries (emigration, immigration); nets to 0 every turn (owner, 17 December 2026)
 ] as const;
 export type OutsideName = (typeof outsideNames)[number];
 
