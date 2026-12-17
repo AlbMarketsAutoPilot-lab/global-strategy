@@ -212,3 +212,138 @@ export function workforceChange(start: Workers, change: PopulationChange, s: Set
   w.unskilled += newWorkers;
   return { target, deaths, retirement, rounding, newWorkers, end: w };
 }
+
+// Migration and brain drain (Phase 3 step 3, section 8). The fixed numbers of the agreed formula stay here: only
+// countries with H above +20 take in emigrants, and skilled and expert workers are twice as likely to leave as their
+// share of the workforce (owner, 17 December 2026: experts count like skilled).
+
+/** Countries with H above this take in the world's emigrants (section 8, fixed). */
+export const immigrationThreshold = 20;
+/** Brain drain: how much more likely each level is to leave than its share of the workforce (section 8, fixed). */
+export const brainDrainWeights: Workers = { unskilled: 1, skilled: 2, expert: 2 };
+
+/** Emigrants of one country = round(population × |H| ÷ emigrationDivisor) when H is below 0, otherwise 0; never
+ *  more than `maxLeavers` (its working age after births, deaths and ageing: migrants are working age). */
+export function emigrationCount(population: number, h: number, maxLeavers: number, s: Settings = defaultSettings): number {
+  if (!(h < 0)) return 0;
+  return Math.min(Math.round((population * Math.abs(h)) / s.emigrationDivisor), maxLeavers);
+}
+
+/**
+ * Takes `count` workers (at most all of them) from the levels in proportion to workers × weight, in whole people
+ * that add up exactly (largest remainder). A level that would lose more than it has gives all it has, and the rest
+ * is shared again among the other levels.
+ */
+export function takeWeighted(workers: Workers, count: number, weights: Workers): Workers {
+  const out: Workers = { unskilled: 0, skilled: 0, expert: 0 };
+  let left = Math.min(count, total(workers));
+  const open = new Set<SkillKey>(skillKeys);
+  while (left > 0) {
+    const keys: SkillKey[] = [];
+    for (const k of skillKeys) if (open.has(k) && workers[k] - out[k] > 0 && weights[k] > 0) keys.push(k);
+    if (keys.length === 0) break;
+    let sum = 0;
+    for (const k of keys) sum += (workers[k] - out[k]) * weights[k];
+    const shares: number[] = [];
+    for (const k of keys) shares.push(((workers[k] - out[k]) * weights[k]) / sum);
+    const parts = splitAmount(left, shares, 1);
+    let capped = false;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const room = workers[k] - out[k];
+      if (parts[i] >= room) {
+        out[k] += room;
+        left -= room;
+        open.delete(k);
+        capped = true;
+      }
+    }
+    if (!capped) {
+      for (let i = 0; i < keys.length; i++) out[keys[i]] += parts[i];
+      left = 0;
+    }
+  }
+  return out;
+}
+
+export interface MigrationCountry {
+  id: string;
+  /** Population at the start of the turn (emigration and the immigration shares use it). */
+  population: number;
+  /** Working age after births, deaths and ageing: the most people who can leave. */
+  workingAge: number;
+  /** Happiness H. */
+  happiness: number;
+  /** Workers by level now. */
+  workers: Workers;
+}
+
+export interface MigrationFlow {
+  id: string;
+  /** Working-age people who leave (emigration) or arrive (immigration). */
+  people: number;
+  /** Those of them who are workers, by level; they keep their skills. */
+  workers: Workers;
+}
+
+export interface MigrationPlan {
+  emigration: MigrationFlow[];
+  immigration: MigrationFlow[];
+  /** World emigrants this turn (after the no-destination rule). */
+  worldEmigrants: number;
+  /** True when there were would-be emigrants but no country had H above +20. */
+  noDestination: boolean;
+  /** Would-be emigrants before the no-destination rule. */
+  wouldBeEmigrants: number;
+}
+
+/**
+ * World migration for one turn (section 8). Countries with H below 0 lose population × |H| ÷ emigrationDivisor
+ * working-age people; round(emigrants × workforceShare) of them are workers, taken by level with the brain-drain
+ * weights. All the world's emigrants, and each level's emigrant workers, are split in whole people to the countries
+ * with H above +20 in proportion to (H − 20) × population. Nobody is created or lost. When no country has H above
+ * +20, settings.emigrantsWithNoDestination decides ("stayHome": nobody leaves).
+ */
+export function migrationPlan(countries: readonly MigrationCountry[], s: Settings = defaultSettings): MigrationPlan {
+  for (const c of countries) {
+    for (const k of ['population', 'workingAge'] as const) {
+      if (!Number.isSafeInteger(c[k]) || c[k] < 0) throw new Error(`${c.id} ${k} must be a whole number, 0 or more: ${c[k]}`);
+    }
+    if (typeof c.happiness !== 'number' || !Number.isFinite(c.happiness)) throw new Error(`${c.id} happiness must be a finite number: ${c.happiness}`);
+  }
+  const emigration: MigrationFlow[] = [];
+  let wouldBe = 0;
+  for (const c of countries) {
+    const people = emigrationCount(c.population, c.happiness, c.workingAge, s);
+    if (people <= 0) continue;
+    const workers = takeWeighted(c.workers, Math.round(people * s.workforceShare), brainDrainWeights);
+    emigration.push({ id: c.id, people, workers });
+    wouldBe += people;
+  }
+  const receivers: MigrationCountry[] = [];
+  for (const c of countries) if (c.happiness > immigrationThreshold && c.population > 0) receivers.push(c);
+  if (wouldBe > 0 && receivers.length === 0) {
+    if (s.emigrantsWithNoDestination !== 'stayHome') throw new Error(`Unknown emigrantsWithNoDestination: ${s.emigrantsWithNoDestination}`);
+    return { emigration: [], immigration: [], worldEmigrants: 0, noDestination: true, wouldBeEmigrants: wouldBe };
+  }
+  const immigration: MigrationFlow[] = [];
+  if (wouldBe > 0) {
+    let sum = 0;
+    for (const c of receivers) sum += (c.happiness - immigrationThreshold) * c.population;
+    const shares: number[] = [];
+    for (const c of receivers) shares.push(((c.happiness - immigrationThreshold) * c.population) / sum);
+    const people = splitAmount(wouldBe, shares, 1);
+    const byLevel: Record<SkillKey, number[]> = { unskilled: [], skilled: [], expert: [] };
+    for (const k of skillKeys) {
+      let pool = 0;
+      for (const e of emigration) pool += e.workers[k];
+      byLevel[k] = splitAmount(pool, shares, 1);
+    }
+    for (let i = 0; i < receivers.length; i++) {
+      if (people[i] === 0 && byLevel.unskilled[i] + byLevel.skilled[i] + byLevel.expert[i] === 0) continue;
+      immigration.push({ id: receivers[i].id, people: people[i],
+        workers: { unskilled: byLevel.unskilled[i], skilled: byLevel.skilled[i], expert: byLevel.expert[i] } });
+    }
+  }
+  return { emigration, immigration, worldEmigrants: wouldBe, noDestination: false, wouldBeEmigrants: wouldBe };
+}

@@ -15,6 +15,11 @@ export const settings = {
   ageingShares: { childrenToWorkingAge: 1 / 15, workingAgeToElderly: 1 / 45 },
   /** OPEN — to test. Workforce = working age × this share (section 8). */
   workforceShare: 0.70,
+  /** OPEN — to test. Emigrants per turn when H is below 0 = population × |H| ÷ this divisor (section 8). */
+  emigrationDivisor: 2000,
+  /** OPEN — not in the concept (owner, 17 December 2026: option "stayHome" until decided). What happens to a turn's
+   *  emigrants when no country has H above +20: "stayHome" = nobody leaves that turn, so nobody is created or lost. */
+  emigrantsWithNoDestination: 'stayHome',
   /** Fixed by the owner (section 8): every country starts with these worker shares. Shares add up to 1. */
   skillSplit: { unskilled: 0.89, skilled: 0.10, expert: 0.01 },
   /** Fixed by the owner (section 4.2): yearly timber in m³ per km² of forest, the same for every country. World
