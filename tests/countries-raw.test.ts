@@ -63,3 +63,8 @@ test('centres are inside each country\'s rough box', () => {
     assert.ok(r.centreLat > s && r.centreLat < n && r.centreLon > w && r.centreLon < e, name);
   }
 });
+
+test('no missing values remain after the owner\'s decisions', () => {
+  assert.equal(missingValues.length, 0);
+  for (const r of countriesRaw) for (const [k, v] of Object.entries(r)) assert.notEqual(v, null, `${r.name} ${k}`);
+});

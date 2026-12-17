@@ -275,6 +275,42 @@ for (const c of countryCodes) {
   rows.push(row as Row);
 }
 
+// ---------- Owner's decisions on the missing values (17 December 2026) ----------
+// A number, or 'latest' = the latest earlier year the source has.
+const DECISIONS: { name: string; field: Field; value: number | 'latest'; why: string }[] = [
+  ...['Monaco', 'Liechtenstein', 'San Marino', 'Greenland', 'Kosovo', 'Montenegro', 'Seychelles'].map((name) => ({
+    name, field: 'waterKm3' as Field, value: 0, why: 'no source value; 0',
+  })),
+  { name: 'Monaco', field: 'farmlandHa', value: 0, why: 'no source value; 0' },
+  { name: 'Monaco', field: 'forestKm2', value: 0, why: 'no source value; 0' },
+  { name: 'Greenland', field: 'farmlandHa', value: 0, why: 'no source value; 0' },
+  { name: 'Kosovo', field: 'landKm2', value: 10887, why: 'official land area' },
+  { name: 'Kosovo', field: 'forestKm2', value: 0, why: '0 until the owner gives a figure' },
+  { name: 'Kosovo', field: 'oilKbd', value: 0, why: 'EIA has no oil figures for Kosovo' },
+  { name: 'Afghanistan', field: 'gasBcm', value: 'latest', why: 'latest year' },
+  { name: 'United States', field: 'bauxiteKt', value: 0, why: 'withheld by USGS; 0' },
+  { name: 'United States', field: 'lithiumT', value: 0, why: 'withheld by USGS; 0' },
+  { name: 'Nicaragua', field: 'landKm2', value: 'latest', why: 'latest year' },
+  { name: 'Nicaragua', field: 'farmlandHa', value: 'latest', why: 'latest year' },
+  { name: 'Nicaragua', field: 'forestKm2', value: 'latest', why: 'latest year' },
+];
+const decided: { name: string; field: string; value: number; why: string }[] = [];
+for (const d of DECISIONS) {
+  const i = missing.findIndex((m) => m.name === d.name && m.field === d.field);
+  if (i < 0) throw new Error(`Decision for ${d.name} ${d.field}, but it is not missing`);
+  const m = missing.splice(i, 1)[0];
+  let value: number;
+  let why = d.why;
+  if (d.value === 'latest') {
+    const h = /latest: ([\d,.]+) \((\d{4})\)/.exec(m.hint);
+    if (!h) throw new Error(`No latest value for ${d.name} ${d.field}`);
+    value = Number(h[1].replace(/,/g, ''));
+    why = `latest year (${h[2]})`;
+  } else value = d.value;
+  (rows.find((r) => r.name === d.name) as any)[d.field] = value;
+  decided.push({ name: d.name, field: d.field, value, why });
+}
+
 // ---------- Write ----------
 const FIELDS: [keyof Row, string][] = [
   ['population', 'people'], ['landKm2', 'land area, km²'], ['farmlandHa', 'arable land, ha'],
@@ -329,7 +365,7 @@ const md = [
   '- Countries not named by EIA or USGS get 0. EIA "--" counts as 0 ' + `(${eiaDashes} values); a dash or blank in USGS production counts as 0 (${usgsBlanks} values).`,
   '- Vatican City and Western Sahara contribute nothing (all 0). Kosovo: population from the World Bank, farmland 189,131 ha and coal 8,070 thousand t from the owner.',
   '- Coast: edges of the Natural Earth shapes not shared with any other shape (the 180° cut is skipped). Landlocked countries get fish 0.',
-  '- Centre: area centre of the largest piece of each country.',
+  '- Centre: area centre of the largest piece of each country (accepted by the owner).',
   '',
   `## Missing values for the owner (${missing.length})`,
   '',
@@ -337,8 +373,15 @@ const md = [
   '| --- | --- | --- | --- |',
   ...missing.map((m) => `| ${m.name} | ${m.field} | ${m.source} | ${m.hint} |`),
   '',
+  `## Owner's decisions, 17 December 2026 (${decided.length})`,
+  '',
+  '| Country | Item | Value | Why |',
+  '| --- | --- | ---: | --- |',
+  ...decided.map((d) => `| ${d.name} | ${d.field} | ${d.value.toLocaleString('en')} | ${d.why} |`),
+  '',
   '## Notes',
   '',
+  '- The Caspian shore counts as coast (Kazakhstan, Turkmenistan, Azerbaijan are coastal), accepted by the owner.',
   `- Landlocked, World Bank fish set to 0 (${landlockedFish.length}): ${landlockedFish.join(', ') || 'none'}.`,
   ...notes.map((n) => `- ${n}`),
   '',

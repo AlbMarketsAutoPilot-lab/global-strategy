@@ -51,7 +51,7 @@ export const countriesRaw: readonly CountryRaw[] = [
   { iso3: "AND", name: "Andorra", mapId: "spain", population: 81938, landKm2: 468, farmlandHa: 144.3, waterKm3: 0.316, fishT: 0, forestKm2: 182.1, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 42.541, centreLon: 1.561 },
   { iso3: "PRT", name: "Portugal", mapId: "portugal", population: 10694681, landKm2: 91605.6, farmlandHa: 854519.3, waterKm3: 38, fishT: 237008.239, forestKm2: 33569.8, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 380, uraniumTu: 74.4, coastal: true, coastlineKm: 2125, centreLat: 39.653, centreLon: -7.982 },
   { iso3: "FRA", name: "France", mapId: "france", population: 68551653, landKm2: 538950, farmlandHa: 16881995, waterKm3: 200, fishT: 480653.078, forestKm2: 177056, oilKbd: 10.995, gasBcm: 0.013, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 6296, centreLat: 46.542, centreLon: 2.461 },
-  { iso3: "MCO", name: "Monaco", mapId: "france", population: 38631, landKm2: 2.084, farmlandHa: null, waterKm3: null, fishT: 1, forestKm2: null, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 7, centreLat: 43.74, centreLon: 7.399 },
+  { iso3: "MCO", name: "Monaco", mapId: "france", population: 38631, landKm2: 2.084, farmlandHa: 0, waterKm3: 0, fishT: 1, forestKm2: 0, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 7, centreLat: 43.74, centreLon: 7.399 },
   { iso3: "GBR", name: "United Kingdom", mapId: "uk", population: 69281000, landKm2: 241930, farmlandHa: 6124410.5, waterKm3: 145, fishT: 755323.079, forestKm2: 32654, oilKbd: 593.887, gasBcm: 30.818, coalKt: 106.51, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 11850, centreLat: 53.823, centreLon: -2.423 },
   { iso3: "IRL", name: "Ireland", mapId: "ireland", population: 5395790, landKm2: 68890, farmlandHa: 433000, waterKm3: 49, fishT: 245629.359, forestKm2: 8249.4, oilKbd: 0, gasBcm: 1.099, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 3457, centreLat: 53.159, centreLon: -8.146 },
   { iso3: "DEU", name: "Germany", mapId: "germany", population: 83516593, landKm2: 349430, farmlandHa: 11656000, waterKm3: 107, fishT: 186393, forestKm2: 114766, oilKbd: 28.724, gasBcm: 4.128, coalKt: 91940.857, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 4395.92, coastal: true, coastlineKm: 2662, centreLat: 51.013, centreLon: 10.353 },
@@ -59,16 +59,16 @@ export const countriesRaw: readonly CountryRaw[] = [
   { iso3: "BEL", name: "Belgium", mapId: "belgium-luxembourg", population: 11858610, landKm2: 30494.22, farmlandHa: 863291.3, waterKm3: 12, fishT: 17068, forestKm2: 6705.2, oilKbd: 0, gasBcm: 0.015, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 94, centreLat: 50.633, centreLon: 4.647 },
   { iso3: "LUX", name: "Luxembourg", mapId: "belgium-luxembourg", population: 677012, landKm2: 2574.46, farmlandHa: 61284, waterKm3: 1, fishT: 0, forestKm2: 887, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 49.766, centreLon: 6.072 },
   { iso3: "CHE", name: "Switzerland", mapId: "switzerland", population: 9005582, landKm2: 39509.63, farmlandHa: 398374.9, waterKm3: 40.4, fishT: 0, forestKm2: 12651.9, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 46.796, centreLon: 8.213 },
-  { iso3: "LIE", name: "Liechtenstein", mapId: "switzerland", population: 40450, landKm2: 160, farmlandHa: 1730, waterKm3: null, fishT: 0, forestKm2: 58.9, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 47.138, centreLon: 9.541 },
+  { iso3: "LIE", name: "Liechtenstein", mapId: "switzerland", population: 40450, landKm2: 160, farmlandHa: 1730, waterKm3: 0, fishT: 0, forestKm2: 58.9, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 47.138, centreLon: 9.541 },
   { iso3: "AUT", name: "Austria", mapId: "austria", population: 9177982, landKm2: 82520, farmlandHa: 1320841.6, waterKm3: 55, fishT: 0, forestKm2: 39010.9, oilKbd: 8.901, gasBcm: 0.537, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 47.579, centreLon: 14.115 },
   { iso3: "ITA", name: "Italy", mapId: "italy", population: 58952704, landKm2: 295720, farmlandHa: 6949250, waterKm3: 182.5, fishT: 134075.957, forestKm2: 94094.7, oilKbd: 84.875, gasBcm: 2.62, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 6029, centreLat: 43.446, centreLon: 12.303 },
-  { iso3: "SMR", name: "San Marino", mapId: "italy", population: 33977, landKm2: 61.2, farmlandHa: 1256.9, waterKm3: null, fishT: 0, forestKm2: 10, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 43.936, centreLon: 12.442 },
+  { iso3: "SMR", name: "San Marino", mapId: "italy", population: 33977, landKm2: 61.2, farmlandHa: 1256.9, waterKm3: 0, fishT: 0, forestKm2: 10, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 43.936, centreLon: 12.442 },
   { iso3: "VAT", name: "Vatican City", mapId: "italy", population: 0, landKm2: 0, farmlandHa: 0, waterKm3: 0, fishT: 0, forestKm2: 0, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 41.903, centreLon: 12.453 },
   { iso3: "MLT", name: "Malta", mapId: "italy", population: 568847, landKm2: 315.15, farmlandHa: 6981, waterKm3: 0.051, fishT: 1804.448, forestKm2: 4.7, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 108, centreLat: 35.891, centreLon: 14.441 },
   { iso3: "NOR", name: "Norway", mapId: "norway", population: 5572279, landKm2: 364270, farmlandHa: 805000, waterKm3: 382, fishT: 2329284.866, forestKm2: 121110.7, oilKbd: 1790.511, gasBcm: 130.653, coalKt: 119.903, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 27456, centreLat: 63.655, centreLon: 12.285 },
   { iso3: "SWE", name: "Sweden", mapId: "sweden", population: 10569709, landKm2: 407270, farmlandHa: 2518000, waterKm3: 171, fishT: 139591.456, forestKm2: 279340, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 25000, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 4, coastal: true, coastlineKm: 6538, centreLat: 62.411, centreLon: 16.266 },
   { iso3: "DNK", name: "Denmark", mapId: "denmark", population: 5976992, landKm2: 40000, farmlandHa: 2354000, waterKm3: 6, fishT: 467775.089, forestKm2: 6405.9, oilKbd: 59.964, gasBcm: 2.25, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 4374, centreLat: 56.215, centreLon: 9.366 },
-  { iso3: "GRL", name: "Greenland", mapId: "denmark", population: 56836, landKm2: 410449, farmlandHa: null, waterKm3: null, fishT: 331285, forestKm2: 2.2, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 43767, centreLat: 72.91, centreLon: -41.831 },
+  { iso3: "GRL", name: "Greenland", mapId: "denmark", population: 56836, landKm2: 410449, farmlandHa: 0, waterKm3: 0, fishT: 331285, forestKm2: 2.2, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 43767, centreLat: 72.91, centreLon: -41.831 },
   { iso3: "FIN", name: "Finland", mapId: "finland", population: 5619911, landKm2: 304000, farmlandHa: 2240000, waterKm3: 107, fishT: 111335, forestKm2: 225430, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0.6, coastal: true, coastlineKm: 3603, centreLat: 64.249, centreLon: 26.214 },
   { iso3: "ISL", name: "Iceland", mapId: "iceland", population: 386506, landKm2: 100830, farmlandHa: 121000, waterKm3: 170, fishT: 1008804, forestKm2: 605.2, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 5201, centreLat: 64.98, centreLon: -18.601 },
   { iso3: "POL", name: "Poland", mapId: "poland", population: 36559233, landKm2: 306070, farmlandHa: 11187000, waterKm3: 53.6, fishT: 140740.716, forestKm2: 94888.4, oilKbd: 16.081, gasBcm: 5.205, coalKt: 85159.604, ironOreKt: 0, copperKt: 400, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 678, centreLat: 52.082, centreLon: 19.423 },
@@ -85,9 +85,9 @@ export const countriesRaw: readonly CountryRaw[] = [
   { iso3: "HRV", name: "Croatia", mapId: "croatia", population: 3866200, landKm2: 55960, farmlandHa: 852000, waterKm3: 37.7, fishT: 42856.925, forestKm2: 19448.8, oilKbd: 9.651, gasBcm: 0.651, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 2736, centreLat: 45.146, centreLon: 16.414 },
   { iso3: "BIH", name: "Bosnia and Herzegovina", mapId: "bosnia", population: 3164253, landKm2: 51200, farmlandHa: 411110, waterKm3: 35.5, fishT: 305, forestKm2: 21610.4, oilKbd: 0, gasBcm: 0, coalKt: 11798, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 18, centreLat: 44.165, centreLon: 17.779 },
   { iso3: "SRB", name: "Serbia", mapId: "central-balkans", population: 6586476, landKm2: 87588.7, farmlandHa: 2540763.1, waterKm3: 8.407, fishT: 0, forestKm2: 34355.2, oilKbd: 12.316, gasBcm: 0.322, coalKt: 31249.44, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 44.208, centreLon: 20.806 },
-  { iso3: "XKX", name: "Kosovo", mapId: "central-balkans", population: 1594353, landKm2: null, farmlandHa: 189131, waterKm3: null, fishT: 0, forestKm2: null, oilKbd: null, gasBcm: 0, coalKt: 8070, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 42.572, centreLon: 20.874 },
+  { iso3: "XKX", name: "Kosovo", mapId: "central-balkans", population: 1594353, landKm2: 10887, farmlandHa: 189131, waterKm3: 0, fishT: 0, forestKm2: 0, oilKbd: 0, gasBcm: 0, coalKt: 8070, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 42.572, centreLon: 20.874 },
   { iso3: "MKD", name: "North Macedonia", mapId: "central-balkans", population: 1824359, landKm2: 25220, farmlandHa: 408000, waterKm3: 5.4, fishT: 0, forestKm2: 10293.4, oilKbd: 0, gasBcm: 0, coalKt: 3234.187, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 41.593, centreLon: 21.682 },
-  { iso3: "MNE", name: "Montenegro", mapId: "central-balkans", population: 623525, landKm2: 13450, farmlandHa: 9691.6, waterKm3: null, fishT: 854.06, forestKm2: 8270, oilKbd: 0, gasBcm: 0, coalKt: 1624.8, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 169, centreLat: 42.784, centreLon: 19.238 },
+  { iso3: "MNE", name: "Montenegro", mapId: "central-balkans", population: 623525, landKm2: 13450, farmlandHa: 9691.6, waterKm3: 0, fishT: 854.06, forestKm2: 8270, oilKbd: 0, gasBcm: 0, coalKt: 1624.8, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 169, centreLat: 42.784, centreLon: 19.238 },
   { iso3: "ALB", name: "Albania", mapId: "albania", population: 2377128, landKm2: 27400, farmlandHa: 589660, waterKm3: 26.9, fishT: 9074, forestKm2: 9410, oilKbd: 13.04, gasBcm: 0.054, coalKt: 256.452, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 456, centreLat: 41.134, centreLon: 20.056 },
   { iso3: "ROU", name: "Romania", mapId: "romania", population: 19051804, landKm2: 230080, farmlandHa: 8380660, waterKm3: 42.38, fishT: 5758.09, forestKm2: 69515.1, oilKbd: 55.297, gasBcm: 9.04, coalKt: 12590, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 379.5, coastal: true, coastlineKm: 470, centreLat: 45.831, centreLon: 24.983 },
   { iso3: "BGR", name: "Bulgaria", mapId: "bulgaria", population: 6441421, landKm2: 108560, farmlandHa: 3492000, waterKm3: 21, fishT: 6862.19, forestKm2: 39464, oilKbd: 1, gasBcm: 0.009, coalKt: 14992.782, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 326.94, coastal: true, coastlineKm: 339, centreLat: 42.76, centreLon: 25.211 },
@@ -117,7 +117,7 @@ export const countriesRaw: readonly CountryRaw[] = [
   { iso3: "KGZ", name: "Kyrgyzstan", mapId: "kyrgyzstan", population: 7221868, landKm2: 191800, farmlandHa: 1287500, waterKm3: 48.93, fishT: 0, forestKm2: 12554.2, oilKbd: 5.946, gasBcm: 0.031, coalKt: 4396.322, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 41.448, centreLon: 74.51 },
   { iso3: "TJK", name: "Tajikistan", mapId: "tajikistan", population: 10590927, landKm2: 138790, farmlandHa: 845300, waterKm3: 63.46, fishT: 0, forestKm2: 4242, oilKbd: 0.316, gasBcm: 0.018, coalKt: 2408.81, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 38.518, centreLon: 71.03 },
   { iso3: "PAK", name: "Pakistan", mapId: "pakistan", population: 251269164, landKm2: 770880, farmlandHa: 30690000, waterKm3: 55, fishT: 536745.001, forestKm2: 31716.7, oilKbd: 65.873, gasBcm: 23.986, coalKt: 15075.234, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 37.62, coastal: true, coastlineKm: 1451, centreLat: 29.836, centreLon: 69.181 },
-  { iso3: "AFG", name: "Afghanistan", mapId: "afghanistan", population: 42647492, landKm2: 652230, farmlandHa: 7811000, waterKm3: 47.15, fishT: 0, forestKm2: 12094.4, oilKbd: 0, gasBcm: null, coalKt: 1175.999, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 33.784, centreLon: 65.936 },
+  { iso3: "AFG", name: "Afghanistan", mapId: "afghanistan", population: 42647492, landKm2: 652230, farmlandHa: 7811000, waterKm3: 47.15, fishT: 0, forestKm2: 12094.4, oilKbd: 0, gasBcm: 0.08, coalKt: 1175.999, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 33.784, centreLon: 65.936 },
   { iso3: "IND", name: "India", mapId: "india", population: 1450935791, landKm2: 2973190, farmlandHa: 153809668, waterKm3: 1446, fishT: 6356491.714, forestKm2: 726530, oilKbd: 589.974, gasBcm: 35.954, coalKt: 1012945.838, ironOreKt: 282000, copperKt: 27, bauxiteKt: 25000, rareEarthsT: 2900, lithiumT: 0, uraniumTu: 317.22, coastal: true, coastlineKm: 11061, centreLat: 22.697, centreLon: 79.528 },
   { iso3: "LKA", name: "Sri Lanka", mapId: "sri-lanka", population: 21916000, landKm2: 61860, farmlandHa: 1372000, waterKm3: 52.8, fishT: 355901.5, forestKm2: 21256.3, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 1993, centreLat: 7.607, centreLon: 80.706 },
   { iso3: "MDV", name: "Maldives", mapId: "sri-lanka", population: 527799, landKm2: 298, farmlandHa: 3900, waterKm3: 0.03, fishT: 107413.781, forestKm2: 37.2, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 547, centreLat: 4.191, centreLon: 73.508 },
@@ -183,7 +183,7 @@ export const countriesRaw: readonly CountryRaw[] = [
   { iso3: "BDI", name: "Burundi", mapId: "burundi", population: 14047786, landKm2: 25680, farmlandHa: 1121130, waterKm3: 10.06, fishT: 0, forestKm2: 2796.4, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: -3.357, centreLon: 29.875 },
   { iso3: "TZA", name: "Tanzania", mapId: "tanzania", population: 68560157, landKm2: 884000, farmlandHa: 13701800, waterKm3: 84, fishT: 530932.607, forestKm2: 438690, oilKbd: 0, gasBcm: 1.549, coalKt: 930.551, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 1916, centreLat: -6.262, centreLon: 34.785 },
   { iso3: "MDG", name: "Madagascar", mapId: "madagascar", population: 31964956, landKm2: 581800, farmlandHa: 3000000, waterKm3: 337, fishT: 149869.43, forestKm2: 100463.6, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 1400, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 5453, centreLat: -19.314, centreLon: 46.738 },
-  { iso3: "SYC", name: "Seychelles", mapId: "madagascar", population: 121354, landKm2: 457, farmlandHa: 150, waterKm3: null, fishT: 135662.615, forestKm2: 267.4, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 394, centreLat: -4.676, centreLon: 55.467 },
+  { iso3: "SYC", name: "Seychelles", mapId: "madagascar", population: 121354, landKm2: 457, farmlandHa: 150, waterKm3: 0, fishT: 135662.615, forestKm2: 267.4, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 394, centreLat: -4.676, centreLon: 55.467 },
   { iso3: "COM", name: "Comoros", mapId: "madagascar", population: 866628, landKm2: 1869.7, farmlandHa: 55350, waterKm3: 1.2, fishT: 17727.789, forestKm2: 332.7, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 344, centreLat: -11.655, centreLon: 43.34 },
   { iso3: "MUS", name: "Mauritius", mapId: "madagascar", population: 1245779, landKm2: 2000, farmlandHa: 70620, waterKm3: 2.751, fishT: 38021.932, forestKm2: 382.9, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 251, centreLat: -20.279, centreLon: 57.57 },
   { iso3: "AGO", name: "Angola", mapId: "angola", population: 37885849, landKm2: 1246700, farmlandHa: 4567300, waterKm3: 148, fishT: 610036.39, forestKm2: 637723.6, oilKbd: 1135.795, gasBcm: 5.93, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 1892, centreLat: -12.293, centreLon: 17.57 },
@@ -197,13 +197,13 @@ export const countriesRaw: readonly CountryRaw[] = [
   { iso3: "SWZ", name: "Eswatini", mapId: "south-africa", population: 1242822, landKm2: 17200, farmlandHa: 177000, waterKm3: 2.64, fishT: 0, forestKm2: 4345.7, oilKbd: 0, gasBcm: 0, coalKt: 354.063, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: -26.561, centreLon: 31.48 },
   { iso3: "BWA", name: "Botswana", mapId: "botswana", population: 2521139, landKm2: 566730, farmlandHa: 260000, waterKm3: 2.4, fishT: 0, forestKm2: 157302, oilKbd: 0, gasBcm: 0, coalKt: 2679.6, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: -22.154, centreLon: 23.81 },
   { iso3: "CAN", name: "Canada", mapId: "canada", population: 41262329, landKm2: 8788700, farmlandHa: 38064000, waterKm3: 2850, fishT: 681733.093, forestKm2: 3688286.7, oilKbd: 4776.393, gasBcm: 198.952, coalKt: 42983.31, ironOreKt: 70000, copperKt: 515, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 4820, uraniumTu: 11603.74, coastal: true, coastlineKm: 137002, centreLat: 56.795, centreLon: -98.944 },
-  { iso3: "USA", name: "United States", mapId: "usa", population: 340003797, landKm2: 9147420, farmlandHa: 151553420, waterKm3: 2818, fishT: 4213780, forestKm2: 3089670, oilKbd: 13266.821, gasBcm: 1068.251, coalKt: 464968.761, ironOreKt: 45100, copperKt: 1050, bauxiteKt: null, rareEarthsT: 45500, lithiumT: null, uraniumTu: 7548.56, coastal: true, coastlineKm: 68197, centreLat: 39.122, centreLon: -98.92 },
+  { iso3: "USA", name: "United States", mapId: "usa", population: 340003797, landKm2: 9147420, farmlandHa: 151553420, waterKm3: 2818, fishT: 4213780, forestKm2: 3089670, oilKbd: 13266.821, gasBcm: 1068.251, coalKt: 464968.761, ironOreKt: 45100, copperKt: 1050, bauxiteKt: 0, rareEarthsT: 45500, lithiumT: 0, uraniumTu: 7548.56, coastal: true, coastlineKm: 68197, centreLat: 39.122, centreLon: -98.92 },
   { iso3: "MEX", name: "Mexico", mapId: "mexico", population: 130861007, landKm2: 1943950, farmlandHa: 20000788.3, waterKm3: 409, fishT: 1920827.116, forestKm2: 663933.6, oilKbd: 1841.778, gasBcm: 31.284, coalKt: 5692.772, ironOreKt: 7800, copperKt: 717, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0.98, coastal: true, coastlineKm: 15614, centreLat: 23.782, centreLon: -102.141 },
   { iso3: "GTM", name: "Guatemala", mapId: "guatemala-belize", population: 18406359, landKm2: 107160, farmlandHa: 1875930, waterKm3: 109.2, fishT: 14207.616, forestKm2: 35488.4, oilKbd: 5.817, gasBcm: 0.072, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 404, centreLat: 15.69, centreLon: -90.362 },
   { iso3: "BLZ", name: "Belize", mapId: "guatemala-belize", population: 417072, landKm2: 22810, farmlandHa: 104000, waterKm3: 15.26, fishT: 208919.405, forestKm2: 13225.8, oilKbd: 0.787, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 786, centreLat: 17.199, centreLon: -88.705 },
   { iso3: "HND", name: "Honduras", mapId: "honduras", population: 10825703, landKm2: 111890, farmlandHa: 1018000, waterKm3: 90.66, fishT: 21603.652, forestKm2: 59115.5, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 1506, centreLat: 14.817, centreLon: -86.628 },
   { iso3: "SLV", name: "El Salvador", mapId: "el-salvador", population: 6338193, landKm2: 20720, farmlandHa: 721000, waterKm3: 15.63, fishT: 57123.15, forestKm2: 6840, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 458, centreLat: 13.736, centreLon: -88.872 },
-  { iso3: "NIC", name: "Nicaragua", mapId: "nicaragua", population: 6916140, landKm2: null, farmlandHa: null, waterKm3: 156.21, fishT: 58165, forestKm2: null, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 1374, centreLat: 12.841, centreLon: -85.036 },
+  { iso3: "NIC", name: "Nicaragua", mapId: "nicaragua", population: 6916140, landKm2: 120340, farmlandHa: 1503000, waterKm3: 156.21, fishT: 58165, forestKm2: 31075.3, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 1374, centreLat: 12.841, centreLon: -85.036 },
   { iso3: "CRI", name: "Costa Rica", mapId: "costa-rica", population: 5129910, landKm2: 50560, farmlandHa: 167133.4, waterKm3: 113, fishT: 32140.308, forestKm2: 29861.2, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 1458, centreLat: 9.974, centreLon: -84.19 },
   { iso3: "PAN", name: "Panama", mapId: "panama", population: 4515577, landKm2: 74180, farmlandHa: 498049.4, waterKm3: 136.6, fishT: 276798.857, forestKm2: 46176.2, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 3395, centreLat: 8.522, centreLon: -80.107 },
   { iso3: "CUB", name: "Cuba", mapId: "caribbean", population: 10979783, landKm2: 103800, farmlandHa: 2908600, waterKm3: 38.12, fishT: 8682.5, forestKm2: 36201.9, oilKbd: 28.236, gasBcm: 0.97, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 5723, centreLat: 21.608, centreLon: -78.928 },
@@ -228,119 +228,4 @@ export const countriesRaw: readonly CountryRaw[] = [
 ];
 
 /** Values the sources should have but do not; the owner decides each one. */
-export const missingValues: readonly { name: string; field: string; source: string; hint: string }[] = [
-  {
-    "name": "Monaco",
-    "field": "farmlandHa",
-    "source": "World Bank AG.LND.ARBL.HA",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Monaco",
-    "field": "waterKm3",
-    "source": "World Bank ER.H2O.INTR.K3",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Monaco",
-    "field": "forestKm2",
-    "source": "World Bank AG.LND.FRST.K2",
-    "hint": "latest: 0 (2023)"
-  },
-  {
-    "name": "Liechtenstein",
-    "field": "waterKm3",
-    "source": "World Bank ER.H2O.INTR.K3",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "San Marino",
-    "field": "waterKm3",
-    "source": "World Bank ER.H2O.INTR.K3",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Greenland",
-    "field": "farmlandHa",
-    "source": "World Bank AG.LND.ARBL.HA",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Greenland",
-    "field": "waterKm3",
-    "source": "World Bank ER.H2O.INTR.K3",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Kosovo",
-    "field": "landKm2",
-    "source": "World Bank AG.LND.TOTL.K2",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Kosovo",
-    "field": "waterKm3",
-    "source": "World Bank ER.H2O.INTR.K3",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Kosovo",
-    "field": "forestKm2",
-    "source": "World Bank AG.LND.FRST.K2",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Kosovo",
-    "field": "oilKbd",
-    "source": "EIA 57-1 (no 2024)",
-    "hint": ""
-  },
-  {
-    "name": "Montenegro",
-    "field": "waterKm3",
-    "source": "World Bank ER.H2O.INTR.K3",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "Afghanistan",
-    "field": "gasBcm",
-    "source": "EIA 26-1 (NA)",
-    "hint": "latest: 0.0802000755985266 (2020)"
-  },
-  {
-    "name": "Seychelles",
-    "field": "waterKm3",
-    "source": "World Bank ER.H2O.INTR.K3",
-    "hint": "no value in any year"
-  },
-  {
-    "name": "United States",
-    "field": "bauxiteKt",
-    "source": "USGS MCS 2026 (value \"W\")",
-    "hint": "withheld by USGS"
-  },
-  {
-    "name": "United States",
-    "field": "lithiumT",
-    "source": "USGS MCS 2026 (value \"W\")",
-    "hint": "withheld by USGS"
-  },
-  {
-    "name": "Nicaragua",
-    "field": "landKm2",
-    "source": "World Bank AG.LND.TOTL.K2",
-    "hint": "latest: 120,340 (2023)"
-  },
-  {
-    "name": "Nicaragua",
-    "field": "farmlandHa",
-    "source": "World Bank AG.LND.ARBL.HA",
-    "hint": "latest: 1,503,000 (2022)"
-  },
-  {
-    "name": "Nicaragua",
-    "field": "forestKm2",
-    "source": "World Bank AG.LND.FRST.K2",
-    "hint": "latest: 31,075.3 (2023)"
-  }
-];
+export const missingValues: readonly { name: string; field: string; source: string; hint: string }[] = [];

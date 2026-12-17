@@ -9,34 +9,40 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 - Countries not named by EIA or USGS get 0. EIA "--" counts as 0 (0 values); a dash or blank in USGS production counts as 0 (12 values).
 - Vatican City and Western Sahara contribute nothing (all 0). Kosovo: population from the World Bank, farmland 189,131 ha and coal 8,070 thousand t from the owner.
 - Coast: edges of the Natural Earth shapes not shared with any other shape (the 180° cut is skipped). Landlocked countries get fish 0.
-- Centre: area centre of the largest piece of each country.
+- Centre: area centre of the largest piece of each country (accepted by the owner).
 
-## Missing values for the owner (19)
+## Missing values for the owner (0)
 
 | Country | Item | Source | Hint |
 | --- | --- | --- | --- |
-| Monaco | farmlandHa | World Bank AG.LND.ARBL.HA | no value in any year |
-| Monaco | waterKm3 | World Bank ER.H2O.INTR.K3 | no value in any year |
-| Monaco | forestKm2 | World Bank AG.LND.FRST.K2 | latest: 0 (2023) |
-| Liechtenstein | waterKm3 | World Bank ER.H2O.INTR.K3 | no value in any year |
-| San Marino | waterKm3 | World Bank ER.H2O.INTR.K3 | no value in any year |
-| Greenland | farmlandHa | World Bank AG.LND.ARBL.HA | no value in any year |
-| Greenland | waterKm3 | World Bank ER.H2O.INTR.K3 | no value in any year |
-| Kosovo | landKm2 | World Bank AG.LND.TOTL.K2 | no value in any year |
-| Kosovo | waterKm3 | World Bank ER.H2O.INTR.K3 | no value in any year |
-| Kosovo | forestKm2 | World Bank AG.LND.FRST.K2 | no value in any year |
-| Kosovo | oilKbd | EIA 57-1 (no 2024) |  |
-| Montenegro | waterKm3 | World Bank ER.H2O.INTR.K3 | no value in any year |
-| Afghanistan | gasBcm | EIA 26-1 (NA) | latest: 0.0802000755985266 (2020) |
-| Seychelles | waterKm3 | World Bank ER.H2O.INTR.K3 | no value in any year |
-| United States | bauxiteKt | USGS MCS 2026 (value "W") | withheld by USGS |
-| United States | lithiumT | USGS MCS 2026 (value "W") | withheld by USGS |
-| Nicaragua | landKm2 | World Bank AG.LND.TOTL.K2 | latest: 120,340 (2023) |
-| Nicaragua | farmlandHa | World Bank AG.LND.ARBL.HA | latest: 1,503,000 (2022) |
-| Nicaragua | forestKm2 | World Bank AG.LND.FRST.K2 | latest: 31,075.3 (2023) |
+
+## Owner's decisions, 17 December 2026 (19)
+
+| Country | Item | Value | Why |
+| --- | --- | ---: | --- |
+| Monaco | waterKm3 | 0 | no source value; 0 |
+| Liechtenstein | waterKm3 | 0 | no source value; 0 |
+| San Marino | waterKm3 | 0 | no source value; 0 |
+| Greenland | waterKm3 | 0 | no source value; 0 |
+| Kosovo | waterKm3 | 0 | no source value; 0 |
+| Montenegro | waterKm3 | 0 | no source value; 0 |
+| Seychelles | waterKm3 | 0 | no source value; 0 |
+| Monaco | farmlandHa | 0 | no source value; 0 |
+| Monaco | forestKm2 | 0 | no source value; 0 |
+| Greenland | farmlandHa | 0 | no source value; 0 |
+| Kosovo | landKm2 | 10,887 | official land area |
+| Kosovo | forestKm2 | 0 | 0 until the owner gives a figure |
+| Kosovo | oilKbd | 0 | EIA has no oil figures for Kosovo |
+| Afghanistan | gasBcm | 0.08 | latest year (2020) |
+| United States | bauxiteKt | 0 | withheld by USGS; 0 |
+| United States | lithiumT | 0 | withheld by USGS; 0 |
+| Nicaragua | landKm2 | 120,340 | latest year (2023) |
+| Nicaragua | farmlandHa | 1,503,000 | latest year (2022) |
+| Nicaragua | forestKm2 | 31,075.3 | latest year (2023) |
 
 ## Notes
 
+- The Caspian shore counts as coast (Kazakhstan, Turkmenistan, Azerbaijan are coastal), accepted by the owner.
 - Landlocked, World Bank fish set to 0 (35): Switzerland (1,551 t), Austria (350 t), Czechia (3,450 t), Slovakia (1,516 t), Hungary (4,744 t), Belarus (555 t), Serbia (2,495 t), North Macedonia (138 t), Armenia (1,200 t), Uzbekistan (43,613 t), Kyrgyzstan (32 t), Tajikistan (2,620 t), Afghanistan (2,000 t), Nepal (21,000 t), Bhutan (5 t), Mongolia (31 t), Laos (78,795 t), Mali (104,178 t), Burkina Faso (31,772 t), Niger (50,927 t), Chad (109,000 t), South Sudan (55,000 t), Ethiopia (255,001 t), Central African Republic (29,000 t), Uganda (538,160 t), Rwanda (34,670 t), Burundi (18,855 t), Zambia (122,963 t), Malawi (190,090 t), Zimbabwe (104,906 t), Lesotho (74 t), Eswatini (65 t), Botswana (40 t), Bolivia (12,804 t), Paraguay (17,260 t).
 - Norway: centre from its largest piece (79% of its land).
 - Denmark: centre from its largest piece (67% of its land).
@@ -61,7 +67,7 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Andorra | spain | 81,938 | 468 | 144.3 | 0.3 | 0 | 182.1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 42.5 | 1.6 |
 | Portugal | portugal | 10,694,681 | 91,605.6 | 854,519.3 | 38 | 237,008.2 | 33,569.8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 380 | 74.4 | 2,125 | 39.7 | -8 |
 | France | france | 68,551,653 | 538,950 | 16,881,995 | 200 | 480,653.1 | 177,056 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6,296 | 46.5 | 2.5 |
-| Monaco | france | 38,631 | 2.1 | **missing** | **missing** | 1 | **missing** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 43.7 | 7.4 |
+| Monaco | france | 38,631 | 2.1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 43.7 | 7.4 |
 | United Kingdom | uk | 69,281,000 | 241,930 | 6,124,410.5 | 145 | 755,323.1 | 32,654 | 593.9 | 30.8 | 106.5 | 0 | 0 | 0 | 0 | 0 | 0 | 11,850 | 53.8 | -2.4 |
 | Ireland | ireland | 5,395,790 | 68,890 | 433,000 | 49 | 245,629.4 | 8,249.4 | 0 | 1.1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3,457 | 53.2 | -8.1 |
 | Germany | germany | 83,516,593 | 349,430 | 11,656,000 | 107 | 186,393 | 114,766 | 28.7 | 4.1 | 91,940.9 | 0 | 0 | 0 | 0 | 0 | 4,395.9 | 2,662 | 51 | 10.4 |
@@ -69,16 +75,16 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Belgium | belgium-luxembourg | 11,858,610 | 30,494.2 | 863,291.3 | 12 | 17,068 | 6,705.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 94 | 50.6 | 4.6 |
 | Luxembourg | belgium-luxembourg | 677,012 | 2,574.5 | 61,284 | 1 | 0 | 887 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 49.8 | 6.1 |
 | Switzerland | switzerland | 9,005,582 | 39,509.6 | 398,374.9 | 40.4 | 0 | 12,651.9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 46.8 | 8.2 |
-| Liechtenstein | switzerland | 40,450 | 160 | 1,730 | **missing** | 0 | 58.9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 47.1 | 9.5 |
+| Liechtenstein | switzerland | 40,450 | 160 | 1,730 | 0 | 0 | 58.9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 47.1 | 9.5 |
 | Austria | austria | 9,177,982 | 82,520 | 1,320,841.6 | 55 | 0 | 39,010.9 | 8.9 | 0.5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 47.6 | 14.1 |
 | Italy | italy | 58,952,704 | 295,720 | 6,949,250 | 182.5 | 134,076 | 94,094.7 | 84.9 | 2.6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6,029 | 43.4 | 12.3 |
-| San Marino | italy | 33,977 | 61.2 | 1,256.9 | **missing** | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 43.9 | 12.4 |
+| San Marino | italy | 33,977 | 61.2 | 1,256.9 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 43.9 | 12.4 |
 | Vatican City | italy | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 41.9 | 12.5 |
 | Malta | italy | 568,847 | 315.2 | 6,981 | 0.1 | 1,804.4 | 4.7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 108 | 35.9 | 14.4 |
 | Norway | norway | 5,572,279 | 364,270 | 805,000 | 382 | 2,329,284.9 | 121,110.7 | 1,790.5 | 130.7 | 119.9 | 0 | 0 | 0 | 0 | 0 | 0 | 27,456 | 63.7 | 12.3 |
 | Sweden | sweden | 10,569,709 | 407,270 | 2,518,000 | 171 | 139,591.5 | 279,340 | 0 | 0 | 0 | 25,000 | 0 | 0 | 0 | 0 | 4 | 6,538 | 62.4 | 16.3 |
 | Denmark | denmark | 5,976,992 | 40,000 | 2,354,000 | 6 | 467,775.1 | 6,405.9 | 60 | 2.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4,374 | 56.2 | 9.4 |
-| Greenland | denmark | 56,836 | 410,449 | **missing** | **missing** | 331,285 | 2.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 43,767 | 72.9 | -41.8 |
+| Greenland | denmark | 56,836 | 410,449 | 0 | 0 | 331,285 | 2.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 43,767 | 72.9 | -41.8 |
 | Finland | finland | 5,619,911 | 304,000 | 2,240,000 | 107 | 111,335 | 225,430 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.6 | 3,603 | 64.2 | 26.2 |
 | Iceland | iceland | 386,506 | 100,830 | 121,000 | 170 | 1,008,804 | 605.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5,201 | 65 | -18.6 |
 | Poland | poland | 36,559,233 | 306,070 | 11,187,000 | 53.6 | 140,740.7 | 94,888.4 | 16.1 | 5.2 | 85,159.6 | 0 | 400 | 0 | 0 | 0 | 0 | 678 | 52.1 | 19.4 |
@@ -95,9 +101,9 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Croatia | croatia | 3,866,200 | 55,960 | 852,000 | 37.7 | 42,856.9 | 19,448.8 | 9.7 | 0.7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2,736 | 45.1 | 16.4 |
 | Bosnia and Herzegovina | bosnia | 3,164,253 | 51,200 | 411,110 | 35.5 | 305 | 21,610.4 | 0 | 0 | 11,798 | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 44.2 | 17.8 |
 | Serbia | central-balkans | 6,586,476 | 87,588.7 | 2,540,763.1 | 8.4 | 0 | 34,355.2 | 12.3 | 0.3 | 31,249.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 44.2 | 20.8 |
-| Kosovo | central-balkans | 1,594,353 | **missing** | 189,131 | **missing** | 0 | **missing** | **missing** | 0 | 8,070 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 42.6 | 20.9 |
+| Kosovo | central-balkans | 1,594,353 | 10,887 | 189,131 | 0 | 0 | 0 | 0 | 0 | 8,070 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 42.6 | 20.9 |
 | North Macedonia | central-balkans | 1,824,359 | 25,220 | 408,000 | 5.4 | 0 | 10,293.4 | 0 | 0 | 3,234.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 41.6 | 21.7 |
-| Montenegro | central-balkans | 623,525 | 13,450 | 9,691.6 | **missing** | 854.1 | 8,270 | 0 | 0 | 1,624.8 | 0 | 0 | 0 | 0 | 0 | 0 | 169 | 42.8 | 19.2 |
+| Montenegro | central-balkans | 623,525 | 13,450 | 9,691.6 | 0 | 854.1 | 8,270 | 0 | 0 | 1,624.8 | 0 | 0 | 0 | 0 | 0 | 0 | 169 | 42.8 | 19.2 |
 | Albania | albania | 2,377,128 | 27,400 | 589,660 | 26.9 | 9,074 | 9,410 | 13 | 0.1 | 256.5 | 0 | 0 | 0 | 0 | 0 | 0 | 456 | 41.1 | 20.1 |
 | Romania | romania | 19,051,804 | 230,080 | 8,380,660 | 42.4 | 5,758.1 | 69,515.1 | 55.3 | 9 | 12,590 | 0 | 0 | 0 | 0 | 0 | 379.5 | 470 | 45.8 | 25 |
 | Bulgaria | bulgaria | 6,441,421 | 108,560 | 3,492,000 | 21 | 6,862.2 | 39,464 | 1 | 0 | 14,992.8 | 0 | 0 | 0 | 0 | 0 | 326.9 | 339 | 42.8 | 25.2 |
@@ -127,7 +133,7 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Kyrgyzstan | kyrgyzstan | 7,221,868 | 191,800 | 1,287,500 | 48.9 | 0 | 12,554.2 | 5.9 | 0 | 4,396.3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 41.4 | 74.5 |
 | Tajikistan | tajikistan | 10,590,927 | 138,790 | 845,300 | 63.5 | 0 | 4,242 | 0.3 | 0 | 2,408.8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 38.5 | 71 |
 | Pakistan | pakistan | 251,269,164 | 770,880 | 30,690,000 | 55 | 536,745 | 31,716.7 | 65.9 | 24 | 15,075.2 | 0 | 0 | 0 | 0 | 0 | 37.6 | 1,451 | 29.8 | 69.2 |
-| Afghanistan | afghanistan | 42,647,492 | 652,230 | 7,811,000 | 47.2 | 0 | 12,094.4 | 0 | **missing** | 1,176 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 33.8 | 65.9 |
+| Afghanistan | afghanistan | 42,647,492 | 652,230 | 7,811,000 | 47.2 | 0 | 12,094.4 | 0 | 0.1 | 1,176 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 33.8 | 65.9 |
 | India | india | 1,450,935,791 | 2,973,190 | 153,809,668 | 1,446 | 6,356,491.7 | 726,530 | 590 | 36 | 1,012,945.8 | 282,000 | 27 | 25,000 | 2,900 | 0 | 317.2 | 11,061 | 22.7 | 79.5 |
 | Sri Lanka | sri-lanka | 21,916,000 | 61,860 | 1,372,000 | 52.8 | 355,901.5 | 21,256.3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1,993 | 7.6 | 80.7 |
 | Maldives | sri-lanka | 527,799 | 298 | 3,900 | 0 | 107,413.8 | 37.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 547 | 4.2 | 73.5 |
@@ -193,7 +199,7 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Burundi | burundi | 14,047,786 | 25,680 | 1,121,130 | 10.1 | 0 | 2,796.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | -3.4 | 29.9 |
 | Tanzania | tanzania | 68,560,157 | 884,000 | 13,701,800 | 84 | 530,932.6 | 438,690 | 0 | 1.5 | 930.6 | 0 | 0 | 0 | 0 | 0 | 0 | 1,916 | -6.3 | 34.8 |
 | Madagascar | madagascar | 31,964,956 | 581,800 | 3,000,000 | 337 | 149,869.4 | 100,463.6 | 0 | 0 | 0 | 0 | 0 | 0 | 1,400 | 0 | 0 | 5,453 | -19.3 | 46.7 |
-| Seychelles | madagascar | 121,354 | 457 | 150 | **missing** | 135,662.6 | 267.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 394 | -4.7 | 55.5 |
+| Seychelles | madagascar | 121,354 | 457 | 150 | 0 | 135,662.6 | 267.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 394 | -4.7 | 55.5 |
 | Comoros | madagascar | 866,628 | 1,869.7 | 55,350 | 1.2 | 17,727.8 | 332.7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 344 | -11.7 | 43.3 |
 | Mauritius | madagascar | 1,245,779 | 2,000 | 70,620 | 2.8 | 38,021.9 | 382.9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 251 | -20.3 | 57.6 |
 | Angola | angola | 37,885,849 | 1,246,700 | 4,567,300 | 148 | 610,036.4 | 637,723.6 | 1,135.8 | 5.9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1,892 | -12.3 | 17.6 |
@@ -207,13 +213,13 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Eswatini | south-africa | 1,242,822 | 17,200 | 177,000 | 2.6 | 0 | 4,345.7 | 0 | 0 | 354.1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | -26.6 | 31.5 |
 | Botswana | botswana | 2,521,139 | 566,730 | 260,000 | 2.4 | 0 | 157,302 | 0 | 0 | 2,679.6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | -22.2 | 23.8 |
 | Canada | canada | 41,262,329 | 8,788,700 | 38,064,000 | 2,850 | 681,733.1 | 3,688,286.7 | 4,776.4 | 199 | 42,983.3 | 70,000 | 515 | 0 | 0 | 4,820 | 11,603.7 | 137,002 | 56.8 | -98.9 |
-| United States | usa | 340,003,797 | 9,147,420 | 151,553,420 | 2,818 | 4,213,780 | 3,089,670 | 13,266.8 | 1,068.3 | 464,968.8 | 45,100 | 1,050 | **missing** | 45,500 | **missing** | 7,548.6 | 68,197 | 39.1 | -98.9 |
+| United States | usa | 340,003,797 | 9,147,420 | 151,553,420 | 2,818 | 4,213,780 | 3,089,670 | 13,266.8 | 1,068.3 | 464,968.8 | 45,100 | 1,050 | 0 | 45,500 | 0 | 7,548.6 | 68,197 | 39.1 | -98.9 |
 | Mexico | mexico | 130,861,007 | 1,943,950 | 20,000,788.3 | 409 | 1,920,827.1 | 663,933.6 | 1,841.8 | 31.3 | 5,692.8 | 7,800 | 717 | 0 | 0 | 0 | 1 | 15,614 | 23.8 | -102.1 |
 | Guatemala | guatemala-belize | 18,406,359 | 107,160 | 1,875,930 | 109.2 | 14,207.6 | 35,488.4 | 5.8 | 0.1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 404 | 15.7 | -90.4 |
 | Belize | guatemala-belize | 417,072 | 22,810 | 104,000 | 15.3 | 208,919.4 | 13,225.8 | 0.8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 786 | 17.2 | -88.7 |
 | Honduras | honduras | 10,825,703 | 111,890 | 1,018,000 | 90.7 | 21,603.7 | 59,115.5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1,506 | 14.8 | -86.6 |
 | El Salvador | el-salvador | 6,338,193 | 20,720 | 721,000 | 15.6 | 57,123.2 | 6,840 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 458 | 13.7 | -88.9 |
-| Nicaragua | nicaragua | 6,916,140 | **missing** | **missing** | 156.2 | 58,165 | **missing** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1,374 | 12.8 | -85 |
+| Nicaragua | nicaragua | 6,916,140 | 120,340 | 1,503,000 | 156.2 | 58,165 | 31,075.3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1,374 | 12.8 | -85 |
 | Costa Rica | costa-rica | 5,129,910 | 50,560 | 167,133.4 | 113 | 32,140.3 | 29,861.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1,458 | 10 | -84.2 |
 | Panama | panama | 4,515,577 | 74,180 | 498,049.4 | 136.6 | 276,798.9 | 46,176.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3,395 | 8.5 | -80.1 |
 | Cuba | caribbean | 10,979,783 | 103,800 | 2,908,600 | 38.1 | 8,682.5 | 36,201.9 | 28.2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5,723 | 21.6 | -78.9 |
