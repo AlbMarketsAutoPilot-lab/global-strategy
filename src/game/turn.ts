@@ -1,10 +1,11 @@
 // The turn engine (Phase 2 step 5, section 41): one turn is one year. nextTurn runs the 9 stages in the order set by
 // settings.turnStageOrder (OPEN), checks that every change is recorded and explained, then moves to the next turn.
-// Stage 4 runs births, deaths, ageing (Phase 3 step 1), migration (step 3) and workforce (step 2); the other stages are empty until later phases fill them in.
+// Stage 3 runs workforce allocation (Phase 3 step 4; no orders until players and the AI exist). Stage 4 runs births, deaths, ageing (Phase 3 step 1), migration (step 3) and workforce (step 2); the other stages are empty until later phases fill them in.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
 import { populationStage } from './population.ts';
+import { workforceStage } from './workforce.ts';
 
 /** The 9 stages of section 41, in the order the section lists them. */
 export const stageNames = [
@@ -23,11 +24,11 @@ export type StageName = (typeof stageNames)[number];
 /** A stage changes the state only through ledger moves and logged calculations (calculate in calclog.ts). */
 export type Stage = (state: GameState) => void;
 
-/** The stages as they stand now. Stage 4 runs population and workforce (section 8); the others are empty until later phases. */
+/** The stages as they stand now. Stage 3 runs workforce allocation, stage 4 runs population and workforce (section 8); the others are empty until later phases. */
 export const stages: Record<StageName, Stage> = {
   nationalReport: () => {},
   taxesAndBudget: () => {},
-  workforce: () => {},
+  workforce: (state) => { workforceStage(state); },
   nationalDevelopment: (state) => populationStage(state),
   loanPayments: () => {},
   internationalActions: () => {},

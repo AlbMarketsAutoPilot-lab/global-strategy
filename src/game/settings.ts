@@ -23,6 +23,14 @@ export const settings = {
   /** OPEN — not in the concept (section 8; owner, 17 December 2026: "allUnassigned" until decided). Where each
    *  country's workers are on turn 1: "allUnassigned" = nobody is in a sector until a player or the AI allocates them. */
   startAllocation: 'allUnassigned',
+  /** OPEN — to test (section 8: "At most 20% of a sector's workers can move to another sector per turn"). People
+   *  leaving one sector in a turn, all levels together, are at most this share of the sector's workers at the start
+   *  of stage 3, rounded down to whole people. */
+  sectorMoveLimit: 0.20,
+  /** OPEN — not in the concept (owner, 17 December 2026: false until decided). Whether the limit above also applies to
+   *  unassigned workers. false = unassigned is not a sector, so unassigned workers (turn 1 and new workers every turn)
+   *  can always be placed freely. */
+  moveLimitAppliesToUnassigned: false,
   /** Fixed by the owner (section 8): every country starts with these worker shares. Shares add up to 1. */
   skillSplit: { unskilled: 0.89, skilled: 0.10, expert: 0.01 },
   /** Fixed by the owner (section 4.2): yearly timber in m³ per km² of forest, the same for every country. World

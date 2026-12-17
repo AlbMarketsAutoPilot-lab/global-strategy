@@ -47,6 +47,8 @@ export interface CalcEntry {
   moveIds: number[];
   /** Other values changed by this calculation, in the order they were set. */
   changes: ValueChange[];
+  /** Plain-text explanation, for example why an order was refused (Phase 3 step 4). Only present when given. */
+  note?: string;
 }
 
 export interface CalcLog {
@@ -126,6 +128,8 @@ export interface Calculation {
   moves?: { from: string; to: string; amount: number; reason?: string }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more. */
   sets?: { address: string; value: number }[];
+  /** Optional plain-text explanation kept with the entry, for example why an order was refused. */
+  note?: string;
 }
 
 /**
@@ -137,6 +141,7 @@ export interface Calculation {
 export function calculate(state: GameState, calc: Calculation): CalcEntry {
   if (typeof calc.rule !== 'string' || calc.rule.trim() === '') throw new Error('A calculation needs a rule');
   if (typeof calc.section !== 'string' || calc.section.trim() === '') throw new Error('A calculation needs a section');
+  if (calc.note !== undefined && (typeof calc.note !== 'string' || calc.note.trim() === '')) throw new Error('A note must be text');
   checkSubject(state, calc.subject);
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
@@ -183,6 +188,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
     moveIds,
     changes,
   };
+  if (calc.note !== undefined) entry.note = calc.note;
   state.calcLog.nextId++;
   state.calcLog.entries.push(entry);
   return entry;
