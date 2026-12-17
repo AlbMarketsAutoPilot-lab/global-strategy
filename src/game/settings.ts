@@ -10,6 +10,9 @@ export const settings = {
   workforceShare: 0.70,
   /** Fixed by the owner (section 8): every country starts with these worker shares. Shares add up to 1. */
   skillSplit: { unskilled: 0.89, skilled: 0.10, expert: 0.01 },
+  /** Fixed by the owner (section 4.2): yearly timber in m³ per km² of forest, the same for every country. World
+   *  average: about 4 billion m³ of wood removed per year ÷ 40.6 million km² of forest (FAO), rounded to 100. */
+  timberM3PerKm2: 100,
 } as const;
 
 export type Settings = typeof settings;

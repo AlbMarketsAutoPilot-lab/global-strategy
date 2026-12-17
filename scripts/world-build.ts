@@ -34,6 +34,7 @@ Made by \`scripts/world-build.ts\`. Do not edit by hand. The world is built by \
 | Age split: children / working age / elderly (section 8) | ${pct(s.ageSplit.children)} / ${pct(s.ageSplit.workingAge)} / ${pct(s.ageSplit.elderly)} | OPEN — to test |
 | Workforce share of working age (section 8) | ${pct(s.workforceShare)} | OPEN — to test |
 | Workers: unskilled / skilled / expert (section 8) | ${pct(s.skillSplit.unskilled)} / ${pct(s.skillSplit.skilled)} / ${pct(s.skillSplit.expert)} | Fixed by the owner |
+| Timber factor: m³ of timber per km² of forest per year (section 4.2) | ${fmt(s.timberM3PerKm2)} | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with
 the largest remainders, so the groups add up exactly to the population and to the workforce.
@@ -48,6 +49,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Children / working age / elderly | ${fmt(sum((c) => c.people.children))} / ${fmt(sum((c) => c.people.workingAge))} / ${fmt(sum((c) => c.people.elderly))} |
 | Workforce | ${fmt(sum((c) => c.workforce))} |
 | Unskilled / skilled / expert | ${fmt(sum((c) => c.workers.unskilled))} / ${fmt(sum((c) => c.workers.skilled))} / ${fmt(sum((c) => c.workers.expert))} |
+| Timber, m³ per year | ${fmt(sum((c) => c.timberM3))} |
 | Neighbour links (land + sea) | ${links} |
 | Shortest / longest neighbour distance, km | ${fmt(Math.round(Math.min(...allKm)))} / ${fmt(Math.round(Math.max(...allKm)))} |
 | GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity | ${zerosOk ? 'all 0' : 'NOT all 0'} |

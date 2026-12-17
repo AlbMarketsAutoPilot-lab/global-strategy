@@ -39,6 +39,7 @@ test('Vatican City and Western Sahara contribute nothing', () => {
 test('owner-supplied figures: Kosovo farmland and coal, uranium ÷ 50', () => {
   assert.equal(by('Kosovo').farmlandHa, 189131);
   assert.equal(by('Kosovo').coalKt, 8070);
+  assert.equal(by('Kosovo').forestKm2, 4810);
   assert.ok((by('Kosovo').population ?? 0) > 1e6);
   assert.equal(by('Canada').uraniumTu, 11603.74);
   assert.equal(by('Finland').uraniumTu, 0.6);

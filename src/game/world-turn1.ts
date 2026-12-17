@@ -37,6 +37,8 @@ export interface CountryState {
   culture: number;
   diplomaticInfluence: number;
   extractionCapacity: Record<ResourceKey, number>;
+  /** Yearly timber, m³ = forest km² × settings.timberM3PerKm2, rounded to whole m³ (section 4.2). */
+  timberM3: number;
   /** None at the start (section 2). */
   relationships: string[];
   alliances: string[];
@@ -87,6 +89,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       workers: splitWorkers(workforce, s),
       gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       extractionCapacity,
+      timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
       relationships: [], alliances: [], loans: [],
     };
   });

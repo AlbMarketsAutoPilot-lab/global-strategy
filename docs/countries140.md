@@ -6,7 +6,7 @@ Made by `node scripts/merge-build.ts` from `src/data/countries-raw.ts` and `src/
 
 ## Method (section 4.2)
 
-- Added up: population, land area, coastline and the 13 resource values (forest still in km², the timber factor is open).
+- Added up: population, land area, coastline and the 13 resource values (forest in km²; timber = forest × the timber factor in src/game/settings.ts).
 - Coastal: yes if any member country is coastal.
 - Centre: members' centres averaged with population as the weight (no combined country crosses the 180° line).
 - Vatican City and Western Sahara contribute nothing; Western Sahara's 75 km of coastline is left out too (owner, 17 December 2026).

@@ -7,7 +7,7 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 
 - Units: see the column names and `src/data/countries-raw.ts`.
 - Countries not named by EIA or USGS get 0. EIA "--" counts as 0 (0 values); a dash or blank in USGS production counts as 0 (12 values).
-- Vatican City and Western Sahara contribute nothing (all 0). Kosovo: population from the World Bank, farmland 189,131 ha and coal 8,070 thousand t from the owner.
+- Vatican City and Western Sahara contribute nothing (all 0). Kosovo: population from the World Bank, farmland 189,131 ha, coal 8,070 thousand t and forest 4,810 km² from the owner.
 - Coast: edges of the Natural Earth shapes not shared with any other shape (the 180° cut is skipped). Landlocked countries get fish 0.
 - Centre: area centre of the largest piece of each country (accepted by the owner).
 
@@ -31,7 +31,7 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Monaco | forestKm2 | 0 | no source value; 0 |
 | Greenland | farmlandHa | 0 | no source value; 0 |
 | Kosovo | landKm2 | 10,887 | official land area |
-| Kosovo | forestKm2 | 0 | 0 until the owner gives a figure |
+| Kosovo | forestKm2 | 4,810 | owner-supplied: 4,810 km² of forest |
 | Kosovo | oilKbd | 0 | EIA has no oil figures for Kosovo |
 | Afghanistan | gasBcm | 0.08 | latest year (2020) |
 | United States | bauxiteKt | 0 | withheld by USGS; 0 |
@@ -101,7 +101,7 @@ Year 2024; fresh water is the latest year (counts: 2021: 2, 2022: 167).
 | Croatia | croatia | 3,866,200 | 55,960 | 852,000 | 37.7 | 42,856.9 | 19,448.8 | 9.7 | 0.7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2,736 | 45.1 | 16.4 |
 | Bosnia and Herzegovina | bosnia | 3,164,253 | 51,200 | 411,110 | 35.5 | 305 | 21,610.4 | 0 | 0 | 11,798 | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 44.2 | 17.8 |
 | Serbia | central-balkans | 6,586,476 | 87,588.7 | 2,540,763.1 | 8.4 | 0 | 34,355.2 | 12.3 | 0.3 | 31,249.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 44.2 | 20.8 |
-| Kosovo | central-balkans | 1,594,353 | 10,887 | 189,131 | 0 | 0 | 0 | 0 | 0 | 8,070 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 42.6 | 20.9 |
+| Kosovo | central-balkans | 1,594,353 | 10,887 | 189,131 | 0 | 0 | 4,810 | 0 | 0 | 8,070 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 42.6 | 20.9 |
 | North Macedonia | central-balkans | 1,824,359 | 25,220 | 408,000 | 5.4 | 0 | 10,293.4 | 0 | 0 | 3,234.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 41.6 | 21.7 |
 | Montenegro | central-balkans | 623,525 | 13,450 | 9,691.6 | 0 | 854.1 | 8,270 | 0 | 0 | 1,624.8 | 0 | 0 | 0 | 0 | 0 | 0 | 169 | 42.8 | 19.2 |
 | Albania | albania | 2,377,128 | 27,400 | 589,660 | 26.9 | 9,074 | 9,410 | 13 | 0.1 | 256.5 | 0 | 0 | 0 | 0 | 0 | 0 | 456 | 41.1 | 20.1 |

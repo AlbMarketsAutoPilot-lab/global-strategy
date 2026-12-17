@@ -2,7 +2,7 @@
 //   node scripts/sources-fetch.ts
 // Downloads into data/raw/ (not committed) and writes data/sources.json (committed): for every file its
 // data items, source, licence, year, URL, download date, size and SHA-256. The owner-supplied figures
-// (uranium table, Kosovo farmland and coal) are recorded without a file; their values are entered in step 5.
+// (uranium table, Kosovo farmland, coal and forest) are recorded without a file; their values are entered in step 5.
 // Prints a short report: one line per file.
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -115,6 +115,15 @@ const OWNER_SUPPLIED = [
     year: '2024',
     file: null,
     notes: 'docs/master-concept.md section 4.2',
+  },
+  {
+    id: 'kosovo-forest',
+    items: ['Timber (Kosovo forest area)'],
+    source: 'Owner-supplied: 4,810 km² of forest',
+    licence: 'Accepted by the owner',
+    year: '2024',
+    file: null,
+    notes: 'docs/master-concept.md section 4.2; timber = forest km² × the timber factor, as for every country',
   },
 ];
 

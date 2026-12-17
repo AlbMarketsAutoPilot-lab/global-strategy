@@ -42,7 +42,7 @@ Each data file is made by a script in `scripts/` and is not edited by hand. Down
 | Oil, gas, coal | EIA International Energy Statistics | Public domain | 2024 |
 | Iron ore, copper, bauxite, rare earths, lithium | USGS Mineral Commodity Summaries 2026 | Public domain | 2024 |
 | Uranium | Owner-supplied 33-country table; limit = cumulative production ÷ 50 | Accepted by the owner | to 2024–2025 |
-| Kosovo farmland and coal | Owner-supplied: 189,131 ha; 8.07 million t | Accepted by the owner | 2025 / 2024 |
+| Kosovo farmland, coal and forest | Owner-supplied: 189,131 ha; 8.07 million t; 4,810 km² | Accepted by the owner | 2025 / 2024 / 2024 |
 
 ## Owner's decisions (17 December 2026)
 
@@ -63,8 +63,9 @@ Each data file is made by a script in `scripts/` and is not edited by hand. Down
 
 ## Open items
 
-1. **Timber factor:** forest is still in km²; the factor that turns it into timber is not set.
-2. **Kosovo forest:** 0 until the owner gives a figure.
+1. **Timber factor (closed 17 December 2026):** 100 m³ per km² of forest per year for every country (world
+   average from FAO), in `src/game/settings.ts`; world total 4,128,194,650 m³ per year.
+2. **Kosovo forest (closed 17 December 2026):** 4,810 km² (owner-supplied).
 3. **Turn-1 starting record (step 9, done 17 December 2026):** `src/game/world-turn1.ts` builds the turn-1 world
    from the data files and `src/game/settings.ts` (review: `docs/world-turn1.md`, made by `scripts/world-build.ts`).
    Still open, set later by testing: constant A (1,000), age split (25% / 65% / 10%), workforce share (70%).

@@ -16,7 +16,7 @@ export interface CountryRaw {
   waterKm3: number | null;
   /** capture fisheries, tonnes */
   fishT: number | null;
-  /** forest area, km² (timber factor still open) */
+  /** forest area, km² (timber = forest km² × the timber factor in src/game/settings.ts) */
   forestKm2: number | null;
   /** crude oil incl. lease condensate, thousand barrels per day */
   oilKbd: number | null;
@@ -85,7 +85,7 @@ export const countriesRaw: readonly CountryRaw[] = [
   { iso3: "HRV", name: "Croatia", mapId: "croatia", population: 3866200, landKm2: 55960, farmlandHa: 852000, waterKm3: 37.7, fishT: 42856.925, forestKm2: 19448.8, oilKbd: 9.651, gasBcm: 0.651, coalKt: 0, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 2736, centreLat: 45.146, centreLon: 16.414 },
   { iso3: "BIH", name: "Bosnia and Herzegovina", mapId: "bosnia", population: 3164253, landKm2: 51200, farmlandHa: 411110, waterKm3: 35.5, fishT: 305, forestKm2: 21610.4, oilKbd: 0, gasBcm: 0, coalKt: 11798, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 18, centreLat: 44.165, centreLon: 17.779 },
   { iso3: "SRB", name: "Serbia", mapId: "central-balkans", population: 6586476, landKm2: 87588.7, farmlandHa: 2540763.1, waterKm3: 8.407, fishT: 0, forestKm2: 34355.2, oilKbd: 12.316, gasBcm: 0.322, coalKt: 31249.44, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 44.208, centreLon: 20.806 },
-  { iso3: "XKX", name: "Kosovo", mapId: "central-balkans", population: 1594353, landKm2: 10887, farmlandHa: 189131, waterKm3: 0, fishT: 0, forestKm2: 0, oilKbd: 0, gasBcm: 0, coalKt: 8070, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 42.572, centreLon: 20.874 },
+  { iso3: "XKX", name: "Kosovo", mapId: "central-balkans", population: 1594353, landKm2: 10887, farmlandHa: 189131, waterKm3: 0, fishT: 0, forestKm2: 4810, oilKbd: 0, gasBcm: 0, coalKt: 8070, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 42.572, centreLon: 20.874 },
   { iso3: "MKD", name: "North Macedonia", mapId: "central-balkans", population: 1824359, landKm2: 25220, farmlandHa: 408000, waterKm3: 5.4, fishT: 0, forestKm2: 10293.4, oilKbd: 0, gasBcm: 0, coalKt: 3234.187, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: false, coastlineKm: 0, centreLat: 41.593, centreLon: 21.682 },
   { iso3: "MNE", name: "Montenegro", mapId: "central-balkans", population: 623525, landKm2: 13450, farmlandHa: 9691.6, waterKm3: 0, fishT: 854.06, forestKm2: 8270, oilKbd: 0, gasBcm: 0, coalKt: 1624.8, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 169, centreLat: 42.784, centreLon: 19.238 },
   { iso3: "ALB", name: "Albania", mapId: "albania", population: 2377128, landKm2: 27400, farmlandHa: 589660, waterKm3: 26.9, fishT: 9074, forestKm2: 9410, oilKbd: 13.04, gasBcm: 0.054, coalKt: 256.452, ironOreKt: 0, copperKt: 0, bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0, coastal: true, coastlineKm: 456, centreLat: 41.134, centreLon: 20.056 },

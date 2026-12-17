@@ -63,9 +63,9 @@
       "file": "data/raw/wb_ER.H2O.INTR.K3.zip",
       "url": "https://api.worldbank.org/v2/en/indicator/ER.H2O.INTR.K3?downloadformat=csv",
       "downloaded": "2026-12-17",
-      "lastModified": "Wed, 16 Dec 2026 04:40:50 GMT",
-      "bytes": 16529,
-      "sha256": "3026d5e2e3da7499c580ca194fe4c38981dc86f51feedebe9843b172b6f20c35"
+      "lastModified": "Thu, 17 Dec 2026 05:18:26 GMT",
+      "bytes": 16624,
+      "sha256": "e98eda77dec250ba82be555d73d18e229f87491e86049092ff98906d2b993c53"
     },
     {
       "id": "fish",
@@ -155,7 +155,7 @@
       "file": "data/raw/MCS2026_Commodities_Data.csv",
       "url": "https://www.sciencebase.gov/catalog/file/get/69837e43b66b01367d7ec7c7?f=__disk__d3%2Fac%2F84%2Fd3ac8466552946c5e8caa2c2c6338d9e1aff655d",
       "downloaded": "2026-12-17",
-      "lastModified": "Thu, 17 Dec 2026 01:28:09 GMT",
+      "lastModified": "Thu, 17 Dec 2026 05:39:37 GMT",
       "bytes": 3189010,
       "sha256": "582a0aa231aea53d8a97dc8d1cd3dfa5f885cf3760353e3d029d7f0ae4fbaaf5"
     }
@@ -193,6 +193,17 @@
       "year": "2024",
       "file": null,
       "notes": "docs/master-concept.md section 4.2"
+    },
+    {
+      "id": "kosovo-forest",
+      "items": [
+        "Timber (Kosovo forest area)"
+      ],
+      "source": "Owner-supplied: 4,810 km² of forest",
+      "licence": "Accepted by the owner",
+      "year": "2024",
+      "file": null,
+      "notes": "docs/master-concept.md section 4.2; timber = forest km² × the timber factor, as for every country"
     }
   ]
 }

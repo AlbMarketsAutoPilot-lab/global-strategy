@@ -19,7 +19,7 @@ test('every data item of section 4.2 has a source', () => {
 
 test('the owner-supplied Kosovo figures are recorded', () => {
   const ids = sources.ownerSupplied.map((s: any) => s.id);
-  for (const id of ['uranium', 'kosovo-farmland', 'kosovo-coal']) assert.ok(ids.includes(id), id);
+  for (const id of ['uranium', 'kosovo-farmland', 'kosovo-coal', 'kosovo-forest']) assert.ok(ids.includes(id), id);
 });
 
 test('ids are unique', () => {

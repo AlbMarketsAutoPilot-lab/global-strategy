@@ -1,7 +1,7 @@
 // Phase 1, step 5: builds the per-country table of the 178 real countries, in real units (year 2024).
 //   node scripts/table-build.ts
 // Reads the files that scripts/sources-fetch.ts downloads into data/raw/ (see data/sources.json), plus the
-// uranium table and the Kosovo figures of section 4.2 (docs/master-concept.md).
+// uranium table and the Kosovo figures of section 4.2 (farmland, coal, forest) (docs/master-concept.md).
 // Writes src/data/countries-raw.ts (the table) and docs/countries-raw.md (the owner's review page).
 // A value that a source should have but does not is null and is listed for the owner; nothing is guessed.
 import { execFileSync } from 'node:child_process';
@@ -285,7 +285,7 @@ const DECISIONS: { name: string; field: Field; value: number | 'latest'; why: st
   { name: 'Monaco', field: 'forestKm2', value: 0, why: 'no source value; 0' },
   { name: 'Greenland', field: 'farmlandHa', value: 0, why: 'no source value; 0' },
   { name: 'Kosovo', field: 'landKm2', value: 10887, why: 'official land area' },
-  { name: 'Kosovo', field: 'forestKm2', value: 0, why: '0 until the owner gives a figure' },
+  { name: 'Kosovo', field: 'forestKm2', value: 4810, why: 'owner-supplied: 4,810 km² of forest' },
   { name: 'Kosovo', field: 'oilKbd', value: 0, why: 'EIA has no oil figures for Kosovo' },
   { name: 'Afghanistan', field: 'gasBcm', value: 'latest', why: 'latest year' },
   { name: 'United States', field: 'bauxiteKt', value: 0, why: 'withheld by USGS; 0' },
@@ -315,7 +315,7 @@ for (const d of DECISIONS) {
 const FIELDS: [keyof Row, string][] = [
   ['population', 'people'], ['landKm2', 'land area, km²'], ['farmlandHa', 'arable land, ha'],
   ['waterKm3', 'renewable internal fresh water, km³ per year (latest year)'], ['fishT', 'capture fisheries, tonnes'],
-  ['forestKm2', 'forest area, km² (timber factor still open)'], ['oilKbd', 'crude oil incl. lease condensate, thousand barrels per day'],
+  ['forestKm2', 'forest area, km² (timber = forest km² × the timber factor in src/game/settings.ts)'], ['oilKbd', 'crude oil incl. lease condensate, thousand barrels per day'],
   ['gasBcm', 'dry natural gas, billion m³'], ['coalKt', 'coal, thousand tonnes'], ['ironOreKt', 'iron ore (usable ore), thousand tonnes'],
   ['copperKt', 'copper mine production, thousand tonnes'], ['bauxiteKt', 'bauxite, thousand dry tonnes'],
   ['rareEarthsT', 'rare earths mine production, tonnes'], ['lithiumT', 'lithium mine production, tonnes'],
@@ -363,7 +363,7 @@ const md = [
   '',
   '- Units: see the column names and `src/data/countries-raw.ts`.',
   '- Countries not named by EIA or USGS get 0. EIA "--" counts as 0 ' + `(${eiaDashes} values); a dash or blank in USGS production counts as 0 (${usgsBlanks} values).`,
-  '- Vatican City and Western Sahara contribute nothing (all 0). Kosovo: population from the World Bank, farmland 189,131 ha and coal 8,070 thousand t from the owner.',
+  '- Vatican City and Western Sahara contribute nothing (all 0). Kosovo: population from the World Bank, farmland 189,131 ha, coal 8,070 thousand t and forest 4,810 km² from the owner.',
   '- Coast: edges of the Natural Earth shapes not shared with any other shape (the 180° cut is skipped). Landlocked countries get fish 0.',
   '- Centre: area centre of the largest piece of each country (accepted by the owner).',
   '',

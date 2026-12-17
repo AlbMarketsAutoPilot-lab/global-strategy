@@ -12,6 +12,7 @@ Made by `scripts/world-build.ts`. Do not edit by hand. The world is built by `sr
 | Age split: children / working age / elderly (section 8) | 25% / 65% / 10% | OPEN — to test |
 | Workforce share of working age (section 8) | 70% | OPEN — to test |
 | Workers: unskilled / skilled / expert (section 8) | 89% / 10% / 1% | Fixed by the owner |
+| Timber factor: m³ of timber per km² of forest per year (section 4.2) | 100 | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with
 the largest remainders, so the groups add up exactly to the population and to the workforce.
@@ -26,6 +27,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Children / working age / elderly | 2,024,473,155 / 5,263,630,212 / 809,789,262 |
 | Workforce | 3,684,541,082 |
 | Unskilled / skilled / expert | 3,279,241,559 / 368,454,106 / 36,845,417 |
+| Timber, m³ per year | 4,128,194,650 |
 | Neighbour links (land + sea) | 491 |
 | Shortest / longest neighbour distance, km | 152 / 8,900 |
 | GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity | all 0 |

@@ -40,7 +40,7 @@ Read this file at the start of every session. It is kept short on purpose.
 
 ## 6. Phase 1 — World data (approved plan)
 
-Sources: World Bank WDI (CC BY 4.0), Natural Earth (public domain), EIA (public domain), USGS Mineral Commodity Summaries 2026 (public domain); year 2024. Uranium: owner-supplied 33-country table, limit = cumulative production ÷ 50 (section 4.2). Kosovo: population from the World Bank, farmland 189,131 ha, coal 8.07 million tonnes. Licence questions are closed by the owner.
+Sources: World Bank WDI (CC BY 4.0), Natural Earth (public domain), EIA (public domain), USGS Mineral Commodity Summaries 2026 (public domain); year 2024. Uranium: owner-supplied 33-country table, limit = cumulative production ÷ 50 (section 4.2). Kosovo: population from the World Bank, farmland 189,131 ha, coal 8.07 million tonnes, forest 4,810 km². Timber factor: 100 m³ per km² of forest per year (`src/game/settings.ts`). Licence questions are closed by the owner.
 
 | Step | Task | Doc sections | Status |
 |---|---|---|---|
