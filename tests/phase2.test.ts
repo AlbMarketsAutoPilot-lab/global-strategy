@@ -66,7 +66,7 @@ const sample: Record<StageName, Stage> = {
     const born = nextInt(g.random, 'worldEvents', 1, 50);
     calculate(g, { rule: 'sample workers join', section: 'test', subject: c.data.id, inputs: { born },
       result: { workingAge: c.people.workingAge + born },
-      moves: [{ from: 'outside.population.workers', to: `${c.data.id}.workers.unskilled`, amount: born }],
+      moves: [{ from: 'outside.population.workers', to: `${c.data.id}.workers.unskilled.unassigned`, amount: born }],
       sets: [{ address: `${c.data.id}.people.workingAge`, value: c.people.workingAge + born }] });
   },
 };

@@ -4,7 +4,7 @@
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import type { GameState } from './state.ts';
 import { calculate } from './calclog.ts';
-import { splitAmount, skillKeys, type SkillKey } from './ledger.ts';
+import { splitAmount, skillKeys, placeKeys, takeFromPlaces, type SkillKey, type Places } from './ledger.ts';
 
 export interface People {
   children: number;
@@ -161,13 +161,14 @@ export function populationStage(state: GameState, inputsOf: InputsOf = neutralFo
     const w = workforceChange({ ...c.workers }, after, s);
     const moves: { from: string; to: string; amount: number; reason: string }[] = [];
     const out = 'outside.population.workers';
+    const left = placesCopy(c);
     const leave = (taken: Workers, reason: string) => {
-      for (const k of skillKeys) if (taken[k] > 0) moves.push({ from: `${id}.workers.${k}`, to: out, amount: taken[k], reason });
+      for (const k of skillKeys) leavePlaces(moves, id, k, left, taken[k], out, reason);
     };
     leave(w.deaths, 'deaths');
     leave(w.retirement, 'retirement');
     leave(w.rounding, 'rounding to working age');
-    if (w.newWorkers > 0) moves.push({ from: out, to: `${id}.workers.unskilled`, amount: w.newWorkers, reason: 'new workers' });
+    if (w.newWorkers > 0) moves.push({ from: out, to: `${id}.workers.unskilled.unassigned`, amount: w.newWorkers, reason: 'new workers' });
     calculate(state, {
       rule: 'workforce', section: '8', subject: id,
       inputs: { workingAge: c.people.workingAge, workforceShare: s.workforceShare, workforce: c.workforce,
@@ -179,6 +180,24 @@ export function populationStage(state: GameState, inputsOf: InputsOf = neutralFo
       moves,
     });
     if (c.workforce !== w.target) throw new Error(`${id} workforce ${c.workforce} does not match its target ${w.target}`);
+  }
+}
+
+/** A copy of a country's places by level, to take several groups of leavers from in turn. */
+function placesCopy(c: GameState['countries'][number]): Record<SkillKey, Places> {
+  return { unskilled: { ...c.jobs.unskilled }, skilled: { ...c.jobs.skilled }, expert: { ...c.jobs.expert } };
+}
+
+/** Adds the moves for `count` workers of one level leaving every place in proportion (owner, 17 December 2026),
+ *  and takes them off the copy `left` so that a later group is taken from what remains. */
+function leavePlaces(moves: { from: string; to: string; amount: number; reason: string }[], id: string, k: SkillKey,
+  left: Record<SkillKey, Places>, count: number, to: string, reason: string): void {
+  if (count <= 0) return;
+  const taken = takeFromPlaces(left[k], count);
+  for (const pl of placeKeys) {
+    if (taken[pl] <= 0) continue;
+    left[k][pl] -= taken[pl];
+    moves.push({ from: `${id}.workers.${k}.${pl}`, to, amount: taken[pl], reason });
   }
 }
 
@@ -211,7 +230,8 @@ function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: M
   for (const e of plan.emigration) {
     const c = state.countries.find((x) => x.data.id === e.id) as (typeof state.countries)[number];
     const moves: { from: string; to: string; amount: number; reason: string }[] = [];
-    for (const k of skillKeys) if (e.workers[k] > 0) moves.push({ from: `${e.id}.workers.${k}`, to: migrationAccount, amount: e.workers[k], reason: 'emigration' });
+    const left = placesCopy(c);
+    for (const k of skillKeys) leavePlaces(moves, e.id, k, left, e.workers[k], migrationAccount, 'emigration');
     calculate(state, {
       rule: 'emigration', section: '8', subject: e.id,
       inputs: { population: startPopulation.get(e.id) as number, happiness: happiness.get(e.id) as number,
@@ -225,7 +245,7 @@ function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: M
   for (const i of plan.immigration) {
     const c = state.countries.find((x) => x.data.id === i.id) as (typeof state.countries)[number];
     const moves: { from: string; to: string; amount: number; reason: string }[] = [];
-    for (const k of skillKeys) if (i.workers[k] > 0) moves.push({ from: migrationAccount, to: `${i.id}.workers.${k}`, amount: i.workers[k], reason: 'immigration' });
+    for (const k of skillKeys) if (i.workers[k] > 0) moves.push({ from: migrationAccount, to: `${i.id}.workers.${k}.unassigned`, amount: i.workers[k], reason: 'immigration' });
     calculate(state, {
       rule: 'immigration', section: '8', subject: i.id,
       inputs: { worldEmigrants: plan.worldEmigrants, population: startPopulation.get(i.id) as number,

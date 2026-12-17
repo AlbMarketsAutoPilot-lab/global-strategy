@@ -4,7 +4,8 @@
 // the total of each kind across all accounts never changes.
 //
 // Account addresses (plain text, saved with the game):
-//   <country>.money   <country>.debt   <country>.stocks.<resource>   <country>.workers.<skill>
+//   <country>.money   <country>.debt   <country>.stocks.<resource>   <country>.workers.<skill>.<place>
+//   (place = unassigned or one of the 7 sectors; Phase 3 step 4, approved by the owner on 17 December 2026)
 //   alliance.<id>.budget
 //   outside.<name>.<kind>   e.g. outside.nature.coalKt, outside.population.workers
 import type { GameState } from './state.ts';
@@ -23,6 +24,52 @@ export type OutsideName = (typeof outsideNames)[number];
 
 export const skillKeys = ['unskilled', 'skilled', 'expert'] as const;
 export type SkillKey = (typeof skillKeys)[number];
+
+/** The 7 sectors workers are allocated to (section 8; Phase 3 step 4). */
+export const sectorKeys = ['industry', 'agriculture', 'services', 'military', 'administration', 'research', 'teaching'] as const;
+export type SectorKey = (typeof sectorKeys)[number];
+
+/** Where a worker of one level can be: not yet allocated, or in one sector. */
+export const placeKeys = ['unassigned', ...sectorKeys] as const;
+export type PlaceKey = (typeof placeKeys)[number];
+
+/** Workers of one level in each place. */
+export type Places = Record<PlaceKey, number>;
+
+/** Places with everyone unassigned. */
+export function allUnassigned(count: number): Places {
+  const p = { unassigned: count } as Places;
+  for (const k of sectorKeys) p[k] = 0;
+  return p;
+}
+
+/** Sum of the workers of one level across its places. */
+export function placesTotal(p: Places): number {
+  let t = 0;
+  for (const k of placeKeys) t += p[k];
+  return t;
+}
+
+/** Takes a number of workers from one level's places in proportion to what each place holds, in whole people
+ *  (splitAmount), never more than a place holds. Phase 3 step 4 (owner, 17 December 2026): deaths, retirement and
+ *  emigration leave every place of their level in proportion. */
+export function takeFromPlaces(places: Places, count: number): Places {
+  const total = placesTotal(places);
+  if (!Number.isSafeInteger(count) || count < 0 || count > total) throw new Error(`Cannot take ${count} of ${total} workers`);
+  const out = allUnassigned(0);
+  if (count === 0) return out;
+  const shares: number[] = [];
+  for (const k of placeKeys) shares.push(places[k] / total);
+  const parts = splitAmount(count, shares, 1);
+  for (let i = 0; i < placeKeys.length; i++) out[placeKeys[i]] = parts[i];
+  return out;
+}
+
+/** Keeps a country's level totals and workforce equal to the sum of its places. */
+function syncWorkers(c: CountryState): void {
+  for (const k of skillKeys) c.workers[k] = placesTotal(c.jobs[k]);
+  c.workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+}
 
 /** What an account holds. Both sides of a move must hold the same kind. */
 export type Kind = 'money' | 'debt' | 'workers' | ResourceKey;
@@ -104,9 +151,10 @@ function resolve(state: Accounts, address: string): Slot {
     const r = p[2] as ResourceKey;
     return { kind: r, outside: false, get: () => c.stocks[r], set: (v) => { c.stocks[r] = v; } };
   }
-  if (p.length === 3 && p[1] === 'workers' && (skillKeys as readonly string[]).includes(p[2])) {
+  if (p.length === 4 && p[1] === 'workers' && (skillKeys as readonly string[]).includes(p[2]) && (placeKeys as readonly string[]).includes(p[3])) {
     const s = p[2] as SkillKey;
-    return { kind: 'workers', outside: false, get: () => c.workers[s], set: (v) => { c.workers[s] = v; }, workersOf: c };
+    const pl = p[3] as PlaceKey;
+    return { kind: 'workers', outside: false, get: () => c.jobs[s][pl], set: (v) => { c.jobs[s][pl] = v; }, workersOf: c };
   }
   throw new Error(`Unknown account: ${address}`);
 }
@@ -198,7 +246,7 @@ export function move(state: Accounts, m: { from: string; to: string; amount: num
   to.set(toAfter);
   for (const s of [from, to]) {
     const c = s.workersOf;
-    if (c) c.workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+    if (c) syncWorkers(c);
   }
   const rec: Move = { id: state.ledger.nextId, turn: state.turn, kind: from.kind, from: m.from, to: m.to, amount: m.amount, reason: m.reason };
   state.ledger.nextId++;
@@ -218,7 +266,7 @@ export function rollbackTo(state: Accounts, nextId: number): void {
     to.set(to.get() - m.amount);
     for (const s of [from, to]) {
       const c = s.workersOf;
-      if (c) c.workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+      if (c) syncWorkers(c);
     }
   }
   state.ledger.nextId = nextId;
@@ -247,7 +295,7 @@ export function snapshot(state: Accounts): Snapshot {
     b[`${id}.money`] = c.money;
     b[`${id}.debt`] = c.debt;
     for (const r of resourceKeys) b[`${id}.stocks.${r}`] = c.stocks[r];
-    for (const k of skillKeys) b[`${id}.workers.${k}`] = c.workers[k];
+    for (const k of skillKeys) for (const pl of placeKeys) b[`${id}.workers.${k}.${pl}`] = c.jobs[k][pl];
   }
   for (const a of state.alliances) b[`alliance.${a.id}.budget`] = a.budget;
   for (const addr of Object.keys(state.ledger.outside)) b[addr] = state.ledger.outside[addr];
@@ -270,7 +318,7 @@ export function totalsByKind(s: Snapshot): Record<string, number> {
  * - every balance now equals its balance then plus the recorded moves in between (nothing changed without a move);
  * - the total of each kind is unchanged;
  * - the moves in between are all there, numbered without gaps, each counted once;
- * - every country's workforce equals the sum of its workers.
+ * - every country's level totals equal the sum of their places, and its workforce the sum of its workers.
  */
 export function checkLedger(before: Snapshot, state: Accounts): string[] {
   const problems: string[] = [];
@@ -297,6 +345,10 @@ export function checkLedger(before: Snapshot, state: Accounts): string[] {
     if ((t0[k] ?? 0) !== (t1[k] ?? 0)) problems.push(`Total ${k} changed from ${t0[k] ?? 0} to ${t1[k] ?? 0}`);
   }
   for (const c of state.countries) {
+    for (const k of skillKeys) {
+      const t = placesTotal(c.jobs[k]);
+      if (c.workers[k] !== t) problems.push(`${c.data.id} ${k} workers are ${c.workers[k]}, but their places add up to ${t}`);
+    }
     const sum = c.workers.unskilled + c.workers.skilled + c.workers.expert;
     if (c.workforce !== sum) problems.push(`${c.data.id} workforce is ${c.workforce}, but its workers add up to ${sum}`);
   }

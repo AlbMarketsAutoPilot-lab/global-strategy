@@ -69,7 +69,7 @@ test('refused calculations change nothing', () => {
     // the second move fails after the first was made: the first is undone
     { moves: [{ from: 'outside.economy.money', to: 'spain.money', amount: 10 }, { from: 'spain.money', to: 'france.money', amount: 11 }] },
     // a set fails after valid moves: no move is made
-    { moves: [{ from: 'outside.population.workers', to: 'spain.workers.skilled', amount: 5 }], sets: [{ address: 'spain.gdp', value: NaN }] },
+    { moves: [{ from: 'outside.population.workers', to: 'spain.workers.skilled.unassigned', amount: 5 }], sets: [{ address: 'spain.gdp', value: NaN }] },
   ];
   for (const b of bad) {
     const g = game();

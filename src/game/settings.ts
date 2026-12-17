@@ -20,6 +20,9 @@ export const settings = {
   /** OPEN — not in the concept (owner, 17 December 2026: option "stayHome" until decided). What happens to a turn's
    *  emigrants when no country has H above +20: "stayHome" = nobody leaves that turn, so nobody is created or lost. */
   emigrantsWithNoDestination: 'stayHome',
+  /** OPEN — not in the concept (section 8; owner, 17 December 2026: "allUnassigned" until decided). Where each
+   *  country's workers are on turn 1: "allUnassigned" = nobody is in a sector until a player or the AI allocates them. */
+  startAllocation: 'allUnassigned',
   /** Fixed by the owner (section 8): every country starts with these worker shares. Shares add up to 1. */
   skillSplit: { unskilled: 0.89, skilled: 0.10, expert: 0.01 },
   /** Fixed by the owner (section 4.2): yearly timber in m³ per km² of forest, the same for every country. World

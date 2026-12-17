@@ -4,7 +4,7 @@
 // are now, so it also works for past turns. It only reads: the game state is never changed.
 import type { GameState } from './state.ts';
 import { resourceKeys } from './world-turn1.ts';
-import { skillKeys, balance } from './ledger.ts';
+import { skillKeys, placeKeys, balance } from './ledger.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
 /** One calculation's part in a change. */
@@ -48,7 +48,7 @@ export interface YearlyReport {
 export function countryAddresses(id: string): string[] {
   const a = [`${id}.money`, `${id}.debt`];
   for (const r of resourceKeys) a.push(`${id}.stocks.${r}`);
-  for (const k of skillKeys) a.push(`${id}.workers.${k}`);
+  for (const k of skillKeys) for (const pl of placeKeys) a.push(`${id}.workers.${k}.${pl}`);
   for (const k of plainValueKeys) a.push(`${id}.${k}`);
   for (const k of peopleKeys) a.push(`${id}.people.${k}`);
   for (const r of resourceKeys) a.push(`${id}.extractionCapacity.${r}`);

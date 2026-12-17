@@ -39,11 +39,11 @@ test('stocks, debt and workers move the same way; workforce follows the workers'
   assert.equal(balance(g, 'uk.debt'), 1000);
   const uk = g.countries.find((c) => c.data.id === 'uk')!;
   const before = { ...uk.workers, workforce: uk.workforce };
-  move(g, { from: 'uk.workers.unskilled', to: 'uk.workers.skilled', amount: 10, reason: 'education' });
+  move(g, { from: 'uk.workers.unskilled.unassigned', to: 'uk.workers.skilled.unassigned', amount: 10, reason: 'education' });
   assert.equal(uk.workers.unskilled, before.unskilled - 10);
   assert.equal(uk.workers.skilled, before.skilled + 10);
   assert.equal(uk.workforce, before.workforce);
-  move(g, { from: 'uk.workers.expert', to: 'outside.population.workers', amount: 5, reason: 'retirement' });
+  move(g, { from: 'uk.workers.expert.unassigned', to: 'outside.population.workers', amount: 5, reason: 'retirement' });
   assert.equal(uk.workforce, before.workforce - 5);
 });
 
@@ -119,8 +119,8 @@ test('after many recorded moves the accounts balance and the totals are unchange
     move(g, { from: `${id}.money`, to: 'alliance.a1.budget', amount: 250, reason: 'contribution' });
     move(g, { from: 'outside.nature.fishT', to: `${id}.stocks.fishT`, amount: 3, reason: 'fishing' });
     move(g, { from: 'outside.credit.debt', to: `${id}.debt`, amount: 40, reason: 'loan' });
-    move(g, { from: `${id}.workers.unskilled`, to: `${id}.workers.skilled`, amount: 2, reason: 'education' });
-    move(g, { from: `${id}.workers.expert`, to: 'outside.population.workers', amount: 1, reason: 'retirement' });
+    move(g, { from: `${id}.workers.unskilled.unassigned`, to: `${id}.workers.skilled.unassigned`, amount: 2, reason: 'education' });
+    move(g, { from: `${id}.workers.expert.unassigned`, to: 'outside.population.workers', amount: 1, reason: 'retirement' });
   }
   assert.deepEqual(checkLedger(before, g), []);
   assert.deepEqual(totalsByKind(snapshot(g)), totalsByKind(before));

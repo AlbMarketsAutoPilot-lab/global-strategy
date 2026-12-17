@@ -72,7 +72,7 @@ test('stage 4: four logged calculations per country, every change explained, sam
     assert.equal(m.kind, 'workers');
     assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
     assert.ok(m.calcId !== undefined);
-    if (m.from === 'outside.population.workers') assert.match(m.to, /\.workers\.unskilled$/, 'new workers join as unskilled');
+    if (m.from === 'outside.population.workers') assert.match(m.to, /\.workers\.unskilled\.unassigned$/, 'new workers join as unskilled and unassigned');
   }
   const report = yearlyReport(g0, 1, c0.data.id);
   assert.ok(report.significant.length >= 3, 'children, working age and elderly each explained');
