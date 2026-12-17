@@ -6,6 +6,13 @@ export const settings = {
   productionConstantA: 1000,
   /** OPEN — to test. Starting age split, same for every country (section 8). Shares add up to 1. */
   ageSplit: { children: 0.25, workingAge: 0.65, elderly: 0.10 },
+  /** OPEN — to test. Births per turn = working age × this rate × happiness factor × food factor (section 8). */
+  birthRate: 0.026,
+  /** OPEN — to test. Base death rate per turn of each age group, before the health and famine factors (section 8). */
+  deathRates: { children: 0.005, workingAge: 0.003, elderly: 0.06 },
+  /** OPEN — to test. Share of children who become working age, and of working age who become elderly, per turn
+   *  (section 8). */
+  ageingShares: { childrenToWorkingAge: 1 / 15, workingAgeToElderly: 1 / 45 },
   /** OPEN — to test. Workforce = working age × this share (section 8). */
   workforceShare: 0.70,
   /** Fixed by the owner (section 8): every country starts with these worker shares. Shares add up to 1. */
