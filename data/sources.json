@@ -1,0 +1,198 @@
+{
+  "phase": 1,
+  "step": 4,
+  "files": [
+    {
+      "id": "population",
+      "items": [
+        "Population (Kosovo included)"
+      ],
+      "source": "World Bank WDI, SP.POP.TOTL",
+      "licence": "CC BY 4.0",
+      "year": "2024",
+      "page": "https://datacatalog.worldbank.org/search/dataset/0037712/World-Development-Indicators",
+      "file": "data/raw/wb_SP.POP.TOTL.zip",
+      "url": "https://api.worldbank.org/v2/en/indicator/SP.POP.TOTL?downloadformat=csv",
+      "downloaded": "2026-12-17",
+      "lastModified": "Wed, 16 Dec 2026 15:35:10 GMT",
+      "bytes": 90343,
+      "sha256": "3a11f7a63f61937ea2488dfe08f163bb597fb63b71bb1156a3bccb4b11dbb9d3"
+    },
+    {
+      "id": "land-area",
+      "items": [
+        "Land area"
+      ],
+      "source": "World Bank WDI, AG.LND.TOTL.K2",
+      "licence": "CC BY 4.0",
+      "year": "2024",
+      "page": "https://datacatalog.worldbank.org/search/dataset/0037712/World-Development-Indicators",
+      "file": "data/raw/wb_AG.LND.TOTL.K2.zip",
+      "url": "https://api.worldbank.org/v2/en/indicator/AG.LND.TOTL.K2?downloadformat=csv",
+      "downloaded": "2026-12-17",
+      "lastModified": "Wed, 16 Dec 2026 17:46:34 GMT",
+      "bytes": 24694,
+      "sha256": "c085e3034765cca3949dff3961e31cbc642640f8db1ea9a6d153e3dd2d90c1ba"
+    },
+    {
+      "id": "farmland",
+      "items": [
+        "Farmland (arable land, FAO)"
+      ],
+      "source": "World Bank WDI, AG.LND.ARBL.HA",
+      "licence": "CC BY 4.0",
+      "year": "2024",
+      "page": "https://datacatalog.worldbank.org/search/dataset/0037712/World-Development-Indicators",
+      "file": "data/raw/wb_AG.LND.ARBL.HA.zip",
+      "url": "https://api.worldbank.org/v2/en/indicator/AG.LND.ARBL.HA?downloadformat=csv",
+      "downloaded": "2026-12-17",
+      "lastModified": "Wed, 16 Dec 2026 14:59:57 GMT",
+      "bytes": 39886,
+      "sha256": "e4db1c43f1b0cca60e8cf67a1c832c65dec3c1a667b5d6652aacbe5f7aab2c82"
+    },
+    {
+      "id": "fresh-water",
+      "items": [
+        "Fresh water (FAO AQUASTAT)"
+      ],
+      "source": "World Bank WDI, ER.H2O.INTR.K3",
+      "licence": "CC BY 4.0",
+      "year": "Latest, 2021–2022",
+      "page": "https://datacatalog.worldbank.org/search/dataset/0037712/World-Development-Indicators",
+      "notes": "All years downloaded; step 5 takes the latest value",
+      "file": "data/raw/wb_ER.H2O.INTR.K3.zip",
+      "url": "https://api.worldbank.org/v2/en/indicator/ER.H2O.INTR.K3?downloadformat=csv",
+      "downloaded": "2026-12-17",
+      "lastModified": "Wed, 16 Dec 2026 04:40:50 GMT",
+      "bytes": 16529,
+      "sha256": "3026d5e2e3da7499c580ca194fe4c38981dc86f51feedebe9843b172b6f20c35"
+    },
+    {
+      "id": "fish",
+      "items": [
+        "Fish (capture, FAO)"
+      ],
+      "source": "World Bank WDI, ER.FSH.CAPT.MT",
+      "licence": "CC BY 4.0",
+      "year": "2024",
+      "page": "https://datacatalog.worldbank.org/search/dataset/0037712/World-Development-Indicators",
+      "notes": "Landlocked countries 0",
+      "file": "data/raw/wb_ER.FSH.CAPT.MT.zip",
+      "url": "https://api.worldbank.org/v2/en/indicator/ER.FSH.CAPT.MT?downloadformat=csv",
+      "downloaded": "2026-12-17",
+      "lastModified": "Wed, 16 Dec 2026 14:59:48 GMT",
+      "bytes": 73165,
+      "sha256": "7bcb5dc483159dcc5645fc4d11af5299a5d8971922bed09739ec1ef2049b5e59"
+    },
+    {
+      "id": "timber",
+      "items": [
+        "Timber (forest area, FAO)"
+      ],
+      "source": "World Bank WDI, AG.LND.FRST.K2",
+      "licence": "CC BY 4.0",
+      "year": "2024",
+      "page": "https://datacatalog.worldbank.org/search/dataset/0037712/World-Development-Indicators",
+      "notes": "Converted to yearly timber by one fixed factor",
+      "file": "data/raw/wb_AG.LND.FRST.K2.zip",
+      "url": "https://api.worldbank.org/v2/en/indicator/AG.LND.FRST.K2?downloadformat=csv",
+      "downloaded": "2026-12-17",
+      "lastModified": "Tue, 15 Dec 2026 13:42:09 GMT",
+      "bytes": 46269,
+      "sha256": "8f518f78ec8f1fcb382866dc7a572c7785be55cf2663e2263b9c654750ec8362"
+    },
+    {
+      "id": "natural-earth",
+      "items": [
+        "Coastline",
+        "Area-centre coordinates"
+      ],
+      "source": "Natural Earth 1:10m admin-0 countries, v5.1.1",
+      "licence": "Public domain",
+      "year": "2022 shapes",
+      "page": "https://www.naturalearthdata.com/about/terms-of-use/",
+      "notes": "Same file as steps 2 and 3",
+      "file": "data/raw/ne_10m_admin_0_countries.geojson",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.1/geojson/ne_10m_admin_0_countries.geojson",
+      "downloaded": "2026-12-17",
+      "lastModified": null,
+      "bytes": 13287234,
+      "sha256": "239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255"
+    },
+    {
+      "id": "eia",
+      "items": [
+        "Oil",
+        "Natural gas",
+        "Coal"
+      ],
+      "source": "EIA International Energy Statistics, bulk file INTL",
+      "licence": "Public domain",
+      "year": "2024",
+      "page": "https://www.eia.gov/international/data/",
+      "notes": "Production",
+      "file": "data/raw/eia_INTL.zip",
+      "url": "https://www.eia.gov/opendata/bulk/INTL.zip",
+      "downloaded": "2026-12-17",
+      "lastModified": "Thu, 19 Nov 2026 20:39:50 GMT",
+      "bytes": 24714575,
+      "sha256": "2a79be689b8d93787745b129630b1a5a97365ecb4528381d02da490264628857"
+    },
+    {
+      "id": "usgs",
+      "items": [
+        "Iron ore",
+        "Copper",
+        "Bauxite",
+        "Rare earths",
+        "Lithium"
+      ],
+      "source": "USGS Mineral Commodity Summaries 2026 Data Release, Commodity Salient U.S. and World Statistics",
+      "licence": "Public domain",
+      "year": "2024",
+      "page": "https://www.sciencebase.gov/catalog/item/69837e43b66b01367d7ec7c7",
+      "notes": "Production; only named producers, all others 0",
+      "file": "data/raw/MCS2026_Commodities_Data.csv",
+      "url": "https://www.sciencebase.gov/catalog/file/get/69837e43b66b01367d7ec7c7?f=__disk__d3%2Fac%2F84%2Fd3ac8466552946c5e8caa2c2c6338d9e1aff655d",
+      "downloaded": "2026-12-17",
+      "lastModified": "Thu, 17 Dec 2026 01:28:09 GMT",
+      "bytes": 3189010,
+      "sha256": "582a0aa231aea53d8a97dc8d1cd3dfa5f885cf3760353e3d029d7f0ae4fbaaf5"
+    }
+  ],
+  "ownerSupplied": [
+    {
+      "id": "uranium",
+      "items": [
+        "Uranium"
+      ],
+      "source": "Owner-supplied list of 33 producing countries, figures credited to the World Nuclear Association",
+      "licence": "Accepted by the owner",
+      "year": "Cumulative to 2024–2025",
+      "file": null,
+      "notes": "Table in docs/master-concept.md section 4.2; limit = cumulative production ÷ 50"
+    },
+    {
+      "id": "kosovo-farmland",
+      "items": [
+        "Farmland (Kosovo)"
+      ],
+      "source": "Owner-supplied: 189,131 ha of arable land",
+      "licence": "Accepted by the owner",
+      "year": "2025",
+      "file": null,
+      "notes": "docs/master-concept.md section 4.2"
+    },
+    {
+      "id": "kosovo-coal",
+      "items": [
+        "Coal (Kosovo)"
+      ],
+      "source": "Owner-supplied: 8.07 million tonnes of production",
+      "licence": "Accepted by the owner",
+      "year": "2024",
+      "file": null,
+      "notes": "docs/master-concept.md section 4.2"
+    }
+  ]
+}
