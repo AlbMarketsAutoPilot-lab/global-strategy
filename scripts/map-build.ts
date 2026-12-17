@@ -179,8 +179,8 @@ const EXTRA: Record<string, string> = {
   Gibraltar: 'spain', 'Isle of Man': 'uk', Jersey: 'uk', Guernsey: 'uk',
 };
 // Owner's decisions on the review lists ('a – b', ids sorted). Empty until the owner decides.
-const DROP: string[] = [];
-const ADD: string[] = [];
+const DROP: string[] = ['brazil – france', 'france – suriname'];
+const ADD: string[] = ['denmark – sweden', 'france – uk'];
 
 const arg = (name: string): string | undefined => {
   const i = process.argv.indexOf(name);
