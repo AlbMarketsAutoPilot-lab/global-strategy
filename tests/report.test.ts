@@ -1,0 +1,132 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame } from '../src/game/state.ts';
+import { settings, type Settings } from '../src/game/settings.ts';
+import { calculate } from '../src/game/calclog.ts';
+import { nextTurn, stageNames, stages, type StageName, type Stage } from '../src/game/turn.ts';
+import { yearlyReport, countryAddresses } from '../src/game/report.ts';
+import type { GameState } from '../src/game/state.ts';
+
+function setThreshold(g: GameState, t: number): void {
+  g.settings = { ...g.settings, significantChange: t } as unknown as Settings;
+}
+
+/** Plays one turn whose national-development stage runs the given function. */
+function playTurn(g: GameState, f: Stage): void {
+  const s = { ...stages } as Record<StageName, Stage>;
+  s.nationalDevelopment = f;
+  nextTurn(g, { stages: s });
+}
+
+test('default threshold is 0 (every change shown)', () => {
+  assert.equal(settings.significantChange, 0);
+  assert.equal(newGame(1).settings.significantChange, 0);
+});
+
+test('a turn with no changes gives an empty report', () => {
+  const g = newGame(1);
+  nextTurn(g);
+  const id = g.countries[0].data.id;
+  const r = yearlyReport(g, 1, id);
+  assert.deepEqual(r, { turn: 1, countryId: id, threshold: 0, significant: [], smallerChanges: 0 });
+  assert.deepEqual(yearlyReport(g, 2, id).significant, []); // the current turn, not played yet
+});
+
+test('each change points to its calculations, and start + reasons = end', () => {
+  const g = newGame(2);
+  const a = g.countries[0];
+  const b = g.countries[1];
+  const A = a.data.id;
+  const B = b.data.id;
+  const kids0 = a.people.children;
+  playTurn(g, (s) => {
+    calculate(s, { rule: 'production', section: '7', subject: A, inputs: { workers: 10 }, result: { output: 300 },
+      moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 300 }], sets: [{ address: `${A}.people.children`, value: kids0 + 300 }] });
+    calculate(s, { rule: 'trade', section: '22', subject: A, inputs: { price: 5 }, result: { paid: 50 },
+      moves: [{ from: `${A}.money`, to: `${B}.money`, amount: 50 }] });
+  });
+  playTurn(g, (s) => {
+    calculate(s, { rule: 'production', section: '7', subject: A, inputs: { workers: 10 }, result: { output: 100 },
+      moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 100 }] });
+  });
+
+  const r1 = yearlyReport(g, 1, A);
+  assert.equal(r1.significant.length, 2);
+  const money = r1.significant[0];
+  assert.equal(money.address, `${A}.money`);
+  assert.deepEqual([money.start, money.end, money.change, money.share], [0, 250, 250, null]);
+  assert.deepEqual(money.reasons.map((x) => [x.calcId, x.rule, x.section, x.amount]), [[1, 'production', '7', 300], [2, 'trade', '22', -50]]);
+  assert.deepEqual(money.reasons[0].inputs, { workers: 10 });
+  assert.deepEqual(money.reasons[0].result, { output: 300 });
+  const kids = r1.significant[1];
+  assert.equal(kids.address, `${A}.people.children`);
+  assert.deepEqual([kids.start, kids.end, kids.change], [kids0, kids0 + 300, 300]);
+  assert.equal(kids.share, 300 / kids0);
+  assert.deepEqual(kids.reasons.map((x) => [x.calcId, x.amount]), [[1, 300]]);
+
+  const rB = yearlyReport(g, 1, B);
+  assert.deepEqual(rB.significant.map((l) => [l.address, l.start, l.end]), [[`${B}.money`, 0, 50]]);
+
+  const r2 = yearlyReport(g, 2, A);
+  assert.deepEqual(r2.significant.map((l) => [l.address, l.start, l.end, l.share]), [[`${A}.money`, 250, 350, 0.4]]);
+
+  // For every country and turn: start + sum of reasons = end, and the end of a turn is the start of the next.
+  for (const c of g.countries.slice(0, 3)) {
+    for (const t of [1, 2]) {
+      for (const l of yearlyReport(g, t, c.data.id).significant) {
+        let sum = 0;
+        for (const x of l.reasons) sum += x.amount;
+        assert.equal(l.start + sum, l.end, `${l.address} turn ${t}`);
+      }
+    }
+  }
+  assert.equal(yearlyReport(g, 3, A).significant.length, 0);
+  assert.equal(a.money, 350);
+});
+
+test('the threshold sorts changes into significant and smaller', () => {
+  const g = newGame(3);
+  const A = g.countries[0].data.id;
+  const p = g.countries[0].people;
+  playTurn(g, (s) => {
+    calculate(s, { rule: 'population', section: '8', subject: A, inputs: {}, result: {},
+      sets: [{ address: `${A}.people.children`, value: Math.round(p.children * 1.2) },
+        { address: `${A}.people.elderly`, value: p.elderly + 1 }] });
+    calculate(s, { rule: 'production', section: '7', subject: A, inputs: {}, result: {},
+      moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 1 }] });
+  });
+  setThreshold(g, 0.1);
+  const r = yearlyReport(g, 1, A);
+  assert.equal(r.threshold, 0.1);
+  // children +20% counts; money from 0 always counts; elderly +1 is far below 10%.
+  assert.deepEqual(r.significant.map((l) => l.address), [`${A}.money`, `${A}.people.children`]);
+  assert.equal(r.smallerChanges, 1);
+  setThreshold(g, 0.2); // exactly the threshold still counts
+  assert.equal(yearlyReport(g, 1, A).significant.length, 2);
+  setThreshold(g, 0);
+  assert.equal(yearlyReport(g, 1, A).significant.length, 3);
+});
+
+test('bad turn, country or threshold is refused', () => {
+  const g = newGame(1);
+  const A = g.countries[0].data.id;
+  assert.throws(() => yearlyReport(g, 0, A), /Turn must be/);
+  assert.throws(() => yearlyReport(g, 2, A), /Turn must be/);
+  assert.throws(() => yearlyReport(g, 1, 'XXX'), /Unknown country/);
+  setThreshold(g, -1);
+  assert.throws(() => yearlyReport(g, 1, A), /significantChange/);
+});
+
+test('the report reads only: the state is unchanged', () => {
+  const g = newGame(4);
+  const A = g.countries[0].data.id;
+  playTurn(g, (s) => {
+    calculate(s, { rule: 'production', section: '7', subject: A, inputs: {}, result: {},
+      moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 5 }] });
+  });
+  const before = JSON.stringify(g);
+  yearlyReport(g, 1, A);
+  assert.equal(JSON.stringify(g), before);
+  assert.equal(countryAddresses(A).length, 2 + 13 + 3 + 8 + 3 + 13);
+  assert.ok(stageNames.length === 9);
+});

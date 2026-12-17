@@ -1,0 +1,139 @@
+// Yearly report (Phase 2 step 6; section 41 item 9, section 42 rule 5): for one country and one year (turn), every
+// value at the start and end of the year, and for each significant change the calculations that caused it. Built
+// only from the move record (ledger.ts) and the calculation log (calclog.ts), working back from the values as they
+// are now, so it also works for past turns. It only reads: the game state is never changed.
+import type { GameState } from './state.ts';
+import { resourceKeys } from './world-turn1.ts';
+import { skillKeys, balance } from './ledger.ts';
+import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
+
+/** One calculation's part in a change. */
+export interface ReportReason {
+  /** The calculation (calclog.ts); null only for a move made outside any calculation, which checkCalcLog refuses. */
+  calcId: number | null;
+  rule: string;
+  section: string;
+  inputs: Record<string, number>;
+  result: Record<string, number>;
+  /** How much this calculation added (more than 0) or took away (less than 0). */
+  amount: number;
+}
+
+/** One value of the country that changed significantly during the year. */
+export interface ReportLine {
+  /** Value address or account address, for example "ALB.money" or "ALB.people.children". */
+  address: string;
+  start: number;
+  end: number;
+  /** end − start. */
+  change: number;
+  /** change ÷ start; null when the start is 0. */
+  share: number | null;
+  /** The calculations behind the change, by calculation number. Their amounts add up to the change. */
+  reasons: ReportReason[];
+}
+
+export interface YearlyReport {
+  turn: number;
+  countryId: string;
+  /** settings.significantChange used for this report. */
+  threshold: number;
+  /** Significant changes, in the fixed order of the country's values. */
+  significant: ReportLine[];
+  /** How many other values changed by less than the threshold. */
+  smallerChanges: number;
+}
+
+/** Every value and account address of one country, in a fixed order: accounts first, then the other values. */
+export function countryAddresses(id: string): string[] {
+  const a = [`${id}.money`, `${id}.debt`];
+  for (const r of resourceKeys) a.push(`${id}.stocks.${r}`);
+  for (const k of skillKeys) a.push(`${id}.workers.${k}`);
+  for (const k of plainValueKeys) a.push(`${id}.${k}`);
+  for (const k of peopleKeys) a.push(`${id}.people.${k}`);
+  for (const r of resourceKeys) a.push(`${id}.extractionCapacity.${r}`);
+  return a;
+}
+
+function isAccount(address: string): boolean {
+  const p = address.split('.');
+  return p[1] === 'money' || p[1] === 'debt' || p[1] === 'stocks' || p[1] === 'workers';
+}
+
+/** Values at the start of a turn: today's values with every move and change of that turn and later undone. */
+function valuesAtStartOf(state: GameState, turn: number, addresses: string[]): Record<string, number> {
+  const v: Record<string, number> = {};
+  for (const a of addresses) v[a] = isAccount(a) ? balance(state, a) : valueAt(state, a);
+  const moves = state.ledger.moves;
+  for (let i = moves.length - 1; i >= 0 && moves[i].turn >= turn; i--) {
+    const m = moves[i];
+    if (m.from in v) v[m.from] += m.amount;
+    if (m.to in v) v[m.to] -= m.amount;
+  }
+  const entries = state.calcLog.entries;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn >= turn; i--) {
+    const ch = entries[i].changes;
+    for (let j = ch.length - 1; j >= 0; j--) if (ch[j].address in v) v[ch[j].address] = ch[j].before;
+  }
+  return v;
+}
+
+/** Builds the yearly report of one country for one turn (1 up to the current turn). */
+export function yearlyReport(state: GameState, turn: number, countryId: string): YearlyReport {
+  if (!Number.isSafeInteger(turn) || turn < 1 || turn > state.turn) {
+    throw new Error(`Turn must be a whole number from 1 to ${state.turn}: ${turn}`);
+  }
+  let found = false;
+  for (const c of state.countries) if (c.data.id === countryId) found = true;
+  if (!found) throw new Error(`Unknown country: ${countryId}`);
+  const threshold = state.settings.significantChange;
+  if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold < 0) {
+    throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
+  }
+
+  const addresses = countryAddresses(countryId);
+  const start = valuesAtStartOf(state, turn, addresses);
+  const end = valuesAtStartOf(state, turn + 1, addresses);
+
+  // What each calculation of the turn added to each address.
+  const byAddress: Record<string, Map<number | null, number>> = {};
+  for (const a of addresses) byAddress[a] = new Map();
+  const add = (address: string, calcId: number | null, amount: number): void => {
+    const m = byAddress[address];
+    if (m) m.set(calcId, (m.get(calcId) ?? 0) + amount);
+  };
+  for (const m of state.ledger.moves) {
+    if (m.turn !== turn) continue;
+    add(m.from, m.calcId ?? null, -m.amount);
+    add(m.to, m.calcId ?? null, m.amount);
+  }
+  const entryById = new Map<number, (typeof state.calcLog.entries)[number]>();
+  for (const e of state.calcLog.entries) {
+    if (e.turn !== turn) continue;
+    entryById.set(e.id, e);
+    for (const ch of e.changes) add(ch.address, e.id, ch.after - ch.before);
+  }
+
+  const significant: ReportLine[] = [];
+  let smallerChanges = 0;
+  for (const a of addresses) {
+    const change = end[a] - start[a];
+    if (change === 0) continue;
+    if (start[a] !== 0 && Math.abs(change) < threshold * Math.abs(start[a])) {
+      smallerChanges++;
+      continue;
+    }
+    const reasons: ReportReason[] = [];
+    const ids = [...byAddress[a].keys()].sort((x, y) => (x ?? 0) - (y ?? 0));
+    for (const id of ids) {
+      const amount = byAddress[a].get(id) as number;
+      if (amount === 0) continue;
+      const e = id === null ? undefined : entryById.get(id);
+      reasons.push(e
+        ? { calcId: e.id, rule: e.rule, section: e.section, inputs: { ...e.inputs }, result: { ...e.result }, amount }
+        : { calcId: id, rule: 'move outside any calculation', section: '', inputs: {}, result: {}, amount });
+    }
+    significant.push({ address: a, start: start[a], end: end[a], change, share: start[a] === 0 ? null : change / start[a], reasons });
+  }
+  return { turn, countryId, threshold, significant, smallerChanges };
+}

@@ -22,6 +22,10 @@ export const settings = {
    *  move in whole money units, every resource in whole units of its own measure; workers are always whole people.
    *  Only whole numbers (1, 10, 1000 …) are accepted, so totals add up exactly. */
   roundingUnit: { money: 1, resources: 1 },
+  /** OPEN — not chosen (section 41 item 9, section 42 rule 5). The yearly report explains a change as significant
+   *  when its size is at least this share of the value at the start of the year (0.05 = 5%); any change from a
+   *  start of 0 always counts. Smaller changes are only counted. Until the owner decides, 0: every change is shown. */
+  significantChange: 0,
   /** OPEN — final order not chosen (section 41: "The exact order may change to avoid calculation dependencies and
    *  unfair timing"). The order nextTurn runs the 9 stages in; each stage must appear exactly once. Until the owner
    *  decides, the order given in section 41. */
