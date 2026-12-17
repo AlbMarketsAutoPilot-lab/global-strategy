@@ -37,6 +37,8 @@ export interface Move {
   /** Always more than 0 and a whole multiple of the kind's rounding unit. */
   amount: number;
   reason: string;
+  /** The calculation that made this move (calclog.ts). Every move made in a turn must have one (checkCalcLog). */
+  calcId?: number;
 }
 
 /** The record of moves and the balances of the outside accounts. */

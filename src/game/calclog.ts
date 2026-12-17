@@ -11,7 +11,7 @@
 import type { GameState } from './state.ts';
 import type { CountryState, ResourceKey } from './world-turn1.ts';
 import { resourceKeys } from './world-turn1.ts';
-import { move, rollbackTo } from './ledger.ts';
+import { move, rollbackTo, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
@@ -154,7 +154,9 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   try {
     for (const m of calc.moves ?? []) {
       const reason = m.reason === undefined ? calc.rule : m.reason;
-      moveIds.push(move(state, { from: m.from, to: m.to, amount: m.amount, reason }).id);
+      const rec = move(state, { from: m.from, to: m.to, amount: m.amount, reason });
+      rec.calcId = state.calcLog.nextId;
+      moveIds.push(rec.id);
     }
   } catch (e) {
     rollbackTo(state, startMoveId);
@@ -184,4 +186,76 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   state.calcLog.nextId++;
   state.calcLog.entries.push(entry);
   return entry;
+}
+
+/** Every value at one moment, and how far the calculation and move numbers had got. Plain data. */
+export interface CalcSnapshot {
+  nextCalcId: number;
+  nextMoveId: number;
+  /** Value by value address. */
+  values: Record<string, number>;
+}
+
+/** Takes a snapshot of every value address of every country. */
+export function calcSnapshot(state: GameState): CalcSnapshot {
+  const v: Record<string, number> = {};
+  for (const c of state.countries) {
+    const id = c.data.id;
+    for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];
+    for (const k of peopleKeys) v[`${id}.people.${k}`] = c.people[k];
+    for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
+  }
+  return { nextCalcId: state.calcLog.nextId, nextMoveId: state.ledger.nextId, values: v };
+}
+
+/**
+ * Checks the log against an earlier snapshot (section 42 rule 5). Returns the problems found; an empty list means
+ * every change since then is explained:
+ * - every value now equals its value then plus the logged changes in between (nothing changed without an entry),
+ *   and each logged change starts from the value it found;
+ * - the entries in between are all there, numbered without gaps;
+ * - every move in between was made by a logged calculation, and every move an entry names exists and points back
+ *   to it.
+ * Account balances are checked by checkLedger.
+ */
+export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
+  const problems: string[] = [];
+  const now = calcSnapshot(state);
+  const expected: Record<string, number> = { ...before.values };
+  const entryIds = new Set<number>();
+  let id = before.nextCalcId;
+  for (const e of state.calcLog.entries) {
+    if (e.id < before.nextCalcId) continue;
+    if (e.id !== id) problems.push(`Calculation ${id} is missing or out of order (found ${e.id})`);
+    id = e.id + 1;
+    entryIds.add(e.id);
+    for (const ch of e.changes) {
+      if (expected[ch.address] !== ch.before) {
+        problems.push(`Calculation ${e.id} (${e.rule}) found ${ch.address} at ${ch.before}, but it was ${expected[ch.address]}`);
+      }
+      expected[ch.address] = ch.after;
+    }
+  }
+  if (id !== now.nextCalcId) problems.push(`Calculations ${id} to ${now.nextCalcId - 1} are missing from the log`);
+  for (const addr of new Set([...Object.keys(expected), ...Object.keys(now.values)])) {
+    if (expected[addr] !== now.values[addr]) {
+      problems.push(`${addr} is ${now.values[addr]}, but the logged changes give ${expected[addr]}`);
+    }
+  }
+  const movesById = new Map<number, Move>();
+  for (const m of state.ledger.moves) {
+    if (m.id < before.nextMoveId) continue;
+    movesById.set(m.id, m);
+    if (m.calcId === undefined) problems.push(`Move ${m.id} (${m.reason}) was made outside any calculation`);
+    else if (!entryIds.has(m.calcId)) problems.push(`Move ${m.id} names calculation ${m.calcId}, which is not in the log`);
+  }
+  for (const e of state.calcLog.entries) {
+    if (!entryIds.has(e.id)) continue;
+    for (const mid of e.moveIds) {
+      const m = movesById.get(mid);
+      if (!m) problems.push(`Calculation ${e.id} names move ${mid}, which is not in the record`);
+      else if (m.calcId !== e.id) problems.push(`Calculation ${e.id} names move ${mid}, which points to calculation ${m.calcId}`);
+    }
+  }
+  return problems;
 }

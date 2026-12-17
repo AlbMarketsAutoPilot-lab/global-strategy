@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
-import { balance } from '../src/game/ledger.ts';
-import { calculate, valueAt } from '../src/game/calclog.ts';
+import { balance, move } from '../src/game/ledger.ts';
+import { calcSnapshot, calculate, checkCalcLog, valueAt } from '../src/game/calclog.ts';
 
 function game(): GameState {
   const g = newGame(7);
@@ -89,4 +89,49 @@ test('the same calculations on the same seed give the same log', () => {
   }
   assert.deepEqual(a, b);
   assert.deepEqual(JSON.parse(JSON.stringify(a.calcLog)), a.calcLog);
+});
+
+test('a move made by a calculation points back to it', () => {
+  const g = game();
+  production(g);
+  assert.equal(g.ledger.moves[0].calcId, 1);
+});
+
+test('checkCalcLog: logged calculations explain every change', () => {
+  const g = game();
+  const before = calcSnapshot(g);
+  production(g);
+  calculate(g, { rule: 'growth', section: '8', subject: 'spain', inputs: {}, result: {}, sets: [{ address: 'spain.people.children', value: 5 }] });
+  assert.deepEqual(checkCalcLog(before, g), []);
+  assert.deepEqual(checkCalcLog(calcSnapshot(g), g), []);
+});
+
+test('checkCalcLog finds changes made without a calculation', () => {
+  const g = game();
+  const before = calcSnapshot(g);
+  production(g);
+  g.countries[0].military = 9; // changed directly
+  move(g, { from: 'outside.economy.money', to: 'spain.money', amount: 1, reason: 'direct' }); // move outside a calculation
+  const p = checkCalcLog(before, g);
+  assert.ok(p.some((x) => x.includes(`${g.countries[0].data.id}.military is 9`)), p.join('\n'));
+  assert.ok(p.some((x) => x.includes('Move 2 (direct) was made outside any calculation')), p.join('\n'));
+});
+
+test('checkCalcLog finds a missing entry, a wrong starting value and a broken move link', () => {
+  const g = game();
+  const before = calcSnapshot(g);
+  production(g);
+  production(g);
+  g.calcLog.entries.splice(0, 1);
+  let p = checkCalcLog(before, g);
+  assert.ok(p.some((x) => x.includes('Calculation 1 is missing')), p.join('\n'));
+  assert.ok(p.some((x) => x.includes('Move 1 names calculation 1, which is not in the log')), p.join('\n'));
+  assert.ok(p.some((x) => x.includes('found spain.gdp at 3000, but it was 0')), p.join('\n'));
+
+  const h = game();
+  const b2 = calcSnapshot(h);
+  production(h);
+  h.calcLog.entries[0].moveIds.push(99);
+  p = checkCalcLog(b2, h);
+  assert.deepEqual(p, ['Calculation 1 names move 99, which is not in the record']);
 });
