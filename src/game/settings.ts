@@ -22,7 +22,7 @@ export const settings = {
   emigrantsWithNoDestination: 'stayHome',
   /** OPEN — not in the concept (section 8; owner, 22 December 2026, Phase 5 steps 1 and 4; "allUnassigned" before). Where
    *  each country's workers are on turn 1: "feedThenServices" = enough unskilled farmers to feed the people, up to the
-   *  land, water and labour limits, plus farmers for export (food.farmForExport), and everyone else in services; "allUnassigned" = nobody is in a sector. */
+   *  land, water and labour limits, plus farmers for export (food.farmForExport), government staff (governmentStaff), and everyone else in services; "allUnassigned" = nobody is in a sector. */
   startAllocation: 'feedThenServices' as 'feedThenServices' | 'allUnassigned',
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 5 steps 1 and 3). What happens to workers still unassigned
    *  after the orders of stage 3: "autoPlace" = they follow placementOrder; "wait" = they stay unassigned, produce
@@ -33,6 +33,13 @@ export const settings = {
    *  farming for export (step 4) and services, which take everyone left (no limit on services workers: section 6 stands). Each economic sector exactly
    *  once. The player's own list comes with player orders. */
   placementOrder: ['agriculture', 'mining', 'energy', 'industry', 'manufacturing', 'tourism', 'trade', 'finance', 'services'],
+  /** OPEN — to test (sections 8 and 11: 1 skilled administration worker per 100 people, 1 skilled health or teaching
+   *  worker per 200). Not in the concept (owner, 22 December 2026, Phase 6 step 2): an expert also counts as one; staff are
+   *  placed on turn 1 and gaps are filled from unassigned skilled workers before any sector gets them; teachingShare of
+   *  the health and teaching staff go to teaching. */
+  governmentStaff: { peoplePerAdministrator: 100, peoplePerServiceWorker: 200, teachingShare: 0.5 },
+  /** OPEN — to test (section 11, agreed). Budget efficiency = base + fromStaff × administration workers ÷ needed. */
+  budgetEfficiency: { base: 0.80, fromStaff: 0.20 },
   /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
    *  2026: section 6 wins over "wasted" in section 8). */
   skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },

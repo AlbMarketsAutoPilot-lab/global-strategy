@@ -10,6 +10,7 @@ import { minersNeeded, mineValue } from '../src/game/mining.ts';
 import { economyStage } from '../src/game/production.ts';
 import { basePrices } from '../src/game/prices.ts';
 import { workforceStage } from '../src/game/workforce.ts';
+import { newStaff } from '../src/game/government.ts';
 import { nextTurn } from '../src/game/turn.ts';
 import { idleStart } from './idle-start.ts';
 
@@ -53,6 +54,8 @@ test('priority list: farming, then free jobs with the highest skill first, then 
   const g = newGame(1, { ...settings, startAllocation: 'allUnassigned' } as Settings);
   const c = get(g, 'australia');
   const all = { ...c.workers };
+  const staff = newStaff(c, all.skilled, settings);
+  all.skilled -= staff.administration + staff.health + staff.teaching; // government staff come first (government.test.ts)
   c.extractionCapacity.coalKt = 1000000;
   c.capacityBuilds.ironOreKt = { 1: 1000000 }; // ready this turn, so it counts
   c.capital.industry = 1000 * (all.expert + all.skilled); // more jobs than experts and skilled left

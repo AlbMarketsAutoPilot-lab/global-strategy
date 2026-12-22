@@ -9,7 +9,7 @@ import {
   move, snapshot, checkLedger, takeFromPlaces, allUnassigned, placesTotal, placeKeys, sectorKeys, skillKeys, type Places,
 } from '../src/game/ledger.ts';
 
-// Phase 3 step 4 part A: worker accounts by level and place (unassigned or one of the 13 workplaces).
+// Phase 3 step 4 part A: worker accounts by level and place (unassigned or one of the 14 workplaces).
 
 test('startAllocation "allUnassigned": every worker is unassigned; level totals = sum of places', () => {
   const g = newGame(1, idleStart);
@@ -135,7 +135,7 @@ test('only the jobs of the section 8 table; refused orders change nothing and ar
     const ok = allocate(g, id, [{ level: k, from: 'unassigned', to: s, amount: 1 }]);
     assert.equal(ok[0].done, true, `${k} → ${s}`);
   }
-  assert.equal(sectorKeys.length, 13);
+  assert.equal(sectorKeys.length, 14);
   assert.deepEqual(allowedSectors.expert, sectorKeys);
 });
 

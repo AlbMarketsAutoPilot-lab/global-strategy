@@ -1,7 +1,7 @@
 // Production (Phase 5, sections 6, 7 and 53): what every economic sector makes in stage 4, with the formula of
 // formula.ts. Services always have jobs and run at supply 1. Farming needs farmland and water; its output becomes food
 // (step 4). The other sectors need capital for jobs, resources from the country's stocks, and energy. Workers in the military,
-// administration, research and teaching, students and unassigned workers produce nothing. Science and robotics levels
+// administration, health, research and teaching, students and unassigned workers produce nothing. Science and robotics levels
 // stay 0 until Phase 7. Output is what a sector made; GDP (gdp.ts, stage 9) counts of mining and farming only what was used or sold.
 //
 // How needs are known before output (owner, 22 December 2026, Phase 5 step 3):

@@ -1,7 +1,7 @@
 // Jobs and unemployment (Phase 5 step 3, sections 6 and 8; owner, 22 December 2026). Services always have jobs; farming
 // has as many as the country's land and water can use (step 4); the other economic sectors have the jobs their capital gives (tourism, trade and finance no more than their demand limit needs, step 8; power plants no more than the energy the country needs, Phase 6 step 1), and the mines as many as they need to run in full.
 // Unemployed = unassigned workers + workers of a sector beyond its jobs. Students are not in the labour force; the
-// military, administration, research and teaching always employ their workers. Happiness uses the rate from Phase 6.
+// military, administration, health, research and teaching always employ their workers. Happiness uses the rate from Phase 6.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Prices } from './prices.ts';

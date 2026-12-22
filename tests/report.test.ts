@@ -41,6 +41,8 @@ test('each change points to its calculations, and start + reasons = end', () => 
   const A = a.data.id;
   const B = b.data.id;
   const kids0 = a.people.children;
+  a.jobs.skilled.services -= 10; // spare administrators, so that more children do not change the budget efficiency
+  a.jobs.skilled.administration += 10;
   playTurn(g, (s) => {
     calculate(s, { rule: 'production', section: '7', subject: A, inputs: { workers: 10 }, result: { output: 300 },
       moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 300 }], sets: [{ address: `${A}.people.children`, value: kids0 + 300 }] });
@@ -129,7 +131,7 @@ test('the report reads only: the state is unchanged', () => {
   const before = JSON.stringify(g);
   yearlyReport(g, 1, A);
   assert.equal(JSON.stringify(g), before);
-  assert.equal(countryAddresses(A).length, 2 + 14 + 3 * 15 + 12 + 3 + 9 + 8 + 5 + 13); // 15 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5; the people’s money since step 6
+  assert.equal(countryAddresses(A).length, 2 + 14 + 3 * 16 + 13 + 3 + 9 + 8 + 5 + 13); // 16 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5; the people’s money since step 6; health workers and the budget efficiency since Phase 6 step 2
   assert.ok(stageNames.length === 9);
 });
 

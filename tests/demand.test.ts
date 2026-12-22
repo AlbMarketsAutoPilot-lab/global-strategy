@@ -111,7 +111,7 @@ test('tourist fees: 5% to the budget on top of the normal tax, 5% to infrastruct
 test('20 turns with money for every limited sector: never above the limit of last turn’s goods', () => {
   const g = newGame(2);
   const run = { ...stages, nationalDevelopment: (s: GameState): void => {
-    economyStage(s, (id) => (s.turn < 8 && id === 'germany' ? [{ resource: 'coalKt', amount: 100000 }] : []));
+    economyStage(s, (id) => (s.turn < 8 && id === 'germany' ? [{ resource: 'coalKt', amount: 200000 }] : []));
     publicInvestmentStage(s, (id) => (id !== 'germany' ? [] : (['energy', 'tourism', 'trade', 'finance'] as const).map((sector) => ({ sector, amount: Math.floor(get(s, id).money / 8) }))));
   } };
   const c = get(g, 'germany');

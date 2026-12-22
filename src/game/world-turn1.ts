@@ -5,9 +5,10 @@ import { countries140, type Country140 } from '../data/countries140.ts';
 import { map140 } from '../maps/map140.ts';
 import { sea140 } from '../maps/sea140.ts';
 import { distanceKm } from '../maps/distance.ts';
+import { budgetEfficiency, newStaff } from './government.ts';
 import { newFarmers, type NewFarmers } from './farming.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
-import type { CourseKey, EconomicSectorKey, Places, SkillKey } from './ledger.ts';
+import type { CourseKey, EconomicSectorKey, Places, SectorKey, SkillKey } from './ledger.ts';
 
 /** The 13 resources; extraction capacity starts at 0 for each (section 7). */
 export const resourceKeys = [
@@ -69,6 +70,8 @@ export interface CountryState {
    *  (jobs.ts). 0 before turn 1. */
   unemployed: number;
   unemploymentRate: number;
+  /** Share of the money spent that has effect, 0.8 to 1 (government.ts), set after the start placement and in stage 3. */
+  budgetEfficiency: number;
   /** Output of each economic sector in the last turn played, money units (production.ts). 0 before turn 1. Value
    *  addresses <country>.output.<sector>. */
   output: Record<EconomicSectorKey, number>;
@@ -127,12 +130,16 @@ export function splitWorkers(workforce: number, s: Settings = defaultSettings) {
 function unassigned(n: number): Places {
   return {
     unassigned: n, agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0,
-    military: 0, administration: 0, research: 0, teaching: 0, students: 0,
+    military: 0, administration: 0, research: 0, teaching: 0, health: 0, students: 0,
   };
 }
 
 /** Puts a new country's workers in their turn-1 places (settings.startAllocation, Phase 5 step 1). */
-function placeAtStart(c: CountryState, farmers: number): void {
+function placeAtStart(c: CountryState, farmers: number, s: Settings): void {
+  for (const [place, n] of Object.entries(newStaff(c, c.jobs.skilled.unassigned, s))) {
+    c.jobs.skilled[place as SectorKey] = n;
+    c.jobs.skilled.unassigned -= n;
+  }
   c.jobs.unskilled.agriculture = farmers;
   c.jobs.unskilled.unassigned -= farmers;
   for (const p of [c.jobs.unskilled, c.jobs.skilled, c.jobs.expert]) {
@@ -162,7 +169,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
       gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
-      unemployed: 0, unemploymentRate: 0,
+      unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0,
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),
@@ -177,8 +184,9 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
     const farmers = newFarmers(countries, s);
     for (const c of countries) {
       const f = farmers.get(c.data.id) as NewFarmers;
-      placeAtStart(c, f.own + f.forExport);
+      placeAtStart(c, f.own + f.forExport, s);
     }
   } else if (s.startAllocation !== 'allUnassigned') throw new Error(`Unknown startAllocation: ${String(s.startAllocation)}`);
+  for (const c of countries) c.budgetEfficiency = budgetEfficiency(c, s).efficiency;
   return { turn: 1, settings: s, countries };
 }

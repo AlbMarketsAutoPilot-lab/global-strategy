@@ -35,7 +35,7 @@ test('section 6 turn-1 example: 5,113,815 effective workers give 5.11 billion, h
   }
 });
 
-test('start allocation, own people only: farmers = the smallest of food need, land and water, all unskilled; the rest in services', () => {
+test('start allocation, own people only: farmers = the smallest of food need, land and water, all unskilled; the rest in services and government staff', () => {
   const home = buildTurn1World({ ...settings, food: { ...settings.food, farmForExport: false } } as unknown as Settings);
   let fed = 0, land = 0, water = 0;
   for (const c of home.countries) {
@@ -48,7 +48,7 @@ test('start allocation, own people only: farmers = the smallest of food need, la
     assert.equal(c.jobs.unskilled.agriculture, Math.min(farmersWanted(c, settings).wanted, c.workers.unskilled), id);
     assert.deepEqual([c.jobs.skilled.agriculture, c.jobs.expert.agriculture], [0, 0]);
     for (const k of skillKeys) {
-      assert.equal(c.jobs[k].agriculture + c.jobs[k].services, c.workers[k], `${id} ${k}`);
+      assert.equal(c.jobs[k].agriculture + c.jobs[k].services + c.jobs[k].administration + c.jobs[k].health + c.jobs[k].teaching, c.workers[k], `${id} ${k}`);
       assert.equal(placesTotal(c.jobs[k]), c.workers[k]);
     }
     const f = farmersWanted(c, settings);
@@ -75,7 +75,7 @@ test('automatic placement: after the orders, unskilled fill farming up to the wa
   assert.equal(idle(g), 0);
   assert.equal(c.jobs.expert.research, 5, 'orders come first');
   assert.equal(c.jobs.expert.services, all.expert - 5);
-  assert.equal(c.jobs.skilled.services, all.skilled);
+  assert.equal(c.jobs.skilled.services + c.jobs.skilled.administration + c.jobs.skilled.health + c.jobs.skilled.teaching, all.skilled);
   for (const x of world.countries) {
     const now = g.countries.find((y) => y.data.id === x.data.id);
     assert.equal(now?.jobs.unskilled.agriculture, x.jobs.unskilled.agriculture, x.data.id); // same rule as the start

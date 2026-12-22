@@ -5,7 +5,7 @@
 // Rules:
 // - only the jobs a level may do (section 8 table; the 9 economic sectors by the owner, 22 December 2026): unskilled in
 //   every economic sector except manufacturing and finance, and in the military; skilled in all 9, the military,
-//   administration and teaching (skilled-course teachers); expert everywhere. Going back to unassigned is always
+//   administration, health and teaching (skilled-course teachers); expert everywhere. Going back to unassigned is always
 //   allowed;
 // - the students place is not a job: allocation orders never move workers into or out of it (Phase 3 step 5);
 // - never more workers than the place holds (no over-allocation);
@@ -14,7 +14,8 @@
 //   the start of stage 3 and rounded down; unassigned workers are not limited unless
 //   settings.moveLimitAppliesToUnassigned (OPEN, false).
 // Workers still unassigned after the orders are placed automatically (settings.unassignedWorkers "autoPlace", Phase 5
-// steps 1, 3 and 4) down the priority list settings.placementOrder: unskilled in farming until the country feeds itself, then
+// steps 1, 3 and 4) first the government staff still needed (government.ts, Phase 6 step 2),
+// then down the priority list settings.placementOrder: unskilled in farming until the country feeds itself, then
 // the free jobs of the other sectors (jobs.ts), then farming for export (farming.ts), everyone else in services.
 // Until players and the AI exist (later phases) there are no orders and no enrolment.
 import type { GameState } from './state.ts';
@@ -23,6 +24,7 @@ import { calculate } from './calclog.ts';
 import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type EconomicSectorKey, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
 import { newFarmers, type NewFarmers } from './farming.ts';
 import { sectorWorkers, type Skills } from './formula.ts';
+import { countEfficiency, newStaff } from './government.ts';
 import { demandLimits } from './demand.ts';
 import { energyNeed, fillFreeJobs, type Joining } from './jobs.ts';
 import { basePrices, type Prices } from './prices.ts';
@@ -32,7 +34,7 @@ import { enrol, graduate, teacherReason, type EnrolmentOrder, type EnrolmentResu
 /** The sectors each level may work in (section 8 table). */
 export const allowedSectors: Record<SkillKey, readonly SectorKey[]> = {
   unskilled: ['agriculture', 'industry', 'energy', 'mining', 'services', 'tourism', 'trade', 'military'],
-  skilled: [...economicSectorKeys, 'military', 'administration', 'teaching'],
+  skilled: [...economicSectorKeys, 'military', 'administration', 'teaching', 'health'],
   expert: sectorKeys,
 };
 
@@ -163,7 +165,7 @@ function placeUnassigned(state: GameState, c: CountryState, farmers: NewFarmers,
   for (const k of skillKeys) inputs[`${k}Unassigned`] = left[k];
   const result: Record<string, number> = { agriculture: 0, services: 0 };
   const moves: { from: string; to: string; amount: number; reason: string }[] = [];
-  const put = (place: EconomicSectorKey, go: Skills, reason: string): void => {
+  const put = (place: SectorKey, go: Skills, reason: string): void => {
     for (const k of skillKeys) {
       if (go[k] === 0) continue;
       left[k] -= go[k];
@@ -171,6 +173,7 @@ function placeUnassigned(state: GameState, c: CountryState, farmers: NewFarmers,
       moves.push({ from: `${id}.workers.${k}.unassigned`, to: `${id}.workers.${k}.${place}`, amount: go[k], reason });
     }
   };
+  for (const [place, n] of Object.entries(newStaff(c, left.skilled, s))) put(place as SectorKey, { unskilled: 0, skilled: n, expert: 0 }, 'automatic placement, government staff');
   const joining: Joining = {};
   /** Who joins the power plants. Their need depends on the jobs still to be filled in the sectors after them, and those get
    *  who is left; three passes settle it, the last one on the side of enough energy. */
@@ -216,7 +219,7 @@ const noEnrolment: EnrolmentOf = () => [];
 
 /**
  * Stage 3 (section 41), country by country: graduation (Phase 3 step 5), then the allocation orders, then the
- * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned. The 20% move limit counts allocation and enrolment together, from the place sizes after
+ * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, and the budget efficiency that follows from the staff. The 20% move limit counts allocation and enrolment together, from the place sizes after
  * graduation. Returns what happened to each order.
  */
 export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
@@ -239,5 +242,6 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
     const farmers = newFarmers(state.countries, state.settings); // after every country's orders: export farming is shared by the world
     for (const c of state.countries) placeUnassigned(state, c, farmers.get(c.data.id) as NewFarmers, base);
   }
+  for (const c of state.countries) countEfficiency(state, c);
   return { orders: all, enrolment: enrolled };
 }

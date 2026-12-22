@@ -5,7 +5,7 @@
 //
 // Account addresses (plain text, saved with the game):
 //   <country>.money   <country>.debt   <country>.stocks.<resource or food>   <country>.workers.<skill>.<place>
-//   (place = unassigned, one of the 13 workplaces, or students; Phase 3 step 4, approved by the owner on 17 December
+//   (place = unassigned, one of the 14 workplaces, or students; Phase 3 step 4, approved by the owner on 17 December
 //   2026; 13 instead of 7 since Phase 5 step 1, owner, 22 December 2026; students added in Phase 3 step 5, owner's request: students have their own place in the account)
 //   alliance.<id>.budget
 //   outside.<name>.<kind>   e.g. outside.nature.coalKt, outside.population.workers
@@ -33,9 +33,9 @@ export const economicSectorKeys = [
 ] as const;
 export type EconomicSectorKey = (typeof economicSectorKeys)[number];
 
-/** The 13 workplaces workers are allocated to: the 9 economic sectors and 4 public ones (section 8; Phase 5 step 1,
+/** The 14 workplaces workers are allocated to: the 9 economic sectors and 5 public ones (health since Phase 6 step 2; section 8; Phase 5 step 1,
  *  owner, 22 December 2026; 7 before). */
-export const sectorKeys = [...economicSectorKeys, 'military', 'administration', 'research', 'teaching'] as const;
+export const sectorKeys = [...economicSectorKeys, 'military', 'administration', 'research', 'teaching', 'health'] as const;
 export type SectorKey = (typeof sectorKeys)[number];
 
 /** Where a worker of one level can be: not yet allocated, in one sector, or studying (Phase 3 step 5). Students
