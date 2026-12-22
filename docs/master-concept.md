@@ -460,6 +460,7 @@ Turn 1 (everything at world average, fed, no unemployment, 20% tax, peace): Mark
 - **Revolt threshold:** H below the system's revolt threshold (0, −10, −20 or −30, section 46) for 2 turns in a row.
 - **Revolt damage:** production, revenue and workforce fall by half of H (H = −30 gives −15%).
 - **Revolt duration:** until H is back above the system's revolt threshold, plus 1 turn.
+- **Occupied countries** have an uprising against the occupier instead of a revolt (section 48).
 
 ## Parts IV–VI — Science, military, diplomacy, trade, culture, intelligence
 
@@ -579,7 +580,7 @@ The 8 indicators and how they are compared are set out under "Independence indic
 | B | Better in every indicator |
 | C | A weighted index higher than the leader's |
 
-The condition must hold for several consecutive turns. Eligibility gives a choice, not automatic independence. On independence the contribution stops, the full budget returns, the territory separates on the map, relationships change and the former leader may suffer calculated consequences. Independence must never be mathematically impossible.
+The condition must hold for several consecutive turns. Eligibility gives a choice, not automatic independence. On independence the contribution stops, the full budget returns, the territory separates on the map, relationships change and the former leader may suffer calculated consequences. Independence must never be mathematically impossible. A country captured by war can also free itself by winning an uprising (section 48).
 
 **Independence rule — Agreed.** A forced member becomes eligible when it is at least **10% better than the leader in 5 of the 8 indicators** for **10 turns in a row**. Happiness is always one of the 8 compared, but does not have to be among the 5 won. Independence is allowed during a war. It is never allowed while the country has an open loan.
 
@@ -978,6 +979,19 @@ A loses in turn 7. A much stronger side can end a war in one turn: strength 200 
 **Capture and peace — Agreed.** A country is captured only when its units reach 0, so a captured country has no units left to transfer. A war settled by a peace agreement means no occupation ever happens: the loser stays independent and pays tribute. Only a missed tribute payment turns into forced membership, as a default.
 
 **Capture penalty.** A country or alliance that captures another through war gets −5% relations with every country outside its alliance for 10 turns. Two or more captures within 10 turns make the penalty permanent. Forced membership through loan default is not war and carries no penalty.
+
+**Uprising in an occupied country — Agreed on 22 December 2026 (values to test; built in the military phase).** A country captured by war does not have the normal revolt of section 13: part of its workforce becomes an army and fights the occupier. Forced members through a loan default or a missed tribute payment are not occupied and keep the normal revolt.
+
+- **Occupation:** an occupied country has −25 happiness, on top of the security score of a forced member.
+- **Start:** happiness below −30 for 2 turns in a row, whatever its system of government.
+- **Fighters:** half of the happiness value is the share of the workforce that fights (−40 gives 20%). How many workers make one land unit is open, and is set together with the cost per unit.
+- **War:** land domain, with the war loss formula above. **Morale:** the fighters' strength is multiplied by 2. An occupying alliance fights with its pooled power, so a single occupier is easier to beat.
+- **Finances:** only the fighters' own output is lost; there is no other damage. The contribution to the occupier falls with it.
+- **Losses:** fallen fighters are lost from the population.
+- **Victory** (the occupier's land units in this war reach 0): the country is free, its contribution stops, the survivors go back to work, and it may change its system of government. This is an exception to the independence rule (section 28) and to the rule that nobody leaves with an open loan: the loan stays and must still be repaid.
+- **Defeat** (the fighters reach 0): the country stays a forced member, and no new uprising can start for 10 turns.
+
+Example without new units: 9 fighter units at science level 0 have strength 18 and narrowly beat 10 occupier units at level 5 (strength 15).
 
 **Alliances merging.** Alliances can merge by agreement (same rules as countries joining) or by conquest (one alliance beats the other's power).
 
