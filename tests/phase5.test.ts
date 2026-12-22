@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
-import { capitalKeys, goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey } from '../src/game/world-turn1.ts';
+import { capitalKeys, goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey, type SubBranchKey } from '../src/game/world-turn1.ts';
 import { economicSectorKeys, snapshot, totalsByKind, type EconomicSectorKey, type Move } from '../src/game/ledger.ts';
 import { calcSnapshot, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
 import { inflationStage, taxStage } from '../src/game/budget.ts';
@@ -52,6 +52,12 @@ function inJobs(c: CountryState, k: EconomicSectorKey, jobs: number): number {
   const skilled = Math.min(c.jobs.skilled[k], jobs - expert);
   return effective({ expert, skilled, unskilled: Math.min(c.jobs.unskilled[k], jobs - expert - skilled) });
 }
+/** Section 47, for output: +10% per level, levels on the same output added, Robotics on top. */
+const SCIENCES: Partial<Record<EconomicSectorKey, SubBranchKey[]>> = { agriculture: ['agriculture'], mining: ['mining'], energy: ['energy'], industry: ['industry'],
+  manufacturing: ['manufacturing', 'semiconductors'], services: ['services', 'computing'], trade: ['computing'], finance: ['computing'] };
+const levels = (c: CountryState, ...of: SubBranchKey[]): number => of.reduce((a, k) => a + (c.research.level[k] ?? 0), 0);
+const robots = (c: CountryState, k: EconomicSectorKey): number => (k === 'mining' || k === 'industry' || k === 'manufacturing' ? 1 + levels(c, 'robotics') / 10 : 1);
+const boost = (c: CountryState, k: EconomicSectorKey): number => (1 + levels(c, ...(SCIENCES[k] ?? [])) / 10) * robots(c, k);
 /** Section 6: A × workers × (1 + 2k ÷ (k + 1)), k = capital ÷ (A × workers). */
 function formula(workers: number, capital: number): number {
   if (workers === 0) return 0;
@@ -227,10 +233,10 @@ function play(seed: number, withPlan: boolean): Run {
       const goods = GOODS.reduce((a, k) => a + b.output[k], 0);
 
       // Workers and capital.
-      for (const k of ['energy', 'industry', 'manufacturing', ...LIMITED] as const) atMost(`${k} from workers and capital`, o[k], formula(inJobs(c, k, Math.floor(b.capital[k] / A)), b.capital[k]));
-      atMost('agriculture from workers and capital', o.agriculture, formula(inJobs(c, 'agriculture', Infinity), b.capital.agriculture));
+      for (const k of ['energy', 'industry', 'manufacturing', ...LIMITED] as const) atMost(`${k} from workers and capital`, o[k], boost(c, k) * formula(inJobs(c, k, Math.floor(b.capital[k] / (A * robots(c, k)) + 1e-6)), b.capital[k]));
+      atMost('agriculture from workers and capital', o.agriculture, boost(c, 'agriculture') * formula(inJobs(c, 'agriculture', Infinity), b.capital.agriculture));
       const labour = A * inJobs(c, 'services', Infinity);
-      atMost('services from workers and capital', o.services, formula(labour / A, b.capital.services));
+      atMost('services from workers and capital', o.services, boost(c, 'services') * formula(labour / A, b.capital.services));
 
       // Mines: capacity, yearly limit, miners, and the same amount in money.
       let mined = 0;
@@ -249,25 +255,25 @@ function play(seed: number, withPlan: boolean): Run {
         }
       }
       atMost('mining from extraction', o.mining, mined);
-      atMost('mining from workers and capital', o.mining, formula(inJobs(c, 'mining', Infinity), mineCapital));
+      atMost('mining from workers and capital', o.mining, boost(c, 'mining') * formula(inJobs(c, 'mining', Infinity), mineCapital));
 
       // Materials, fuel, energy and industry products. A resource is taken in whole units, so what was made fits what was used.
       const n = s.sectorNeeds;
-      for (const r of ['ironOreKt', 'copperKt', 'bauxiteKt', 'forestKm2'] as const) atMost(`industry from ${r}`, o.industry, (use(r, 'industry') * 1000) / n.industry[r]);
-      for (const r of ['rareEarthsT', 'lithiumT'] as const) atMost(`manufacturing from ${r}`, o.manufacturing, (use(r, 'manufacturing') * 1000) / n.manufacturing[r]);
-      atMost('manufacturing from industry products', o.manufacturing, o.industry / n.manufacturing.industryProducts);
+      for (const r of ['ironOreKt', 'copperKt', 'bauxiteKt', 'forestKm2'] as const) atMost(`industry from ${r}`, o.industry, (use(r, 'industry') * 1000 * (1 + levels(c, 'industry') / 10)) / n.industry[r]);
+      for (const r of ['rareEarthsT', 'lithiumT'] as const) atMost(`manufacturing from ${r}`, o.manufacturing, (use(r, 'manufacturing') * 1000 * (1 + levels(c, 'manufacturing') / 10)) / n.manufacturing[r]);
+      atMost('manufacturing from industry products', o.manufacturing, (o.industry * (1 + levels(c, 'manufacturing') / 10)) / n.manufacturing.industryProducts);
       let fuel = 0;
       for (const [r, per] of Object.entries(s.fuelAmounts)) fuel += use(r as ResourceKey, 'energy (fuel)') / per;
       atMost('energy from fuel', o.energy, (fuel * 1000) / n.energy.fuel);
       const energy = n.industry.energy * o.industry + n.manufacturing.energy * o.manufacturing + n.mining.energy * powered + n.trade.energy * (o.trade + o.tourism + o.finance);
       atMost('energy used', energy, o.energy + rounding);
-      atMost('agriculture from farmland', o.agriculture, use('farmlandHa', 'agriculture') * s.food.perHectare * s.food.outputPerUnit);
+      atMost('agriculture from farmland', o.agriculture, use('farmlandHa', 'agriculture') * s.food.perHectare * (1 + levels(c, 'biotechnology') / 10) * s.food.outputPerUnit);
       atMost('agriculture from water', o.agriculture, (use('waterKm3', 'agriculture') * 1000) / n.agriculture.waterKm3);
       if ((dug.get(`${id}.stocks.food`) ?? 0) * s.food.outputPerUnit > o.agriculture) bad(`${id} grew more food than its agriculture output`);
 
       // Demand limits, from last turn's goods output. The culture factor is 1 while nobody has culture.
       for (const k of LIMITED) atMost(`${k} within its demand limit`, o[k], goods * s.demandLimits[k]);
-      atMost('services within the demand limit', o.services, labour + goods * s.demandLimits.servicesCapital);
+      atMost('services within the demand limit', o.services, labour * boost(c, 'services') + goods * s.demandLimits.servicesCapital);
       for (const k of LIMITED) if (o[k] > 0 && o[k] >= goods * s.demandLimits[k] - 2) count('atTheDemandLimit');
     }
   }

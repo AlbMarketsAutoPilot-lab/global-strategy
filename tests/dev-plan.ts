@@ -15,14 +15,14 @@ import type { CalcEntry } from '../src/game/calclog.ts';
 import { capacityInBuild, capacityUnitCost, type CapacityOrder } from '../src/game/extraction.ts';
 import { demandLimits, isLimited } from '../src/game/demand.ts';
 import { farmersWanted, farmLabourLimit } from '../src/game/farming.ts';
-import { capitalNeeded, effective, sectorWorkers, workersNeeded } from '../src/game/formula.ts';
+import { capitalNeeded, effective, formulaOutput, jobsFromCapital, roboticsBoost, sectorWorkers, totalBoost, workersNeeded } from '../src/game/formula.ts';
 import type { InvestmentOrder } from '../src/game/investment.ts';
 import { skillKeys, type EconomicSectorKey, type SkillKey } from '../src/game/ledger.ts';
 import { fuelMines, isFuelMine, minersNeeded, mineValue } from '../src/game/mining.ts';
 import type { ShareOrder } from '../src/game/departments.ts';
 import { basePrices, pricedKeys, type Prices } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
-import { boostsOf, productivity } from '../src/game/systems.ts';
+import { boostsOf, materialsPerOutput, roboticsIn } from '../src/game/effects.ts';
 import type { TradeOrder, TradeOrderResult } from '../src/game/trade.ts';
 import type { WorkforceOrder } from '../src/game/workforce.ts';
 
@@ -115,17 +115,18 @@ export function developmentPlan(): DevelopmentPlan {
     const n = people(c, k);
     return n > 0 ? effective(sectorWorkers(c, k), state.settings) / n : k === 'manufacturing' || k === 'finance' ? 2 : 1;
   };
-  /** Output with every job of this capital filled. */
+  /** Money one job needs, more with Robotics. */
+  const capitalPerJob = (state: GameState, c: CountryState, k: EconomicSectorKey): number => state.settings.productionConstantA * roboticsBoost(roboticsIn(c, k), state.settings);
+  /** Output with every job of this capital filled, science included. */
   const fullOutput = (state: GameState, c: CountryState, k: EconomicSectorKey, capital: number): number => {
-    const e = skill(state, c, k);
-    const perWorker = 1 / e; // capital ÷ (A × effective workers)
-    return capital * e * (1 + (state.settings.capitalBoostMax * perWorker) / (perWorker + 1));
+    const s = state.settings;
+    return formulaOutput({ effective: (capital / capitalPerJob(state, c, k)) * skill(state, c, k), capital, ...boostsOf(c, s, k), supply: 1 }, s);
   };
   /** People who may leave services this turn. */
   const movers = (state: GameState, c: CountryState): number => state.settings.sectorMoveLimit * people(c, 'services');
   const openJobs = (state: GameState, c: CountryState, capital: Capital): number => {
     let n = 0;
-    for (const k of withJobs) n += Math.max(0, capital[k] / state.settings.productionConstantA - people(c, k));
+    for (const k of withJobs) n += Math.max(0, capital[k] / capitalPerJob(state, c, k) - people(c, k));
     return n;
   };
 
@@ -137,22 +138,24 @@ export function developmentPlan(): DevelopmentPlan {
     const canFill = open > 0 ? Math.min(1, movers(state, c) / open) : 1;
     const out = {} as Record<Growing, number>;
     for (const k of growing) {
-      const jobs = capital[k] / s.productionConstantA;
+      const jobs = capital[k] / capitalPerJob(state, c, k);
       const have = people(c, k);
       out[k] = fullOutput(state, c, k, capital[k]) * (jobs > have ? (have + (jobs - have) * canFill) / jobs : 1);
       if (isLimited(k)) out[k] = Math.min(out[k], limits[k]);
     }
-    out.manufacturing = Math.min(out.manufacturing, out.industry / n.manufacturing.industryProducts);
+    out.manufacturing = Math.min(out.manufacturing, out.industry / (n.manufacturing.industryProducts * materialsPerOutput(c, 'manufacturing', s)));
     let mines = 0;
     for (const r of pricedKeys(s)) if (!isFuelMine(r)) mines += capacityOf(c, r) * (base[r] as number);
     const i = out.industry / 1000;
     const m = out.manufacturing / 1000;
     // Factories short of materials use less energy: count last turn's supply, not below 0.3.
     const factories = i * Math.max(0.3, lastInput(c, 'industrySupply')) + n.manufacturing.energy * m * Math.max(0.3, lastInput(c, 'manufacturingSupply'));
+    const forIndustry = i * materialsPerOutput(c, 'industry', s);
+    const forManufacturing = m * materialsPerOutput(c, 'manufacturing', s);
     const energy = factories * 1.05 + (n.trade.energy * (out.tourism + out.trade + out.finance)) / 1000 + (n.mining.energy * mines) / 1000;
     return { energy, materials: [
-      ['ironOreKt', i], ['copperKt', n.industry.copperKt * i], ['bauxiteKt', n.industry.bauxiteKt * i], ['forestKm2', n.industry.forestKm2 * i],
-      ['rareEarthsT', n.manufacturing.rareEarthsT * m], ['lithiumT', n.manufacturing.lithiumT * m]] };
+      ['ironOreKt', forIndustry], ['copperKt', n.industry.copperKt * forIndustry], ['bauxiteKt', n.industry.bauxiteKt * forIndustry], ['forestKm2', n.industry.forestKm2 * forIndustry],
+      ['rareEarthsT', n.manufacturing.rareEarthsT * forManufacturing], ['lithiumT', n.manufacturing.lithiumT * forManufacturing]] };
   }
   /** Fuel units still missing after the country's own mines, which burn a little themselves. */
   function fuelMissing(state: GameState, c: CountryState, energy: number): number {
@@ -278,7 +281,7 @@ export function developmentPlan(): DevelopmentPlan {
     // 4. What is left.
     const A = s.productionConstantA;
     const inServices = effective(sectorWorkers(c, 'services'), s);
-    const useful = capitalNeeded(A * inServices * productivity(c, s) + limits.servicesCapital, inServices, boostsOf(c, s), s);
+    const useful = capitalNeeded(A * inServices * totalBoost(boostsOf(c, s, 'services'), s) + limits.servicesCapital, inServices, boostsOf(c, s, 'services'), s);
     pay('services', Math.min(plan.servicesCapital * A * inServices, useful) - c.capital.services * (1 - s.capitalWear));
     pay('agriculture', plan.farmCapital * A * effective(sectorWorkers(c, 'agriculture'), s) - c.capital.agriculture * (1 - s.capitalWear));
     if (left > 0 && allWorth > 0) {
@@ -297,13 +300,13 @@ export function developmentPlan(): DevelopmentPlan {
     const limits = demandLimits(state, c);
     const { energy } = needsOf(state, c, c.capital);
     const want = {} as Record<Exclude<EconomicSectorKey, 'services'>, number>;
-    const jobsFor = (k: Growing | 'energy', output: number): number => Math.ceil(workersNeeded(output, c.capital[k], boostsOf(c, s), s) / skill(state, c, k));
+    const jobsFor = (k: Growing | 'energy', output: number): number => Math.ceil(workersNeeded(output, c.capital[k], boostsOf(c, s, k), s) / skill(state, c, k));
     for (const k of ['manufacturing', 'finance', 'energy', 'industry', 'tourism', 'trade'] as const) {
-      want[k] = Math.floor(c.capital[k] / s.productionConstantA);
+      want[k] = jobsFromCapital(c.capital[k], roboticsIn(c, k), s);
       if (isLimited(k)) want[k] = Math.min(want[k], jobsFor(k, limits[k]));
       if (k === 'energy') want[k] = Math.min(want[k], jobsFor(k, energy * 1000 * 1.03));
     }
-    want.mining = Math.ceil((minersNeeded(mineValue(state, c, base), boostsOf(c, s), s) / skill(state, c, 'mining')) * 1.01);
+    want.mining = Math.ceil((minersNeeded(mineValue(state, c, base), boostsOf(c, s, 'mining'), s) / skill(state, c, 'mining')) * 1.01);
     const food = gdp.get(c.data.id)?.inputs;
     const unsold = (food?.foodReturned ?? 0) / Math.max(1, food?.foodMade ?? 0);
     const farmers = people(c, 'agriculture');

@@ -14,7 +14,7 @@ import { effective, employed, employedFor, formulaOutput, jobsFromCapital, secto
 import { farmLabourLimit } from './farming.ts';
 import { PER, planEnergy } from './energy.ts';
 import { atWork } from './revolts.ts';
-import { boostsOf } from './systems.ts';
+import { boostsOf, roboticsIn } from './effects.ts';
 import { capitalSectors, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
 
 const people = (w: Skills): number => w.unskilled + w.skilled + w.expert;
@@ -24,18 +24,18 @@ export type Joining = Partial<Record<EconomicSectorKey, Skills>>;
 const together = (a: Skills, b: Skills | undefined): Skills =>
   b === undefined ? a : { unskilled: a.unskilled + b.unskilled, skilled: a.skilled + b.skilled, expert: a.expert + b.expert };
 
-/** Of these workers of a capital sector, those with a place: its capital gives the jobs, a demand limit (demand.ts) may
+/** Of these workers of a capital sector, those with a place: its capital gives the jobs, fewer with Robotics; a demand limit (demand.ts) may
  *  need fewer. Power plants: every place the plants have, needed or not. */
 export function withPlace(state: GameState, c: CountryState, k: CapitalSector, w: Skills, limits: DemandLimits): Skills {
   const s = state.settings;
-  const placed = employed(w, jobsFromCapital(c.capital[k], 0, s));
-  return isLimited(k) ? employedFor(placed, workersNeeded(limits[k], c.capital[k], boostsOf(c, s), s), s) : placed;
+  const placed = employed(w, jobsFromCapital(c.capital[k], roboticsIn(c, k), s));
+  return isLimited(k) ? employedFor(placed, workersNeeded(limits[k], c.capital[k], boostsOf(c, s, k), s), s) : placed;
 }
 
 /** What these placed workers of a capital sector could make with all its supplies, at most its demand limit, less the share on strike. */
 export function possibleOutput(state: GameState, c: CountryState, k: CapitalSector, placed: Skills, limits: DemandLimits): number {
   const s = state.settings;
-  const can = formulaOutput({ effective: effective(placed, s), capital: c.capital[k], ...boostsOf(c, s), supply: 1 }, s);
+  const can = formulaOutput({ effective: effective(placed, s), capital: c.capital[k], ...boostsOf(c, s, k), supply: 1 }, s);
   return atWork(c, s) * (isLimited(k) ? Math.min(can, limits[k]) : can);
 }
 
@@ -45,13 +45,13 @@ export function energyNeed(state: GameState, c: CountryState, base: Prices, limi
   const possible = {} as Record<CapitalSector, number>;
   for (const k of capitalSectors) possible[k] = possibleOutput(state, c, k, withPlace(state, c, k, together(sectorWorkers(c, k), joining[k]), limits), limits);
   const value = mineValue(state, c, base);
-  const miners = employedFor(together(sectorWorkers(c, 'mining'), joining.mining), minersNeeded(value, boostsOf(c, s), s), s);
-  return planEnergy(state, c, base, possible, atWork(c, s) * staffShare(value, effective(miners, s), boostsOf(c, s), s)).needed;
+  const miners = employedFor(together(sectorWorkers(c, 'mining'), joining.mining), minersNeeded(value, boostsOf(c, s, 'mining'), s), s);
+  return planEnergy(state, c, base, possible, atWork(c, s) * staffShare(value, effective(miners, s), boostsOf(c, s, 'mining'), s)).needed;
 }
 
 /** Effective workers needed in the power plants to make this much energy; with too few plants, more than they have places for. In a
  *  strike less energy is needed, but every plant is closed for the same share, so the plants need the same workers. */
-export const powerWorkersNeeded = (c: CountryState, energy: number, s: Settings): number => workersNeeded((energy * PER) / atWork(c, s), c.capital.energy, boostsOf(c, s), s);
+export const powerWorkersNeeded = (c: CountryState, energy: number, s: Settings): number => workersNeeded((energy * PER) / atWork(c, s), c.capital.energy, boostsOf(c, s, 'energy'), s);
 
 /** Workers of a sector who have a job, highest skill first. At a demand limit only those needed to make it; in power
  *  plants only those needed for `energy`, the units the country needs this turn, also when fuel is missing. */
@@ -60,7 +60,7 @@ export function employedIn(state: GameState, c: CountryState, k: EconomicSectorK
   const w = sectorWorkers(c, k);
   if (k === 'services') return w;
   if (k === 'agriculture') return employedFor(w, farmLabourLimit(c, s), s);
-  if (k === 'mining') return employedFor(w, minersNeeded(mineValue(state, c, base), boostsOf(c, s), s), s);
+  if (k === 'mining') return employedFor(w, minersNeeded(mineValue(state, c, base), boostsOf(c, s, 'mining'), s), s);
   const placed = withPlace(state, c, k, w, limits);
   return k === 'energy' ? employedFor(placed, powerWorkersNeeded(c, energy, s), s) : placed;
 }
@@ -71,10 +71,10 @@ export function fillFreeJobs(state: GameState, c: CountryState, k: Exclude<Econo
   const s = state.settings;
   const there = sectorWorkers(c, k);
   const upTo = (w: Skills, needed: number): Skills => employedFor(w, Math.max(0, needed - effective(there, s)), s);
-  if (k === 'mining') return upTo(offered, minersNeeded(mineValue(state, c, base), boostsOf(c, s), s));
-  const go = employed(offered, Math.max(0, jobsFromCapital(c.capital[k], 0, s) - people(there)));
+  if (k === 'mining') return upTo(offered, minersNeeded(mineValue(state, c, base), boostsOf(c, s, 'mining'), s));
+  const go = employed(offered, Math.max(0, jobsFromCapital(c.capital[k], roboticsIn(c, k), s) - people(there)));
   if (k === 'energy') return upTo(go, powerWorkersNeeded(c, energy, s));
-  return isLimited(k) ? upTo(go, workersNeeded(demandLimits(state, c)[k], c.capital[k], boostsOf(c, s), s)) : go;
+  return isLimited(k) ? upTo(go, workersNeeded(demandLimits(state, c)[k], c.capital[k], boostsOf(c, s, k), s)) : go;
 }
 
 /** Counts a country's unemployed after production. One logged "employment" calculation, only when there is or was

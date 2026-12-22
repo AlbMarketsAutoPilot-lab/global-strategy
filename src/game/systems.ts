@@ -1,6 +1,6 @@
 // Systems of government and tax rates (Phase 6 step 6, sections 12 and 46; owner, 22 December 2026).
 // - The six premade systems and their rules are in settings.systems. Productivity multiplies the production formula next to
-//   the science boost, in every sector (formula.ts): where land, ore, the energy need or a demand limit caps output, it
+//   the science boost, in every sector (formula.ts, effects.ts): where land, ore, the energy need or a demand limit caps output, it
 //   means fewer workers, not more output. Services efficiency is used in services.ts.
 // - A system is chosen when the game is created (newGame). Later it may change only after a revolt or a capture (section 46):
 //   country.systemChangeOpen counts the turns left for it, set at the end of a revolt (revolts.ts) and by the military phase;
@@ -12,7 +12,6 @@ import type { GameState } from './state.ts';
 import { systemKeys, type CountryState, type SystemKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
-import type { Boosts } from './formula.ts';
 
 export interface SystemRules {
   highestTaxRate: number;
@@ -30,9 +29,6 @@ export const systemRules = (c: CountryState, s: Settings): SystemRules => s.syst
 
 /** What the country's system multiplies output by. */
 export const productivity = (c: CountryState, s: Settings): number => 1 + systemRules(c, s).productivity;
-
-/** The boosts of a country's sectors; science levels stay 0 until Phase 7. */
-export const boostsOf = (c: CountryState, s: Settings): Boosts => ({ scienceLevel: 0, productivity: productivity(c, s) });
 
 /** Why this system cannot be used, or ''. */
 export function systemProblem(key: string, s: Settings): string {

@@ -8,7 +8,7 @@
 // - New capital works from the next turn, before it wears.
 // Mining has no capital of its own: its capital is the extraction capacity (extraction.ts), which has its own orders and
 // wear. Private money for mines buys capacity of resources already mined, up to their yearly limit.
-import { boostsOf, productivity } from './systems.ts';
+import { boostsOf } from './effects.ts';
 import type { GameState } from './state.ts';
 import { capitalKeys, resourceKeys, type CapitalKey, type CountryState, type ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -16,7 +16,7 @@ import { calculate, type CalcEntry } from './calclog.ts';
 import { capacityInBuild, capacityOrderCost, capacityUnitCost } from './extraction.ts';
 import { demandLimits, isLimited, type DemandLimits } from './demand.ts';
 import { farmOutputLimits } from './farming.ts';
-import { capitalNeeded } from './formula.ts';
+import { capitalNeeded, totalBoost } from './formula.ts';
 import { roundDown, splitAmount, unitOf } from './ledger.ts';
 import { isFuelMine } from './mining.ts';
 import { basePrices, type Prices } from './prices.ts';
@@ -140,7 +140,7 @@ function sectorRoom(c: CountryState, k: CapitalKey, production: CalcEntry, unsol
   const energyShort = (p.energyShare ?? 1) < near;
   /** Capital still missing for the sector's workers to make this much. */
   const upTo = (target: number): number => {
-    const needed = capitalNeeded(target, p[`${k}EffectiveWorkers`] ?? 0, boostsOf(c, s), s);
+    const needed = capitalNeeded(target, p[`${k}EffectiveWorkers`] ?? 0, boostsOf(c, s, k), s);
     return Math.max(0, Math.ceil(needed) - c.capital[k]);
   };
   if (k === 'agriculture') {
@@ -148,7 +148,7 @@ function sectorRoom(c: CountryState, k: CapitalKey, production: CalcEntry, unsol
     const most = Math.min(l.land, l.water);
     return unsold('food') ? 0 : upTo(most);
   }
-  if (k === 'services') return upTo(s.productionConstantA * (p.servicesEffectiveWorkers ?? 0) * productivity(c, s) + limits.servicesCapital);
+  if (k === 'services') return upTo(s.productionConstantA * (p.servicesEffectiveWorkers ?? 0) * totalBoost(boostsOf(c, s, k), s) + limits.servicesCapital);
   /** Capital = output gives every worker needed a job, so more is never useful. */
   const jobsFor = (target: number): number => Math.min(upTo(target), Math.max(0, Math.ceil(target) - c.capital[k]));
   if (k === 'energy') {

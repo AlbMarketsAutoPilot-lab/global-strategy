@@ -23,6 +23,7 @@ import { subBranchKeys, type CountryState, type SubBranchKey } from './world-tur
 import { calculate } from './calclog.ts';
 import { discoveryName } from './discoveries.ts';
 import { gdpPerWorker } from './education.ts';
+import { levelOf } from './effects.ts';
 import { roundDown, unitOf, type PlaceKey } from './ledger.ts';
 import { metalsMoney, suppliedMetals } from './metals.ts';
 import type { Settings } from './settings.ts';
@@ -55,8 +56,6 @@ export function minimumTurns(level: number, s: Settings): number {
 
 /** The most points one turn can add towards level n. */
 export const topSpeed = (level: number, s: Settings): number => levelCost(level, s) / minimumTurns(level, s);
-
-export const levelOf = (c: CountryState, k: SubBranchKey): number => c.research.level[k] ?? 0;
 
 /** What research points are multiplied by: the system and Artificial intelligence, added. */
 export const researchSpeed = (c: CountryState, s: Settings): number =>

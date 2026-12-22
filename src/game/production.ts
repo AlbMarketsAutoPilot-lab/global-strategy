@@ -1,8 +1,8 @@
 // Production (Phase 5, sections 6, 7 and 53): what every economic sector makes in stage 4, with the formula of
 // formula.ts. Services always have jobs and run at supply 1. Farming needs farmland and water; its output becomes food
 // (step 4). The other sectors need capital for jobs, resources from the country's stocks, and energy. Workers in the military,
-// administration, health, research and teaching, students and unassigned workers produce nothing. Science and robotics levels
-// stay 0 until Phase 7. Output is what a sector made; GDP (gdp.ts, stage 9) counts of mining and farming only what was used or sold.
+// administration, health, research and teaching, students and unassigned workers produce nothing. Science levels act through
+// effects.ts. Output is what a sector made; GDP (gdp.ts, stage 9) counts of mining and farming only what was used or sold.
 //
 // How needs are known before output (owner, 22 December 2026, Phase 5 step 3):
 // 1. fuel mines run on their own fuel;
@@ -27,7 +27,8 @@ import { capitalSectors, fuelMines, isFuelMine, mineCapital, minersNeeded, mineV
 import { useMetals } from './metals.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { atWork } from './revolts.ts';
-import { boostsOf } from './systems.ts';
+import { productivity } from './systems.ts';
+import { boostsOf, foodPerHectare, materialsPerOutput, roboticsIn } from './effects.ts';
 import { useResources, type Needs } from './use.ts';
 
 /** Uses the farmland and water that this much agriculture output needs and grows its food (section 6). Returns the
@@ -36,7 +37,7 @@ function farm(state: GameState, c: CountryState, can: number): number {
   if (can === 0) return 1;
   const s = state.settings;
   const id = c.data.id;
-  const land = can / (s.food.outputPerUnit * s.food.perHectare * s.resourceUnits.farmlandHa);
+  const land = can / (s.food.outputPerUnit * foodPerHectare(c, s) * s.resourceUnits.farmlandHa);
   const share = useResources(state, id, { ...stockNeeds(s.sectorNeeds.agriculture, can), farmlandHa: land }, 'agriculture').share;
   const output = roundDown(can * share, unitOf(state, 'money'));
   const food = roundDown(output / s.food.outputPerUnit, unitOf(state, 'food'));
@@ -53,20 +54,27 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const id = c.data.id;
   const unit = unitOf(state, 'money');
   const needs = s.sectorNeeds;
-  const boosts = boostsOf(c, s);
   const work = atWork(c, s);
-  const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: boosts.productivity };
+  const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: productivity(c, s) };
   if (work < 1) inputs.strike = 1 - work;
+  // Science, in the log only where it counts.
+  for (const k of economicSectorKeys) {
+    const level = boostsOf(c, s, k).scienceLevel;
+    if (level > 0) inputs[`${k}Science`] = level;
+  }
+  if (roboticsIn(c, 'industry') > 0) inputs.robotics = roboticsIn(c, 'industry');
+  if (foodPerHectare(c, s) !== s.food.perHectare) inputs.foodPerHectare = foodPerHectare(c, s);
+  for (const k of ['industry', 'manufacturing'] as const) if (materialsPerOutput(c, k, s) !== 1) inputs[`${k}MaterialsPerOutput`] = materialsPerOutput(c, k, s);
   const output = Object.fromEntries(economicSectorKeys.map((k) => [k, 0])) as Record<EconomicSectorKey, number>;
 
   for (const k of ['agriculture', 'services'] as const) {
     const w = effective(employedIn(state, c, k, base, limits, 0), s);
-    const can = work * formulaOutput({ effective: w, capital: c.capital[k], ...boosts, supply: 1 }, s);
+    const can = work * formulaOutput({ effective: w, capital: c.capital[k], ...boostsOf(c, s, k), supply: 1 }, s);
     inputs[`${k}EffectiveWorkers`] = w;
     inputs[`${k}Capital`] = c.capital[k];
     if (k === 'agriculture') output[k] = roundDown(can * farm(state, c, can), unit);
     else {
-      const labour = work * formulaOutput({ effective: w, capital: 0, ...boosts, supply: 1 }, s);
+      const labour = work * formulaOutput({ effective: w, capital: 0, ...boostsOf(c, s, k), supply: 1 }, s);
       inputs.servicesCapitalLimit = limits.servicesCapital;
       output[k] = roundDown(Math.min(can, labour + work * limits.servicesCapital), unit);
     }
@@ -76,7 +84,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const possible = {} as Record<CapitalSector, number>;
   for (const k of capitalSectors) {
     const people = sectorWorkers(c, k);
-    const jobs = jobsFromCapital(c.capital[k], 0, s);
+    const jobs = jobsFromCapital(c.capital[k], roboticsIn(c, k), s);
     const placed = withPlace(state, c, k, people, limits);
     const w = effective(placed, s);
     possible[k] = possibleOutput(state, c, k, placed, limits);
@@ -89,9 +97,9 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const value = mineValue(state, c, base);
   let staffed = 0;
   if (value > 0) {
-    const needed = minersNeeded(value, boosts, s);
+    const needed = minersNeeded(value, boostsOf(c, s, 'mining'), s);
     const w = effective(employedIn(state, c, 'mining', base, limits, 0), s);
-    staffed = staffShare(value, w, boosts, s);
+    staffed = staffShare(value, w, boostsOf(c, s, 'mining'), s);
     inputs.miningEffectiveWorkers = w;
     inputs.miningWorkersNeeded = needed;
     inputs.miningCapital = mineCapital(value, s);

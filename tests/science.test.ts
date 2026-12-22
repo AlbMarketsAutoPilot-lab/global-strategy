@@ -13,8 +13,9 @@ import { economyStage } from '../src/game/production.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { workforceStage } from '../src/game/workforce.ts';
 import {
-  levelCost, levelOf, minimumTurns, openSubBranches, research, researchPoints, scienceShares, scienceShareStage, scienceStage, scientistsPrice, setScienceShares, topSpeed,
+  levelCost, minimumTurns, openSubBranches, research, researchPoints, scienceShares, scienceShareStage, scienceStage, scientistsPrice, setScienceShares, topSpeed,
 } from '../src/game/science.ts';
+import { levelOf } from '../src/game/effects.ts';
 
 const near = (a: number, b: number, what = '') => assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${what} ${a} ≠ ${b}`);
 const setLevel = (g: GameState, c: CountryState, k: SubBranchKey, level: number) =>

@@ -16,7 +16,8 @@ import { expectedMetals, metalKeys, metalOrders, metalsMoney, useMetals, type Me
 import { lastTurnInputs, populationStage } from '../src/game/population.ts';
 import { basePrices, demandAndSupply } from '../src/game/prices.ts';
 import { economyStage } from '../src/game/production.ts';
-import { levelOf, minimumTurns, research, researchPoints, scienceStage, scientistsPrice, scientistsWanted, setScienceShares, topSpeed } from '../src/game/science.ts';
+import { minimumTurns, research, researchPoints, scienceStage, scientistsPrice, scientistsWanted, setScienceShares, topSpeed } from '../src/game/science.ts';
+import { levelOf } from '../src/game/effects.ts';
 import { tradeResources, tradeStage } from '../src/game/trade.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { workforceStage } from '../src/game/workforce.ts';

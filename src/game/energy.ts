@@ -6,6 +6,7 @@ import { roundDown, unitOf } from './ledger.ts';
 import { capacityThisTurn, minedKeys } from './extraction.ts';
 import { researchClaim } from './metals.ts';
 import { isFuelMine, type CapitalSector } from './mining.ts';
+import { materialsPerOutput } from './effects.ts';
 import type { Prices } from './prices.ts';
 import type { Needs } from './use.ts';
 
@@ -51,10 +52,13 @@ export function planEnergy(state: GameState, c: CountryState, base: Prices, poss
     }
     return share;
   };
-  const industryNeeds = stockNeeds(needs.industry, possible.industry);
-  const manufacturingNeeds = stockNeeds(needs.manufacturing, possible.manufacturing);
+  // Science lowers the materials per output, not the energy.
+  const forIndustry = materialsPerOutput(c, 'industry', state.settings) * possible.industry;
+  const forManufacturing = materialsPerOutput(c, 'manufacturing', state.settings) * possible.manufacturing;
+  const industryNeeds = stockNeeds(needs.industry, forIndustry);
+  const manufacturingNeeds = stockNeeds(needs.manufacturing, forManufacturing);
   const industryCan = materialShare(industryNeeds);
-  const productsNeeded = (needs.manufacturing.industryProducts * possible.manufacturing) / PER;
+  const productsNeeded = (needs.manufacturing.industryProducts * forManufacturing) / PER;
   let manufacturingCan = materialShare(manufacturingNeeds);
   if (productsNeeded > 0) manufacturingCan = Math.min(manufacturingCan, (possible.industry * industryCan) / PER / productsNeeded);
   let needed = needs.mining.energy * otherWorth + needs.industry.energy * possible.industry * industryCan

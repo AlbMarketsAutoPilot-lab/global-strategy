@@ -38,8 +38,9 @@ export const settings = {
    *  placed on turn 1 and gaps are filled from unassigned skilled workers before any sector gets them; teachingShare of
    *  the health and teaching staff go to teaching. */
   governmentStaff: { peoplePerAdministrator: 100, peoplePerServiceWorker: 200, teachingShare: 0.5 },
-  /** OPEN — to test (section 11, agreed). Budget efficiency = base + fromStaff × administration workers ÷ needed. */
-  budgetEfficiency: { base: 0.80, fromStaff: 0.20 },
+  /** OPEN — to test (section 11, agreed). Budget efficiency = base + fromStaff × administration workers ÷ needed + perAiLevel ×
+   *  level of Artificial intelligence (section 47), at most 1. */
+  budgetEfficiency: { base: 0.80, fromStaff: 0.20, perAiLevel: 0.05 },
   /** OPEN — to test (not in the concept; owner, 22 December 2026, Phase 6 step 3). Share of the available money (tax +
    *  reserve) each department gets at the start (science since Phase 7 step 2, taken from health); a country may change its own shares. Together at most 1. */
   departmentShares: { economy: 0.40, health: 0.20, infrastructure: 0.20, education: 0.15, science: 0.05 },
@@ -61,10 +62,12 @@ export const settings = {
   skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },
   /** OPEN — to test (section 6, agreed). Capital boost = 1 + this × k ÷ (k + 1), so it never goes above 1 + this. */
   capitalBoostMax: 2,
-  /** OPEN — to test (section 6, agreed). Science levels that add +100%: science boost = 1 + level ÷ this. */
+  /** OPEN — to test (section 6, agreed). Science levels that add +100%: science boost = 1 + level ÷ this, with the levels that
+   *  raise the same output added (effects.ts). Not in the concept (owner, 22 December 2026, Phase 7 step 4): the materials per
+   *  output of industry and manufacturing are divided by the same boost of their own level. Also used for Biotechnology. */
   scienceLevelsToDouble: 10,
   /** OPEN — to test (section 6, agreed). Robotics levels that double the capital one job needs: jobs = capital ÷
-   *  (A × (1 + level ÷ this)). */
+   *  (A × (1 + level ÷ this)); the output per worker is multiplied by the same factor (section 47). */
   roboticsLevelsToDouble: 10,
   /** OPEN — to test (section 8: "At most 20% of a sector's workers can move to another sector per turn"). People
    *  leaving one sector in a turn, all levels together, are at most this share of the sector's workers at the start

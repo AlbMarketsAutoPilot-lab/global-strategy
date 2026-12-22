@@ -88,6 +88,7 @@ function enrolments(c: CountryState): [EnrolmentOrder, RegExp | null][] {
     [{ course: 'skilled', from: 'students', amount: 10 }, /^students are already studying/], [{ course: 'skilled', from: 'services', amount: -1 }, /^amount must be a whole number/],
     [{ course: 'skilled', from: 'services', amount: c.workers.unskilled + 1 }, /^over-allocation/], [{ course: 'skilled', from: 'services', amount: Math.floor(has.services * 0.75) }, /^move limit/],
     [{ course: 'skilled', from: 'services', amount: seats + 1 }, /^(too few teachers|move limit|over-allocation)/],
+    [{ course: 'expert', from: 'services', amount: c.jobs.expert.teaching * s.courses.expert.studentsPerTeacher - c.jobs.skilled.students + 1 }, /^(too few teachers|move limit|over-allocation)/],
   ];
   // One it can carry out: new workers without a place, whom the move limit does not hold back.
   if (has.unassigned > 0) list.push([{ course: 'skilled', from: 'unassigned', amount: Math.min(1000, has.unassigned) }, null]);
@@ -222,9 +223,9 @@ function play(kind: Kind): Run {
     });
     assert.equal(enrolment.length, expect.length);
     enrolment.forEach((r, i) => record(`enrolment ${JSON.stringify(r.order)}`, r.reason, r.calcId, expect[i]));
-    // Section 11: 80% + 20% × administrators ÷ (1 per 100 people), at most 100%.
+    // Sections 11 and 47: 80% + 20% × administrators ÷ (1 per 100 people) + 5% per level of Artificial intelligence, at most 100%.
     efficiency = new Map(g.countries.map((c) => {
-      const after = 0.8 + 0.2 * Math.min(1, staff(c, 'administration') / Math.ceil(people(c) / 100));
+      const after = Math.min(1, 0.8 + 0.2 * Math.min(1, staff(c, 'administration') / Math.ceil(people(c) / 100)) + 0.05 * (c.research.level.artificialIntelligence ?? 0));
       same(`${c.data.id} budget efficiency`, c.budgetEfficiency, after, 1e-9);
       if (after < 1) count('belowFullEfficiency');
       return [c.data.id, { before: before.get(c.data.id) as number, after }];

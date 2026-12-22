@@ -6,22 +6,22 @@
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { effectiveWorkers, formulaOutput, workersNeeded } from './formula.ts';
-import { boostsOf } from './systems.ts';
+import { boostsOf, foodPerHectare } from './effects.ts';
 import { yearlyLimit } from './resources.ts';
 
-/** The most agriculture output, in money units, that the country's yearly farmland and water allow. */
+/** The most agriculture output, in money units, that the country's yearly farmland and water allow. Biotechnology raises the land part. */
 export function farmOutputLimits(c: CountryState, s: Settings): { land: number; water: number } {
   const f = s.food;
   const water: number = s.sectorNeeds.agriculture.waterKm3;
   if (!(f.outputPerUnit > 0) || !(f.perHectare >= 0) || !(water > 0)) throw new Error('food.outputPerUnit and sectorNeeds.agriculture.waterKm3 must be above 0');
   const hectares = yearlyLimit(c, 'farmlandHa', s) * s.resourceUnits.farmlandHa;
-  return { land: hectares * f.perHectare * f.outputPerUnit, water: (yearlyLimit(c, 'waterKm3', s) * 1000) / water };
+  return { land: hectares * foodPerHectare(c, s) * f.outputPerUnit, water: (yearlyLimit(c, 'waterKm3', s) * 1000) / water };
 }
 
 /** The most farm labour the land and water can use, in effective workers, with the capital the farms have. */
 export function farmLabourLimit(c: CountryState, s: Settings): number {
   const l = farmOutputLimits(c, s);
-  return workersNeeded(Math.min(l.land, l.water), c.capital.agriculture, boostsOf(c, s), s);
+  return workersNeeded(Math.min(l.land, l.water), c.capital.agriculture, boostsOf(c, s, 'agriculture'), s);
 }
 
 /** Farm labour in effective workers (unskilled ×1), whole numbers. */
@@ -46,7 +46,7 @@ function farmFoodNeeded(c: CountryState, s: Settings): number {
 
 export function farmersWanted(c: CountryState, s: Settings): FarmersWanted {
   const l = farmOutputLimits(c, s);
-  const labour = (output: number): number => workersNeeded(output, c.capital.agriculture, boostsOf(c, s), s);
+  const labour = (output: number): number => workersNeeded(output, c.capital.agriculture, boostsOf(c, s, 'agriculture'), s);
   const toFeed = Math.ceil(labour(farmFoodNeeded(c, s) * s.food.outputPerUnit) - 1e-6);
   const landLimit = Math.floor(labour(l.land) + 1e-6);
   const waterLimit = Math.floor(labour(l.water) + 1e-6);
@@ -78,7 +78,7 @@ export function newFarmers(countries: readonly CountryState[], s: Settings): Map
     const free = c.jobs.unskilled.unassigned;
     const w = farmersWanted(c, s);
     const limit = Math.min(w.landLimit, w.waterLimit);
-    const food = (labour: number): number => formulaOutput({ effective: Math.min(labour, limit), capital: c.capital.agriculture, ...boostsOf(c, s), supply: 1 }, s) / s.food.outputPerUnit;
+    const food = (labour: number): number => formulaOutput({ effective: Math.min(labour, limit), capital: c.capital.agriculture, ...boostsOf(c, s, 'agriculture'), supply: 1 }, s) / s.food.outputPerUnit;
     const own = Math.min(free, Math.ceil(Math.max(0, w.wanted - now) / p));
     out.set(c.data.id, { own, forExport: 0 });
     const labour = now + own * p;
@@ -93,7 +93,7 @@ export function newFarmers(countries: readonly CountryState[], s: Settings): Map
   const share = Math.min(1, missing / canGrow);
   for (const x of spare) {
     const target = x.food + (x.most - x.food) * share;
-    const more = Math.ceil((workersNeeded(target * s.food.outputPerUnit, x.c.capital.agriculture, boostsOf(x.c, s), s) - x.labour) / p - 1e-6);
+    const more = Math.ceil((workersNeeded(target * s.food.outputPerUnit, x.c.capital.agriculture, boostsOf(x.c, s, 'agriculture'), s) - x.labour) / p - 1e-6);
     const f = out.get(x.c.data.id) as NewFarmers;
     f.forExport = Math.min(x.c.jobs.unskilled.unassigned - f.own, Math.max(0, more));
   }

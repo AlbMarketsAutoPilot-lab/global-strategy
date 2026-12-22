@@ -1,4 +1,4 @@
-// The production formula (Phase 5 step 2, section 6): output = A × effective workers × capital boost × science boost ×
+// The production formula (Phase 5 step 2, section 6): output = A × effective workers × capital boost × science boost × robotics boost (effects.ts) ×
 // productivity of the system of government (Phase 6 step 6, systems.ts) × supply, and the jobs a sector's capital gives. Used by every sector (production.ts) and by the mines (mining.ts).
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -43,17 +43,26 @@ export function scienceBoost(level: number, s: Settings): number {
   return 1 + level / s.scienceLevelsToDouble;
 }
 
-/** What raises or lowers a sector's output besides workers, capital and supply. Every caller must give both. */
+/** What raises or lowers a sector's output besides workers, capital and supply. In the game it comes from boostsOf (effects.ts). */
 export interface Boosts {
+  /** The levels of all sub-branches that raise this sector's output, added. */
   scienceLevel: number;
+  /** Left out or 0 in sectors Robotics does not help. */
+  roboticsLevel?: number;
   /** 1 + economic productivity of the country's system of government (section 46). */
   productivity: number;
 }
 
-/** Science boost × productivity. */
+/** Robotics boost = 1 + robotics level ÷ 10: it multiplies the output per worker and divides the jobs that capital gives. */
+export function roboticsBoost(level: number, s: Settings): number {
+  checkLevel('robotics', level, s.roboticsLevelsToDouble);
+  return 1 + level / s.roboticsLevelsToDouble;
+}
+
+/** Science boost × robotics boost × productivity. */
 export function totalBoost(b: Boosts, s: Settings): number {
   if (!(Number.isFinite(b.productivity) && b.productivity > 0)) throw new Error(`Productivity must be above 0: ${b.productivity}`);
-  return scienceBoost(b.scienceLevel, s) * b.productivity;
+  return scienceBoost(b.scienceLevel, s) * roboticsBoost(b.roboticsLevel ?? 0, s) * b.productivity;
 }
 
 /** What goes into the production formula of one sector. */
@@ -75,8 +84,7 @@ export function formulaOutput(i: ProductionInputs, s: Settings): number {
 /** Jobs in a sector that needs capital = capital ÷ (A × (1 + robotics level ÷ 10)), in whole people, rounded down. */
 export function jobsFromCapital(capital: number, roboticsLevel: number, s: Settings): number {
   if (!Number.isFinite(capital) || capital < 0) throw new Error(`Capital must be 0 or more: ${capital}`);
-  checkLevel('robotics', roboticsLevel, s.roboticsLevelsToDouble);
-  return roundDown(capital / (s.productionConstantA * (1 + roboticsLevel / s.roboticsLevelsToDouble)), 1);
+  return roundDown(capital / (s.productionConstantA * roboticsBoost(roboticsLevel, s)), 1);
 }
 
 /** Who gets the jobs when a sector has more workers than jobs: experts first, then skilled, then unskilled (owner, 22
@@ -90,7 +98,7 @@ export function employed(workers: Skills, jobs: number): Skills {
 
 /**
  * Effective workers needed to make this output: the production formula solved for workers. With y = A × workers, K =
- * capital, g = science boost × productivity and m = capitalBoostMax: g × y × (1 + m × K ÷ (K + y)) = output.
+ * capital, g = science boost × robotics boost × productivity and m = capitalBoostMax: g × y × (1 + m × K ÷ (K + y)) = output.
  */
 export function workersNeeded(output: number, capital: number, boosts: Boosts, s: Settings): number {
   if (output <= 0) return 0;
