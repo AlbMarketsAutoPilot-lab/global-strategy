@@ -60,14 +60,14 @@ test('one turn: the taxes and department budgets, nine logged calculations per c
   const startWorkers = { ...c0.workers };
   nextTurn(g0); // nextTurn itself fails if any change is not logged or the totals do not balance
   const entries = g0.calcLog.entries.filter((e) => e.subject === c0.data.id);
-  assert.deepEqual(entries.map((e) => e.rule), ['taxes', 'departmentBudget', 'extraction', 'resourceUse', 'foodGrown', 'production', 'homeFood', 'births', 'deaths', 'ageing', 'workforce', 'stockCarryOver', 'gdp', 'privateInvestment']);
+  assert.deepEqual(entries.map((e) => e.rule), ['taxes', 'departmentBudget', 'defaultEnrolment', 'extraction', 'resourceUse', 'foodGrown', 'production', 'homeFood', 'births', 'deaths', 'ageing', 'workforce', 'stockCarryOver', 'gdp', 'privateInvestment']);
   const r = populationChange(start, neutralInputs);
   assert.deepEqual(c0.people, r.end);
   assert.deepEqual(c0.workers, workforceChange(startWorkers, r).end);
   const shared = g0.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver'].includes(e.rule));
-  assert.equal(shared.length, g0.countries.length * 13 + 1); // + the world prices
+  assert.equal(shared.length, g0.countries.length * 14 + 1); // + the world prices
   // Every worker move is made by the workforce calculation and goes through outside.population.workers.
-  const wf = entries[10];
+  const wf = entries[11];
   assert.ok(wf.moveIds.length > 0);
   for (const m of g0.ledger.moves) {
     if (m.kind === 'farmlandHa' || m.kind === 'waterKm3') {
@@ -77,7 +77,7 @@ test('one turn: the taxes and department budgets, nine logged calculations per c
       assert.match(back || m.reason === 'agriculture' ? m.from : m.to, /\.stocks\./);
       continue;
     }
-    if (m.kind === 'food' || m.kind === 'money') continue; // food.test.ts, budget.test.ts
+    if (m.kind === 'food' || m.kind === 'money' || m.to.endsWith('.students') || m.reason === 'expert-course teachers') continue; // food, budget and education tests
     assert.equal(m.kind, 'workers');
     assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
     assert.ok(m.calcId !== undefined);

@@ -137,6 +137,7 @@ test('4 turns: students leave in proportion with their year groups; nobody creat
 // Phase 3 step 5 part B: graduation and enrolment in stage 3.
 import { enrol, courseCapacity, type EnrolmentOrder } from '../src/game/education.ts';
 import { workforceStage, type WorkforceOrder } from '../src/game/workforce.ts';
+import { openEducation } from './open-budget.ts';
 
 /** The largest country, so that the section 8 example numbers fit. */
 function big(g: GameState) {
@@ -149,6 +150,7 @@ test('teachers limit enrolment: 100,000 skilled-course students need 5,000 skill
   const g = newGame(11, idleStart);
   const c = big(g);
   const id = c.data.id;
+  openEducation(g, id, 1e12);
   assert.equal(courseCapacity(g, c, 'skilled'), 0);
   assert.equal(enrol(g, id, [{ course: 'skilled', from: 'unassigned', amount: 1 }])[0].done, false); // no teachers
   allocate(g, id, [{ level: 'skilled', from: 'unassigned', to: 'teaching', amount: 4999 }]);
@@ -164,7 +166,6 @@ test('teachers limit enrolment: 100,000 skilled-course students need 5,000 skill
   assert.deepEqual(c.education.skilled, { 1: 100000 });
   const e = g.calcLog.entries.find((x) => x.id === r[0].calcId);
   assert.equal(e?.result.graduationTurn, 5);
-  assert.match(e?.note ?? '', /Phase 6/);
   // students and teachers hold no other job: the workforce count is unchanged, nobody created or lost
   assert.equal(c.workers.unskilled + c.workers.skilled + c.workers.expert, c.workforce);
 });
@@ -173,6 +174,7 @@ test('expert course: skilled students, expert teachers; a teacher may not leave 
   const g = newGame(12, idleStart);
   const c = big(g);
   const id = c.data.id;
+  openEducation(g, id, 1e12);
   allocate(g, id, [{ level: 'expert', from: 'unassigned', to: 'teaching', amount: 10 }]);
   assert.equal(enrol(g, id, [{ course: 'expert', from: 'unassigned', amount: 200 }])[0].done, true);
   assert.equal(c.jobs.skilled.students, 200);
@@ -212,6 +214,7 @@ test('the 20% move limit counts allocation and enrolment together', () => {
   const g = newGame(14, idleStart);
   const c = big(g);
   const id = c.data.id;
+  openEducation(g, id, 1e12);
   allocate(g, id, [
     { level: 'unskilled', from: 'unassigned', to: 'industry', amount: 1000 },
     { level: 'skilled', from: 'unassigned', to: 'teaching', amount: 1000 },
@@ -291,4 +294,135 @@ test('20 turns with enrolment every turn: teachers never short at enrolment, tot
     assert.equal(c.workforce, Math.round(c.people.workingAge * g.settings.workforceShare));
   }
   assert.equal(JSON.stringify(playEducation(16, 20, () => true)), JSON.stringify(g));
+});
+
+// Phase 6 step 4: costs and the default enrolment.
+import { settings, type Settings } from '../src/game/settings.ts';
+import { departmentStage } from '../src/game/departments.ts';
+import { taxStage } from '../src/game/budget.ts';
+import { costPerStudent, payStudents } from '../src/game/education.ts';
+
+const get = (g: GameState, id: string) => g.countries.find((c) => c.data.id === id)!;
+const workers = (c: GameState['countries'][number]): number => c.workers.unskilled + c.workers.skilled + c.workers.expert;
+
+test('a place costs 30% or 60% of GDP per worker; turn 1 uses the labour-only GDP, later turns last turn’s GDP', () => {
+  const g = newGame(20);
+  const c = get(g, 'spain');
+  // 89% ×1, 10% ×2 and 1% ×3 = 1.12 effective workers per worker, 1,000 money units each.
+  assert.ok(Math.abs(costPerStudent(g, c, 'skilled') - 0.3 * 1120) < 0.01);
+  assert.ok(Math.abs(costPerStudent(g, c, 'expert') - 0.6 * 1120) < 0.01);
+  c.gdp = workers(c) * 2000;
+  g.turn = 2;
+  assert.equal(costPerStudent(g, c, 'skilled'), 600);
+  assert.equal(costPerStudent(g, c, 'expert'), 1200);
+});
+
+test('an enrolment order pays its places ÷ efficiency; one above the money is refused in full', () => {
+  const g = newGame(21);
+  const c = get(g, 'spain');
+  const id = 'spain';
+  c.budgetEfficiency = 0.9;
+  const price = Math.ceil(1000 * costPerStudent(g, c, 'skilled') / 0.9);
+  openEducation(g, id, price - 1);
+  const [no] = enrol(g, id, [{ course: 'skilled', from: 'services', amount: 1000 }]);
+  assert.match(no.reason, /^not enough education money/);
+  assert.equal(c.money, price - 1);
+  openEducation(g, id, 1);
+  assert.equal(enrol(g, id, [{ course: 'skilled', from: 'services', amount: 1000 }])[0].done, true);
+  assert.equal(c.money, 0);
+  const paid = g.ledger.moves.filter((m) => m.department === 'education');
+  assert.deepEqual(paid.map((m) => m.reason), ['student places', 'lost to budget efficiency']);
+  assert.ok(Math.abs(paid[0].amount - 1000 * costPerStudent(g, c, 'skilled')) <= 1);
+});
+
+test('students already enrolled are paid first; without money the newest go back, the expert course first', () => {
+  const g = newGame(22, idleStart);
+  const c = get(g, 'spain');
+  c.budgetEfficiency = 1;
+  seedStudents(g, 'spain', 'skilled', 1, 1000);
+  seedStudents(g, 'spain', 'expert', 1, 100);
+  seedStudents(g, 'spain', 'skilled', 2, 500);
+  seedStudents(g, 'spain', 'expert', 2, 100);
+  const sk = costPerStudent(g, c, 'skilled'), ex = costPerStudent(g, c, 'expert');
+  openEducation(g, 'spain', Math.ceil(1000 * sk + 100 * ex + 500 * sk + 40 * ex) + 4);
+  payStudents(g, c);
+  assert.deepEqual(c.education, { skilled: { 1: 1000, 2: 500 }, expert: { 1: 100, 2: 40 } });
+  assert.equal(c.jobs.skilled.students, 140);
+  openEducation(g, 'spain', Math.ceil(1000 * sk + 30 * ex) + 2);
+  payStudents(g, c);
+  assert.deepEqual(c.education, { skilled: { 1: 1000 }, expert: { 1: 30 } }); // nobody newer than the first unpaid one stays
+  assert.equal(c.jobs.unskilled.unassigned + c.jobs.unskilled.students, c.workers.unskilled);
+});
+
+test('default enrolment: 2% of the workforce, 90% skilled, only from services, with expert teachers; an empty order enrols nobody', () => {
+  const play = (orders: boolean): GameState => {
+    const g = newGame(23);
+    taxStage(g);
+    departmentStage(g);
+    workforceStage(g, () => [], (id) => (orders && id === 'spain' ? [] : null));
+    return g;
+  };
+  const a = play(false), b = play(true);
+  const c = get(a, 'spain'), d = get(b, 'spain');
+  const target = Math.floor(workers(c) * 0.02);
+  assert.equal(c.jobs.skilled.students, Math.round(target * 0.1));
+  assert.equal(c.jobs.unskilled.students, target - Math.round(target * 0.1));
+  assert.equal(c.jobs.expert.teaching, Math.ceil(c.jobs.skilled.students / 20));
+  assert.equal(d.jobs.unskilled.students + d.jobs.skilled.students, 0);
+  assert.equal(d.budget.education, Math.floor(d.money * 0.15));
+  for (const k of skillKeys) for (const p of placeKeys) if (!['services', 'students'].includes(p) && !(k === 'expert' && p === 'teaching')) assert.equal(c.jobs[k][p], d.jobs[k][p], `${k} ${p}`);
+});
+
+test('too little money or teachers cut the default enrolment', () => {
+  const g = newGame(24);
+  const c = get(g, 'spain');
+  const target = Math.floor(workers(c) * 0.02);
+  const full = Math.round(target * 0.9) * costPerStudent(g, c, 'skilled') + Math.round(target * 0.1) * costPerStudent(g, c, 'expert');
+  openEducation(g, 'spain', Math.floor(full / 2));
+  workforceStage(g);
+  assert.ok(Math.abs(c.jobs.unskilled.students / (target * 0.45) - 1) < 0.001);
+  assert.ok(Math.abs(c.jobs.skilled.students / (target * 0.05) - 1) < 0.001);
+  assert.ok(c.budget.education < 2 * costPerStudent(g, c, 'expert'), 'nearly all of the money is used');
+  const few = { ...settings.courses, skilled: { ...settings.courses.skilled, studentsPerTeacher: 1 } };
+  const h = newGame(24, { ...settings, courses: few } as unknown as Settings);
+  const e = get(h, 'spain');
+  openEducation(h, 'spain', 1e12);
+  workforceStage(h);
+  assert.ok(e.jobs.skilled.teaching < target * 0.9);
+  assert.equal(e.jobs.unskilled.students, e.jobs.skilled.teaching);
+});
+
+test('20 turns without orders: every place is paid from the education share, enrolment stays at 2%, staff and efficiency recover', (t) => {
+  const g = newGame(25);
+  let unpaid = 0, reduced = 0;
+  const efficiency: number[] = [];
+  const run = { ...stages, workforce: (s: GameState): void => {
+    const from = s.ledger.moves.length;
+    const calcs = s.calcLog.entries.length;
+    stages.workforce(s);
+    const paid = new Map<string, number>();
+    for (let i = from; i < s.ledger.moves.length; i++) {
+      const m = s.ledger.moves[i];
+      if (m.reason === 'student places') paid.set(m.from, (paid.get(m.from) ?? 0) + m.amount);
+    }
+    for (let i = calcs; i < s.calcLog.entries.length; i++) { const e = s.calcLog.entries[i]; if (e.rule === 'studentPlaces' && e.result.skilledBackToWork + e.result.expertBackToWork > 0) unpaid++; }
+    let people = 0, sum = 0;
+    for (const c of s.countries) {
+      const w = workers(c);
+      const perWorker = (s.turn === 1 ? 1000 * (c.workers.unskilled + 2 * c.workers.skilled + 3 * c.workers.expert) : c.gdp) / w;
+      const owed = perWorker * (0.3 * c.jobs.unskilled.students + 0.6 * c.jobs.skilled.students);
+      assert.ok(Math.abs((paid.get(`${c.data.id}.money`) ?? 0) - owed) <= 16, `turn ${s.turn} ${c.data.id}`);
+      const now = (c.education.skilled[s.turn] ?? 0) + (c.education.expert[s.turn] ?? 0);
+      assert.ok(now <= w * 0.02);
+      if (now < Math.floor(w * 0.02)) reduced++;
+      people += w;
+      sum += w * c.budgetEfficiency;
+    }
+    efficiency.push(sum / people);
+  } };
+  for (let i = 0; i < 20; i++) nextTurn(g, { stages: run });
+  const all = g.countries.reduce((a, c) => a + workers(c), 0);
+  const pct = (n: number): string => `${(n / all * 100).toFixed(1)}%`;
+  assert.ok(efficiency[19] > 0.99, 'enough administrators at the end');
+  t.diagnostic(`world efficiency turn 4 ${efficiency[3].toFixed(3)}, 5 ${efficiency[4].toFixed(3)}, 10 ${efficiency[9].toFixed(3)}, 20 ${efficiency[19].toFixed(3)}; turn 20 skilled ${pct(g.countries.reduce((a, c) => a + c.workers.skilled, 0))}, expert ${pct(g.countries.reduce((a, c) => a + c.workers.expert, 0))}, students ${pct(g.countries.reduce((a, c) => a + c.jobs.unskilled.students + c.jobs.skilled.students, 0))}; below 2% in ${reduced} and unpaid students in ${unpaid} of 2800 country turns`);
 });

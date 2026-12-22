@@ -128,12 +128,12 @@ test('tourist money: the fee can be spent after the next split, and the infrastr
   assert.deepEqual([c.budget.economy, c.budget.infrastructure], [420, 210]);
 });
 
-test('20 turns without orders: every split adds up and no country spends anything', () => {
+test('20 turns without orders: every split adds up and only the education department spends', () => {
   const g = newGame(3);
   const run = { ...stages, taxesAndBudget: (s: GameState): void => {
     stages.taxesAndBudget(s);
     for (const x of s.countries) for (const k of departmentKeys) assert.ok(Math.abs(x.budget[k] - x.money * settings.departmentShares[k]) <= 1, `${x.data.id} ${k}`);
   } };
   for (let t = 1; t <= 20; t++) nextTurn(g, { stages: run });
-  assert.ok(g.ledger.moves.every((m) => m.kind !== 'money' || m.from.startsWith('outside.')));
+  assert.ok(g.ledger.moves.every((m) => m.kind !== 'money' || m.from.startsWith('outside.') || m.department === 'education'));
 });

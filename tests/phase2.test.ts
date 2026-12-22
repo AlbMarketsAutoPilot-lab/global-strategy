@@ -90,6 +90,7 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
       assert.match(back || m.reason === 'agriculture' ? m.from : m.to, /\.stocks\./);
       continue;
     }
+    if (m.department === 'education' || m.to.endsWith('.students') || m.from.endsWith('.students') || m.reason === 'expert-course teachers') continue; // education.test.ts
     if (m.kind === 'money') { // taxes (Phase 5 step 6)
       assert.deepEqual([m.from, m.reason], ['outside.economy.money', 'taxes']);
       continue;
@@ -99,17 +100,17 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
       continue;
     }
     assert.equal(m.kind, 'workers');
-    if (m.reason.startsWith('automatic placement')) { // unassigned workers into farming or services (Phase 5 step 1)
+    if (m.reason.startsWith('automatic placement')) { // unassigned workers into farming or services (Phase 5 step 1), graduates into government staff (Phase 6 step 4)
       assert.match(m.from, /\.unassigned$/);
-      assert.match(m.to, /\.(agriculture|services)$/);
+      assert.match(m.to, /\.(agriculture|services|administration|health|teaching)$/);
       continue;
     }
     assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
   }
   // Stage 3 logs the automatic placement from turn 2 on (on turn 1 everyone already has a place).
   // Stage 4 logs extraction, the land and water farming uses, the food grown, production, the meal at home, births, deaths, ageing and workforce, for every country, every turn. Stage 9 logs the surplus not stored, unless a country has none, the GDP, and the world prices once. Stage 8 logs food trade and shortages only where there are any.
-  // and private investment. Stage 2 logs the taxes and the department budgets (Phase 6 step 3). Stage 3 logs the budget efficiency only when it changes (Phase 6 step 2). Capital wears in every country that has some, so not on turn 1 (Phase 5 step 7).
-  const perCountry = a.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver', 'capitalWear', 'budgetEfficiency'].includes(e.rule)).length;
+  // and private investment. Stage 2 logs the taxes and the department budgets (Phase 6 step 3). Stage 3 logs the budget efficiency only when it changes (Phase 6 step 2), and education (education.test.ts). Capital wears in every country that has some, so not on turn 1 (Phase 5 step 7).
+  const perCountry = a.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver', 'capitalWear', 'budgetEfficiency', 'defaultEnrolment', 'studentPlaces', 'graduation'].includes(e.rule)).length;
   assert.ok(a.calcLog.entries.every((e) => e.rule !== 'capitalWear' || e.turn > 1));
   assert.equal(perCountry, TURNS * (a.countries.length * 13 + 1) + (TURNS - 1) * a.countries.length);
 });

@@ -61,10 +61,14 @@ export const settings = {
    *  unassigned workers. false = unassigned is not a sector, so unassigned workers (turn 1 and new workers every turn)
    *  can always be placed freely. */
   moveLimitAppliesToUnassigned: false,
-  /** OPEN — to test (section 8 course table; Phase 3 step 5). Course length in turns and students per teacher.
+  /** OPEN — to test (section 8 course table; Phase 3 step 5, Phase 6 step 4). Course length in turns, students per teacher
+   *  and cost per student and turn as a share of last turn's GDP per worker.
    *  Skilled course: unskilled students, skilled teachers; expert course: skilled students, expert teachers. A year
    *  group enrolled on turn t graduates at the start of stage 3 on turn t + length. */
-  courses: { skilled: { length: 4, studentsPerTeacher: 20 }, expert: { length: 6, studentsPerTeacher: 20 } },
+  courses: { skilled: { length: 4, studentsPerTeacher: 20, costShare: 0.30 }, expert: { length: 6, studentsPerTeacher: 20, costShare: 0.60 } },
+  /** OPEN — not in the concept (owner, 22 December 2026, Phase 6 step 4). Enrolment of a country that gives no order: at
+   *  most workforceShare of the workforce per turn, of which expertShare in the expert course, all from services. */
+  defaultEnrolment: { workforceShare: 0.02 as number, expertShare: 0.10 as number },
   /** OPEN — not in the concept (owner, 17 December 2026: false until decided). Whether expert teachers may also teach
    *  the skilled course (section 8: a higher level can fill a lower job, but the course table names skilled
    *  teachers). false = each course is taught only by its own teacher level. */

@@ -293,13 +293,13 @@ function play(seed: number, withPlan: boolean): Run {
       }
     }
     for (const [a, n] of sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') && !m.to.startsWith('outside.') ? m.to.split('.')[0] : null))) resourceIncome.set(a, n);
-    // The whole turn: every payment names the economy department, and together they are at most its share of the money.
+    // The whole turn: every payment names the economy or the education department, and no department pays more than its share.
     for (let i = turnStart; i < g.ledger.moves.length; i++) {
       const m = g.ledger.moves[i];
-      if (m.kind === 'money' && !m.from.startsWith('outside.') && m.department !== 'economy') bad(`move ${m.id} (${m.reason}) names ${String(m.department)}`);
+      if (m.kind === 'money' && !m.from.startsWith('outside.') && m.department !== 'economy' && m.department !== 'education') bad(`move ${m.id} (${m.reason}) names ${String(m.department)}`);
     }
-    const payments = sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') ? m.from : null));
-    for (const [a, n] of payments) if (n > (available.get(a) as number) * s.departmentShares.economy + 1) bad(`${a} paid ${n} of ${available.get(a)} in the turn`);
+    const payments = sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') ? `${m.from} ${m.department}` : null));
+    for (const [a, n] of payments) if (n > (available.get(a.split(' ')[0]) as number) * s.departmentShares[a.split(' ')[1] as 'economy'] + 1) bad(`${a} paid ${n} of ${available.get(a)} in the turn`);
     stages.annualResults(g);
     if (withPlan) plan.afterYear(g);
 
@@ -414,7 +414,7 @@ test('every country develops from GDP 0, and the world does better with the plan
   const idle = play(SEED, false);
   assert.deepEqual(idle.problems.slice(0, 20), []);
   assert.ok(total(end) > total(idle.gdp[TURNS - 1]));
-  t.diagnostic(`world GDP, billions: turn 1 ${(total(start) / 1e9).toFixed(0)}, turn 20 ${(total(end) / 1e9).toFixed(0)}, without orders ${(total(idle.gdp[TURNS - 1]) / 1e9).toFixed(0)}`);
+  t.diagnostic(`world GDP, billions: turn 1 ${(total(start) / 1e9).toFixed(0)}, turn 10 ${(total(first.gdp[9]) / 1e9).toFixed(0)}, turn 15 ${(total(first.gdp[14]) / 1e9).toFixed(0)}, turn 20 ${(total(end) / 1e9).toFixed(0)}, without orders ${(total(idle.gdp[TURNS - 1]) / 1e9).toFixed(0)}; reserve on turn 20 ${(g.countries.reduce((a, c) => a + c.money, 0) / 1e9).toFixed(0)}, without orders ${(idle.game.countries.reduce((a, c) => a + c.money, 0) / 1e9).toFixed(0)}`);
 });
 
 test('no output without workers and inputs or above a demand limit, no investment above the money there is, GDP counts nothing twice', (t) => {

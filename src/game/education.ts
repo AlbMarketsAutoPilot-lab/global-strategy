@@ -8,7 +8,8 @@
 import type { CountryState } from './world-turn1.ts';
 import type { GameState } from './state.ts';
 import { calculate } from './calclog.ts';
-import { courseKeys, courseStudentLevel, placeKeys, splitAmount, type CourseKey, type PlaceKey, type SkillKey } from './ledger.ts';
+import { labourOnlyGdp } from './budget.ts';
+import { courseKeys, courseStudentLevel, placeKeys, roundDown, splitAmount, unitOf, type CourseKey, type PlaceKey, type SkillKey } from './ledger.ts';
 
 /** Value address of one year group (calclog.ts). */
 export function yearGroupAddress(countryId: string, course: CourseKey, turnEnrolled: number | string): string {
@@ -60,8 +61,14 @@ export function yearGroupSets(c: CountryState, moves: readonly { from: string; t
 }
 
 // Part B: graduation and enrolment, in stage 3 (section 41), country by country: first the year groups whose course
-// has ended graduate, then the allocation orders (workforce.ts), then enrolment. Enrolment is 0 until a player or
-// the AI chooses it; the cost per student is charged from Phase 6 (section 8, CLAUDE.md 6c).
+// has ended graduate, then the students already enrolled are paid, then the allocation orders (workforce.ts), then
+// enrolment orders. A country that gives no enrolment order gets the default enrolment at the end of the stage.
+//
+// Costs (Phase 6 step 4, sections 8 and 11; owner, 22 December 2026): a student place costs courses.<course>.costShare of
+// last turn's GDP per worker (turn 1: of the labour-only GDP), every turn, paid by the education department. As with mines,
+// budget efficiency raises the price: cost ÷ efficiency is paid and the difference is logged as lost. Students who cannot be
+// paid go back to work, newest year group first, in one year group the expert course first. Student costs are not in GDP.
+// Course teachers are the same people as the teaching staff of government.ts.
 
 /** The level that teaches each course (section 8): skilled teachers for the skilled course, expert for the expert. */
 export const courseTeacherLevel: Record<CourseKey, SkillKey> = { skilled: 'skilled', expert: 'expert' };
@@ -95,6 +102,75 @@ export function teacherReason(state: GameState, c: CountryState, level: SkillKey
     }
   }
   return '';
+}
+
+/** Cost of one student place per turn before efficiency losses: a share of last turn's GDP ÷ the whole workforce, students
+ *  included. */
+export function costPerStudent(state: GameState, c: CountryState, course: CourseKey): number {
+  const share = state.settings.courses[course].costShare;
+  if (!(Number.isFinite(share) && share >= 0)) throw new Error(`courses.${course}.costShare must be 0 or more: ${share}`);
+  const workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+  if (workforce === 0) return 0;
+  return share * (state.turn === 1 ? labourOnlyGdp(c, state.settings) : c.gdp) / workforce;
+}
+
+/** What the education department pays for these places, efficiency loss included, whole units rounded up. */
+export function placesPrice(state: GameState, c: CountryState, course: CourseKey, students: number): number {
+  const unit = unitOf(state, 'money');
+  return Math.ceil(students * costPerStudent(state, c, course) / c.budgetEfficiency / unit) * unit;
+}
+
+/** How many of `wanted` places this much money pays for. */
+function affordable(state: GameState, c: CountryState, course: CourseKey, wanted: number, money: number): number {
+  if (placesPrice(state, c, course, wanted) <= money) return wanted;
+  let n = Math.min(wanted, Math.floor(money * c.budgetEfficiency / costPerStudent(state, c, course)));
+  while (n > 0 && placesPrice(state, c, course, n) > money) n--;
+  return n;
+}
+
+/** The payments for student places: what reaches the places and what budget efficiency loses. */
+function placePayments(state: GameState, c: CountryState, price: number): { places: number; lost: number; moves: { from: string; to: string; amount: number; reason: string; department: 'education' }[] } {
+  const places = roundDown(price * c.budgetEfficiency, unitOf(state, 'money'));
+  const lost = price - places;
+  const pay = { from: `${c.data.id}.money`, to: 'outside.economy.money', department: 'education' as const };
+  const moves = [];
+  if (places > 0) moves.push({ ...pay, amount: places, reason: 'student places' });
+  if (lost > 0) moves.push({ ...pay, amount: lost, reason: 'lost to budget efficiency' });
+  return { places, lost, moves };
+}
+
+/** Stage 3, after graduation: pays the places of the students already enrolled, oldest year group first. From the first
+ *  one that cannot be paid, everyone newer goes back to work (unassigned). One logged "studentPlaces" calculation. */
+export function payStudents(state: GameState, c: CountryState): void {
+  const id = c.data.id;
+  const groups: { course: CourseKey; turn: number; students: number }[] = [];
+  for (const course of courseKeys) for (const [turn, students] of yearGroups(c, course)) groups.push({ course, turn, students });
+  if (groups.length === 0) return;
+  groups.sort((a, b) => a.turn - b.turn || courseKeys.indexOf(a.course) - courseKeys.indexOf(b.course));
+  const budget = c.budget.education;
+  let price = 0;
+  let stopped = false;
+  const paid: Record<CourseKey, number> = { skilled: 0, expert: 0 };
+  const back: Record<CourseKey, number> = { skilled: 0, expert: 0 };
+  const sets: { address: string; value: number }[] = [];
+  for (const g of groups) {
+    const n = stopped ? 0 : affordable(state, c, g.course, g.students, budget - price);
+    price += placesPrice(state, c, g.course, n);
+    paid[g.course] += n;
+    if (n === g.students) continue;
+    stopped = true;
+    back[g.course] += g.students - n;
+    sets.push({ address: yearGroupAddress(id, g.course, g.turn), value: n });
+  }
+  const p = placePayments(state, c, price);
+  calculate(state, { rule: 'studentPlaces', section: '8', subject: id,
+    inputs: { educationBudget: budget, efficiency: c.budgetEfficiency, skilledPlaceCost: costPerStudent(state, c, 'skilled'), expertPlaceCost: costPerStudent(state, c, 'expert') },
+    result: { skilledPaid: paid.skilled, expertPaid: paid.expert, skilledBackToWork: back.skilled, expertBackToWork: back.expert, places: p.places, lost: p.lost },
+    moves: [...p.moves, ...courseKeys.filter((k) => back[k] > 0).map((k) => {
+      const place = `${id}.workers.${courseStudentLevel[k]}`;
+      return { from: `${place}.students`, to: `${place}.unassigned`, amount: back[k], reason: 'student place not paid, back to work' };
+    })],
+    sets });
 }
 
 /** Stage 3, first: every year group whose course has ended (turn enrolled + length ≤ this turn) joins the next level,
@@ -158,13 +234,15 @@ export function enrolmentReason(state: GameState, c: CountryState, o: EnrolmentO
   if (students + o.amount > cap) {
     return `too few teachers: ${students + o.amount} ${o.course}-course students would need ${Math.ceil((students + o.amount) / state.settings.courses[o.course].studentsPerTeacher)} ${courseTeacherLevel[o.course]} teachers, teaching has ${c.jobs[courseTeacherLevel[o.course]].teaching}`;
   }
+  const price = placesPrice(state, c, o.course, o.amount);
+  if (price > c.budget.education) return `not enough education money: ${o.amount} places cost ${price} this turn, the department has ${c.budget.education} left`;
   return '';
 }
 
 /**
  * Carries out one country's enrolment orders in the order given. Each is one logged "enrolment" calculation: done =
- * one ledger move into the students place and the year group of this turn grows; refused = no change and the reason
- * in the note. Every order notes that the cost is charged from Phase 6.
+ * one ledger move into the students place, the year group of this turn grows and this turn's places are paid; refused =
+ * no change and the reason in the note.
  */
 export function enrol(state: GameState, countryId: string, orders: readonly EnrolmentOrder[], left: Record<PlaceKey, number> | null = null): EnrolmentResult[] {
   let c: CountryState | null = null;
@@ -185,7 +263,6 @@ export function enrol(state: GameState, countryId: string, orders: readonly Enro
       courseLength: known ? state.settings.courses[o.course].length : 0,
     };
     const what = `${String(o.course)} course from ${String(o.from)}, ${o.amount}`;
-    const cost = 'cost per student charged from Phase 6';
     if (reason !== '') {
       const e = calculate(state, { rule: 'enrolment', section: '8', subject: countryId, inputs,
         result: { enrolled: 0, refused: 1 }, note: `refused: ${what}: ${reason}` });
@@ -194,12 +271,65 @@ export function enrol(state: GameState, countryId: string, orders: readonly Enro
     }
     const lv = level as SkillKey;
     const address = yearGroupAddress(countryId, o.course, state.turn);
+    const p = placePayments(state, country, placesPrice(state, country, o.course, o.amount));
     const e = calculate(state, { rule: 'enrolment', section: '8', subject: countryId, inputs,
-      result: { enrolled: o.amount, refused: 0, graduationTurn: state.turn + inputs.courseLength }, note: `done: ${what}; ${cost}`,
-      moves: [{ from: `${countryId}.workers.${lv}.${o.from}`, to: `${countryId}.workers.${lv}.students`, amount: o.amount, reason: `${o.course}-course enrolment` }],
+      result: { enrolled: o.amount, refused: 0, graduationTurn: state.turn + inputs.courseLength, places: p.places, lost: p.lost }, note: `done: ${what}`,
+      moves: [{ from: `${countryId}.workers.${lv}.${o.from}`, to: `${countryId}.workers.${lv}.students`, amount: o.amount, reason: `${o.course}-course enrolment` }, ...p.moves],
       sets: [{ address, value: (country.education[o.course][String(state.turn)] ?? 0) + o.amount }] });
     if (left !== null && (o.from !== 'unassigned' || state.settings.moveLimitAppliesToUnassigned)) left[o.from] -= o.amount;
     out.push({ order: o, done: true, reason: '', calcId: e.id });
   }
   return out;
+}
+
+/**
+ * Default enrolment (settings.defaultEnrolment), at the end of stage 3, for a country that gave no enrolment order: a share
+ * of the workforce starts a course, split between the two courses, only from services and within the move limit (`left`), so
+ * no other sector loses anyone. Teachers limit it; expert teachers still needed come from the experts in services. With too
+ * little room or money both courses are cut by the same factor. One logged "defaultEnrolment" calculation.
+ */
+export function enrolByDefault(state: GameState, c: CountryState, left: Record<PlaceKey, number>): void {
+  const s = state.settings;
+  const { workforceShare, expertShare } = s.defaultEnrolment;
+  for (const [k, v] of Object.entries(s.defaultEnrolment)) if (!(v >= 0 && v <= 1)) throw new Error(`defaultEnrolment.${k} must be from 0 to 1: ${v}`);
+  const id = c.data.id;
+  const budget = c.budget.education;
+  const target = Math.floor((c.workers.unskilled + c.workers.skilled + c.workers.expert) * workforceShare);
+  if (target === 0 || budget === 0) return;
+  checkTeacherSetting(state);
+  const wantExpert = Math.round(target * expertShare);
+  const perTeacher = s.courses.expert.studentsPerTeacher;
+  const studying = c.jobs.skilled.students;
+  const experts = c.jobs.expert;
+  const newTeachers = (n: number): number => (n === 0 ? 0 : Math.max(0, Math.ceil((studying + n) / perTeacher) - experts.teaching));
+  let skilled = Math.min(target - wantExpert, c.jobs.unskilled.services, Math.max(0, courseCapacity(state, c, 'skilled') - c.jobs.unskilled.students));
+  let expert = Math.min(wantExpert, c.jobs.skilled.services, Math.max(0, (experts.teaching + experts.services) * perTeacher - studying));
+  const cut = (factor: number): void => {
+    if (factor >= 1) return;
+    skilled = Math.floor(skilled * factor);
+    expert = Math.floor(expert * factor);
+  };
+  const price = (): number => placesPrice(state, c, 'skilled', skilled) + placesPrice(state, c, 'expert', expert);
+  const leaving = (): number => skilled + expert + newTeachers(expert);
+  if (leaving() > left.services) cut(left.services / leaving());
+  while (leaving() > left.services && expert > 0) expert--; // teachers are whole people
+  if (price() > budget) cut(budget / price());
+  while (price() > budget && skilled + expert > 0) { if (expert > 0) expert--; else skilled--; } // payments are rounded up
+  if (skilled + expert === 0) return;
+  const teachers = newTeachers(expert);
+  const p = placePayments(state, c, price());
+  const moves: { from: string; to: string; amount: number; reason: string; department?: 'education' }[] = [];
+  const sets: { address: string; value: number }[] = [];
+  if (teachers > 0) moves.push({ from: `${id}.workers.expert.services`, to: `${id}.workers.expert.teaching`, amount: teachers, reason: 'expert-course teachers' });
+  for (const [course, n] of [['skilled', skilled], ['expert', expert]] as const) {
+    if (n === 0) continue;
+    const level = `${id}.workers.${courseStudentLevel[course]}`;
+    moves.push({ from: `${level}.services`, to: `${level}.students`, amount: n, reason: `${course}-course enrolment, default` });
+    sets.push({ address: yearGroupAddress(id, course, state.turn), value: (c.education[course][String(state.turn)] ?? 0) + n });
+  }
+  moves.push(...p.moves);
+  calculate(state, { rule: 'defaultEnrolment', section: '8', subject: id,
+    inputs: { target, expertShare, mayLeaveServices: left.services, educationBudget: budget, efficiency: c.budgetEfficiency,
+      skilledPlaceCost: costPerStudent(state, c, 'skilled'), expertPlaceCost: costPerStudent(state, c, 'expert') },
+    result: { skilled, expert, expertTeachers: teachers, places: p.places, lost: p.lost }, moves, sets });
 }

@@ -181,6 +181,7 @@ test('random economies in all 140 countries: energy and materials balance, no ou
 test('10 turns of a running economy: checks pass, twice identical, outputs fall as the mines wear', () => {
   const play = (): GameState => {
     const { g, c } = industrial(1000000);
+    g.settings = { ...g.settings, defaultEnrolment: { workforceShare: 0, expertShare: 0 } }; // graduates would fill missing miners' jobs
     // Keep the accounts consistent: workers come from the country's own workforce.
     const all = { ...c.workers };
     staff(c, { mining: 1500000, energy: 300000, industry: 100000, manufacturing: 50000, tourism: 10000, trade: 10000, finance: 10000 });

@@ -17,7 +17,8 @@
 // steps 1, 3 and 4) first the government staff still needed (government.ts, Phase 6 step 2),
 // then down the priority list settings.placementOrder: unskilled in farming until the country feeds itself, then
 // the free jobs of the other sectors (jobs.ts), then farming for export (farming.ts), everyone else in services.
-// Until players and the AI exist (later phases) there are no orders and no enrolment.
+// Last, a country that gave no enrolment order gets the default enrolment (education.ts, Phase 6 step 4). Until players and
+// the AI exist (later phases) there are no orders.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
@@ -29,7 +30,7 @@ import { demandLimits } from './demand.ts';
 import { energyNeed, fillFreeJobs, type Joining } from './jobs.ts';
 import { basePrices, type Prices } from './prices.ts';
 import type { Settings } from './settings.ts';
-import { enrol, graduate, teacherReason, type EnrolmentOrder, type EnrolmentResult } from './education.ts';
+import { enrol, enrolByDefault, graduate, payStudents, teacherReason, type EnrolmentOrder, type EnrolmentResult } from './education.ts';
 
 /** The sectors each level may work in (section 8 table). */
 export const allowedSectors: Record<SkillKey, readonly SectorKey[]> = {
@@ -213,28 +214,29 @@ function placeUnassigned(state: GameState, c: CountryState, farmers: NewFarmers,
 /** Orders for each country; none until players and the AI exist. */
 export type OrdersOf = (countryId: string) => readonly WorkforceOrder[];
 const noOrders: OrdersOf = () => [];
-/** Enrolment orders for each country; none (enrolment 0) until a player or the AI chooses. */
-export type EnrolmentOf = (countryId: string) => readonly EnrolmentOrder[];
-const noEnrolment: EnrolmentOf = () => [];
+/** Enrolment orders for each country: null = no order, so the default enrolment; an empty list = enrol nobody. */
+export type EnrolmentOf = (countryId: string) => readonly EnrolmentOrder[] | null;
+const noEnrolment: EnrolmentOf = () => null;
 
 /**
- * Stage 3 (section 41), country by country: graduation (Phase 3 step 5), then the allocation orders, then the
- * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, and the budget efficiency that follows from the staff. The 20% move limit counts allocation and enrolment together, from the place sizes after
+ * Stage 3 (section 41), country by country: graduation (Phase 3 step 5), then the student places already taken are paid (Phase 6 step 4), then the allocation orders, then the
+ * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, the default enrolment, and the budget efficiency that follows from the staff. The 20% move limit counts allocation and enrolment together, from the place sizes after
  * graduation. Returns what happened to each order.
  */
 export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
   const all: OrderResult[] = [];
   const enrolled: EnrolmentResult[] = [];
+  const byDefault: [CountryState, Record<PlaceKey, number>][] = [];
   const base = basePrices(state); // for the free jobs of the mines
   for (const c of state.countries) {
     graduate(state, c);
+    payStudents(state, c);
     const orders = ordersOf(c.data.id);
     const enrolment = enrolmentOf(c.data.id);
-    if (orders.length > 0 || enrolment.length > 0) {
-      const left = moveAllowance(state, c);
-      if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
-      if (enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
-    }
+    const left = moveAllowance(state, c);
+    if (enrolment === null) byDefault.push([c, left]);
+    if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
+    if (enrolment !== null && enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
   }
   const mode: string = state.settings.unassignedWorkers;
   if (mode !== 'wait' && mode !== 'autoPlace') throw new Error(`Unknown unassignedWorkers: ${mode}`);
@@ -242,6 +244,7 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
     const farmers = newFarmers(state.countries, state.settings); // after every country's orders: export farming is shared by the world
     for (const c of state.countries) placeUnassigned(state, c, farmers.get(c.data.id) as NewFarmers, base);
   }
+  for (const [c, left] of byDefault) enrolByDefault(state, c, left);
   for (const c of state.countries) countEfficiency(state, c);
   return { orders: all, enrolment: enrolled };
 }
