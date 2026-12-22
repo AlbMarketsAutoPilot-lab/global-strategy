@@ -20,6 +20,7 @@ export const outsideNames = [
   'population', // workers who join or leave the workforce (births, deaths, ageing)
   'credit', //     debt taken on or repaid
   'migration', //  workers moving between countries (emigration, immigration); nets to 0 every turn (owner, 17 December 2026)
+  'use', //        resources used up by sectors, the military, research or wonders (owner, 22 December 2026)
 ] as const;
 export type OutsideName = (typeof outsideNames)[number];
 

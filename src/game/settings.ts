@@ -84,6 +84,13 @@ export const settings = {
     farmlandHa: false, waterKm3: false, fishT: true, forestKm2: true, oilKbd: true, gasBcm: true, coalKt: true,
     ironOreKt: true, copperKt: true, bauxiteKt: true, rareEarthsT: true, lithiumT: true, uraniumTu: true,
   },
+  /** OPEN — to test (section 53, resource use table). Units of each resource that give 1 unit of energy fuel. Lithium
+   *  counts only with Renewable energy. */
+  fuelAmounts: { coalKt: 1, gasBcm: 1, oilKbd: 1, uraniumTu: 0.1, lithiumT: 0.2 },
+  /** OPEN — to test (not in the concept; owner approved as a start, 22 December 2026). The order fuels are taken in
+   *  when an order for fuel does not give its own; each fuel exactly once. Coal and gas come first because section 53
+   *  gives them no other use in amounts; oil is also needed by the military, lithium by manufacturing and research. */
+  fuelChoiceOrder: ['coalKt', 'gasBcm', 'uraniumTu', 'oilKbd', 'lithiumT'],
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start
