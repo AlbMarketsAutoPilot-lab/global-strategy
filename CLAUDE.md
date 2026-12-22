@@ -178,6 +178,10 @@ Sessions: A = steps 1 and 2 (medium effort); B = 3 (high); C = 4 (high); D = 5 a
 
 Update this table when a step is done.
 
+## 6-next. After Phase 8: test page (approved by the owner, 22 December 2026)
+
+Phase 8b of the roadmap (Part XIII), between Phase 8 and Phase 9, about one session: a simple page on GitHub Pages (free, public repository) with the map, a "next turn" button and each country's numbers, to see the game run and to check loading and speed in a browser early. It is not the real interface (Phase 15) and is not announced. It has no plan yet: propose one first. Known: 20 turns with the test plan take about 25 seconds in Node, and a full game has 100 turns.
+
 ## 7. Technical setup
 
 TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).

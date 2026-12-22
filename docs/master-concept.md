@@ -1247,6 +1247,7 @@ Fifteen phases, each designed, built and tested before the next. The economy is 
 | 6. Government, taxes, happiness | Budget allocation, tax rate, happiness, revolts, investment effectiveness | Every unit of spending is accounted for and explained |
 | 7. Science | Branches, requirements, progress, unlocks, effects, cooperation, theft | No technology without its requirements |
 | 8. Diplomacy and trade | Relationships, treaties, trade agreements, sanctions, pressure | Relationships come only from in-game actions |
+| 8b. Test page (added by the owner, 22 December 2026) | A simple page on GitHub Pages: the map, a "next turn" button and each country's numbers; not the real interface (Phase 15) and not announced | The page runs the same game as the tests in a browser, and its speed is measured |
 | 9. Alliances | Creation, leadership, contributions, budget, shared breakthroughs, equal income split, diplomacy-only control, expulsion, forced membership, independence, map display | Alliances work without merging or managing member economies; nothing counted twice |
 | 10. Loans and debt | Lending rules, fixed rate, one open loan, default, withheld income as repayment, write-off on expulsion | Every loan, payment and default resolves consistently |
 | 11. Intelligence | Investment, personnel, accuracy, operations, risk, detection | Effectiveness depends only on developed capability |
