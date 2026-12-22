@@ -273,7 +273,7 @@ test('without orders nothing is logged or drawn; bad settings stop the game', ()
   const before = position(g);
   allianceStage(g);
   assert.equal(position(g), before);
-  for (const bad of <Record<string, number>[]>[{ lowestRelation: 101 }, { autoRelation: 10 }, { chanceRange: 0 }, { waitTurns: 1.5 }, { offerTurns: -1 }]) {
+  for (const bad of [{ lowestRelation: 101 }, { autoRelation: 10 }, { chanceRange: 0 }, { waitTurns: 1.5 }, { offerTurns: -1 }] as unknown as Record<string, number>[]) {
     const h = newGame(1);
     h.settings = withRules(h, bad);
     assert.throws(() => allianceStage(h), new RegExp(`alliances.${Object.keys(bad)[0]}`));
