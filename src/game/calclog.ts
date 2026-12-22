@@ -18,6 +18,7 @@
 //   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
 //   world.prices.<resource or food>   (Phase 4 step 5; only goods with a price)
 //   world.relations.<country>|<country>   (Phase 8 step 2; −100 to 100; in alphabetical order; missing = 0, set to 0 removes it)
+//   world.deals.<number>   (Phase 8 step 3; 1 = open offer, 2 = agreed; set to 0 removes the deal)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
@@ -91,6 +92,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     findCountry(state, a);
     findCountry(state, b);
     return { get: () => state.relations[p[2]] ?? 0, set: (v) => { if (v === 0) delete state.relations[p[2]]; else state.relations[p[2]] = v; } };
+  }
+  if (p[0] === 'world' && p[1] === 'deals' && p.length === 3) {
+    const d = state.deals[p[2]];
+    if (d === undefined) throw new Error(`Unknown value address: ${address}`);
+    return { get: () => d.status, set: (v) => { d.status = v; if (v === 0) delete state.deals[p[2]]; } };
   }
   if (p[0] === 'world') {
     const r = p[2] as GoodKey;
@@ -313,6 +319,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   const v: Record<string, number> = {};
   for (const r of goodKeys) if (state.prices[r] !== undefined) v[`world.prices.${r}`] = state.prices[r];
   for (const [k, n] of Object.entries(state.relations)) v[`world.relations.${k}`] = n;
+  for (const [k, d] of Object.entries(state.deals)) v[`world.deals.${k}`] = d.status;
   for (const c of state.countries) {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];
@@ -356,7 +363,7 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
     id = e.id + 1;
     entryIds.add(e.id);
     for (const ch of e.changes) {
-      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group, build, research, diplomacy or relation value is 0
+      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group, build, research, diplomacy, relation or deal value is 0
         problems.push(`Calculation ${e.id} (${e.rule}) found ${ch.address} at ${ch.before}, but it was ${expected[ch.address]}`);
       }
       expected[ch.address] = ch.after;

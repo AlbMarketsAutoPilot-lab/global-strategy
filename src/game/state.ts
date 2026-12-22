@@ -1,7 +1,7 @@
 // The game state (Phase 2 step 1, sections 2, 20, 24, 25 and 41): the turn-1 world plus the game record (seed,
 // turn) and the alliances. A new game has no alliances; every country starts with no money, debt or stocks; its
 // first money is the tax of turn 1 (budget.ts).
-import { buildTurn1World, type StartSystems, type WorldState } from './world-turn1.ts';
+import { buildTurn1World, type ResourceKey, type StartSystems, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { newRandomState, type RandomState } from './random.ts';
 import { shuffledDiscoveries, type Discoveries } from './discoveries.ts';
@@ -27,6 +27,26 @@ export interface AllianceState {
   budget: number;
 }
 
+/** An offer or an agreed deal (deals.ts, section 17). Its terms never change; only its status does. */
+export interface Deal {
+  /** The number of the calculation that logged the offer. */
+  id: number;
+  seller: string;
+  buyer: string;
+  resource: ResourceKey;
+  /** Units, a turn if standing. */
+  amount: number;
+  /** Whole percent of the world price of the turn of delivery. */
+  percent: number;
+  /** Repeats every turn until cancelled. */
+  standing: boolean;
+  /** The seller or the buyer. */
+  offeredBy: string;
+  offeredTurn: number;
+  /** 1 = open offer, 2 = agreed; a deal that is over is removed. */
+  status: number;
+}
+
 export interface GameState extends WorldState {
   /** The recorded random seed; the same seed replays the same game (sections 39, 53.1). How the start seed is
    *  chosen is OPEN (settings.startSeed). */
@@ -39,6 +59,8 @@ export interface GameState extends WorldState {
   /** The relation R of every pair of countries that has one, −100 to +100, by pairKey ("france|spain"); missing = 0
    *  (relations.ts, section 49). Empty at the start. Value addresses world.relations.<pair> (calclog.ts). */
   relations: Record<string, number>;
+  /** Open offers and agreed deals by number (deals.ts). Empty at the start. Value addresses world.deals.<number> = the status. */
+  deals: Record<string, Deal>;
   /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
   prices: Prices;
   /** Every recorded move and the outside account balances (ledger.ts, section 42 rule 3). Empty at the start. */
@@ -53,5 +75,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, deals: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

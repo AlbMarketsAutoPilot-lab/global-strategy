@@ -84,16 +84,17 @@ export function diplomacyShareStage(state: GameState, ordersOf: DiplomacyOrdersO
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /** Trade between two countries in one turn, by pairKey, money units: resources, metals and food in both directions, at world
- *  price without transport. Pairs that did not trade are missing. */
+ *  price without transport, deals included whatever their own price. Pairs that did not trade are missing. */
 export function tradeInTurn(state: GameState, turn: number): Map<string, number> {
   const out = new Map<string, number>();
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn >= turn; i--) {
     const e = entries[i];
-    if (e.turn !== turn || (e.rule !== 'trade' && e.rule !== 'foodTrade')) continue;
+    if (e.turn !== turn || (e.rule !== 'trade' && e.rule !== 'dealTrade' && e.rule !== 'foodTrade')) continue;
+    if (e.moveIds.length === 0) continue; // a deal that could not deliver anything
     const goods = state.ledger.moves[e.moveIds[0] - 1]; // the first move brings the goods from the seller to the buyer
     const key = pairKey(goods.from.split('.')[0], e.subject);
-    out.set(key, (out.get(key) ?? 0) + e.result.paid);
+    out.set(key, (out.get(key) ?? 0) + (e.result.worldValue ?? e.result.paid));
   }
   return out;
 }

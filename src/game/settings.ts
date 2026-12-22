@@ -52,6 +52,10 @@ export const settings = {
    *  trade between the two ÷ the smaller GDP, at most highestTradeScore. Not in the concept (owner, 22 December 2026, Phase 8
    *  step 2): a relation closer to 0 than smallest becomes 0. */
   relations: { move: 0.20, tradePerGdp: 300, highestTradeScore: 30, smallest: 0.1 },
+  /** OPEN — to test (sections 17 and 50; the numbers are not in the concept; owner, 22 December 2026, Phase 8 step 3). Prices of
+   *  deals in whole percent of the world price; offerTurns = turns after the offer in which it can still be answered. A country
+   *  without its own orders sells its surplus from autoLowestPercent and while the relation is autoLowestRelation or more. */
+  deals: { lowestPercent: 50, highestPercent: 200, offerTurns: 1, autoLowestPercent: 100, autoLowestRelation: -20 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */
   defaultScientists: { highestExpertShare: 0.5 },

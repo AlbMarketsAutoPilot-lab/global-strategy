@@ -30,7 +30,7 @@ function flowsThisTurn(state: GameState): Map<string, Flows> {
   const paidBy = new Map<number, number>();
   const entries = state.calcLog.entries;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
-    if (entries[i].rule === 'trade' || entries[i].rule === 'foodTrade') paidBy.set(entries[i].id, entries[i].result.paid);
+    if (entries[i].rule === 'trade' || entries[i].rule === 'dealTrade' || entries[i].rule === 'foodTrade') paidBy.set(entries[i].id, entries[i].result.paid);
   }
   const out = new Map<string, Flows>();
   const flow = (address: string): Flow => {
