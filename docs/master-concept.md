@@ -341,11 +341,12 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 | 3. Fixed payments, automatic | Loan instalment, tribute paid, military upkeep |
 | 4. Available money | National budget − contribution − fixed payments + reserve + any new loan received |
 | 5. Allocation | The player splits available money between departments, then branches |
-| 6. Unspent money | Kept as reserve for the next turn, without interest |
+| 6. Unspent money | Kept as reserve for the next turn, without interest; inflation reduces it (see below) |
 
 - Last turn's GDP is used because the budget is set before this turn's production. Turn 1 uses the labour-only GDP.
 - The contribution is calculated before loans, so borrowed money is never counted twice.
 - **A reserve is optional.** A country may spend all its available money every turn, or keep some, as its strategy decides. Any reserve kept is used first if fixed payments exceed income.
+- **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees) is not reduced that time.
 - A default happens only if income plus any reserve cannot cover fixed payments. It also starts a dark age.
 - No deficit spending: the only way to spend more than is available is a loan (at most one).
 
