@@ -16,6 +16,8 @@ const get = (g: GameState, id: string): CountryState => {
   return c;
 };
 const withSettings = (o: object): Settings => ({ ...settings, ...o }) as Settings;
+/** No cap on stocks, so they add up everything extracted so far (the end-of-turn rule is tested in carryover.test.ts). */
+const keepAll = { stockCarryOver: Object.fromEntries(resourceKeys.map((r) => [r, null])) };
 
 test('an order is built, not working yet, and its cost is only logged', () => {
   const g = newGame(1);
@@ -104,7 +106,7 @@ const play = (g: GameState, turns: number, ordersOf: (turn: number, id: string) 
 };
 
 test('without orders only farmland and water are extracted, up to the limit', () => {
-  const g = newGame(1);
+  const g = newGame(1, withSettings(keepAll));
   nextTurn(g);
   for (const c of g.countries) for (const r of resourceKeys) {
     const free = r === 'farmlandHa' || r === 'waterKm3';
@@ -114,7 +116,7 @@ test('without orders only farmland and water are extracted, up to the limit', ()
 });
 
 test('ordered on turn 1: works on turn 2, then wears 5% a turn', () => {
-  const g = newGame(1);
+  const g = newGame(1, withSettings(keepAll));
   const c = get(g, 'chile');
   const order = (t: number, id: string): CapacityOrder[] => (t === 1 && id === 'chile' ? [{ resource: 'copperKt', amount: 1000 }] : []);
   play(g, 1, order);
@@ -129,7 +131,7 @@ test('ordered on turn 1: works on turn 2, then wears 5% a turn', () => {
 });
 
 test('capacityBuildTurns 3: ordered on turn 1, first extracted on turn 4', () => {
-  const g = newGame(1, withSettings({ capacityBuildTurns: 3 }));
+  const g = newGame(1, withSettings({ capacityBuildTurns: 3, ...keepAll }));
   const c = get(g, 'chile');
   const order = (t: number, id: string): CapacityOrder[] => (t === 1 && id === 'chile' ? [{ resource: 'copperKt', amount: 10 }] : []);
   play(g, 3, order);
@@ -139,7 +141,7 @@ test('capacityBuildTurns 3: ordered on turn 1, first extracted on turn 4', () =>
 });
 
 test('all 140 countries at full capacity: renewing the worn part keeps extraction at the limit for 10 turns', () => {
-  const g = newGame(1);
+  const g = newGame(1, withSettings(keepAll));
   play(g, 10, (_t, id) => {
     const c = get(g, id);
     const out: CapacityOrder[] = [];

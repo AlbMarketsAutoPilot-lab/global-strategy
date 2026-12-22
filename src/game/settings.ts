@@ -84,6 +84,14 @@ export const settings = {
     farmlandHa: false, waterKm3: false, fishT: true, forestKm2: true, oilKbd: true, gasBcm: true, coalKt: true,
     ironOreKt: true, copperKt: true, bauxiteKt: true, rareEarthsT: true, lithiumT: true, uraniumTu: true,
   },
+  /** OPEN — to test (Phase 4 step 4; owner, 22 December 2026: 0 for all, from section 17: "Unsold surplus is not
+   *  stored"). How much of each resource a country may keep at the end of a turn, in years of its yearly limit; null =
+   *  no cap. Goods bought this turn are always kept as well, until the end of the next turn. Farmland and water
+   *  should stay 0: last year's land cannot be used again. */
+  stockCarryOver: {
+    farmlandHa: 0, waterKm3: 0, fishT: 0, forestKm2: 0, oilKbd: 0, gasBcm: 0, coalKt: 0, ironOreKt: 0, copperKt: 0,
+    bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0,
+  },
   /** OPEN — to test (section 53, resource use table). Units of each resource that give 1 unit of energy fuel. Lithium
    *  counts only with Renewable energy. */
   fuelAmounts: { coalKt: 1, gasBcm: 1, oilKbd: 1, uraniumTu: 0.1, lithiumT: 0.2 },
