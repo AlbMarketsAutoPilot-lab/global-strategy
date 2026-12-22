@@ -34,7 +34,7 @@ export interface UseResult {
 }
 
 /** Rounds up to whole units; a value a hair above a whole unit from floating-point error stays there. */
-function roundUp(amount: number, unit: number): number {
+export function roundUp(amount: number, unit: number): number {
   const down = roundDown(amount, unit);
   return amount - down <= 1e-9 * Math.max(unit, amount) ? down : down + unit;
 }

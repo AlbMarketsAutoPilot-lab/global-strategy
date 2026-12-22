@@ -1,0 +1,412 @@
+// Trade between countries (Phase 4 step 6, sections 2, 17, 24 and 53). Owner, 22 December 2026: all that is left in
+// stock after home use is on offer at the world price. Alliance members buy a member's surplus first, without
+// transport; then the world market. When more is asked than there is, every buyer gets the same share of what it asked
+// for. Goods then come from the lowest transport cost first. A buyer that cannot pay has all its orders cut by the
+// same proportion, and the goods go to the others. The whole market is planned first, from the stocks and money at the
+// start, so nothing bought or earned now can be sold or spent now; then each trade is one logged calculation.
+import type { GameState } from './state.ts';
+import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
+import type { Settings } from './settings.ts';
+import { calculate } from './calclog.ts';
+import { splitAmount, unitOf } from './ledger.ts';
+import { roundUp } from './use.ts';
+import { distanceKm } from '../maps/distance.ts';
+
+/** One buy order at the world price. */
+export interface TradeOrder {
+  countryId: string;
+  resource: ResourceKey;
+  amount: number;
+}
+
+/** What happened to one order. asked = bought + cutForMoney + notAvailable when it was not refused. */
+export interface TradeOrderResult {
+  order: TradeOrder;
+  /** Why it was refused; empty when accepted. An order nobody can fill is accepted, with bought 0. */
+  refusal: string;
+  bought: number;
+  /** Units it was offered but could not pay for. */
+  cutForMoney: number;
+  /** Units no seller had for it. */
+  notAvailable: number;
+  /** The calculation-log entry that records it. */
+  calcId: number;
+}
+
+/** One sale from one country to another. */
+export interface Trade {
+  buyer: string;
+  seller: string;
+  resource: ResourceKey;
+  amount: number;
+  /** Money to the seller: amount × world price. */
+  paid: number;
+  /** Money for transport, rounded up to whole money once per trade; 0 between allies. */
+  transport: number;
+  calcId: number;
+}
+
+function countryOf(state: GameState, id: string): CountryState | null {
+  for (const c of state.countries) if (c.data.id === id) return c;
+  return null;
+}
+
+function allied(a: CountryState, b: CountryState): boolean {
+  return a.allianceId !== null && a.allianceId === b.allianceId;
+}
+
+function areNeighbours(a: CountryState, b: CountryState): boolean {
+  for (const n of a.landNeighbours) if (n.id === b.data.id) return true;
+  for (const n of a.seaNeighbours) if (n.id === b.data.id) return true;
+  return false;
+}
+
+/** Transport cost as a share of the price (section 2): 0 between allies, the base between neighbours. */
+export function transportRate(buyer: CountryState, seller: CountryState, s: Settings): number {
+  const t = s.transportCost;
+  for (const n of [t.base, t.perKm, t.landlockedExtra] as number[]) {
+    if (!(Number.isFinite(n) && n >= 0)) throw new Error(`transportCost values must be numbers, 0 or more: ${n}`);
+  }
+  if (s.landlockedPays !== 'buyer' && s.landlockedPays !== 'either') throw new Error(`Unknown landlockedPays: ${String(s.landlockedPays)}`);
+  if (allied(buyer, seller)) return 0;
+  if (areNeighbours(buyer, seller)) return t.base;
+  const landlocked = !buyer.data.coastal || (s.landlockedPays === 'either' && !seller.data.coastal);
+  return t.base + t.perKm * distanceKm(buyer.data.id, seller.data.id) + (landlocked ? t.landlockedExtra : 0);
+}
+
+function checkSettings(s: Settings): void {
+  if (s.tradeMatching !== 'equalShareNearest') throw new Error(`Unknown tradeMatching: ${String(s.tradeMatching)}`);
+  if (s.shortOfMoney !== 'cutAllEqually') throw new Error(`Unknown shortOfMoney: ${String(s.shortOfMoney)}`);
+  if (s.salesIncomeUsable !== 'nextTurn') throw new Error(`Unknown salesIncomeUsable: ${String(s.salesIncomeUsable)}`);
+  if (s.resaleAllowed !== true) throw new Error('resaleAllowed: only true is built');
+}
+
+/** Why an order must be refused, or '' if it may go to the market. `already` = resources this country has ordered. */
+export function tradeRefusal(state: GameState, o: TradeOrder, already: readonly ResourceKey[] = []): string {
+  const c = countryOf(state, o.countryId);
+  if (c === null) return `unknown country: ${String(o.countryId)}`;
+  if (!(resourceKeys as readonly string[]).includes(o.resource)) return `unknown resource: ${String(o.resource)}`;
+  const price = state.prices[o.resource];
+  if (price === undefined) return `${o.resource} has no world price and is not traded`;
+  const unit = unitOf(state, o.resource);
+  if (!Number.isSafeInteger(o.amount) || o.amount <= 0 || o.amount % unit !== 0) {
+    return `amount must be more than 0 and a whole multiple of ${unit}: ${o.amount}`;
+  }
+  if (already.includes(o.resource)) return `${o.resource} is already ordered this turn`;
+  if (c.money < price * unit) return `not enough money: one unit costs ${price * unit} without transport, the country has ${c.money}`;
+  return '';
+}
+
+/**
+ * How much each buyer gets of one resource: the same share of what it asked, in whole units, never more than its cap
+ * (what countries other than itself have for sale). What a capped buyer cannot take goes to the others.
+ */
+export function equalShares(asked: readonly number[], caps: readonly number[], supply: number, unit: number): number[] {
+  const out: number[] = asked.map(() => 0);
+  let open: number[] = [];
+  for (let i = 0; i < asked.length; i++) if (asked[i] > 0) open.push(i);
+  let left = supply;
+  for (;;) {
+    let total = 0;
+    for (const i of open) total += asked[i];
+    if (total === 0 || left === 0) return out;
+    const share = Math.min(1, left / total);
+    const free: number[] = [];
+    for (const i of open) {
+      if (asked[i] * share > caps[i]) out[i] = caps[i];
+      else free.push(i);
+    }
+    if (free.length === open.length) {
+      if (share === 1) for (const i of open) out[i] = asked[i];
+      else {
+        const parts = splitAmount(left, open.map((i) => asked[i] / total), unit);
+        for (let k = 0; k < open.length; k++) out[open[k]] = parts[k];
+      }
+      return out;
+    }
+    for (const i of open) if (!free.includes(i)) left -= out[i];
+    open = free;
+  }
+}
+
+/** One buyer and one seller of a resource, with what transport costs between them. */
+interface Pair {
+  buyer: number;
+  seller: number;
+  rate: number;
+  km: number;
+}
+interface Lot {
+  pair: Pair;
+  amount: number;
+}
+
+/**
+ * Finds the sellers for the amounts in `want`: cheapest transport first. A country never buys from itself: if only its
+ * own surplus is left, another buyer takes that and gives up a delivery to it. Lowers `supply`.
+ */
+function deliver(want: number[], supply: number[], pairs: readonly Pair[]): Lot[] {
+  const lots: Lot[] = [];
+  const left = [...want];
+  for (const p of pairs) {
+    const n = Math.min(left[p.buyer], supply[p.seller]);
+    if (n <= 0) continue;
+    left[p.buyer] -= n;
+    supply[p.seller] -= n;
+    lots.push({ pair: p, amount: n });
+  }
+  const find = (buyer: number, seller: number): Pair | null => {
+    for (const p of pairs) if (p.buyer === buyer && p.seller === seller) return p;
+    return null;
+  };
+  for (let a = 0; a < left.length; a++) {
+    while (left[a] > 0) {
+      let best: { lot: Lot; toA: Pair; fromA: Pair; extra: number } | null = null;
+      for (const lot of lots) {
+        if (lot.amount === 0 || lot.pair.buyer === a || lot.pair.seller === a) continue;
+        const toA = find(a, lot.pair.seller);
+        const fromA = find(lot.pair.buyer, a);
+        if (toA === null || fromA === null) continue;
+        const extra = toA.rate + fromA.rate - lot.pair.rate;
+        if (best === null || extra < best.extra) best = { lot, toA, fromA, extra };
+      }
+      if (best === null) throw new Error('Trade matching failed: no seller found for an amount that was shared out');
+      const n = Math.min(left[a], best.lot.amount, supply[a]);
+      if (n <= 0) throw new Error('Trade matching failed: more was shared out than is for sale');
+      best.lot.amount -= n;
+      supply[a] -= n;
+      left[a] -= n;
+      lots.push({ pair: best.toA, amount: n }, { pair: best.fromA, amount: n });
+    }
+  }
+  return lots.filter((l) => l.amount > 0);
+}
+
+/** One accepted order while the market is planned. Countries are numbered as in state.countries. */
+interface Line {
+  buyer: number;
+  resource: ResourceKey;
+  asked: number;
+  open: number;
+  bought: number;
+  cutForMoney: number;
+}
+interface Offer {
+  line: Line;
+  /** Cheapest transport first. */
+  lots: Lot[];
+  /** Whole units kept. */
+  keep: number;
+}
+
+const lotsTotal = (lots: readonly Lot[]): number => {
+  let n = 0;
+  for (const l of lots) n += l.amount;
+  return n;
+};
+
+/** The first `keep` units of the lots. */
+function firstLots(lots: readonly Lot[], keep: number): Lot[] {
+  const out: Lot[] = [];
+  let left = keep;
+  for (const l of lots) {
+    const n = Math.min(left, l.amount);
+    if (n > 0) out.push({ pair: l.pair, amount: n });
+    left -= n;
+  }
+  return out;
+}
+
+/**
+ * Plans the whole market without changing the state. Each round shares out and matches what is still asked: allies
+ * first, then everyone. A buyer whose lots cost more than the money it has left is cut and leaves the market, and the
+ * goods it gave up go into the next round. It ends with a round in which nobody is cut.
+ */
+function plan(state: GameState, lines: Line[]): { resource: ResourceKey; pair: Pair; amount: number }[] {
+  const s = state.settings;
+  const all = state.countries;
+  const moneyUnit = unitOf(state, 'money');
+  const money = all.map((c) => c.money);
+  const out = new Set<number>();
+  const supply: Partial<Record<ResourceKey, number[]>> = {};
+  const pairs: Partial<Record<ResourceKey, Pair[]>> = {};
+  const resources = resourceKeys.filter((r) => lines.some((l) => l.resource === r));
+  for (const r of resources) {
+    const have = all.map((c) => c.stocks[r]);
+    const list: Pair[] = [];
+    for (const l of lines) {
+      if (l.resource !== r) continue;
+      for (let i = 0; i < all.length; i++) {
+        if (i === l.buyer || have[i] === 0) continue;
+        list.push({ buyer: l.buyer, seller: i, rate: transportRate(all[l.buyer], all[i], s), km: distanceKm(all[l.buyer].data.id, all[i].data.id) });
+      }
+    }
+    list.sort((a, b) => a.rate - b.rate || a.km - b.km || a.buyer - b.buyer || a.seller - b.seller);
+    supply[r] = have;
+    pairs[r] = list;
+  }
+  const alliances: string[] = [];
+  for (const c of all) if (c.allianceId !== null && !alliances.includes(c.allianceId)) alliances.push(c.allianceId);
+
+  const cost = (r: ResourceKey, lots: readonly Lot[]): number => {
+    const price = state.prices[r] as number;
+    let n = 0;
+    for (const l of lots) n += l.amount * price + roundUp(l.amount * price * l.pair.rate, moneyUnit);
+    return n;
+  };
+
+  const done = new Map<string, { resource: ResourceKey; pair: Pair; amount: number }>();
+  for (;;) {
+    const offers: Offer[] = [];
+    for (const r of resources) {
+      const have = supply[r] as number[];
+      const unit = unitOf(state, r);
+      const mine = lines.filter((l) => l.resource === r && !out.has(l.buyer));
+      const lotsOf = new Map<Line, Lot[]>();
+      for (const l of mine) lotsOf.set(l, []);
+      /** Shares out and matches among one group: an alliance, or the whole world (null). */
+      const market = (alliance: string | null): void => {
+        const inGroup = (i: number): boolean => alliance === null || all[i].allianceId === alliance;
+        const buyers = mine.filter((l) => l.open > 0 && inGroup(l.buyer));
+        let total = 0;
+        for (let i = 0; i < all.length; i++) if (inGroup(i)) total += have[i];
+        if (buyers.length === 0 || total === 0) return;
+        const shares = equalShares(buyers.map((l) => l.open), buyers.map((l) => total - have[l.buyer]), total, unit);
+        const want = all.map(() => 0);
+        for (let k = 0; k < buyers.length; k++) want[buyers[k].buyer] = shares[k];
+        const allowed = (pairs[r] as Pair[]).filter((p) => inGroup(p.buyer) && inGroup(p.seller));
+        const lots = deliver(want, have, allowed);
+        for (let k = 0; k < buyers.length; k++) {
+          const l = buyers[k];
+          l.open -= shares[k];
+          for (const lot of lots) if (lot.pair.buyer === l.buyer) (lotsOf.get(l) as Lot[]).push(lot);
+        }
+      };
+      for (const a of alliances) market(a);
+      market(null);
+      for (const l of mine) {
+        const lots = lotsOf.get(l) as Lot[];
+        if (lots.length === 0) continue;
+        lots.sort((a, b) => a.pair.rate - b.pair.rate || a.pair.km - b.pair.km);
+        offers.push({ line: l, lots, keep: lotsTotal(lots) });
+      }
+    }
+
+    let cut = false;
+    for (let b = 0; b < all.length; b++) {
+      const own = offers.filter((o) => o.line.buyer === b);
+      if (own.length === 0) continue;
+      const total = (): number => {
+        let n = 0;
+        for (const o of own) n += cost(o.line.resource, firstLots(o.lots, o.keep));
+        return n;
+      };
+      const full = total();
+      if (full > money[b]) {
+        // Every order to the same proportion, rounded down; then one more unit each where the money still allows.
+        const rest: { o: Offer; rem: number }[] = [];
+        for (const o of own) {
+          const unit = unitOf(state, o.line.resource);
+          const raw = (o.keep * money[b]) / full;
+          o.keep = Math.floor(raw / unit) * unit;
+          rest.push({ o, rem: raw - o.keep });
+        }
+        while (total() > money[b]) { // transport is rounded up per trade, so it can still be slightly too much
+          let most = own[0];
+          for (const o of own) if (o.keep > most.keep) most = o;
+          most.keep -= unitOf(state, most.line.resource);
+        }
+        rest.sort((x, y) => y.rem - x.rem);
+        for (const { o } of rest) {
+          const unit = unitOf(state, o.line.resource);
+          if (o.keep + unit > lotsTotal(o.lots)) continue;
+          o.keep += unit;
+          if (total() > money[b]) o.keep -= unit;
+        }
+        out.add(b);
+        cut = true;
+      }
+      money[b] -= total();
+      for (const o of own) {
+        const r = o.line.resource;
+        const kept = firstLots(o.lots, o.keep);
+        for (const l of o.lots) (supply[r] as number[])[l.pair.seller] += l.amount;
+        for (const l of kept) {
+          (supply[r] as number[])[l.pair.seller] -= l.amount;
+          const key = `${r}.${b}.${l.pair.seller}`;
+          const before = done.get(key);
+          if (before === undefined) done.set(key, { resource: r, pair: l.pair, amount: l.amount });
+          else before.amount += l.amount;
+        }
+        o.line.bought += o.keep;
+        o.line.cutForMoney += lotsTotal(o.lots) - o.keep;
+      }
+    }
+    if (!cut) return [...done.values()];
+  }
+}
+
+/**
+ * Takes the buy orders of all countries for this turn and trades. Refused orders change nothing and are logged with
+ * the reason ("tradeOrder"), as are all others with what they got; each trade is one calculation ("trade") with its
+ * moves: goods, price, transport. Purchases are not demand or supply for the price formula (prices.ts).
+ */
+export function tradeResources(state: GameState, orders: readonly TradeOrder[]): { orders: TradeOrderResult[]; trades: Trade[] } {
+  const s = state.settings;
+  checkSettings(s);
+  const lineOf: (Line | null)[] = [];
+  const refusals: string[] = [];
+  const lines: Line[] = [];
+  for (const o of orders) {
+    const buyer = state.countries.findIndex((c) => c.data.id === o.countryId);
+    const refusal = tradeRefusal(state, o, lines.filter((l) => l.buyer === buyer).map((l) => l.resource));
+    const line: Line | null = refusal !== '' ? null
+      : { buyer, resource: o.resource, asked: o.amount, open: o.amount, bought: 0, cutForMoney: 0 };
+    if (line !== null) lines.push(line);
+    lineOf.push(line);
+    refusals.push(refusal);
+  }
+  const planned = lines.length === 0 ? [] : plan(state, lines);
+
+  const results: TradeOrderResult[] = [];
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i];
+    const line = lineOf[i];
+    if (line === null) {
+      const e = calculate(state, { rule: 'tradeOrder', section: '53', subject: countryOf(state, o.countryId) === null ? 'world' : o.countryId,
+        inputs: {}, result: { refused: 1 }, note: `refused: buy ${String(o.amount)} ${String(o.resource)}: ${refusals[i]}` });
+      results.push({ order: o, refusal: refusals[i], bought: 0, cutForMoney: 0, notAvailable: 0, calcId: e.id });
+      continue;
+    }
+    const notAvailable = line.asked - line.bought - line.cutForMoney;
+    const why: string[] = [];
+    if (line.cutForMoney > 0) why.push('not enough money');
+    if (notAvailable > 0) why.push('not enough for sale');
+    const e = calculate(state, { rule: 'tradeOrder', section: '53', subject: o.countryId,
+      inputs: { [`${o.resource}Asked`]: line.asked, price: state.prices[o.resource] as number, money: state.countries[line.buyer].money },
+      result: { [`${o.resource}Bought`]: line.bought, cutForMoney: line.cutForMoney, notAvailable, refused: 0 },
+      note: why.length === 0 ? 'filled' : why.join(', ') });
+    results.push({ order: o, refusal: '', bought: line.bought, cutForMoney: line.cutForMoney, notAvailable, calcId: e.id });
+  }
+
+  const trades: Trade[] = [];
+  for (const t of planned) {
+    const r = t.resource;
+    const buyer = state.countries[t.pair.buyer].data.id;
+    const seller = state.countries[t.pair.seller].data.id;
+    const price = state.prices[r] as number;
+    const paid = t.amount * price;
+    const transport = roundUp(paid * t.pair.rate, unitOf(state, 'money'));
+    const moves = [
+      { from: `${seller}.stocks.${r}`, to: `${buyer}.stocks.${r}`, amount: t.amount, reason: `sold by ${seller} to ${buyer}` },
+      { from: `${buyer}.money`, to: `${seller}.money`, amount: paid, reason: `${r} bought from ${seller}` },
+    ];
+    if (transport > 0) {
+      moves.push({ from: `${buyer}.money`, to: `outside.${s.transportMoneyTo}.money`, amount: transport, reason: `transport of ${r} from ${seller}` });
+    }
+    const e = calculate(state, { rule: 'trade', section: '53', subject: buyer,
+      inputs: { price, km: t.pair.km, transportRate: t.pair.rate }, result: { [r]: t.amount, paid, transport }, note: `bought from ${seller}`, moves });
+    trades.push({ buyer, seller, resource: r, amount: t.amount, paid, transport, calcId: e.id });
+  }
+  return { orders: results, trades };
+}

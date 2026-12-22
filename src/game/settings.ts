@@ -118,6 +118,28 @@ export const settings = {
    *  "worldLimits" = split over coal, gas, oil and uranium (and lithium with Renewable energy) by their world yearly
    *  limits, in fuel units. */
   unburnedFuelSplit: 'worldLimits',
+  /** OPEN — to test (section 2, geography costs, agreed). Transport cost as a share of the price: base + perKm × km
+   *  between centres; land and sea neighbours pay only the base; landlockedExtra is added on trade between
+   *  non-neighbours. Alliance members pay none (section 53). */
+  transportCost: { base: 0.02, perKm: 0.00001, landlockedExtra: 0.05 },
+  /** OPEN — (owner, 22 December 2026, from the example in section 2). Who must be landlocked for landlockedExtra:
+   *  "buyer" = only the buyer; "either" = the buyer or the seller. The buyer always pays it. */
+  landlockedPays: 'buyer' as 'buyer' | 'either',
+  /** OPEN — not in the concept (owner, 22 December 2026). How buyers and sellers are matched. "equalShareNearest" =
+   *  every buyer first gets the same share of what it asked, then the goods come from the lowest transport cost first.
+   *  Alliance members are served before the world market (section 24). The only way built so far. */
+  tradeMatching: 'equalShareNearest',
+  /** OPEN — not in the concept (owner, 22 December 2026). The outside account transport money goes to. */
+  transportMoneyTo: 'economy',
+  /** OPEN — (owner, 22 December 2026, from section 17: "what it has or legitimately acquired"). Goods bought last turn
+   *  and not used may be sold. Only true is built so far. */
+  resaleAllowed: true,
+  /** OPEN — not in the concept (owner, 22 December 2026). A buyer with too little money: "cutAllEqually" = all its
+   *  orders are cut by the same proportion and the goods go to the other buyers. The only way built so far. */
+  shortOfMoney: 'cutAllEqually',
+  /** OPEN — not in the concept (owner, 22 December 2026). When money earned by selling can be spent: "nextTurn", so
+   *  the order of trades does not matter. The only way built so far. */
+  salesIncomeUsable: 'nextTurn',
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start
