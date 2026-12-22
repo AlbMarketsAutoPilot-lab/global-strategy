@@ -71,9 +71,9 @@ test('automatic placement: after the orders, unskilled fill farming up to the wa
   const g = newGame(1, { ...settings, startAllocation: 'allUnassigned' } as Settings);
   const c = g.countries[0];
   const all = { ...c.workers };
-  workforceStage(g, (id) => (id === c.data.id ? [{ level: 'expert', from: 'unassigned', to: 'research', amount: 5 }] : []));
+  workforceStage(g, (id) => (id === c.data.id ? [{ level: 'expert', from: 'unassigned', to: 'military', amount: 5 }] : []));
   assert.equal(idle(g), 0);
-  assert.equal(c.jobs.expert.research, 5, 'orders come first');
+  assert.equal(c.jobs.expert.military, 5, 'orders come first');
   assert.equal(c.jobs.expert.services, all.expert - 5);
   assert.equal(c.jobs.skilled.services + c.jobs.skilled.administration + c.jobs.skilled.health + c.jobs.skilled.teaching, all.skilled);
   for (const x of world.countries) {

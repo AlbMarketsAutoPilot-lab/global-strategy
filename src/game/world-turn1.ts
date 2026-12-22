@@ -33,7 +33,7 @@ export const capitalKeys = ['agriculture', 'industry', 'manufacturing', 'energy'
 export type CapitalKey = (typeof capitalKeys)[number];
 
 /** The departments that exist so far (section 11; departments.ts lists the closed ones). */
-export const departmentKeys = ['economy', 'health', 'infrastructure', 'education'] as const;
+export const departmentKeys = ['economy', 'health', 'infrastructure', 'education', 'science'] as const;
 export type DepartmentKey = (typeof departmentKeys)[number];
 
 /** The 23 sub-branches of science (sections 14 and 47), in the concept's order. `space` is the military domain,
@@ -225,7 +225,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
-      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0 },
+      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0 },
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),

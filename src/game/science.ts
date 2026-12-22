@@ -6,11 +6,22 @@
 // Not in the concept: points above a top speed go first to the other sub-branches with a share, in proportion, then equally to
 // the open ones without a share; only what nobody can take is wasted. A sub-branch rises at most one level per turn and starts
 // the next one at 0 points. An order gives weights, which stand until changed; without one, all open sub-branches are equal.
-// Nothing calls `research` in a real turn until scientists (step 2) and metals (step 3) exist.
+//
+// Scientists and money (step 2, sections 9, 11 and 47; not in the concept except the formula):
+// - scientists are the experts in the workplace `research`. Each costs last turn's GDP per worker (turn 1: labour-only GDP)
+//   per turn, paid by the science department; the price is that ÷ budget efficiency and the difference is logged as lost. With
+//   too little money, funding is the share that is paid. Scientists are paid in full when metals are short. Not in GDP;
+// - without an order into or out of research, a country gets as many scientists as money, metals and
+//   settings.defaultScientists allow: at the end of stage 3, after the default enrolment, from the experts in services within
+//   the move limit. Those that money or metals no longer cover go back to services at once;
+// - pay and research run in stage 4 after production, so a new level acts from the next turn;
+// - metals: none until step 3 (`noMetals`), so a real game has no scientists and the money goes back to the reserve.
 import type { GameState } from './state.ts';
 import { subBranchKeys, type CountryState, type SubBranchKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { discoveryName } from './discoveries.ts';
+import { gdpPerWorker } from './education.ts';
+import { roundDown, unitOf, type PlaceKey } from './ledger.ts';
 import type { Settings } from './settings.ts';
 
 /** Sub-branches that take no points yet, and what opens them. */
@@ -182,6 +193,81 @@ export function scienceShareStage(state: GameState, ordersOf: ScienceOrdersOf = 
   for (const c of state.countries) {
     const order = ordersOf(c.data.id);
     if (order !== null) out.push(setScienceShares(state, c, order));
+  }
+  return out;
+}
+
+/** How many scientists of a country have the metals they need this turn. */
+export type MetalsFor = (countryId: string) => number;
+/** Until step 3 connects the metals, research has none. */
+export const noMetals: MetalsFor = () => 0;
+
+function checkMetals(metals: number): void {
+  if (!(metals >= 0)) throw new Error(`Metals must be enough for 0 or more scientists: ${metals}`);
+}
+
+/** What the science department pays for these scientists, efficiency loss included, whole units rounded up. */
+export function scientistsPrice(state: GameState, c: CountryState, scientists: number): number {
+  const unit = unitOf(state, 'money');
+  return Math.ceil((scientists * gdpPerWorker(state, c)) / c.budgetEfficiency / unit) * unit;
+}
+
+/** How many scientists a country wants without an order: what money, metals and the share of its experts allow. */
+export function scientistsWanted(state: GameState, c: CountryState, metals: number): number {
+  const share = state.settings.defaultScientists.highestExpertShare;
+  if (!(share >= 0 && share <= 1)) throw new Error(`defaultScientists.highestExpertShare must be from 0 to 1: ${share}`);
+  checkMetals(metals);
+  const pay = gdpPerWorker(state, c);
+  if (pay === 0) return 0;
+  const money = c.budget.science;
+  let n = Math.floor(Math.min(metals, c.workers.expert * share, (money * c.budgetEfficiency) / pay));
+  while (n > 0 && scientistsPrice(state, c, n) > money) n--; // the price is rounded up
+  return n;
+}
+
+/** Stage 3, last: the default scientists. `left` = who may still leave each place this turn. One logged "defaultScientists"
+ *  calculation when anyone moves. */
+export function placeScientists(state: GameState, c: CountryState, left: Record<PlaceKey, number>, metals: number): void {
+  const now = c.jobs.expert.research;
+  const wanted = scientistsWanted(state, c, metals);
+  const join = Math.min(Math.max(0, wanted - now), c.jobs.expert.services, left.services);
+  const back = Math.max(0, now - wanted);
+  if (join + back === 0) return;
+  left.services -= join;
+  const experts = `${c.data.id}.workers.expert`;
+  calculate(state, { rule: 'defaultScientists', section: '47', subject: c.data.id,
+    inputs: { scientistsBefore: now, experts: c.workers.expert, scienceBudget: c.budget.science, efficiency: c.budgetEfficiency, gdpPerWorker: gdpPerWorker(state, c) },
+    result: { wanted, scientists: now + join - back },
+    moves: [join > 0 ? { from: `${experts}.services`, to: `${experts}.research`, amount: join, reason: 'scientists, default' }
+      : { from: `${experts}.research`, to: `${experts}.services`, amount: back, reason: 'scientists without money or metals, back to services' }] });
+}
+
+/** Stage 4, after production: every country pays its scientists and does its research. One logged "sciencePayment" calculation
+ *  per country with scientists, then the calculations of `research`. Returns the levels reached. */
+export function scienceStage(state: GameState, metalsFor: MetalsFor = noMetals): Discovery[] {
+  const out: Discovery[] = [];
+  for (const c of state.countries) {
+    const scientists = c.jobs.expert.research;
+    if (scientists === 0) continue;
+    const id = c.data.id;
+    const metals = metalsFor(id);
+    checkMetals(metals);
+    const pay = gdpPerWorker(state, c);
+    const price = scientistsPrice(state, c, scientists);
+    const paid = Math.min(price, c.budget.science);
+    const effective = roundDown(paid * c.budgetEfficiency, unitOf(state, 'money'));
+    const lost = paid - effective;
+    const funding = pay === 0 ? 0 : paid === price ? 1 : Math.min(1, effective / (scientists * pay));
+    const supply = Math.min(1, metals / scientists);
+    const points = researchPoints(c, scientists, funding, supply, state.settings);
+    const from = { from: `${id}.money`, to: 'outside.economy.money', department: 'science' as const };
+    const moves = [];
+    if (effective > 0) moves.push({ ...from, amount: effective, reason: 'scientists' });
+    if (lost > 0) moves.push({ ...from, amount: lost, reason: 'lost to budget efficiency' });
+    calculate(state, { rule: 'sciencePayment', section: '47', subject: id,
+      inputs: { scientists, gdpPerWorker: pay, efficiency: c.budgetEfficiency, scienceBudget: c.budget.science, population: c.people.children + c.people.workingAge + c.people.elderly },
+      result: { effective, lost, funding, supply, points }, moves });
+    out.push(...research(state, c, points));
   }
   return out;
 }

@@ -21,6 +21,7 @@
 // the AI exist (later phases) there are no orders.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
+import { noMetals, placeScientists, type MetalsFor } from './science.ts';
 import { calculate } from './calclog.ts';
 import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type EconomicSectorKey, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
 import { newFarmers, type NewFarmers } from './farming.ts';
@@ -220,13 +221,14 @@ const noEnrolment: EnrolmentOf = () => null;
 
 /**
  * Stage 3 (section 41), country by country: graduation (Phase 3 step 5), then the student places already taken are paid (Phase 6 step 4), then the allocation orders, then the
- * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, the default enrolment, and the budget efficiency that follows from the staff. The 20% move limit counts allocation and enrolment together, from the place sizes after
+ * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, the default enrolment, the budget efficiency that follows from the staff, and the default scientists (Phase 7 step 2; not in a country that gave an order into or out of research). The 20% move limit counts allocation and enrolment together, from the place sizes after
  * graduation. Returns what happened to each order.
  */
-export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
+export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment, metalsFor: MetalsFor = noMetals): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
   const all: OrderResult[] = [];
   const enrolled: EnrolmentResult[] = [];
   const byDefault: [CountryState, Record<PlaceKey, number>][] = [];
+  const byDefaultScience: [CountryState, Record<PlaceKey, number>][] = [];
   const base = basePrices(state); // for the free jobs of the mines
   for (const c of state.countries) {
     graduate(state, c);
@@ -235,6 +237,8 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
     const enrolment = enrolmentOf(c.data.id);
     const left = moveAllowance(state, c);
     if (enrolment === null) byDefault.push([c, left]);
+    const ownResearch = orders.some((o) => o.from === 'research' || o.to === 'research') || (enrolment ?? []).some((o) => o.from === 'research');
+    if (!ownResearch) byDefaultScience.push([c, left]);
     if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
     if (enrolment !== null && enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
   }
@@ -246,5 +250,6 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
   }
   for (const [c, left] of byDefault) enrolByDefault(state, c, left);
   for (const c of state.countries) countEfficiency(state, c);
+  for (const [c, left] of byDefaultScience) placeScientists(state, c, left, metalsFor(c.data.id));
   return { orders: all, enrolment: enrolled };
 }

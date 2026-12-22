@@ -39,6 +39,7 @@ const PURPOSES: Record<DepartmentKey, RegExp> = {
   health: /^(health services|lost to budget efficiency)$/,
   infrastructure: /^(infrastructure|lost to budget efficiency)$/,
   education: /^(student places|schools|lost to budget efficiency)$/,
+  science: /^(scientists|lost to budget efficiency)$/,
 };
 
 type Kind = 'plain' | 'mixed';
@@ -60,7 +61,7 @@ const world = (g: GameState, f: (c: CountryState) => number): number => g.countr
 const staff = (c: CountryState, place: 'administration' | 'health' | 'teaching'): number => c.jobs.skilled[place] + c.jobs.expert[place];
 const clamp = (n: number): number => Math.max(-100, Math.min(100, n));
 
-const closed = ['science', 'defence', 'culture', 'diplomacy', 'spying'] as const;
+const closed = ['defence', 'culture', 'diplomacy', 'spying'] as const;
 /** One impossible order of each kind per turn. */
 function wrongShares(turn: number): [ShareOrder, RegExp] {
   const list: [Record<string, number>, RegExp][] = [
@@ -349,7 +350,7 @@ function play(kind: Kind): Run {
         const of = (share.get(id) as Record<DepartmentKey, number>)[k];
         const spent = byDepartment.get(`${id} ${k}`) ?? 0;
         if (spent > of + 1) bad(`${id} ${k} spent ${spent}, its share is ${of}`);
-        if (k !== 'economy') same(`${id} ${k} spent`, spent, of, 1);
+        if (k !== 'economy') same(`${id} ${k} spent`, spent, k === 'science' ? 0 : of, 1);
         unspent += of - spent;
       }
       // The reserve again, from the other side: what was not shared out, not spent, and what came in after the split.
@@ -479,7 +480,7 @@ test('income = spending + change in reserve, every payment is explained, and ser
   for (const r of runs) {
     assert.deepEqual(r.problems.slice(0, 20), []);
     assert.equal(r.stats.countryTurns, 140 * TURNS);
-    for (const k of ['taxes', 'resource sales', 'tourist fees', ...departmentKeys, 'inflation', 'lostToInflation', 'lostToEfficiency', 'belowFullEfficiency']) assert.ok(r.stats[k] > 0, `${k} happened`);
+    for (const k of ['taxes', 'resource sales', 'tourist fees', ...departmentKeys.filter((k) => k !== 'science'), 'inflation', 'lostToInflation', 'lostToEfficiency', 'belowFullEfficiency']) assert.ok(r.stats[k] > 0, `${k} happened`);
     const h = r.game.countries.map((c) => c.happiness);
     t.diagnostic(`world GDP, billions: turn 1 ${(r.gdp[0] / 1e9).toFixed(0)}, 15 ${(r.gdp[14] / 1e9).toFixed(0)}, 20 ${(r.gdp[19] / 1e9).toFixed(0)}; reserve ${(world(r.game, (c) => c.money) / 1e9).toFixed(0)}; happiness ${Math.min(...h).toFixed(1)} to ${Math.max(...h).toFixed(1)}`);
     t.diagnostic(JSON.stringify(Object.fromEntries(Object.entries(r.stats).map(([k, v]) => [k, Math.round(v * 100) / 100]))));

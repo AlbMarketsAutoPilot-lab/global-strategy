@@ -41,8 +41,11 @@ export const settings = {
   /** OPEN — to test (section 11, agreed). Budget efficiency = base + fromStaff × administration workers ÷ needed. */
   budgetEfficiency: { base: 0.80, fromStaff: 0.20 },
   /** OPEN — to test (not in the concept; owner, 22 December 2026, Phase 6 step 3). Share of the available money (tax +
-   *  reserve) each department gets at the start; a country may change its own shares. Together at most 1. */
-  departmentShares: { economy: 0.40, health: 0.25, infrastructure: 0.20, education: 0.15 },
+   *  reserve) each department gets at the start (science since Phase 7 step 2, taken from health); a country may change its own shares. Together at most 1. */
+  departmentShares: { economy: 0.40, health: 0.20, infrastructure: 0.20, education: 0.15, science: 0.05 },
+  /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
+   *  without an order of its own. */
+  defaultScientists: { highestExpertShare: 0.5 },
   /** OPEN — to test (section 11, agreed). Inflation on the reserve: it loses reserve ÷ last turn's GDP, at most highest. */
   reserveInflation: { highest: 0.50 },
   /** OPEN — to test (section 47). Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns +

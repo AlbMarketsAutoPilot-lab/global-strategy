@@ -104,14 +104,18 @@ export function teacherReason(state: GameState, c: CountryState, level: SkillKey
   return '';
 }
 
+/** Last turn's GDP ÷ the whole workforce, students included; on turn 1 the labour-only GDP. */
+export function gdpPerWorker(state: GameState, c: CountryState): number {
+  const workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+  return workforce === 0 ? 0 : (state.turn === 1 ? labourOnlyGdp(c, state.settings) : c.gdp) / workforce;
+}
+
 /** Cost of one student place per turn before efficiency losses: a share of last turn's GDP ÷ the whole workforce, students
  *  included. */
 export function costPerStudent(state: GameState, c: CountryState, course: CourseKey): number {
   const share = state.settings.courses[course].costShare;
   if (!(Number.isFinite(share) && share >= 0)) throw new Error(`courses.${course}.costShare must be 0 or more: ${share}`);
-  const workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
-  if (workforce === 0) return 0;
-  return share * (state.turn === 1 ? labourOnlyGdp(c, state.settings) : c.gdp) / workforce;
+  return share * gdpPerWorker(state, c);
 }
 
 /** What the education department pays for these places, efficiency loss included, whole units rounded up. */
@@ -285,7 +289,7 @@ export function enrol(state: GameState, countryId: string, orders: readonly Enro
 /**
  * Default enrolment (settings.defaultEnrolment), at the end of stage 3, for a country that gave no enrolment order: a share
  * of the workforce starts a course, split between the two courses, only from services and within the move limit (`left`), so
- * no other sector loses anyone. Teachers limit it; expert teachers still needed come from the experts in services. With too
+ * no other sector loses anyone; `left` goes down by who leaves. Teachers limit it; expert teachers still needed come from the experts in services. With too
  * little room or money both courses are cut by the same factor. One logged "defaultEnrolment" calculation.
  */
 export function enrolByDefault(state: GameState, c: CountryState, left: Record<PlaceKey, number>): void {
@@ -317,6 +321,7 @@ export function enrolByDefault(state: GameState, c: CountryState, left: Record<P
   while (price() > budget && skilled + expert > 0) { if (expert > 0) expert--; else skilled--; } // payments are rounded up
   if (skilled + expert === 0) return;
   const teachers = newTeachers(expert);
+  left.services -= leaving();
   const p = placePayments(state, c, price());
   const moves: { from: string; to: string; amount: number; reason: string; department?: 'education' }[] = [];
   const sets: { address: string; value: number }[] = [];
