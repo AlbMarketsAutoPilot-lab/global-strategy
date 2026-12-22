@@ -8,13 +8,17 @@ import type { CapitalKey, CountryState, ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import type { Prices } from './prices.ts';
 import type { FuelKey } from './use.ts';
+import { hasRenewables } from './effects.ts';
 import { capacityThisTurn, minedKeys } from './extraction.ts';
 import { capitalBoost, totalBoost, workersNeeded, type Boosts } from './formula.ts';
 
-/** Mines that run on their own fuel, first of all sectors, so mining and energy cannot block each other. Lithium is a
- *  fuel only with Renewable energy (Phase 7), so its mines use energy like the others. */
+/** Mines that run on their own fuel, first of all sectors, so mining and energy cannot block each other. */
 export const fuelMines = ['oilKbd', 'gasBcm', 'coalKt', 'uraniumTu'] as const satisfies readonly FuelKey[];
-export const isFuelMine = (r: ResourceKey): boolean => (fuelMines as readonly string[]).includes(r);
+const withLithium: readonly FuelKey[] = [...fuelMines, 'lithiumT'];
+/** The fuel mines of a country: with Renewable energy its lithium mines too, or their lithium would come after the power plants
+ *  have run (owner, Phase 7 step 5). Without it they use energy like the other mines. */
+export const fuelMinesOf = (c: CountryState): readonly FuelKey[] => (hasRenewables(c) ? withLithium : fuelMines);
+export const isFuelMine = (r: ResourceKey, c: CountryState): boolean => (fuelMinesOf(c) as readonly string[]).includes(r);
 
 /** The sectors whose jobs come from their capital (section 6). Mining's jobs come from its capacity. */
 export const capitalSectors = ['energy', 'industry', 'manufacturing', 'tourism', 'trade', 'finance'] as const satisfies readonly CapitalKey[];

@@ -219,7 +219,7 @@ export function scientistsPrice(state: GameState, c: CountryState, scientists: n
 
 /** The most scientists, up to `most`, that the science department can pay with next turn's metals for them set aside. */
 function affordable(state: GameState, c: CountryState, most: number): number {
-  const fits = (n: number): boolean => scientistsPrice(state, c, n) + metalsMoney(state, n) <= c.budget.science;
+  const fits = (n: number): boolean => scientistsPrice(state, c, n) + metalsMoney(state, c, n) <= c.budget.science;
   if (most === 0 || fits(most)) return most;
   let low = 0;
   let high = most;
@@ -236,7 +236,7 @@ function payOf(state: GameState, c: CountryState): { paid: number; effective: nu
   const n = c.jobs.expert.research;
   const pay = gdpPerWorker(state, c);
   const price = scientistsPrice(state, c, n);
-  const paid = Math.min(price, c.budget.science - metalsMoney(state, affordable(state, c, n)));
+  const paid = Math.min(price, c.budget.science - metalsMoney(state, c, affordable(state, c, n)));
   const effective = roundDown(paid * c.budgetEfficiency, unitOf(state, 'money'));
   return { paid, effective, funding: n === 0 || pay === 0 ? 0 : paid === price ? 1 : Math.min(1, effective / (n * pay)) };
 }

@@ -8,7 +8,7 @@
 // - New capital works from the next turn, before it wears.
 // Mining has no capital of its own: its capital is the extraction capacity (extraction.ts), which has its own orders and
 // wear. Private money for mines buys capacity of resources already mined, up to their yearly limit.
-import { boostsOf } from './effects.ts';
+import { boostsOf, wearRate } from './effects.ts';
 import type { GameState } from './state.ts';
 import { capitalKeys, resourceKeys, type CapitalKey, type CountryState, type ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -43,9 +43,9 @@ function share(name: string, x: number): number {
   return x;
 }
 
-/** Every sector's capital loses settings.capitalWear, to the nearest whole unit (rule "capitalWear"). */
+/** Every sector's capital loses settings.capitalWear, less with Materials science, to the nearest whole unit (rule "capitalWear"). */
 function wearCapital(state: GameState, c: CountryState): void {
-  const rate = share('capitalWear', state.settings.capitalWear);
+  const rate = wearRate(c, share('capitalWear', state.settings.capitalWear), state.settings);
   const inputs: Record<string, number> = { wearRate: rate };
   const result: Record<string, number> = {};
   const sets: { address: string; value: number }[] = [];
@@ -168,7 +168,7 @@ function sectorRoom(c: CountryState, k: CapitalKey, production: CalcEntry, unsol
 function mineRoom(state: GameState, c: CountryState, r: ResourceKey, production: CalcEntry, unsold: (good: string) => boolean, base: Prices): number {
   const near = 1 - state.settings.privateInvestment.margin;
   const p = production.inputs;
-  if (unsold(r) || (p.miningStaffShare ?? 0) < near || (!isFuelMine(r) && (p.energyShare ?? 1) < near)) return 0;
+  if (unsold(r) || (p.miningStaffShare ?? 0) < near || (!isFuelMine(r, c) && (p.energyShare ?? 1) < near)) return 0;
   const units = Math.max(0, yearlyLimit(c, r, state.settings) - c.extractionCapacity[r] - capacityInBuild(c, r));
   return Math.ceil(units * capacityUnitCost(state.settings, r, base));
 }

@@ -153,6 +153,9 @@ export const settings = {
   /** OPEN — to test (section 6, agreed). Share of every sector's capital lost each turn after production, to the nearest
    *  whole unit. Mines wear through capacityWear instead. */
   capitalWear: 0.05,
+  /** OPEN — to test (section 47). Every Materials science level takes this much off capitalWear and capacityWear, never below 0;
+   *  not off the wear of infrastructure. */
+  wearPerMaterialsLevel: 0.002,
   /** OPEN — to test (section 6: share 15% of GDP − taxes; margin and energyReserve ★ not in the concept, owner, 22
    *  December 2026, Phase 5 step 7). A sector gets only the private money it can use. margin: a sector this close to its
    *  limit counts as full, one with more than this share of its goods unsold as unable to sell, and one with less than 1 −
@@ -187,7 +190,7 @@ export const settings = {
     bauxiteKt: 0, rareEarthsT: 0, lithiumT: 0, uraniumTu: 0,
   },
   /** OPEN — to test (section 53, resource use table). Units of each resource that give 1 unit of energy fuel. Lithium
-   *  counts only with Renewable energy. */
+   *  counts only from level 1 of Renewable energy; every level gives 10% more energy per unit (scienceLevelsToDouble). */
   fuelAmounts: { coalKt: 1, gasBcm: 1, oilKbd: 1, uraniumTu: 0.1, lithiumT: 0.2 },
   /** OPEN — to test (not in the concept; owner approved as a start, 22 December 2026). The order fuels are taken in
    *  when an order for fuel does not give its own; each fuel exactly once. Coal and gas come first because section 53
@@ -215,8 +218,9 @@ export const settings = {
   unburnedFuelSplit: 'worldLimits',
   /** OPEN — to test (section 2, geography costs, agreed). Transport cost as a share of the price: base + perKm × km
    *  between centres; land and sea neighbours pay only the base; landlockedExtra is added on trade between
-   *  non-neighbours. Alliance members pay none (section 53). */
-  transportCost: { base: 0.02, perKm: 0.00001, landlockedExtra: 0.05 },
+   *  non-neighbours. Alliance members pay none (section 53). Science of the buyer (section 47) lowers only the part per km:
+   *  ÷ (1 + perTransportLevel × Transport level + perSatellitesLevel × Satellites level). */
+  transportCost: { base: 0.02, perKm: 0.00001, landlockedExtra: 0.05, perTransportLevel: 0.05, perSatellitesLevel: 0.03 },
   /** OPEN — (owner, 22 December 2026, from the example in section 2). Who must be landlocked for landlockedExtra:
    *  "buyer" = only the buyer; "either" = the buyer or the seller. The buyer always pays it. */
   landlockedPays: 'buyer' as 'buyer' | 'either',

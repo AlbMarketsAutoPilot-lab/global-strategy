@@ -74,6 +74,23 @@ test('the last fraction takes one unit of the fuel that wastes least', () => {
   assert.deepEqual(use(h, { fuel: 13.5 }).used, { uraniumTu: 2 });
 });
 
+test('a level of Renewable energy opens lithium by itself and gives 10% more energy per unit; what is kept is not burned', () => {
+  const at = (level: number, stocks: Parameters<typeof game>[0], needs: Parameters<typeof use>[1], options = {}) => {
+    const g = game(stocks);
+    get(g).research.level = { renewableEnergy: level };
+    return use(g, needs, options);
+  };
+  assert.equal(at(0, { lithiumT: 100 }, { fuel: 10 }).share, 0);
+  assert.deepEqual(at(1, { lithiumT: 100 }, { fuel: 110 }).used, { lithiumT: 20 });
+  assert.deepEqual(at(10, { lithiumT: 100 }, { fuel: 110 }).used, { lithiumT: 11 });
+  assert.deepEqual(at(1, { coalKt: 50, oilKbd: 5, lithiumT: 100 }, { fuel: 110 }).used, { coalKt: 50, oilKbd: 5, lithiumT: 10 }); // last in the order
+  const short = at(1, { lithiumT: 100 }, { fuel: 110 }, { keepLithium: 90 });
+  assert.deepEqual(short.used, { lithiumT: 10 });
+  assert.ok(Math.abs(short.share - 0.5) < 1e-12);
+  assert.equal(at(1, { lithiumT: 100 }, { fuel: 110 }, { keepLithium: 200 }).share, 0);
+  assert.match(at(1, { lithiumT: 1 }, { fuel: 1 }, { keepLithium: -1 }).refusal, /keepLithium/);
+});
+
 test('lithium counts only with Renewable energy, 0.2 per fuel; an order can put it first', () => {
   const g = game({ coalKt: 10, lithiumT: 10 });
   assert.equal(use(g, { fuel: 20 }).share, 0.5);

@@ -207,7 +207,7 @@ function play(seed: number, withPlan: boolean): Run {
       if (Math.abs(mineOrders * c.budgetEfficiency - mined) > resourceKeys.length) bad(`${id} paid ${mineOrders} for mines worth ${mined}`);
       if (spent > invested + mined) count('efficiencyLost', (spent - invested - mined) / 1e9);
       let added = 0;
-      for (const k of capitalKeys) added += c.capital[k] - (b.capital[k] - Math.round(b.capital[k] * s.capitalWear));
+      for (const k of capitalKeys) added += c.capital[k] - (b.capital[k] - Math.round(b.capital[k] * (s.capitalWear - 0.002 * (c.research.level.materials ?? 0))));
       if (added !== invested) bad(`${id} capital grew by ${added}, paid ${invested}`);
       if (invested > 0) count('publicInvestments');
     }
@@ -249,7 +249,7 @@ function play(seed: number, withPlan: boolean): Run {
         if (!s.extractionNeedsCapacity[r]) continue;
         mined += n * (base[r] as number);
         mineCapital += b.mines[r] * (base[r] as number) * s.capacityCostYears;
-        if (!['oilKbd', 'gasBcm', 'coalKt', 'uraniumTu'].includes(r)) {
+        if (!['oilKbd', 'gasBcm', 'coalKt', 'uraniumTu', ...(levels(c, 'renewableEnergy') > 0 ? ['lithiumT'] : [])].includes(r)) {
           powered += n * (base[r] as number);
           rounding += s.sectorNeeds.mining.energy * (base[r] as number);
         }
@@ -263,7 +263,9 @@ function play(seed: number, withPlan: boolean): Run {
       for (const r of ['rareEarthsT', 'lithiumT'] as const) atMost(`manufacturing from ${r}`, o.manufacturing, (use(r, 'manufacturing') * 1000 * (1 + levels(c, 'manufacturing') / 10)) / n.manufacturing[r]);
       atMost('manufacturing from industry products', o.manufacturing, (o.industry * (1 + levels(c, 'manufacturing') / 10)) / n.manufacturing.industryProducts);
       let fuel = 0;
-      for (const [r, per] of Object.entries(s.fuelAmounts)) fuel += use(r as ResourceKey, 'energy (fuel)') / per;
+      for (const [r, per] of Object.entries(s.fuelAmounts)) fuel += (use(r as ResourceKey, 'energy (fuel)') / per) * (r === 'lithiumT' ? 1 + levels(c, 'renewableEnergy') / 10 : 1);
+      if (levels(c, 'renewableEnergy') === 0 && use('lithiumT', 'energy (fuel)') > 0) bad(`${id} burned lithium without Renewable energy`);
+      if (use('lithiumT', 'energy (fuel)') > 0) count('lithiumBurned', use('lithiumT', 'energy (fuel)'));
       atMost('energy from fuel', o.energy, (fuel * 1000) / n.energy.fuel);
       const energy = n.industry.energy * o.industry + n.manufacturing.energy * o.manufacturing + n.mining.energy * powered + n.trade.energy * (o.trade + o.tourism + o.finance);
       atMost('energy used', energy, o.energy + rounding);

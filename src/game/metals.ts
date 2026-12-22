@@ -18,6 +18,7 @@ import { capacityThisTurn } from './extraction.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import { scienceFunding, scientistsWanted, type MetalsFor } from './science.ts';
 import type { Settings } from './settings.ts';
+import { costPerKm } from './effects.ts';
 import type { TradeOrder } from './trade.ts';
 import { roundUp, useResources, type Needs } from './use.ts';
 
@@ -42,11 +43,11 @@ function metalStore(state: GameState, r: MetalKey, scientists: number): number {
 }
 
 /** Money to set aside for next turn's metals of this many scientists: all of them bought at today's price, from as far as can be. */
-export function metalsMoney(state: GameState, scientists: number): number {
+export function metalsMoney(state: GameState, c: CountryState, scientists: number): number {
   const t = state.settings.transportCost;
   let n = 0;
   for (const r of metalKeys) n += metalStore(state, r, scientists) * (state.prices[r] ?? 0);
-  return roundUp(n * (1 + t.base + t.perKm * farthestKm + t.landlockedExtra), unitOf(state, 'money'));
+  return roundUp(n * (1 + t.base + costPerKm(c, state.settings) * farthestKm + t.landlockedExtra), unitOf(state, 'money'));
 }
 
 /** Metals each country's mines dug in a turn, from the log, by country id. */

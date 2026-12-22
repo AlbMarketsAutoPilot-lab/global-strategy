@@ -8,6 +8,7 @@
 // 4. what is left: services and farm machines, then more mines to sell.
 // Steps 2 and 3 are bought as one package with the power plants, own mines and purchases they need, so there are no power
 // plants without a use and no factories without power. There are never more new jobs than people who can move. A country
+// with Renewable energy burns the lithium its own mines have to spare, but buys and builds none for fuel. A country
 // without fuel or metals buys them one turn ahead, and builds no more factories of a kind while the world sells it too little.
 import type { GameState } from '../src/game/state.ts';
 import type { CapitalKey, CountryState, ResourceKey } from '../src/game/world-turn1.ts';
@@ -22,7 +23,7 @@ import { fuelMines, isFuelMine, minersNeeded, mineValue } from '../src/game/mini
 import type { ShareOrder } from '../src/game/departments.ts';
 import { basePrices, pricedKeys, type Prices } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
-import { boostsOf, materialsPerOutput, roboticsIn } from '../src/game/effects.ts';
+import { boostsOf, hasRenewables, lithiumPerFuel, materialsPerOutput, roboticsIn, wearRate } from '../src/game/effects.ts';
 import type { TradeOrder, TradeOrderResult } from '../src/game/trade.ts';
 import type { WorkforceOrder } from '../src/game/workforce.ts';
 
@@ -89,7 +90,7 @@ export function developmentPlan(): DevelopmentPlan {
   let base: Prices = {};
   /** Smallest filled share of last turn's purchases, by country and kind. */
   const filled = new Map<string, number>();
-  const kindOf = (r: ResourceKey): string => (r === 'rareEarthsT' || r === 'lithiumT' ? 'manufacturing' : isFuelMine(r) ? 'fuel' : 'industry');
+  const kindOf = (r: ResourceKey): string => (r === 'rareEarthsT' || r === 'lithiumT' ? 'manufacturing' : (fuelMines as readonly string[]).includes(r) ? 'fuel' : 'industry');
   const production = new Map<string, CalcEntry>();
   /** What economy spent last turn, by money account; read once a turn. */
   let economySpent = { turn: 0, by: new Map<string, number>() };
@@ -145,7 +146,7 @@ export function developmentPlan(): DevelopmentPlan {
     }
     out.manufacturing = Math.min(out.manufacturing, out.industry / (n.manufacturing.industryProducts * materialsPerOutput(c, 'manufacturing', s)));
     let mines = 0;
-    for (const r of pricedKeys(s)) if (!isFuelMine(r)) mines += capacityOf(c, r) * (base[r] as number);
+    for (const r of pricedKeys(s)) if (!isFuelMine(r, c)) mines += capacityOf(c, r) * (base[r] as number);
     const i = out.industry / 1000;
     const m = out.manufacturing / 1000;
     // Factories short of materials use less energy: count last turn's supply, not below 0.3.
@@ -158,8 +159,10 @@ export function developmentPlan(): DevelopmentPlan {
       ['rareEarthsT', n.manufacturing.rareEarthsT * forManufacturing], ['lithiumT', n.manufacturing.lithiumT * forManufacturing]] };
   }
   /** Fuel units still missing after the country's own mines, which burn a little themselves. */
-  function fuelMissing(state: GameState, c: CountryState, energy: number): number {
-    let fuel = energy * 1.03;
+  function fuelMissing(state: GameState, c: CountryState, n: Needs): number {
+    let fuel = n.energy * 1.03;
+    const factories = n.materials.find(([r]) => r === 'lithiumT')?.[1] ?? 0;
+    if (hasRenewables(c)) fuel -= Math.max(0, capacityOf(c, 'lithiumT') - factories) / lithiumPerFuel(c, state.settings);
     for (const f of fuelMines) fuel -= capacityOf(c, f) / state.settings.fuelAmounts[f];
     return fuel;
   }
@@ -185,7 +188,7 @@ export function developmentPlan(): DevelopmentPlan {
     }
     const fuelCost = (prices: Prices, f: (typeof fuelMines)[number]): number => (prices[f] as number) * s.fuelAmounts[f];
     const cheapest = [...fuels].sort((a, b) => fuelCost(base, a) - fuelCost(base, b));
-    let fuel = fuelMissing(state, c, n.energy);
+    let fuel = fuelMissing(state, c, n);
     for (const f of cheapest) if (fuel > 0) fuel -= build(f, Math.ceil(fuel * s.fuelAmounts[f])) / s.fuelAmounts[f];
     if (fuel > 0) imports += fuel * Math.min(...cheapest.map((f) => fuelCost(state.prices, f)));
     imports *= plan.importMargin * c.budgetEfficiency;
@@ -215,7 +218,7 @@ export function developmentPlan(): DevelopmentPlan {
     const capacity = new Map<ResourceKey, number>();
     const investment: InvestmentOrder[] = [];
     const now = {} as Capital; // after this turn's wear
-    for (const k of withJobs) now[k] = c.capital[k] * (1 - s.capitalWear);
+    for (const k of withJobs) now[k] = c.capital[k] * (1 - wearRate(c, s.capitalWear, s));
 
     // 1. Mines to sell, each resource in proportion to what is left to build.
     const running = Math.min(lastInput(c, 'miningStaffShare'), lastInput(c, 'energyShare')) >= plan.runningMines;
@@ -282,8 +285,8 @@ export function developmentPlan(): DevelopmentPlan {
     const A = s.productionConstantA;
     const inServices = effective(sectorWorkers(c, 'services'), s);
     const useful = capitalNeeded(A * inServices * totalBoost(boostsOf(c, s, 'services'), s) + limits.servicesCapital, inServices, boostsOf(c, s, 'services'), s);
-    pay('services', Math.min(plan.servicesCapital * A * inServices, useful) - c.capital.services * (1 - s.capitalWear));
-    pay('agriculture', plan.farmCapital * A * effective(sectorWorkers(c, 'agriculture'), s) - c.capital.agriculture * (1 - s.capitalWear));
+    pay('services', Math.min(plan.servicesCapital * A * inServices, useful) - c.capital.services * (1 - wearRate(c, s.capitalWear, s)));
+    pay('agriculture', plan.farmCapital * A * effective(sectorWorkers(c, 'agriculture'), s) - c.capital.agriculture * (1 - wearRate(c, s.capitalWear, s)));
     if (left > 0 && allWorth > 0) {
       toSell.forEach((r, i) => {
         const before = capacity.get(r) ?? 0;
@@ -349,7 +352,7 @@ export function developmentPlan(): DevelopmentPlan {
       };
       const n = needsOf(state, c, { ...c.capital, energy: 0 });
       for (const [r, need] of n.materials) buy(r, need - capacityOf(c, r));
-      const fuel = fuelMissing(state, c, n.energy);
+      const fuel = fuelMissing(state, c, n);
       if (fuel <= 0.5) continue;
       // Fuels in the proportions the other countries have on offer.
       const offer = fuels.map((f) => state.countries.reduce((a, o) => a + (o === c ? 0 : o.stocks[f]), 0) / s.fuelAmounts[f]);

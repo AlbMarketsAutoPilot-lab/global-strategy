@@ -99,9 +99,9 @@ test('money: the metals for next turn are set aside first, from as many scientis
   const n = scientistsWanted(g, c, Infinity);
   const p = g.prices as Record<MetalKey, number>;
   const aside = (k: number): number => Math.ceil(metalKeys.reduce((a, r) => a + up(1.25 * k * EACH[r]) * p[r], 0) * (1.07 + 0.00001 * 20038) - 1e-6);
-  assert.equal(metalsMoney(g, n), aside(n));
+  assert.equal(metalsMoney(g, c, n), aside(n));
   assert.ok(n * 2000 + aside(n) <= 20_000_000 && (n + 1) * 2000 + aside(n + 1) > 20_000_000);
-  assert.equal(metalsMoney(g, 0), 0);
+  assert.equal(metalsMoney(g, c, 0), 0);
   for (const r of metalKeys) g.prices[r] = 3 * p[r];
   const dear = scientistsWanted(g, c, Infinity);
   assert.ok(dear < n && dear > 0.99 * n, `${dear} of ${n}`);
@@ -111,7 +111,7 @@ test('money: the metals for next turn are set aside first, from as many scientis
   useMetals(many.g, many.c);
   scienceStage(many.g);
   const left = many.c.budget.science;
-  assert.ok(left > 0 && left <= metalsMoney(many.g, 10_000));
+  assert.ok(left > 0 && left <= metalsMoney(many.g, many.c, 10_000));
   assert.ok(metalOrders(many.g).filter((o) => o.countryId === 'spain').reduce((a, o) => a + o.amount * (many.g.prices[o.resource] as number), 0) <= left);
 });
 

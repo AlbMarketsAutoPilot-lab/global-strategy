@@ -114,18 +114,20 @@ export function demandAndSupply(state: GameState, limits: Amounts = worldLimits(
     }
     if (e.rule !== 'resourceUse' || e.result.refused === 1) continue;
     for (const r of resourceKeys) demand[r] += e.inputs[`${r}Need`] ?? 0;
+    // How much lithium gives a unit of fuel depends on the country's level.
+    const per = (f: (typeof fuelKeys)[number]): number => (f === 'lithiumT' ? e.inputs.lithiumPerFuel ?? perFuel[f] : perFuel[f]);
     let left = e.inputs.fuelNeed ?? 0;
     if (left === 0) continue;
     for (const f of fuelKeys) {
       const burned = e.result[`${f}AsFuel`] ?? 0;
       demand[f] += burned;
-      left -= burned / perFuel[f];
+      left -= burned / per(f);
     }
     if (left <= 0) continue; // whole units are rounded up, so slightly more than the need may be burned
     const usable = fuelKeys.filter((f) => f !== 'lithiumT' || e.inputs.renewableEnergy === 1);
     let world = 0;
-    for (const f of usable) world += limits[f] / perFuel[f];
-    // The fuel units of f are left × (limit ÷ perFuel) ÷ world; times perFuel gives units of the resource.
+    for (const f of usable) world += limits[f] / per(f);
+    // The fuel units of f are left × (limit ÷ per) ÷ world; times per gives units of the resource.
     if (world > 0) for (const f of usable) demand[f] += (left * limits[f]) / world;
   }
   supply.food += supply.fishT * foodPerFish;

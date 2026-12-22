@@ -69,6 +69,27 @@ test('transport cost follows section 2: neighbours 2%, distance, landlocked buye
   assert.equal(transportRate(get(g, 'spain'), get(g, 'australia'), s), 0);
 });
 
+test('Transport and Satellites of the buyer are added and lower only the cost per km', () => {
+  const g = newGame(1);
+  const s = settings as Settings;
+  const inland = g.countries.find((c) => !c.data.coastal && !c.landNeighbours.some((n) => n.id === 'australia')) as CountryState;
+  const km = distanceKm(inland.data.id, 'australia');
+  const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-12, `${a}, expected ${b}`);
+  const rate = (transport: number, satellites: number): number => {
+    inland.research.level = { transport, satellites };
+    return transportRate(inland, get(g, 'australia'), s);
+  };
+  near(rate(1, 0), 0.07 + (0.00001 * km) / 1.05);
+  near(rate(0, 1), 0.07 + (0.00001 * km) / 1.03);
+  near(rate(5, 5), 0.07 + (0.00001 * km) / 1.4);
+  near(rate(20, 20), 0.07 + (0.00001 * km) / 2.6);
+  near(transportRate(get(g, 'australia'), inland, s), 0.02 + 0.00001 * km); // the seller's science does not help
+  get(g, 'portugal').research.level = { transport: 20 };
+  assert.equal(transportRate(get(g, 'portugal'), get(g, 'spain'), s), 0.02);
+  const wrong = { ...settings, transportCost: { ...settings.transportCost, perTransportLevel: -1 } } as unknown as Settings;
+  assert.throws(() => transportRate(inland, get(g, 'australia'), wrong), /perTransportLevel/);
+});
+
 test('one trade: goods to the buyer, price to the seller, transport to the outside economy, all logged', () => {
   const g = newGame(1);
   give(g, 'spain', 'ironOreKt', 50);

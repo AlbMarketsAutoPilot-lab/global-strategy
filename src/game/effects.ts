@@ -6,8 +6,13 @@
 // - where land, water, ore, the energy need or a demand limit caps output, a higher level means fewer workers, not more output;
 // - Industry and Manufacturing science also lower the materials per output; energy per output and fuel per energy stay;
 // - Biotechnology raises the food one hectare can give; the water limit stays;
+// - Renewable energy (step 5) opens lithium as fuel at level 1 and each level gives 10% more energy per unit. A country that has
+//   it runs its lithium mines first, on their own lithium (mining.ts); research and factories get lithium before power plants;
+// - Materials science lowers the wear of capital and mines, not of infrastructure;
+// - Transport and Satellites are added and lower the transport cost per km of what the country buys, also of food;
 // - Artificial intelligence raises budget efficiency (government.ts) and research points (science.ts).
-// A level reached in stage 4 acts from the next turn. On turn 1 every level is 0.
+// A level is reached in stage 4, after production and the wear of the mines: those use it from the next turn, the wear of capital
+// (stage 4) and trade (stage 8) in the same turn. On turn 1 every level is 0.
 import type { CountryState, SubBranchKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import type { EconomicSectorKey } from './ledger.ts';
@@ -47,3 +52,25 @@ export const materialsPerOutput = (c: CountryState, k: 'industry' | 'manufacturi
 
 /** The most food 1 ha of farmland gives a year in this country. */
 export const foodPerHectare = (c: CountryState, s: Settings): number => s.food.perHectare * scienceBoost(levelOf(c, 'biotechnology'), s);
+
+/** Whether lithium counts as energy fuel in this country. */
+export const hasRenewables = (c: CountryState): boolean => levelOf(c, 'renewableEnergy') > 0;
+
+/** Units of lithium that give 1 unit of energy fuel in this country. */
+export const lithiumPerFuel = (c: CountryState, s: Settings): number => s.fuelAmounts.lithiumT / scienceBoost(levelOf(c, 'renewableEnergy'), s);
+
+const effectSize = (name: string, n: number): number => {
+  if (!(Number.isFinite(n) && n >= 0)) throw new Error(`${name} must be a number, 0 or more: ${n}`);
+  return n;
+};
+
+/** Share of capital or mines lost each turn, after Materials science; `rate` = capitalWear or capacityWear. */
+export const wearRate = (c: CountryState, rate: number, s: Settings): number =>
+  Math.max(0, rate - effectSize('wearPerMaterialsLevel', s.wearPerMaterialsLevel) * levelOf(c, 'materials'));
+
+/** Transport cost per km, as a share of the price, of what this country buys. */
+export function costPerKm(buyer: CountryState, s: Settings): number {
+  const t = s.transportCost;
+  return t.perKm / (1 + effectSize('transportCost.perTransportLevel', t.perTransportLevel) * levelOf(buyer, 'transport')
+    + effectSize('transportCost.perSatellitesLevel', t.perSatellitesLevel) * levelOf(buyer, 'satellites'));
+}

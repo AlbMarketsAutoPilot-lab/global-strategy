@@ -1,4 +1,4 @@
-// Phase 7 step 4: what science levels do to production, jobs, materials, food and budget efficiency (sections 6 and 47).
+// Phase 7 steps 4 and 5: what science levels do to production, jobs, materials, food, budget efficiency, fuel and wear (sections 6 and 47).
 // Levels are set by hand; the expected numbers are worked out here, not with effects.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { resourceKeys, subBranchKeys, type CountryState, type SubBranchKey } fro
 import { settings, type Settings } from '../src/game/settings.ts';
 import { allUnassigned, economicSectorKeys, type SectorKey } from '../src/game/ledger.ts';
 import type { CalcEntry } from '../src/game/calclog.ts';
-import { boostsOf, foodPerHectare, materialsPerOutput } from '../src/game/effects.ts';
+import { boostsOf, foodPerHectare, materialsPerOutput, wearRate } from '../src/game/effects.ts';
 import { totalBoost } from '../src/game/formula.ts';
 import { farmersWanted, farmLabourLimit, farmOutputLimits, newFarmers } from '../src/game/farming.ts';
 import { administratorsWanted, budgetEfficiency, newStaff, staffNeeded } from '../src/game/government.ts';
@@ -268,4 +268,87 @@ test('private investment in services counts the science of the services', () => 
   const i = entry(g, 'privateInvestment', 'uk');
   near(i.inputs.servicesCanUse, Math.min((w * extra) / (2 - extra) - (c.capital.services - (i.result.services ?? 0)), i.result.planned), 2);
   assert.ok(i.inputs.servicesCanUse > 0);
+});
+
+/** Australia with lithium as its only fuel, and mines of these sizes with enough miners. */
+function onLithium(level: Levels, lithium: number, mine = 0, change: (c: CountryState) => void = () => {}): ReturnType<typeof factories> {
+  return factories(level, (c) => {
+    for (const r of ['coalKt', 'gasBcm', 'oilKbd', 'uraniumTu'] as const) c.stocks[r] = 0;
+    c.stocks.lithiumT = lithium;
+    c.extractionCapacity.lithiumT = mine;
+    c.jobs.unskilled.services -= 100000;
+    c.jobs.unskilled.mining = 100000;
+    change(c);
+  });
+}
+
+test('Renewable energy: from level 1 a country runs on lithium alone, with 10% more energy per unit and level', () => {
+  const without = onLithium({}, 1e7);
+  assert.equal(without.made().energy, 0);
+  assert.equal(without.c.output.industry, 0);
+  const burned = (level: number): number => {
+    const f = onLithium({ renewableEnergy: level }, 1e7);
+    const energy = f.made().energy / 1000;
+    near(f.c.output.energy / 1000, entry(f.g, 'production').inputs.energyNeeded, 1);
+    near(used(f.g, 'lithiumT', 'energy (fuel)'), (energy * 0.2) / (1 + level / 10), 1.01);
+    return energy;
+  };
+  near(burned(1), burned(10), 1);
+});
+
+test('power plants burn only the lithium that research and factories leave', () => {
+  const full = onLithium({ renewableEnergy: 1 }, 1e7, 0, (c) => { c.jobs.expert.research = 10000; });
+  full.made();
+  const forFactories = used(full.g, 'lithiumT', 'manufacturing');
+  assert.ok(forFactories > 1000);
+  // No science money, so research takes nothing; the factories' lithium is kept although energy is short.
+  const { g, c, made } = onLithium({ renewableEnergy: 1 }, forFactories + 550);
+  made();
+  assert.equal(used(g, 'lithiumT', 'energy (fuel)'), 550);
+  near(c.output.energy, (550 * 1.1 * 1000) / 0.2, 1);
+  assert.ok(entry(g, 'production').inputs.energyShare < 0.5);
+  // With money for its scientists, research (0.1 per 100) keeps its part too.
+  const r = onLithium({ renewableEnergy: 1 }, forFactories + 550, 0, (x) => { x.jobs.expert.research = 10000; x.gdp = 1e9; x.budget.science = 1e9; });
+  r.made();
+  assert.equal(used(r.g, 'lithiumT', 'research'), 10);
+  assert.equal(used(r.g, 'lithiumT', 'energy (fuel)'), 540);
+});
+
+test('with Renewable energy lithium mines run first, on their own lithium, and feed the power plants the same turn', () => {
+  const plain = onLithium({}, 0, 1e5);
+  plain.made();
+  assert.equal(plain.c.stocks.lithiumT, 0); // no fuel, no energy, no lithium
+  const { g, c, made } = onLithium({ renewableEnergy: 1 }, 0, 1e5);
+  made();
+  assert.equal(g.ledger.moves.reduce((a, m) => a + (m.from === 'outside.nature.lithiumT' && m.to === 'australia.stocks.lithiumT' ? m.amount : 0), 0), 1e5);
+  const own = used(g, 'lithiumT', 'fuel mines');
+  const price = c.output.mining / 1e5;
+  near(own, ((0.5 * 1e5 * price) / 1000) * (0.2 / 1.1), 1.01);
+  assert.ok(used(g, 'lithiumT', 'energy (fuel)') > 0 && c.output.energy > 0);
+});
+
+test('Materials science lowers the wear of capital and mines by 0.2 points per level, never of infrastructure', () => {
+  assert.deepEqual([0, 5, 20].map((n) => {
+    const c = get(newGame(1), 'uk');
+    c.research.level = { materials: n };
+    return Math.round(1e6 * wearRate(c, 0.05, settings));
+  }), [50000, 40000, 10000]);
+  const c = get(newGame(1), 'uk');
+  c.research.level = { materials: 20 };
+  assert.equal(wearRate(c, 0.03, settings), 0);
+  assert.throws(() => wearRate(c, 0.05, { ...settings, wearPerMaterialsLevel: -1 } as unknown as Settings), /wearPerMaterialsLevel/);
+
+  const year = (level: number) => {
+    const g = newGame(1);
+    const x = get(g, 'australia');
+    x.research.level = { materials: level };
+    x.capital.industry = 1e6;
+    x.extractionCapacity.coalKt = 1e6;
+    x.infrastructure = 1e6;
+    nextTurn(g);
+    return { capital: entry(g, 'capitalWear').result.industry, mines: entry(g, 'capacityWear').result.coalKt, infrastructure: x.infrastructure };
+  };
+  const [none, five] = [year(0), year(5)];
+  assert.deepEqual([none.capital, none.mines, five.capital, five.mines], [50000, 50000, 40000, 40000]);
+  assert.equal(five.infrastructure, none.infrastructure);
 });

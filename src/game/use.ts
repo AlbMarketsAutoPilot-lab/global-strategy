@@ -6,6 +6,7 @@ import type { GameState } from './state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { roundDown, unitOf } from './ledger.ts';
+import { hasRenewables, lithiumPerFuel } from './effects.ts';
 
 /** The resources that can be burned as energy fuel (section 53). */
 export const fuelKeys = ['coalKt', 'gasBcm', 'uraniumTu', 'oilKbd', 'lithiumT'] as const;
@@ -15,13 +16,15 @@ export type FuelKey = (typeof fuelKeys)[number];
 export type Needs = Partial<Record<ResourceKey | 'fuel', number>>;
 
 export interface UseOptions {
-  /** Whether the country has Renewable energy, so lithium counts as fuel. Default false. */
+  /** Whether lithium counts as fuel. Default: whether the country has a level of Renewable energy. */
   renewableEnergy?: boolean;
   /** Fuel order for this use only; each fuel exactly once. Default settings.fuelChoiceOrder. */
   fuelOrder?: readonly FuelKey[];
   /** The most that can be used, 0 to 1, because something outside the stocks is short (energy, industry products). The
    *  full needs are still logged, so they count as demand. Default 1. */
   atMost?: number;
+  /** Units of lithium in stock that may not be burned, because research and factories need them. Default 0. */
+  keepLithium?: number;
 }
 
 export interface UseResult {
@@ -56,6 +59,7 @@ export function useRefusal(needs: Needs, reason: string, options: UseOptions = {
     if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return `the need for ${k} must be a number, 0 or more: ${n}`;
   }
   if (options.atMost !== undefined && !(options.atMost >= 0 && options.atMost <= 1)) return `atMost must be between 0 and 1: ${options.atMost}`;
+  if (options.keepLithium !== undefined && !(options.keepLithium >= 0)) return `keepLithium must be 0 or more: ${options.keepLithium}`;
   return options.fuelOrder === undefined ? '' : fuelOrderProblem(options.fuelOrder);
 }
 
@@ -88,7 +92,8 @@ export function useResources(state: GameState, countryId: string, needs: Needs, 
   for (const x of state.countries) if (x.data.id === countryId) found = x;
   if (found === null) throw new Error(`Unknown country: ${countryId}`);
   const c = found;
-  const perFuel: Record<FuelKey, number> = state.settings.fuelAmounts;
+  const perFuel: Record<FuelKey, number> = { ...state.settings.fuelAmounts, lithiumT: lithiumPerFuel(c, state.settings) };
+  const renewables = options.renewableEnergy ?? hasRenewables(c);
   for (const f of fuelKeys) if (!(perFuel[f] > 0)) throw new Error(`fuelAmounts.${f} must be above 0`);
   const settingProblem = fuelOrderProblem(state.settings.fuelChoiceOrder);
   if (settingProblem !== '') throw new Error(`fuelChoiceOrder: ${settingProblem}`);
@@ -128,13 +133,16 @@ export function useResources(state: GameState, countryId: string, needs: Needs, 
   if (fuelNeed > 0) {
     let there = 0;
     for (const f of fuelKeys) {
-      if (f === 'lithiumT' && options.renewableEnergy !== true) continue;
+      if (f === 'lithiumT' && !renewables) continue;
       const aside = Math.min(c.stocks[f], roundUp(needs[f] ?? 0, unitOf(state, f)));
-      available[f] = c.stocks[f] - aside;
+      const kept = f === 'lithiumT' ? options.keepLithium ?? 0 : 0;
+      available[f] = Math.max(0, c.stocks[f] - aside - kept);
+      if (kept > 0) inputs.lithiumTKept = kept;
       inputs[`${f}Stock`] = c.stocks[f];
       there += available[f] / perFuel[f];
     }
-    inputs.renewableEnergy = options.renewableEnergy === true ? 1 : 0;
+    inputs.renewableEnergy = renewables ? 1 : 0;
+    if (renewables) inputs.lithiumPerFuel = perFuel.lithiumT;
     meet('fuel', fuelNeed, there);
   }
 

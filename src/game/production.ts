@@ -5,10 +5,11 @@
 // effects.ts. Output is what a sector made; GDP (gdp.ts, stage 9) counts of mining and farming only what was used or sold.
 //
 // How needs are known before output (owner, 22 December 2026, Phase 5 step 3):
-// 1. fuel mines run on their own fuel;
+// 1. fuel mines run on their own fuel, lithium mines too in a country with Renewable energy;
 // 2. each sector's possible output = what its workers, capital and materials allow, with the other mines running in
 //    full; the energy need is calculated from that;
-// 3. the energy sector makes only what is needed (energy is not stored or traded);
+// 3. the energy sector makes only what is needed (energy is not stored or traded) and burns no lithium that research and
+//    manufacturing need this turn;
 // 4. energy share = energy made ÷ energy needed, the same for every sector;
 // 5. other mines, the metals of research (metals.ts), industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
 // In a revolt a strike closes the same share of every sector (revolts.ts): output, energy and materials fall by it.
@@ -23,13 +24,13 @@ import { demandLimits, isLimited, type DemandLimits } from './demand.ts';
 import { countUnemployed, employedIn, possibleOutput, powerWorkersNeeded, withPlace } from './jobs.ts';
 import { PER, planEnergy, stockNeeds } from './energy.ts';
 import { eatAtHome } from './food.ts';
-import { capitalSectors, fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
-import { useMetals } from './metals.ts';
+import { capitalSectors, fuelMinesOf, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
+import { researchClaim, useMetals } from './metals.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { atWork } from './revolts.ts';
 import { productivity } from './systems.ts';
-import { boostsOf, foodPerHectare, materialsPerOutput, roboticsIn } from './effects.ts';
-import { useResources, type Needs } from './use.ts';
+import { boostsOf, foodPerHectare, lithiumPerFuel, materialsPerOutput, roboticsIn } from './effects.ts';
+import { roundUp, useResources, type Needs } from './use.ts';
 
 /** Uses the farmland and water that this much agriculture output needs and grows its food (section 6). Returns the
  *  share that land and water allow; farmers beyond that have no job, so it is below 1 only by rounding. */
@@ -111,27 +112,28 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   let mined = 0;
   const own: Needs = {};
   if (staffed > 0) {
-    const dug = extract(state, c, fuelMines, staffed);
-    for (const f of fuelMines) {
+    const dug = extract(state, c, fuelMinesOf(c), staffed);
+    for (const f of fuelMinesOf(c)) {
       const n = dug[f] ?? 0;
       if (n === 0) continue;
       const worth = n * (base[f] as number);
       mined += worth;
-      own[f] = Math.min(n, ((needs.mining.energy * worth) / PER) * s.fuelAmounts[f]);
+      own[f] = Math.min(n, ((needs.mining.energy * worth) / PER) * (f === 'lithiumT' ? lithiumPerFuel(c, s) : s.fuelAmounts[f]));
     }
     if (Object.keys(own).length > 0) useResources(state, id, own, 'fuel mines');
   }
 
   // 2. The energy needed: other mines in full, and each sector as far as its materials allow.
-  const { needed: energyNeeded, industryNeeds, manufacturingNeeds, industryCan, manufacturingCan, productsNeeded } = planEnergy(state, c, base, possible, staffed);
-  const otherMines = minedKeys(s).filter((r) => !isFuelMine(r));
+  const { needed: energyNeeded, industryNeeds, manufacturingNeeds, industryCan, manufacturingCan, productsNeeded } = planEnergy(state, c, base, possible, staffed, true);
+  const otherMines = minedKeys(s).filter((r) => !isFuelMine(r, c));
 
   // 3 and 4. The energy sector makes at most what is needed; everyone gets the same share.
   let energyShare = 1;
   if (energyNeeded > 0) {
     const planned = Math.min(possible.energy / PER, energyNeeded);
     let made = 0;
-    if (planned > 0) made = planned * useResources(state, id, { fuel: needs.energy.fuel * planned }, 'energy').share;
+    const keepLithium = researchClaim(state, c, 'lithiumT') + roundUp((manufacturingNeeds.lithiumT ?? 0) * manufacturingCan, unitOf(state, 'lithiumT'));
+    if (planned > 0) made = planned * useResources(state, id, { fuel: needs.energy.fuel * planned }, 'energy', { keepLithium }).share;
     output.energy = roundDown(made * PER, unit);
     energyShare = Math.min(1, made / energyNeeded);
     inputs.energyNeeded = energyNeeded;

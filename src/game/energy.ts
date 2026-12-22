@@ -33,16 +33,18 @@ export interface EnergyPlan {
 }
 
 /** `possible` = what each sector could make with all its supplies; `staffed` = share of the mines the miners can run.
- *  Works before and after the capacity that is ready this turn is finished. */
-export function planEnergy(state: GameState, c: CountryState, base: Prices, possible: Readonly<Record<CapitalSector, number>>, staffed: number): EnergyPlan {
+ *  Works before and after the capacity that is ready this turn is finished; `fuelMinesDone` = the fuel mines have run, so their
+ *  lithium is already in the stocks. */
+export function planEnergy(state: GameState, c: CountryState, base: Prices, possible: Readonly<Record<CapitalSector, number>>, staffed: number, fuelMinesDone = false): EnergyPlan {
   const needs = state.settings.sectorNeeds;
   const coming = {} as Partial<Record<ResourceKey, number>>;
   let otherWorth = 0;
   for (const r of minedKeys(state.settings)) {
-    if (isFuelMine(r)) continue;
+    const fuelMine = isFuelMine(r, c);
+    if (fuelMine && fuelMinesDone) continue;
     const n = roundDown(capacityThisTurn(state, c, r) * staffed, unitOf(state, r));
     coming[r] = n;
-    if (n > 0) otherWorth += n * (base[r] as number);
+    if (n > 0 && !fuelMine) otherWorth += n * (base[r] as number);
   }
   const materialShare = (n: Needs): number => {
     let share = 1;

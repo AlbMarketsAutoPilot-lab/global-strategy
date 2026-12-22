@@ -10,6 +10,7 @@
 import type { GameState } from './state.ts';
 import { goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
+import { costPerKm } from './effects.ts';
 import { calculate, type Calculation } from './calclog.ts';
 import { splitAmount, unitOf } from './ledger.ts';
 import { metalOrders } from './metals.ts';
@@ -65,7 +66,8 @@ function areNeighbours(a: CountryState, b: CountryState): boolean {
   return false;
 }
 
-/** Transport cost as a share of the price (section 2): 0 between allies, the base between neighbours. */
+/** Transport cost as a share of the price (section 2): 0 between allies, the base between neighbours. The buyer's
+ *  science lowers the cost per km (section 47). */
 export function transportRate(buyer: CountryState, seller: CountryState, s: Settings): number {
   const t = s.transportCost;
   for (const n of [t.base, t.perKm, t.landlockedExtra] as number[]) {
@@ -75,7 +77,7 @@ export function transportRate(buyer: CountryState, seller: CountryState, s: Sett
   if (allied(buyer, seller)) return 0;
   if (areNeighbours(buyer, seller)) return t.base;
   const landlocked = !buyer.data.coastal || (s.landlockedPays === 'either' && !seller.data.coastal);
-  return t.base + t.perKm * distanceKm(buyer.data.id, seller.data.id) + (landlocked ? t.landlockedExtra : 0);
+  return t.base + costPerKm(buyer, s) * distanceKm(buyer.data.id, seller.data.id) + (landlocked ? t.landlockedExtra : 0);
 }
 
 export function checkTradeSettings(s: Settings): void {

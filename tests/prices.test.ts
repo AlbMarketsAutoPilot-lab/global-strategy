@@ -90,6 +90,17 @@ test('lithium takes a part of unburned fuel only with Renewable energy', () => {
   near(demand.coalKt + demand.gasBcm + demand.oilKbd + demand.uraniumTu / 0.1 + demand.lithiumT / 0.2, 300);
 });
 
+test('a higher level of Renewable energy: burned and missing lithium count with its own amount per unit of fuel', () => {
+  const g = newGame(1);
+  const c = g.countries.find((x) => x.data.id === 'france') as (typeof g.countries)[number];
+  c.research.level = { renewableEnergy: 10 }; // 0.1 per unit of fuel
+  move(g, { from: 'outside.nature.lithiumT', to: 'france.stocks.lithiumT', amount: 10, reason: 'test' });
+  useResources(g, 'france', { fuel: 300 }, 'test'); // 10 lithium = 100 fuel, 200 not burned
+  const { demand } = demandAndSupply(g);
+  assert.ok(demand.lithiumT > 10);
+  near(demand.coalKt + demand.gasBcm + demand.oilKbd + demand.uraniumTu / 0.1 + demand.lithiumT / 0.1, 300);
+});
+
 test('nextTurn sets next turn\'s prices from this turn only; supply counts before the returns to nature', () => {
   const g = newGame(1);
   get(g, 'chile').extractionCapacity.copperKt = 1000;

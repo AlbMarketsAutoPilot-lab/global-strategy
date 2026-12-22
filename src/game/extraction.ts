@@ -11,6 +11,7 @@ import { basePrices, type Prices } from './prices.ts';
 import { yearlyLimit } from './resources.ts';
 import type { Settings } from './settings.ts';
 import { roundUp } from './use.ts';
+import { wearRate } from './effects.ts';
 
 /** One order: build `amount` more units of yearly capacity for one resource. */
 export interface CapacityOrder {
@@ -206,11 +207,12 @@ export function minedKeys(s: Settings): ResourceKey[] {
   return resourceKeys.filter((r) => needsCapacity(s, r));
 }
 
-/** Working capacity loses settings.capacityWear, to the nearest whole unit (rule "capacityWear"). */
+/** Working capacity loses settings.capacityWear, less with Materials science, to the nearest whole unit (rule "capacityWear"). */
 function wear(state: GameState, c: CountryState): void {
   const id = c.data.id;
-  const rate: number = state.settings.capacityWear;
-  if (!(rate >= 0 && rate <= 1)) throw new Error(`capacityWear must be between 0 and 1: ${rate}`);
+  const full: number = state.settings.capacityWear;
+  if (!(full >= 0 && full <= 1)) throw new Error(`capacityWear must be between 0 and 1: ${full}`);
+  const rate = wearRate(c, full, state.settings);
   const inputs: Record<string, number> = { wearRate: rate };
   const result: Record<string, number> = {};
   const sets: { address: string; value: number }[] = [];
