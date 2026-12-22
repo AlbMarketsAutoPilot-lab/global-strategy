@@ -203,9 +203,35 @@ Sessions: A = steps 1 (medium effort) and 2 (high); B = 3 (high); C = 4 (medium)
 
 Update this table when a step is done.
 
+## 6i. Phase 9 — Alliances (approved plan, 22 December 2026)
+
+Acceptance test (Part XIII): alliances work without merging or managing member economies; nothing is counted twice. Open values become clearly marked settings, never guessed. All start values below are approved by the owner (22 December 2026) as OPEN, to test; ★ = not in the concept. Without alliances the game must stay exactly as it is (turn 20 with the plan: 8,916 / 313 / 8,897 million); every step tests this.
+
+Where the concept contradicts itself, the owner approved: only real income (interest, later tribute) is split equally, not contributions (section 24 wins over 27 and 38); research points are pooled and members behind catch up (sections 23 and 47 together); an alliance controls diplomacy, spying and the military, each when its phase comes (section 50 wins over the decision register); two routes in: asking to join from R 20, being invited from R 50 (section 37); national income includes resource sales and tourist fees, as the game already does; nobody leaves with an open loan (section 35.2, from Phase 10).
+
+| Step | Task | Doc sections | Open values and rules | Status |
+|---|---|---|---|---|
+| 1 | Found, invite, ask, answer, leave, expel, dissolve; `src/dev/alliance-plan.ts` with simple test orders | 20, 21, 25, 27, 37, 50 | Only neighbours (land or sea) of any member can join. Only the leader invites, answers and expels; ★ it cannot leave or hand over, only dissolve. ★ An alliance with only its leader left ends. ★ 5 turns' wait for the same alliance after leaving, expulsion or a refusal. ★ The R that counts is the one with the leader. The chance (R − 20) ÷ 80 stays and applies only to countries without their own orders. Changes come first in stage 6, before `sanctionStage`. ★ Test plan: the country with the higher GDP invites its best neighbour at R ≥ 50, at most 10 members; some leave at random | |
+| 2 | Contributions, alliance budget, money returned, equal split of real income, security score | 11, 13, 24, 25 | 25% or 50% of national income, stage 2 after the taxes and before the departments; efficiency takes nothing. ★ The leader splits the pot: diplomacy 12%, science 0%, reserve 0%; the rest goes back at the end of the turn in proportion to national income, so a forced member still loses most of its extra 25%. ★ Returned money is no income: no tax, not in GDP or national income, no second contribution; for inflation it counts as money that arrived late. ★ Only for members that paid this turn and are still members. ★ The alliance's reserve has inflation too (reserve ÷ the members' GDP, at most 50%). Security +10 voluntary, −30 forced | |
+| 3 | Alliance diplomacy and relations | 49, 50 | The alliance pays, at ★ the leader country's efficiency; a member's diplomacy share goes to its other departments in proportion and comes back when it leaves. ★ An alliance is one side: its money counts for every member, and outsiders pay against its total income. Relations stay one per pair of countries. ★ Voluntary allies get the full 40 diplomacy points with each other for free and lose them when one leaves. ★ Deals and trade agreements stay with each country | |
+| 4 | Shared research; the alliance tops up a member's science money | 23, 47 | Points pooled per sub-branch ÷ the largest member's population, ★ never less than the best member reaches alone. ★ Members behind gain one level per sub-branch and turn. ★ What a top-up does not spend goes back to the alliance in the same turn | |
+| 5 | Forced membership and independence | 25, 26, 28, 50 | The rule of section 28 (10% better in 5 of 8 for 10 turns). Only tests create forced members until Phases 10 and 12. ★ Values equal to 0 on both sides win nothing; revenue leaves out the alliance's income share; the yearly GDP growths are kept in the alliance record | |
+| 6 | Test page: alliances as one colour on the map | 20 | ★ Behind a switch, off by default, with the orders of `src/dev/alliance-plan.ts` | |
+| 7 | Acceptance check as in `tests/phase8.test.ts`; trials; `docs/phase9-summary.md` | Part XIII | Formulas written separately in the test; impossible orders refused with a reason; rules broken on purpose are caught | |
+
+No change to sanctions (no cost beyond the lost trade, no shortest length, only the leader lifts them) or to buying first inside an alliance.
+
+Waiting: loans, default and withheld income (Phase 10); spying (11); capture, uprising, tribute, pooled military and ★ merging alliances (12); the AI's own decisions to found, leave or expel, and its culture, military and science checks before it accepts (13).
+
+Trial in a throwaway copy (turn 20, test plan, mean of 6 runs: differences under about 3% mean little): no alliances 8,930; alliances by the rules above (about 15 with 37 countries) 9,190; without shared research 8,902; without buying first 9,206; with 5% of the members leaving every turn 9,218, without buying first 9,210. Contributions kept: 1,147 billion idle, services per person −14%. Contributions split equally: Estonia gets about 30 times its own budget. India 1,835 (1,638 without alliances); only with the two Phase 8 alliances does buying first cost 7% (one run). R ≥ 50 first appears on turn 8. Of 40 forced members at most 1 became eligible for independence in 40 turns.
+
+Sessions: A = steps 1 (medium effort) and 2 (high); B = 3 (high); C = 4 (high); D = 5 and 6 (medium); E = 7 (medium). Only the touched test files while working, the full suite once at the end of each step.
+
+Update this table when a step is done.
+
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 9 (alliances); propose a plan first.
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 9 (section 6i).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
