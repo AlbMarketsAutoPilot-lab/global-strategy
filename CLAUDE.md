@@ -103,6 +103,30 @@ Acceptance test (Part XIII): no extracting, using or selling what a country does
 
 Update this table when a step is done.
 
+## 6e. Phase 5 — Economy (approved plan, 22 December 2026)
+
+Acceptance test (Part XIII): a country starting at GDP 0 develops by valid rules. Open values become clearly marked settings, never guessed. All start values below are approved by the owner (22 December 2026) as OPEN, to test; ★ = not in the concept.
+
+Where the concept contradicts itself, the owner approved: services need no energy (section 6 wins over section 53; tourism, trade and finance need 0.2); skilled ×2 and expert ×3 count in every sector (the section 6 example wins over section 8 "wasted"); the production formula's output is the value added, so inputs are not subtracted; turn 1 is taxed on labour-only GDP and turn 2 on turn-1 GDP (section 11); resource sales go to the national budget and count in GDP, but are not taxed again.
+
+Left for Phase 6: choosing the tax rate, departments, budget efficiency (100% until then), education costs, services per person, happiness, infrastructure budget. No orders exist in a real game until players and the AI, so new sectors are built only by test orders.
+
+| Step | Task | Doc sections | Open values (settings) | Status |
+|---|---|---|---|---|
+| 1 | Sectors and turn-1 output: capital per sector; output from labour only; test reproduces the section 6 turn-1 example (5.11 billion) | 6, 7, 8 (workforce) | ★ 13 workplaces instead of 7: the 9 sectors + military, administration, research, teaching. ★ Unskilled may work in all sectors except manufacturing and finance (and in the military). ★ `startAllocation`: enough farmers to feed the people, up to the land, water and labour limits; the rest in services | |
+| 2 | Production formula: A × workers × capital boost × science boost × supply; test reproduces the section 6 industry example (1.32 billion) | 6 | Science boost ×1 until Phase 7. ★ Jobs count people, not effective workers. ★ If jobs are short, the highest skill works first | |
+| 3 | Sector needs through `useResources`, energy as a sector output, mining, jobs limited by capital, unemployment. Order: fuel mines, energy, other mines, industry, manufacturing, the rest | 6, 7, 53 | ★ Fuel mines run on their own fuel (otherwise mining and energy block each other). ★ Energy short: every sector gets the same share. ★ Energy is not stored or traded. ★ Manufacturing needs 0.3 units of industry products per 1,000 output. ★ Extraction capacity is the mining capital (one cost, one 5% wear); mines also need workers | |
+| 4 | Food: production from farmland, water, fish and workers; need 1 per person; shortage; price and trade | 6, 8, 53 | ★ 10 food per hectare; ★ 1 food per tonne of fish; ★ water unit 1,000 m³ (`waterKm3` 0.000001); base price 250. ★ A shortage affects births and deaths next turn (trade runs after population; turn 1 neutral). ★ People pay for imported food from after-tax GDP, not from the budget | |
+| 5 | GDP as the sum of value added, calculated at the start of stage 9 after trade; nothing counted twice | 6, 53 | `typicalPrice` 0.1 (at 1, the inputs of 1,000 industry output cost about 1,660). ★ Mining and food count only what is used or sold: home use at base price, sales at the price paid, without transport | |
+| 6 | Taxes and national budget: tax rate × last turn's GDP, reserve, first money on turn 1 | 7, 11, 12 | Tax rate 20% (used in the concept's examples) | |
+| 7 | Investment: public by order; private 15% of (GDP − taxes), by sector output; capital wear 5% | 6, 7 | `capacityPayer` `country`. ★ Private money for mines goes to resources already mined, up to their limit; the rest goes to other sectors | |
+| 8 | Tourism, trade, finance and demand limits | 6 | ★ Yearly limits as a share of goods output (agriculture, mining, energy, industry, manufacturing): trade 20%, finance 10%, tourism 10% × culture factor; services: only the part added by capital is limited, to 50%. ★ Culture factor ×1 while all culture is 0. Tourist fees 5% to the budget; 5% to infrastructure | |
+| 9 | Acceptance check: 20 turns twice with one seed identical; countries grow from GDP 0; no output without workers and inputs; totals balance; `docs/phase5-summary.md` | Part XIII | ★ One simple development plan, the same for all countries, only in the tests | |
+
+Sessions: A = steps 1 and 2 (medium effort); B = 3 (high); C = 4 (high); D = 5 (high) and 6 (medium); E = 7 and 8 (medium); F = 9 (medium).
+
+Update this table when a step is done.
+
 ## 7. Technical setup
 
 TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).
