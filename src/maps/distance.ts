@@ -6,11 +6,12 @@ import { countries140 } from '../data/countries140.ts';
 const R = 6371.0088; // mean Earth radius, km
 const rad = Math.PI / 180;
 
-/** Great-circle distance in km between two points given in degrees. */
+/** Great-circle distance in km between two points given in degrees, rounded to a millionth of a km: browsers and Node differ in
+ *  the last digit of sines and cosines, and the game must be the same everywhere (Phase 8b; owner, 22 December 2026). */
 export function greatCircleKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2
     + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(a))) * 1e6) / 1e6;
 }
 
 const centre = new Map(countries140.map((c) => [c.id, c]));
