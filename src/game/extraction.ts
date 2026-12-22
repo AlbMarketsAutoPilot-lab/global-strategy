@@ -5,6 +5,7 @@ import type { GameState } from './state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { roundDown, unitOf } from './ledger.ts';
+import { basePrices, type Prices } from './prices.ts';
 import { yearlyLimit } from './resources.ts';
 import type { Settings } from './settings.ts';
 
@@ -39,13 +40,23 @@ export function capacityInBuild(c: CountryState, r: ResourceKey): number {
   return n;
 }
 
+/** Money per unit of capacity, not rounded: settings.capacityCostYears × the resource's base price (not the current
+ *  price, so the cost does not change from turn to turn). */
+export function capacityUnitCost(s: Settings, r: ResourceKey, base: Prices): number {
+  const years: number = s.capacityCostYears;
+  if (!(Number.isFinite(years) && years >= 0)) throw new Error(`capacityCostYears must be a number, 0 or more: ${years}`);
+  const price = base[r];
+  if (price === undefined) throw new Error(`${r} needs capacity, so it needs a price (pricedResources)`);
+  return years * price;
+}
+
 /** Money an order costs, rounded down to the money rounding unit. */
-export function capacityOrderCost(state: GameState, amount: number): number {
-  return roundDown(amount * state.settings.capacityCost, unitOf(state, 'money'));
+export function capacityOrderCost(state: GameState, r: ResourceKey, amount: number, base: Prices = basePrices(state)): number {
+  return roundDown(amount * capacityUnitCost(state.settings, r, base), unitOf(state, 'money'));
 }
 
 /** Why an order must be refused, or '' if it may be carried out. */
-export function capacityRefusal(state: GameState, c: CountryState, o: CapacityOrder): string {
+export function capacityRefusal(state: GameState, c: CountryState, o: CapacityOrder, base: Prices = basePrices(state)): string {
   const s = state.settings;
   if (!isResource(o.resource)) return `unknown resource: ${String(o.resource)}`;
   const unit = unitOf(state, o.resource);
@@ -59,7 +70,7 @@ export function capacityRefusal(state: GameState, c: CountryState, o: CapacityOr
   if (o.amount > mayOrder) {
     return `over the yearly limit: ${o.amount} asked, at most ${mayOrder} more may be ordered (limit ${limit}, capacity ${c.extractionCapacity[o.resource]}, being built ${capacityInBuild(c, o.resource)})`;
   }
-  const cost = capacityOrderCost(state, o.amount);
+  const cost = capacityOrderCost(state, o.resource, o.amount, base);
   if (s.capacityPayer === 'country' && cost > c.money) return `not enough money: the order costs ${cost}, the country has ${c.money}`;
   return '';
 }
@@ -78,16 +89,17 @@ export function orderCapacity(state: GameState, countryId: string, orders: reado
   const buildTurns: number = s.capacityBuildTurns;
   if (!Number.isSafeInteger(buildTurns) || buildTurns < 1) throw new Error(`capacityBuildTurns must be a whole number, 1 or more: ${buildTurns}`);
   if (s.capacityPayer !== 'nobody' && s.capacityPayer !== 'country') throw new Error(`Unknown capacityPayer: ${String(s.capacityPayer)}`);
+  const base = basePrices(state); // the same for every order
   const out: CapacityResult[] = [];
   for (const o of orders) {
-    const reason = capacityRefusal(state, c, o);
+    const reason = capacityRefusal(state, c, o, base);
     const known = isResource(o.resource);
     const inputs = {
       amount: Number.isFinite(o.amount) ? o.amount : 0,
       limit: known ? yearlyLimit(c, o.resource, s) : 0,
       capacity: known ? c.extractionCapacity[o.resource] : 0,
       beingBuilt: known ? capacityInBuild(c, o.resource) : 0,
-      costPerUnit: s.capacityCost,
+      costPerUnit: known && needsCapacity(s, o.resource) ? capacityUnitCost(s, o.resource, base) : 0,
       buildTurns,
     };
     const what = `${String(o.resource)}, ${o.amount}`;
@@ -97,7 +109,7 @@ export function orderCapacity(state: GameState, countryId: string, orders: reado
       out.push({ order: o, done: false, reason, calcId: e.id });
       continue;
     }
-    const cost = capacityOrderCost(state, o.amount);
+    const cost = capacityOrderCost(state, o.resource, o.amount, base);
     const paid = s.capacityPayer === 'country' ? cost : 0;
     const ready = String(state.turn + buildTurns);
     const e = calculate(state, { rule: 'capacityOrder', section: '7', subject: countryId, inputs,

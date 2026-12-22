@@ -64,12 +64,12 @@ export const settings = {
     lithiumT: 0.005, //       5 kg
     uraniumTu: 0.01, //       10 kg
   },
-  /** OPEN — to test (Phase 4 step 2; not in the concept; owner approved as a start, 22 December 2026). Money units per
-   *  unit of yearly extraction capacity, the same for every resource. To be reviewed in step 5: at price, a rare
-   *  resource sells for far more than an abundant one but costs the same to build. */
-  capacityCost: 1000,
+  /** OPEN — to test (Phase 4 step 5; not in the concept; owner, 22 December 2026). One unit of yearly extraction
+   *  capacity costs this many years of its output at base price. With 5% wear, 3 pays back in about 3.2 years at base
+   *  price, 7 years at half price and 1 year at 3× the base price, the same for every resource. */
+  capacityCostYears: 3,
   /** OPEN — not in the concept (owner, 22 December 2026: "nobody" until Phase 5, when countries have money). Who pays
-   *  capacityCost: "nobody" = the cost is only logged; "country" = national budget → outside.economy, and an order the
+   *  the cost of capacity: "nobody" = the cost is only logged; "country" = national budget → outside.economy, and an order the
    *  country cannot pay is refused. */
   capacityPayer: 'nobody' as 'nobody' | 'country',
   /** OPEN — to test (not in the concept; owner, 22 December 2026). Capacity ordered on turn t works from turn t + this
