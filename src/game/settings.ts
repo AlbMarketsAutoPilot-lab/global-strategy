@@ -153,6 +153,9 @@ export const settings = {
   tourism: { budgetShare: 0.05, infrastructureShare: 0.05 },
   /** OPEN — to test (section 11, agreed). Share of the infrastructure stock lost each turn. */
   infrastructureWear: 0.05,
+  /** OPEN — to test (section 2, agreed). Infrastructure cost multiplier = base + fromLand × land per person ÷ world land per
+   *  person, at most highest. */
+  geographyCost: { base: 0.75, fromLand: 0.25, highest: 2 },
   /** OPEN — not in the concept (owner, 22 December 2026). Whether a resource needs capacity to be extracted. Farmland
    *  and water do not: they are used up to their yearly limit from turn 1, or nobody could farm on turn 1. */
   extractionNeedsCapacity: {

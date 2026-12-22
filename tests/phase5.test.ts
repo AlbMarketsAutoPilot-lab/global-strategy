@@ -293,14 +293,18 @@ function play(seed: number, withPlan: boolean): Run {
       }
     }
     for (const [a, n] of sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') && !m.to.startsWith('outside.') ? m.to.split('.')[0] : null))) resourceIncome.set(a, n);
-    // The whole turn: every payment names the economy or the education department, and no department pays more than its share.
+    stages.annualResults(g);
+    // The whole turn: every payment names its department, and each pays at most its share; health, infrastructure and education all of it.
     for (let i = turnStart; i < g.ledger.moves.length; i++) {
       const m = g.ledger.moves[i];
-      if (m.kind === 'money' && !m.from.startsWith('outside.') && m.department !== 'economy' && m.department !== 'education') bad(`move ${m.id} (${m.reason}) names ${String(m.department)}`);
+      if (m.kind === 'money' && !m.from.startsWith('outside.') && m.department === undefined) bad(`move ${m.id} (${m.reason}) names ${String(m.department)}`);
     }
     const payments = sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') ? `${m.from} ${m.department}` : null));
     for (const [a, n] of payments) if (n > (available.get(a.split(' ')[0]) as number) * s.departmentShares[a.split(' ')[1] as 'economy'] + 1) bad(`${a} paid ${n} of ${available.get(a)} in the turn`);
-    stages.annualResults(g);
+    for (const c of g.countries) for (const k of ['health', 'infrastructure', 'education'] as const) {
+      const share = (available.get(`${c.data.id}.money`) as number) * s.departmentShares[k];
+      if (Math.abs((payments.get(`${c.data.id}.money ${k}`) ?? 0) - share) > 1) bad(`${c.data.id} ${k} did not spend its share ${share}`);
+    }
     if (withPlan) plan.afterYear(g);
 
     // GDP: the 7 other sectors in full; mining and farming only what was used or sold, and nothing bought from others.

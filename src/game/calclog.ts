@@ -4,7 +4,7 @@
 // value before and after. The yearly report (step 6) is built from this log.
 //
 // Value addresses (plain text, saved with the game), for values that are not ledger accounts:
-//   <country>.gdp  .resourceSales  .peopleMoney  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate  .budgetEfficiency
+//   <country>.gdp  .resourceSales  .peopleMoney  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate  .budgetEfficiency  .servicesPerPerson
 //   <country>.people.<children|workingAge|elderly>
 //   <country>.output.<sector>   (Phase 5 step 1; the 9 economic sectors)
 //   <country>.capital.<sector>   (Phase 5 step 1; every economic sector except mining)
@@ -22,7 +22,7 @@ import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type 
 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
-  'unemployed', 'unemploymentRate', 'budgetEfficiency',
+  'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 

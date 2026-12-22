@@ -11,6 +11,7 @@ import { investPublic } from '../src/game/investment.ts';
 import { capacityOrderCost, orderCapacity } from '../src/game/extraction.ts';
 import { tradeResources } from '../src/game/trade.ts';
 import { tourismStage } from '../src/game/tourism.ts';
+import { servicesStage } from '../src/game/services.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
@@ -122,18 +123,23 @@ test('budget efficiency: investment arrives × efficiency, mines cost ÷ efficie
 test('tourist money: the fee can be spent after the next split, and the infrastructure part needs no department and loses nothing', () => {
   const { g, c } = withMoney(1000, 0.8);
   c.output.tourism = 1000;
+  c.budget.infrastructure = 0;
   tourismStage(g);
-  assert.deepEqual([c.money, c.infrastructure, c.budget.economy, c.budget.infrastructure], [1050, 50, 400, 200]);
+  servicesStage(g);
+  // Health spent 250 and education 150.
+  assert.deepEqual([c.money, c.infrastructure, c.budget.economy], [650, 50, 400]);
   departmentStage(g);
-  assert.deepEqual([c.budget.economy, c.budget.infrastructure], [420, 210]);
+  assert.deepEqual([c.budget.economy, c.budget.infrastructure], [260, 130]);
 });
 
-test('20 turns without orders: every split adds up and only the education department spends', () => {
+test('20 turns without orders: every split adds up and every department except economy spends all it has', () => {
   const g = newGame(3);
   const run = { ...stages, taxesAndBudget: (s: GameState): void => {
     stages.taxesAndBudget(s);
     for (const x of s.countries) for (const k of departmentKeys) assert.ok(Math.abs(x.budget[k] - x.money * settings.departmentShares[k]) <= 1, `${x.data.id} ${k}`);
   } };
   for (let t = 1; t <= 20; t++) nextTurn(g, { stages: run });
-  assert.ok(g.ledger.moves.every((m) => m.kind !== 'money' || m.from.startsWith('outside.') || m.department === 'education'));
+  assert.ok(g.ledger.moves.every((m) => m.kind !== 'money' || m.from.startsWith('outside.') || m.department !== undefined));
+  for (const c of g.countries) assert.deepEqual([c.budget.health, c.budget.infrastructure, c.budget.education], [0, 0, 0]);
+  assert.ok(g.ledger.moves.every((m) => m.department !== 'economy'));
 });

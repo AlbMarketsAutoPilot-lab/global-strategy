@@ -51,17 +51,17 @@ test('tax rates 0 and 100% work, others are refused', () => {
   for (const bad of [-0.1, 1.1, NaN]) assert.throws(() => taxStage(newGame(1, withRate(bad))), /taxRate/);
 });
 
-test('20 turns without orders: money = all taxes so far less the student places, each 20% of the GDP before; the people never spend more than they have', () => {
+test('20 turns without orders: money = all taxes so far less what the departments spent, each 20% of the GDP before; the people never spend more than they have', () => {
   const g = newGame(1);
   const sum = new Map<string, number>();
-  const education = new Map<string, number>(); // paid so far (education.test.ts)
+  const spent = new Map<string, number>();
   let seen = 0;
   for (let t = 1; t <= 20; t++) {
     const base = new Map(g.countries.map((c) => [c.data.id, t === 1 ? labourOnlyGdp(c, settings) : c.gdp]));
     nextTurn(g);
     for (; seen < g.ledger.moves.length; seen++) {
       const m = g.ledger.moves[seen];
-      if (m.department === 'education') education.set(m.from.split('.')[0], (education.get(m.from.split('.')[0]) ?? 0) + m.amount);
+      if (m.department !== undefined) spent.set(m.from.split('.')[0], (spent.get(m.from.split('.')[0]) ?? 0) + m.amount);
     }
     const food = new Map<string, number>();
     for (let i = g.calcLog.entries.length - 1; i >= 0 && g.calcLog.entries[i].turn === t; i--) {
@@ -74,17 +74,17 @@ test('20 turns without orders: money = all taxes so far less the student places,
       const tax = roundDown(income * 0.2, 1);
       assert.ok(Math.abs(tax - income / 5) < 1);
       sum.set(id, (sum.get(id) ?? 0) + tax);
-      assert.equal(c.money, (sum.get(id) as number) - (education.get(id) ?? 0), `turn ${t} ${id}`);
+      assert.equal(c.money, (sum.get(id) as number) - (spent.get(id) ?? 0), `turn ${t} ${id}`);
       assert.equal(c.peopleMoney, income - tax);
       assert.ok((food.get(id) ?? 0) <= c.peopleMoney, id);
     }
   }
   const line = yearlyReport(g, 20, 'spain').significant.find((l) => l.address === 'spain.money');
-  assert.deepEqual(line?.reasons.map((r) => r.rule).sort(), ['defaultEnrolment', 'studentPlaces', 'taxes'], 'the report explains the budget');
+  assert.deepEqual(line?.reasons.map((r) => r.rule).sort(), ['defaultEnrolment', 'infrastructure', 'services', 'studentPlaces', 'taxes'], 'the report explains the budget');
 });
 
 test('tax money buys resources; the seller’s budget gets the full price once and no tax on it next turn', () => {
-  const g = newGame(1, { ...settings, defaultEnrolment: { workforceShare: 0, expertShare: 0 } });
+  const g = newGame(1, { ...settings, departmentShares: { ...settings.departmentShares, health: 0, infrastructure: 0, education: 0 } } as unknown as Settings);
   const c = get(g, 'spain');
   nextTurn(g, { stages: { ...stages, worldSimulation: (s) => {
     calculate(s, { rule: 'testMine', section: 'test', subject: 'spain', inputs: {}, result: {}, moves: [{ from: 'outside.nature.coalKt', to: 'spain.stocks.coalKt', amount: 1000, reason: 'test' }] });

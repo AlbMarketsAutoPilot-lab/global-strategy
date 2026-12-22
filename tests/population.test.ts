@@ -60,12 +60,12 @@ test('one turn: the taxes and department budgets, nine logged calculations per c
   const startWorkers = { ...c0.workers };
   nextTurn(g0); // nextTurn itself fails if any change is not logged or the totals do not balance
   const entries = g0.calcLog.entries.filter((e) => e.subject === c0.data.id);
-  assert.deepEqual(entries.map((e) => e.rule), ['taxes', 'departmentBudget', 'defaultEnrolment', 'extraction', 'resourceUse', 'foodGrown', 'production', 'homeFood', 'births', 'deaths', 'ageing', 'workforce', 'stockCarryOver', 'gdp', 'privateInvestment']);
+  assert.deepEqual(entries.map((e) => e.rule), ['taxes', 'departmentBudget', 'defaultEnrolment', 'extraction', 'resourceUse', 'foodGrown', 'production', 'homeFood', 'births', 'deaths', 'ageing', 'workforce', 'stockCarryOver', 'gdp', 'infrastructure', 'services', 'privateInvestment']);
   const r = populationChange(start, neutralInputs);
   assert.deepEqual(c0.people, r.end);
   assert.deepEqual(c0.workers, workforceChange(startWorkers, r).end);
   const shared = g0.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver'].includes(e.rule));
-  assert.equal(shared.length, g0.countries.length * 14 + 1); // + the world prices
+  assert.equal(shared.length, g0.countries.length * 16 + 1); // + the world prices
   // Every worker move is made by the workforce calculation and goes through outside.population.workers.
   const wf = entries[11];
   assert.ok(wf.moveIds.length > 0);

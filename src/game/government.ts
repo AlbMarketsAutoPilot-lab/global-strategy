@@ -1,13 +1,14 @@
 // Government staff and budget efficiency (Phase 6 step 2, sections 8 and 11; owner, 22 December 2026). Skilled and expert
 // workers in administration, health and teaching are staff; each counts as one person. They make no GDP. Staffing of the
-// services (section 11) is used from step 5, the efficiency from step 3.
+// services (section 11) is used in services.ts, the efficiency from step 3.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
 import type { PlaceKey } from './ledger.ts';
 
-const staffIn = (c: CountryState, place: PlaceKey): number => c.jobs.skilled[place] + c.jobs.expert[place];
+/** Skilled and expert workers in a staff place. */
+export const staffIn = (c: CountryState, place: PlaceKey): number => c.jobs.skilled[place] + c.jobs.expert[place];
 
 /** Staff a country needs, whole people rounded up. `services` = health and teaching together, of which `teaching` is the
  *  part automatic placement sends to teaching. */

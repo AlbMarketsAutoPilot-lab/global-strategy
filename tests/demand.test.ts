@@ -14,6 +14,7 @@ import { employedIn, fillFreeJobs } from '../src/game/jobs.ts';
 import { basePrices } from '../src/game/prices.ts';
 import { economyStage } from '../src/game/production.ts';
 import { tourismStage } from '../src/game/tourism.ts';
+import { servicesStage } from '../src/game/services.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
@@ -99,12 +100,14 @@ test('tourist fees: 5% to the budget on top of the normal tax, 5% to infrastruct
   calculate(g, { rule: 'test', section: 'test', subject: 'spain', inputs: {}, result: {}, sets: [
     { address: 'spain.output.tourism', value: 1000 }, { address: 'spain.gdp', value: 5000 }, { address: 'spain.infrastructure', value: 200 }] });
   tourismStage(g);
+  servicesStage(g);
   assert.deepEqual([c.money, c.infrastructure, g.ledger.outside['outside.economy.money']], [50, 240, -50]);
   assert.deepEqual(checkCalcLog(before, g), []);
   taxStage(g);
   assert.equal(c.money, 50 + 1000, '20% of the whole GDP, tourism included, the fee not');
   c.output.tourism = 0;
   tourismStage(g);
+  servicesStage(g);
   assert.deepEqual([c.money, c.infrastructure], [1050, 228], 'no tourists: infrastructure only wears');
 });
 

@@ -76,6 +76,8 @@ export interface CountryState {
   unemploymentRate: number;
   /** Share of the money spent that has effect, 0.8 to 1 (government.ts), set after the start placement and in stage 3. */
   budgetEfficiency: number;
+  /** Services each person got in the last turn played, money units (services.ts, section 11). 0 before turn 1. */
+  servicesPerPerson: number;
   /** Standing share of the available money for each department, 0 to 1 (departments.ts). Value addresses
    *  <country>.departmentShares.<department>. */
   departmentShares: Record<DepartmentKey, number>;
@@ -179,7 +181,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
       gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
-      unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0,
+      unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0 },
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,

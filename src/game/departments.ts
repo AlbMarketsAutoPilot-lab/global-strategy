@@ -6,7 +6,8 @@
 //   payment without a department or above what it has left. So what is not spent is reserve and is split again next turn;
 // - resource sales and tourist fees come in after the split, so they are shared out next turn.
 // One order per country and turn may change the shares; they stand until changed. Economy pays public investment, mines and
-// purchases. Health, infrastructure and education cannot spend anything until steps 4 and 5 of Phase 6.
+// purchases; education pays student places (education.ts); what health, infrastructure and education still have at the end of
+// the turn is spent in stage 9 (services.ts).
 // Budget efficiency: public investment pays the order's amount and the sector gets amount × efficiency; mines are ordered in
 // units, so they cost their price ÷ efficiency. Purchases from other countries are not reduced.
 import type { GameState } from './state.ts';
