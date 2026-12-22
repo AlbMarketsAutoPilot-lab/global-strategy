@@ -55,6 +55,17 @@ export interface Agreement {
   status: number;
 }
 
+/** A sanction of an alliance (sanctions.ts, section 17). */
+export interface Sanction {
+  allianceId: string;
+  against: 'country' | 'alliance';
+  /** The id of the country or alliance it is aimed at. */
+  target: string;
+  sinceTurn: number;
+  /** 1 = in force; a sanction that is over is removed. */
+  status: number;
+}
+
 export interface GameState extends WorldState {
   /** The recorded random seed; the same seed replays the same game (sections 39, 53.1). How the start seed is
    *  chosen is OPEN (settings.startSeed). */
@@ -72,6 +83,9 @@ export interface GameState extends WorldState {
   /** Trade agreements and open proposals by pairKey (agreements.ts). Empty at the start. Value addresses
    *  world.agreements.<pair> = the status. */
   agreements: Record<string, Agreement>;
+  /** Sanctions in force by "<alliance>|country:<country>" or "<alliance>|alliance:<alliance>" (sanctions.ts). Empty at the start.
+   *  Value addresses world.sanctions.<key> = the status. */
+  sanctions: Record<string, Sanction>;
   /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
   prices: Prices;
   /** Every recorded move and the outside account balances (ledger.ts, section 42 rule 3). Empty at the start. */
@@ -86,5 +100,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, deals: {}, agreements: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, deals: {}, agreements: {}, sanctions: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

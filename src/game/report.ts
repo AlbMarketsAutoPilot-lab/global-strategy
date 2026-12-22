@@ -7,6 +7,7 @@ import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, re
 import { countries140 } from '../data/countries140.ts';
 import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
+import { concerns } from './sanctions.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
 /** One calculation's part in a change. */
@@ -64,6 +65,16 @@ export function countryAddresses(id: string): string[] {
   return a;
 }
 
+/** Every sanction, lifted ones too, that concerns this country as a member of its alliance of today or as the target. */
+function sanctionAddresses(state: GameState, id: string): string[] {
+  const keys = new Set(Object.keys(state.sanctions));
+  for (const e of state.calcLog.entries) {
+    if (e.rule === 'sanction' || e.rule === 'sanctionEnd') for (const ch of e.changes) keys.add(ch.address.slice('world.sanctions.'.length));
+  }
+  const c = state.countries.find((x) => x.data.id === id) as GameState['countries'][number];
+  return [...keys].filter((k) => concerns(k, c)).sort().map((k) => `world.sanctions.${k}`);
+}
+
 function isAccount(address: string): boolean {
   const p = address.split('.');
   return p[1] === 'money' || p[1] === 'debt' || p[1] === 'stocks' || p[1] === 'workers';
@@ -100,7 +111,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = countryAddresses(countryId);
+  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 

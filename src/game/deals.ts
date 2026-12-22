@@ -14,13 +14,15 @@
 // - a country without its own orders (null) sells what is left of its surplus to whoever offers at least the world price while
 //   their relation is −20 or more, the highest price first, then the oldest offer. It never buys, and ends its deals with a
 //   country when their relation falls below −20.
-// Sanctions (step 5) will pause deals.
+// - while a sanction hits the two (Phase 8 step 5, sanctions.ts), an agreed deal pauses: it delivers nothing and ties up no
+//   surplus. It goes on when the sanction is lifted, if neither side has cancelled it. Open offers end, and new ones are refused.
 import type { Deal, GameState } from './state.ts';
 import type { Settings } from './settings.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { unitOf } from './ledger.ts';
 import { relation } from './relations.ts';
+import { blocked } from './sanctions.ts';
 import { allied, countryOf } from './trade.ts';
 
 export interface DealOffer {
@@ -70,15 +72,21 @@ function checkDealSettings(s: Settings): void {
 const all = (state: GameState): Deal[] => Object.values(state.deals);
 const other = (d: Deal, id: string): string => (d.seller === id ? d.buyer : d.seller);
 
+/** Whether a sanction stops this deal now. */
+export const paused = (state: GameState, d: Deal): boolean =>
+  blocked(state, countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState);
+
 /** The deal in words, for the log. */
 const terms = (d: Pick<Deal, 'seller' | 'buyer' | 'resource' | 'amount' | 'percent' | 'standing'>): string =>
   `${d.seller} sells ${d.amount} ${d.resource} to ${d.buyer} at ${d.percent}% of the world price, ${d.standing ? 'every turn' : 'once'}`;
 
 /** Units of a resource a country can still promise: its stock in stage 6, after home use, less its agreed deals and its open offers
- *  to sell; never below 0. */
+ *  to sell; paused deals promise nothing; never below 0. */
 export function surplusLeft(state: GameState, c: CountryState, r: ResourceKey): number {
   let n = c.stocks[r];
-  for (const d of all(state)) if (d.seller === c.data.id && d.resource === r && (d.status === 2 || d.offeredBy === c.data.id)) n -= d.amount;
+  for (const d of all(state)) {
+    if (d.seller === c.data.id && d.resource === r && (d.status === 2 || d.offeredBy === c.data.id) && !paused(state, d)) n -= d.amount;
+  }
   return Math.max(0, n);
 }
 
@@ -104,6 +112,7 @@ export function offerRefusal(state: GameState, id: string, o: DealOffer): string
   const partner = countryOf(state, o.with);
   if (partner === null) return `unknown country: ${String(o.with)}`;
   if (allied(c, partner)) return 'allies trade at the world price without transport: order instead';
+  if (blocked(state, c, partner)) return 'a sanction stops all trade between the two';
   if ((o.resource as string) === 'food') return 'food is bought by the people, not by deal';
   if (!(resourceKeys as readonly string[]).includes(o.resource)) return `unknown resource: ${String(o.resource)}`;
   if (state.prices[o.resource] === undefined) return `${o.resource} has no world price and is not traded`;
@@ -196,7 +205,10 @@ export function dealStage(state: GameState, ordersOf: DealOrdersOf = () => null)
     const o = ordersOf(c.data.id);
     if (o !== null) own.set(c.data.id, o);
   }
-  for (const d of all(state)) if (allied(countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState)) end(state, d, 'the two are allies now');
+  for (const d of all(state)) {
+    if (allied(countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState)) end(state, d, 'the two are allies now');
+    else if (d.status === 1 && paused(state, d)) end(state, d, 'a sanction stops all trade between the two');
+  }
   for (const [id, o] of own) {
     for (const n of o.cancel ?? []) out.push(answer(state, id, 'cancel', n));
     for (const n of o.refuse ?? []) out.push(answer(state, id, 'refuse', n));

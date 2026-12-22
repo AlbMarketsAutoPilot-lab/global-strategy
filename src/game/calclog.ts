@@ -20,6 +20,7 @@
 //   world.relations.<country>|<country>   (Phase 8 step 2; −100 to 100; in alphabetical order; missing = 0, set to 0 removes it)
 //   world.deals.<number>   (Phase 8 step 3; 1 = open offer, 2 = agreed; set to 0 removes the deal)
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
+//   world.sanctions.<alliance>|<country or alliance>:<id>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
@@ -103,6 +104,14 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       if (v === 0) { delete state.agreements[p[2]]; return; }
       if (state.agreements[p[2]] === undefined) throw new Error(`No trade agreement or proposal to change: ${address}`);
       state.agreements[p[2]].status = v;
+    } };
+  }
+  if (p[0] === 'world' && p[1] === 'sanctions' && p.length === 3) {
+    if (!/^[^|]+\|(country|alliance):[^|]+$/.test(p[2])) throw new Error(`Unknown value address: ${address}`);
+    return { get: () => state.sanctions[p[2]]?.status ?? 0, set: (v) => {
+      if (v === 0) { delete state.sanctions[p[2]]; return; }
+      if (state.sanctions[p[2]] === undefined) throw new Error(`No sanction to change: ${address}`);
+      state.sanctions[p[2]].status = v;
     } };
   }
   if (p[0] === 'world' && p[1] === 'deals' && p.length === 3) {
@@ -333,6 +342,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   for (const [k, n] of Object.entries(state.relations)) v[`world.relations.${k}`] = n;
   for (const [k, d] of Object.entries(state.deals)) v[`world.deals.${k}`] = d.status;
   for (const [k, a] of Object.entries(state.agreements)) v[`world.agreements.${k}`] = a.status;
+  for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
   for (const c of state.countries) {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];

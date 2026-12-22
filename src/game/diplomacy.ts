@@ -5,6 +5,7 @@
 // Not in the concept:
 // - without an order the money goes to the land and sea neighbours and to the partners whose trade last turn was at least
 //   partnerTradeShare of the smaller GDP, in proportion to their national budgets, so each gets the same score;
+//   never to a country that a sanction stops trade with (Phase 8 step 5), unless an order names it;
 // - an order gives weights, which stand until changed (stage 2, after the science split);
 // - nobody pays more than the highest score needs: what one target cannot use goes to the others in proportion, the rest
 //   stays reserve. If two countries together would pass the highest score, both plans are cut by the same factor, whoever
@@ -17,6 +18,7 @@ import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { roundDown, unitOf } from './ledger.ts';
+import { blockedPairs } from './sanctions.ts';
 import type { Settings } from './settings.ts';
 
 /** The new split as weights, for example { france: 2, italy: 1 }; a country that is not named gets nothing. */
@@ -121,6 +123,11 @@ export function defaultTargets(state: GameState): Map<string, Set<string>> {
     if (traded < state.settings.diplomacy.partnerTradeShare * Math.min(gdp.get(a) as number, gdp.get(b) as number)) continue;
     (out.get(a) as Set<string>).add(b);
     (out.get(b) as Set<string>).add(a);
+  }
+  for (const pair of blockedPairs(state)) {
+    const [a, b] = pair.split('|');
+    (out.get(a) as Set<string>).delete(b);
+    (out.get(b) as Set<string>).delete(a);
   }
   return out;
 }

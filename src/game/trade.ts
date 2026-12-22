@@ -16,6 +16,7 @@ import { costPerKm } from './effects.ts';
 import { calculate, type Calculation } from './calclog.ts';
 import { splitAmount, unitOf } from './ledger.ts';
 import { metalOrders } from './metals.ts';
+import { blocked } from './sanctions.ts';
 import { roundUp } from './use.ts';
 import { distanceKm } from '../maps/distance.ts';
 
@@ -469,10 +470,10 @@ function carryOutDeal(state: GameState, p: DealPlan): DealDelivery {
  * Takes the buy orders of all countries for this turn and trades. Refused orders change nothing and are logged with
  * the reason ("tradeOrder"), as are all others with what they got; each trade is one calculation ("trade") with its
  * moves: goods, price, transport. `scienceOrders` are those of the science departments: they are planned and carried out first and
- * logged as "metalPurchase"; what they buy is not on offer to the others. `deals` are the agreed deals: when there are any, what
+ * logged as "metalPurchase"; what they buy is not on offer to the others. `agreed` are the agreed deals; those between two countries under a sanction pause ("dealPaused", sanctions.ts). When others are left, what
  * allies buy from each other is fixed first, then the deals, then the world market shares out the rest. Purchases are not demand or supply for the price formula (prices.ts).
  */
-export function tradeResources(state: GameState, orders: readonly TradeOrder[], scienceOrders: readonly TradeOrder[] = [], deals: readonly Deal[] = []): { orders: TradeOrderResult[]; trades: Trade[]; deals: DealDelivery[] } {
+export function tradeResources(state: GameState, orders: readonly TradeOrder[], scienceOrders: readonly TradeOrder[] = [], agreed: readonly Deal[] = []): { orders: TradeOrderResult[]; trades: Trade[]; deals: DealDelivery[] } {
   const s = state.settings;
   checkTradeSettings(s);
   const lineOf: (Line | null)[] = [];
@@ -490,6 +491,8 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
   const scienceLines = scienceOrders.map((o): Line => ({ buyer: state.countries.findIndex((c) => c.data.id === o.countryId), resource: o.resource, asked: o.amount, open: o.amount, bought: 0, cutForMoney: 0 }));
   const forScience = scienceLines.length === 0 ? [] : planMarket(state, scienceLines, state.countries.map((c) => c.budget.science));
   const purses = state.countries.map((c) => c.budget.economy);
+  const isPaused = (d: Deal): boolean => blocked(state, countryOf(state, d.buyer) as CountryState, countryOf(state, d.seller) as CountryState);
+  const deals = agreed.filter((d) => !isPaused(d));
   const firstSales: Sale[] = []; // between allies; only planned apart when there are deals
   let dealPlans: DealPlan[] = [];
   const dealMoney = purses.map(() => 0);
@@ -568,6 +571,11 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
   for (const t of forScience) trade(t, 'science');
   for (const t of firstSales) trade(t, 'economy');
   const delivered = dealPlans.map((p) => carryOutDeal(state, p));
+  for (const d of agreed) {
+    if (!isPaused(d)) continue;
+    calculate(state, { rule: 'dealPaused', section: '17', subject: d.buyer, inputs: { deal: d.id, [`${d.resource}Agreed`]: d.amount }, result: { [d.resource]: 0 },
+      note: `deal ${d.id} with ${d.seller} pauses: a sanction stops all trade between the two` });
+  }
   for (const t of planned) trade(t, 'economy');
   return { orders: results, trades, deals: delivered };
 }
