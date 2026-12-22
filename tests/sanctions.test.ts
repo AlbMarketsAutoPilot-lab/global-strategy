@@ -1,7 +1,7 @@
 // Sanctions (Phase 8 step 5): who orders them, how they end, and what they do to relations, diplomacy, deals, agreements and trade.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, type GameState } from '../src/game/state.ts';
+import { newGame, noParts, type GameState } from '../src/game/state.ts';
 import type { CountryState, GoodKey } from '../src/game/world-turn1.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { calcSnapshot, calculate, checkCalcLog } from '../src/game/calclog.ts';
@@ -27,7 +27,7 @@ function checked<T>(g: GameState, run: () => T): T {
 }
 /** An alliance; the first member leads it. */
 function ally(g: GameState, id: string, ...members: string[]): void {
-  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
+  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const m of members) get(g, m).allianceId = id;
 }
 const like = (g: GameState, a: string, b: string, value: number): void => {

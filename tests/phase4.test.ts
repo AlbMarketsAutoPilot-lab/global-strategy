@@ -4,7 +4,7 @@
 // moves and the balances noted before each stage, not the game's own results.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, type GameState } from '../src/game/state.ts';
+import { newGame, noParts, type GameState } from '../src/game/state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from '../src/game/world-turn1.ts';
 import { snapshot, totalsByKind, type Move } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
@@ -34,7 +34,7 @@ interface Run { game: GameState; outcomes: Outcome[]; problems: string[]; stats:
 
 function startGame(seed: number): GameState {
   const g = newGame(seed, { ...settings, capacityPayer: 'nobody' }); // the money here is for trade; paying for mines: investment.test.ts
-  g.alliances.push({ id: 'test', name: 'Test', leaderId: ALLIES[0], budget: 0, members: ALLIES.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
+  g.alliances.push({ id: 'test', name: 'Test', leaderId: ALLIES[0], budget: 0, shares: noParts(), split: noParts(), members: ALLIES.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const id of ALLIES) (g.countries.find((c) => c.data.id === id) as CountryState).allianceId = 'test';
   return g;
 }

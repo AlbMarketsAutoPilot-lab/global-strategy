@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, type GameState } from '../src/game/state.ts';
+import { newGame, noParts, type GameState } from '../src/game/state.ts';
 import { balance, move } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, valueAt } from '../src/game/calclog.ts';
 import { openEconomy } from './open-budget.ts';
 
 function game(): GameState {
   const g = newGame(7);
-  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0 });
+  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts() });
   return g;
 }
 

@@ -17,6 +17,12 @@ export interface AllianceMember {
   type: MembershipType;
 }
 
+/** What an alliance's money can be for (alliance-budget.ts): diplomacy and science from Phase 9 steps 3 and 4; the reserve is kept. */
+export const alliancePartKeys = ['diplomacy', 'science', 'reserve'] as const;
+export type AlliancePartKey = (typeof alliancePartKeys)[number];
+export type AllianceParts = Record<AlliancePartKey, number>;
+export const noParts = (): AllianceParts => ({ diplomacy: 0, science: 0, reserve: 0 });
+
 /** One alliance type (section 20). It has a budget, never a GDP (section 24). */
 export interface AllianceState {
   id: string;
@@ -25,6 +31,11 @@ export interface AllianceState {
   members: AllianceMember[];
   /** Alliance budget, money units: member contributions and income, kept or lent (section 24). */
   budget: number;
+  /** The leader's standing split of the budget, 0 to 1 each; what they leave over goes back to the members. Value addresses
+   *  alliance.<id>.shares.<part>. */
+  shares: AllianceParts;
+  /** What each part may still spend this turn, and the reserve to keep; set in stage 2. Value addresses alliance.<id>.split.<part>. */
+  split: AllianceParts;
 }
 
 /** An offer or an agreed deal (deals.ts, section 17). Its terms never change; only its status does. */

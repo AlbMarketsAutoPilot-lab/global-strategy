@@ -344,9 +344,9 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 | 6. Unspent money | Kept as reserve for the next turn, without interest; inflation reduces it (see below) |
 
 - Last turn's GDP is used because the budget is set before this turn's production. Turn 1 uses the labour-only GDP.
-- The contribution is calculated before loans, so borrowed money is never counted twice.
+- The contribution is calculated before loans, so borrowed money is never counted twice. It comes from the income only: this turn's tax, last turn's resource sales and tourist fees, and the income share; not from the reserve, and not from contributions that came back (section 24).
 - **A reserve is optional.** A country may spend all its available money every turn, or keep some, as its strategy decides. Any reserve kept is used first if fixed payments exceed income.
-- **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees) is not reduced that time.
+- **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees, returned contributions) is not reduced that time. The reserve of an alliance loses in the same way, measured against the GDP of its members.
 - A default happens only if income plus any reserve cannot cover fixed payments. It also starts a dark age.
 - No deficit spending: the only way to spend more than is available is a loan (at most one).
 
@@ -540,6 +540,15 @@ The **decisions a member gives up are diplomacy (spying included) and the milita
 Members contribute a percentage of their national budget. The leader decides how the alliance budget is spent. The alliance may keep part of its budget unspent and lend it out (Part VIII).
 
 **All alliance income** (for example interest from loans) **is split equally among member countries**, whatever their size. A member's share is paid into its national budget as normal budget money; the contribution percentage then applies to it like any other budget money. Each amount is counted once.
+
+**The budget each turn — Agreed (22 December 2026, values to test).**
+
+- Members pay after their taxes and before their departments split the money. Budget efficiency takes nothing.
+- The leader splits the whole budget, an old reserve included: diplomacy 12%, science 0% and reserve 0% until changed. The split stands until the leader changes it.
+- At the end of the turn, what was not spent or kept as reserve goes back to the members in proportion to their national income. It is not income: no tax and no second contribution on it.
+- Only members that paid this turn and are still members get returned money and income shares.
+- A member that leaves loses what it paid that turn. A member that is expelled gets its part of the whole budget at once.
+- When the leader dissolves the alliance, every country that goes free gets its part of the whole budget. When only the leader is left, it gets all of it.
 
 An alliance has a budget, never a GDP. Its other statistics are derived from members without double-counting. Contributions are money only: the alliance never receives a second copy of a member's GDP or resources.
 

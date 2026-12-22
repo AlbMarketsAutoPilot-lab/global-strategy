@@ -1,5 +1,6 @@
 // Alliances: who is a member (Phase 9 step 1, sections 20, 21, 25, 27, 37 and 50; owner, 22 December 2026). First in stage 6, so a
-// change counts for this turn's sanctions, diplomacy and trade. Money, diplomacy and research of an alliance come with the next steps.
+// change counts for this turn's sanctions, diplomacy and trade. Its money is in alliance-budget.ts; its diplomacy and research come with
+// the next steps.
 // - A country in no alliance invites a neighbour; if that one accepts, the alliance is founded and the inviter leads it. A leader
 //   invites and answers requests to join. The newcomer must be a land or sea neighbour of any member.
 // - A voluntary member leaves when it wants; the leader expels any member. A forced member cannot leave (step 5).
@@ -16,7 +17,8 @@
 //   comes first. A leader without its own orders refuses requests;
 // - an alliance has no largest size, and members stay when a member between them leaves.
 // Without orders nothing happens here, so a game without alliances stays as it is.
-import type { AllianceMember, AllianceState, GameState, Invitation } from './state.ts';
+import { payOut, zeroParts } from './alliance-budget.ts';
+import { alliancePartKeys, noParts, type AllianceMember, type AllianceState, type GameState, type Invitation } from './state.ts';
 import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
@@ -150,8 +152,9 @@ function joinSets(state: GameState, i: Invitation): Sets {
   const sets: Sets = [{ address: `world.invitations.${joinKey(i.leaderId, i.countryId)}`, value: 0 }];
   let a = allianceOf(state, leader);
   if (a === null) {
-    a = { id: `${i.leaderId}-${state.turn}`, name: `Alliance of ${leader.data.name}`, leaderId: i.leaderId, members: [], budget: 0 }; // empty until the calculation fills it
+    a = { id: `${i.leaderId}-${state.turn}`, name: `Alliance of ${leader.data.name}`, leaderId: i.leaderId, members: [], budget: 0, shares: noParts(), split: noParts() }; // empty until the calculation fills it
     state.alliances.push(a);
+    for (const k of alliancePartKeys) if (state.settings.allianceShares[k] !== 0) sets.push({ address: `alliance.${a.id}.shares.${k}`, value: state.settings.allianceShares[k] });
     sets.push({ address: membership(i.leaderId, a.id), value: 1 });
   }
   sets.push({ address: membership(i.countryId, a.id), value: 1 });
@@ -173,13 +176,15 @@ function act(state: GameState, id: string, what: Action, other = '', inputs: Rec
   if (what === 'leave' || what === 'expel') {
     const a = own as AllianceState;
     const goes = what === 'leave' ? id : other;
+    if (what === 'expel') payOut(state, a, [goes]); // who leaves loses what it paid this turn
     sets = [{ address: membership(goes, a.id), value: 0 }, ...waitSets(state, a.leaderId, goes)];
     note = what === 'leave' ? `left the alliance ${a.id}` : `expelled ${other} from the alliance ${a.id}`;
   } else if (what === 'dissolve') {
     const a = own as AllianceState;
     const forced = a.members.filter((m) => m.type === 'forced');
     const free = a.members.filter((m) => m.type !== 'forced' && (forced.length === 0 || m.countryId !== id));
-    sets = free.map((m) => ({ address: membership(m.countryId, a.id), value: 0 }));
+    payOut(state, a, free.map((m) => m.countryId));
+    sets = [...(free.length === a.members.length ? zeroParts(a) : []), ...free.map((m) => ({ address: membership(m.countryId, a.id), value: 0 }))];
     note = `dissolved the alliance ${a.id}${forced.length === 0 ? '' : `; forced members stay: ${forced.map((m) => m.countryId).join(', ')}`}`;
   } else if (what === 'invite' || what === 'ask') {
     rule = 'allianceInvitation';
@@ -227,8 +232,9 @@ function answerAlone(state: GameState, own: ReadonlyMap<string, AllianceOrder>):
 function endings(state: GameState): void {
   for (const a of [...state.alliances]) {
     if (a.members.length > 1) continue;
+    payOut(state, a, a.members.map((m) => m.countryId));
     calculate(state, { rule: 'allianceEnd', section: '21', subject: a.leaderId, inputs: { members: a.members.length }, result: { ended: 1 }, note: `only the leader was left: the alliance ${a.id} has ended`,
-      sets: a.members.map((m) => ({ address: membership(m.countryId, a.id), value: 0 })) });
+      sets: [...zeroParts(a), ...a.members.map((m) => ({ address: membership(m.countryId, a.id), value: 0 }))] });
   }
   for (const [key, i] of Object.entries(state.invitations)) {
     const [leader, joiner] = [countryOf(state, i.leaderId) as CountryState, countryOf(state, i.countryId) as CountryState];

@@ -5,7 +5,7 @@ import { openShares } from '../src/game/matching.ts';
 import { equalShares, tradeResources, type TradeOrder } from '../src/game/trade.ts';
 import { tradeFood } from '../src/game/foodmarket.ts';
 import { sanctionStage, blocked, type SanctionTarget } from '../src/game/sanctions.ts';
-import { newGame, type GameState } from '../src/game/state.ts';
+import { newGame, noParts, type GameState } from '../src/game/state.ts';
 import { goodKeys, resourceKeys, type CountryState } from '../src/game/world-turn1.ts';
 import { calcSnapshot, calculate, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
@@ -103,7 +103,7 @@ function sanctions(g: GameState, by: string, ...targets: SanctionTarget[]): void
   for (const r of sanctionStage(g, (id) => (id === by ? { impose: targets } : null))) assert.equal(r.refusal, '');
 }
 function ally(g: GameState, id: string, members: readonly string[]): void {
-  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
+  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const m of members) get(g, m).allianceId = id;
 }
 function rich(g: GameState, id: string): void {

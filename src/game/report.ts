@@ -2,7 +2,7 @@
 // value at the start and end of the year, and for each significant change the calculations that caused it. Built
 // only from the move record (ledger.ts) and the calculation log (calclog.ts), working back from the values as they
 // are now, so it also works for past turns. It only reads: the game state is never changed.
-import type { GameState } from './state.ts';
+import { alliancePartKeys, type GameState } from './state.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys } from './world-turn1.ts';
 import { countries140 } from '../data/countries140.ts';
 import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
@@ -75,7 +75,8 @@ function sanctionAddresses(state: GameState, id: string): string[] {
   return [...keys].filter((k) => concerns(state, k, c)).sort().map((k) => `world.sanctions.${k}`);
 }
 
-/** Every membership in an alliance this country is or was in, the other members' too, and its own invitations, requests and waits. */
+/** Every membership in an alliance this country is or was in, the other members' too, the money and split of
+ *  those alliances, and its own invitations, requests and waits. */
 function allianceAddresses(state: GameState, id: string): string[] {
   const keys = new Set<string>();
   for (const a of state.alliances) for (const m of a.members) keys.add(`${m.countryId}.membership.${a.id}`);
@@ -84,18 +85,21 @@ function allianceAddresses(state: GameState, id: string): string[] {
   for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance')) for (const ch of e.changes) keys.add(ch.address);
   const all = [...keys].map((address) => ({ address, p: address.split('.') }));
   const own = new Set(all.filter(({ p }) => p[1] === 'membership' && p[0] === id).map(({ p }) => p[2]));
-  return all.filter(({ p }) => (p[1] === 'membership' ? own.has(p[2]) : (p[1] === 'invitations' || p[1] === 'allianceWaits') && p[2].split('|').includes(id))).map(({ address }) => address).sort();
+  const money = [...own].sort().flatMap((a) => [`alliance.${a}.budget`, ...(['shares', 'split'] as const).flatMap((what) => alliancePartKeys.map((k) => `alliance.${a}.${what}.${k}`))]);
+  return [...money, ...all.filter(({ p }) => p[0] !== 'alliance' && (p[1] === 'membership' ? own.has(p[2]) : (p[1] === 'invitations' || p[1] === 'allianceWaits') && p[2].split('|').includes(id))).map(({ address }) => address).sort()];
 }
 
 function isAccount(address: string): boolean {
   const p = address.split('.');
+  if (p[0] === 'alliance') return p[2] === 'budget';
   return p[1] === 'money' || p[1] === 'debt' || p[1] === 'stocks' || p[1] === 'workers';
 }
 
 /** Values at the start of a turn: today's values with every move and change of that turn and later undone. */
 function valuesAtStartOf(state: GameState, turn: number, addresses: string[]): Record<string, number> {
   const v: Record<string, number> = {};
-  for (const a of addresses) v[a] = isAccount(a) ? balance(state, a) : valueAt(state, a);
+  const gone = (a: string): boolean => a.startsWith('alliance.') && !state.alliances.some((x) => a.startsWith(`alliance.${x.id}.`)); // its money was paid out
+  for (const a of addresses) v[a] = gone(a) ? 0 : isAccount(a) ? balance(state, a) : valueAt(state, a);
   const moves = state.ledger.moves;
   for (let i = moves.length - 1; i >= 0 && moves[i].turn >= turn; i--) {
     const m = moves[i];

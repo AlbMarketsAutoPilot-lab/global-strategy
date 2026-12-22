@@ -68,10 +68,14 @@ export const settings = {
    *  autoRelation, with the chance (relation − lowestRelation) ÷ chanceRange. waitTurns = turns before a country can join the same
    *  leader again after leaving, expulsion or a refusal; offerTurns = turns after an invitation in which it can still be answered. */
   alliances: { lowestRelation: 20, autoRelation: 50, chanceRange: 80, waitTurns: 5, offerTurns: 1 },
+  /** OPEN — not in the concept (owner, 22 December 2026, Phase 9 step 2). How a new alliance splits its budget until its leader
+   *  changes it; what is left goes back to the members at the end of the turn. */
+  allianceShares: { diplomacy: 0.12, science: 0, reserve: 0 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */
   defaultScientists: { highestExpertShare: 0.5 },
-  /** OPEN — to test (section 11, agreed). Inflation on the reserve: it loses reserve ÷ last turn's GDP, at most highest. */
+  /** OPEN — to test (section 11, agreed). Inflation on the reserve: it loses reserve ÷ last turn's GDP, at most highest.
+   *  The reserve of an alliance loses in the same way, measured against the GDP of its members (★). */
   reserveInflation: { highest: 0.50 },
   /** OPEN — to test (section 47). Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns +
    *  ⌈n ÷ levelsPerExtraTurn⌉ turns. Not in the concept (owner, 22 December 2026, Phase 7): a country's points are divided by
@@ -280,13 +284,13 @@ export const settings = {
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);
-   *  peace = security of every country until later phases. ★ foodCapFrom: a food shortage of at least this share keeps
+   *  peace = security of every country until later phases, plus what its membership of an alliance adds. ★ foodCapFrom: a food shortage of at least this share keeps
    *  happiness at 0 or below (the concept says any shortage). Points per science level (section 47): publicHealthPoints on
    *  the services score, wellbeingPoints on the total; 3 and 2 before, halved by the owner
    *  (22 December 2026), because by turn 40 half of the world was above +20. */
   happiness: {
     weights: { food: 20, income: 15, jobs: 15, taxes: 10, services: 10, infrastructure: 10, security: 10, culture: 5 },
-    food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, foodCapFrom: 0.01,
+    food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, membership: { voluntary: 10, forced: -30 }, foodCapFrom: 0.01,
     publicHealthPoints: 1.5, wellbeingPoints: 1,
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Revolts (revolts.ts): turns in a row below the revolt

@@ -2,6 +2,7 @@
 // files in src/game never import it. With the plan every country follows dev-plan.ts; without it nobody gives orders. With
 // alliances the countries also follow alliance-plan.ts (Phase 9 step 1), which is off unless asked for.
 import { agreementStage } from '../game/agreements.ts';
+import { allianceBudgetStage, alliancePayoutStage } from '../game/alliance-budget.ts';
 import { allianceStage } from '../game/alliances.ts';
 import { inflationStage, taxStage } from '../game/budget.ts';
 import { departmentStage } from '../game/departments.ts';
@@ -44,7 +45,7 @@ function plannedStages(state: GameState, withAlliances: boolean): Record<StageNa
   return {
     ...stages,
     taxesAndBudget: (s) => {
-      inflationStage(s); systemStage(s); taxStage(s);
+      inflationStage(s); systemStage(s); taxStage(s); allianceBudgetStage(s);
       departmentStage(s, (id) => plan.shares(s, country(id)));
       scienceShareStage(s); diplomacyShareStage(s);
     },
@@ -56,7 +57,7 @@ function plannedStages(state: GameState, withAlliances: boolean): Record<StageNa
       populationStage(s, lastTurnInputs(s));
     },
     internationalActions: (s) => { const orders = friends?.orders(s); allianceStage(s, (id) => orders?.get(id) ?? null); sanctionStage(s); diplomacyStage(s); agreementStage(s); dealStage(s); },
-    worldSimulation: (s) => { plan.afterTrade(tradeStage(s, plan.purchases(s)).orders); countShortage(s, tradeFood(s)); },
+    worldSimulation: (s) => { plan.afterTrade(tradeStage(s, plan.purchases(s)).orders); countShortage(s, tradeFood(s)); alliancePayoutStage(s); },
     annualResults: (s) => { stages.annualResults(s); plan.afterYear(s); },
   };
 }

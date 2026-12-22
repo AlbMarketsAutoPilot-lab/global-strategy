@@ -4,6 +4,7 @@
 // 2. from the highest GDP down, each leader with room and each country in no alliance invites one country: the neighbour in no
 //    alliance with the best relation, if that is high enough. A country that founds an alliance only invites one with less GDP.
 // The invited countries give no orders, so the game's own rule with its chance decides (alliances.ts).
+// The leaders give no orders for the alliance's money, so it is split as in settings.allianceShares (alliance-budget.ts).
 import { bordersAlliance, joinKey, type AllianceOrder } from '../game/alliances.ts';
 import { chance, newRandomState } from '../game/random.ts';
 import { relation } from '../game/relations.ts';

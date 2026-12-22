@@ -10,12 +10,15 @@
 //   money that could have been spent last turn counts; what arrived after the split (resource sales, tourist fees) does not.
 // - The national budget that diplomacy is measured against (section 49, Phase 8 step 1) is this turn's tax + last turn's
 //   resource sales and tourist fees, before inflation and without the reserve (nationalIncome).
-// The departments share out the money right after (departments.ts, Phase 6 step 3). Later phases add the alliance share,
-// tribute, contributions and fixed payments.
+// - Contributions that an alliance gave back last turn (Phase 9 step 2) are no income: they count as late money for inflation, but
+//   not in the national income, so they are not contributed or taxed again. A share of an alliance's income does count.
+// - The reserve of an alliance has inflation too, measured against the GDP of its members.
+// Members pay their alliance right after (alliance-budget.ts), then the departments share out the money (departments.ts, Phase 6
+// step 3). Later phases add tribute and fixed payments.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
-import { calculate, inflationReason, inflationRule } from './calclog.ts';
+import { calculate, inflationReason, inflationRule, returnReason } from './calclog.ts';
 import { effective } from './formula.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import { productivity, rateRefusal } from './systems.ts';
@@ -25,23 +28,25 @@ export function labourOnlyGdp(c: CountryState, s: Settings): number {
   return s.productionConstantA * effective(c.workers, s) * productivity(c, s);
 }
 
-/** What each money account got last turn after its money was split: resource sales and tourist fees. Loans and other money that
- *  is not income must be left out here when they exist (section 49 needs the income only). */
-function lateIncomes(state: GameState): Map<string, number> {
-  const late = new Map<string, number>();
+/** What each money account got last turn after its money was split. all: everything, for inflation. income: without the
+ *  contributions an alliance gave back; resource sales, tourist fees and shares of an alliance's income are left. Loans and other
+ *  money that is not income must be left out there too when they exist (section 49 needs the income only). */
+function lateMoney(state: GameState): { all: Map<string, number>; income: Map<string, number> } {
+  const [all, income] = [new Map<string, number>(), new Map<string, number>()];
   for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
     const m = state.ledger.moves[i];
-    if (m.turn === state.turn - 1 && m.kind === 'money' && m.reason !== 'taxes') late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
+    if (m.turn !== state.turn - 1 || m.kind !== 'money' || m.reason === 'taxes') continue;
+    for (const late of m.reason === returnReason ? [all] : [all, income]) late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
   }
-  return late;
+  return { all, income };
 }
 
-/** Stage 2, before the taxes: inflation on every country's reserve. It is a loss, not a payment, so no department pays it.
- *  One logged "reserveInflation" calculation per country that loses something. */
+/** Stage 2, before the taxes: inflation on every country's reserve, then on every alliance's. It is a loss, not a payment, so no department pays it.
+ *  One logged "reserveInflation" calculation per country or alliance that loses something. */
 export function inflationStage(state: GameState): void {
   const { highest } = state.settings.reserveInflation;
   if (!(highest >= 0 && highest <= 1)) throw new Error(`reserveInflation.highest must be a number from 0 to 1: ${highest}`);
-  const late = lateIncomes(state);
+  const late = lateMoney(state).all;
   for (const c of state.countries) {
     const id = c.data.id;
     const lateIncome = late.get(`${id}.money`) ?? 0;
@@ -53,13 +58,23 @@ export function inflationStage(state: GameState): void {
     calculate(state, { rule: inflationRule, section: '11', subject: id, inputs: { reserve, lateIncome, lastGdp: c.gdp, highest }, result: { rate, lost },
       moves: [{ from: `${id}.money`, to: 'outside.economy.money', amount: lost, reason: inflationReason }] });
   }
+  for (const a of state.alliances) {
+    if (a.budget === 0) continue; // its income is shared out in the turn it arrives, so all it has now is reserve
+    let lastGdp = 0;
+    for (const c of state.countries) if (c.allianceId === a.id) lastGdp += c.gdp;
+    const rate = lastGdp > 0 ? Math.min(highest, a.budget / lastGdp) : highest;
+    const lost = roundDown(a.budget * rate, unitOf(state, 'money'));
+    if (lost === 0) continue;
+    calculate(state, { rule: inflationRule, section: '11', subject: `alliance.${a.id}`, inputs: { reserve: a.budget, lastGdp, highest }, result: { rate, lost },
+      moves: [{ from: `alliance.${a.id}.budget`, to: 'outside.economy.money', amount: lost, reason: inflationReason }] });
+  }
 }
 
 /** Stage 2: every country's taxes. One logged "taxes" calculation per country, only when there is or was income. */
 export function taxStage(state: GameState): void {
   const s = state.settings;
   const unit = unitOf(state, 'money');
-  const late = lateIncomes(state);
+  const { all, income: late } = lateMoney(state);
   for (const c of state.countries) {
     const id = c.data.id;
     const rate = c.taxRate;
@@ -77,6 +92,8 @@ export function taxStage(state: GameState): void {
     }
     const lateIncome = late.get(`${id}.money`) ?? 0;
     inputs.lateIncome = lateIncome;
+    const returned = (all.get(`${id}.money`) ?? 0) - lateIncome;
+    if (returned > 0) inputs.returnedContribution = returned;
     if (taxed === 0 && c.peopleMoney === 0 && lateIncome === 0 && c.nationalIncome === 0) continue;
     const tax = roundDown(taxed * rate, unit);
     const peopleMoney = taxed - tax;

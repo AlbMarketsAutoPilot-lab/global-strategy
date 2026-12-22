@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame } from '../src/game/state.ts';
+import { newGame, noParts } from '../src/game/state.ts';
 import { idleStart } from './idle-start.ts';
 import { settings } from '../src/game/settings.ts';
 import { balance, checkLedger, move, roundDown, snapshot, splitAmount, totalsByKind, unitOf, type Accounts } from '../src/game/ledger.ts';
 
 function game(): Accounts {
   const g = newGame(7, idleStart);
-  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0 });
+  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts() });
   return g;
 }
 
