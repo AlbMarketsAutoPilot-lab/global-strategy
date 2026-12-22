@@ -23,7 +23,7 @@ import { settings as s } from '../src/game/settings.ts';
 import { tradeStage, type TradeOrder } from '../src/game/trade.ts';
 import { scienceStage } from '../src/game/science.ts';
 import { workforceStage, type WorkforceOrder } from '../src/game/workforce.ts';
-import { developmentPlan } from './dev-plan.ts';
+import { developmentPlan } from '../src/dev/dev-plan.ts';
 
 const SEED = 12345;
 const TURNS = 20;

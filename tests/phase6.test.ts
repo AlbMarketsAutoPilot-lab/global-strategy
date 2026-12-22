@@ -26,7 +26,7 @@ import { tradeStage } from '../src/game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { scienceStage } from '../src/game/science.ts';
 import { workforceStage } from '../src/game/workforce.ts';
-import { developmentPlan } from './dev-plan.ts';
+import { developmentPlan } from '../src/dev/dev-plan.ts';
 
 const SEED = 12345;
 const TURNS = 20;

@@ -32,7 +32,7 @@ import { distanceKm } from '../src/maps/distance.ts';
 import { tradeStage, type TradeOrder } from '../src/game/trade.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { workforceStage } from '../src/game/workforce.ts';
-import { developmentPlan } from './dev-plan.ts';
+import { developmentPlan } from '../src/dev/dev-plan.ts';
 
 const SEED = 12345;
 const TURNS = 20;

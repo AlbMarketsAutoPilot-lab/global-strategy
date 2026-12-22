@@ -94,7 +94,7 @@ export function tradeInTurn(state: GameState, turn: number): Map<string, number>
     const e = entries[i];
     if (e.turn !== turn || (e.rule !== 'trade' && e.rule !== 'dealTrade' && e.rule !== 'foodTrade')) continue;
     if (e.moveIds.length === 0) continue; // a deal that could not deliver anything
-    const goods = state.ledger.moves[e.moveIds[0] - 1]; // the first move brings the goods from the seller to the buyer
+    const goods = state.ledger.moves[e.moveIds[0] - state.ledger.moves[0].id]; // the first move brings the goods from the seller to the buyer; older turns may be gone (src/dev/planned-turn.ts)
     const key = pairKey(goods.from.split('.')[0], e.subject);
     out.set(key, (out.get(key) ?? 0) + (e.result.worldValue ?? e.result.paid));
   }

@@ -25,7 +25,7 @@ import { countShortage } from '../src/game/food.ts';
 import { tradeFood } from '../src/game/foodmarket.ts';
 import { departmentStage } from '../src/game/departments.ts';
 import { inflationStage, taxStage } from '../src/game/budget.ts';
-import { developmentPlan } from './dev-plan.ts';
+import { developmentPlan } from '../src/dev/dev-plan.ts';
 import { openEconomy } from './open-budget.ts';
 
 const priced = resourceKeys.filter((r) => settings.pricedResources[r]);

@@ -1,4 +1,4 @@
-// A simple development plan for the tests (Phase 5 step 9; owner, 22 December 2026). It is not a game rule and not the AI:
+// A simple development plan for the tests and the test page (Phase 5 step 9, Phase 8b; owner, 22 December 2026). It is not a game rule and not the AI:
 // it gives the same orders by the same rules in every country, so that the economy can be tested with orders. Each turn:
 // 0. it spends only the economy department's money (Phase 6 step 3) and counts what budget efficiency loses; economy gets
 //    1.25 × what it spent last turn, from 10% to 40% of the money, and the others the rest, 25:20:15 (Phase 6 step 5b);
@@ -10,22 +10,22 @@
 // plants without a use and no factories without power. There are never more new jobs than people who can move. A country
 // with Renewable energy burns the lithium its own mines have to spare, but buys and builds none for fuel. A country
 // without fuel or metals buys them one turn ahead, and builds no more factories of a kind while the world sells it too little.
-import type { GameState } from '../src/game/state.ts';
-import type { CapitalKey, CountryState, ResourceKey } from '../src/game/world-turn1.ts';
-import type { CalcEntry } from '../src/game/calclog.ts';
-import { capacityInBuild, capacityUnitCost, type CapacityOrder } from '../src/game/extraction.ts';
-import { demandLimits, isLimited } from '../src/game/demand.ts';
-import { farmersWanted, farmLabourLimit } from '../src/game/farming.ts';
-import { capitalNeeded, effective, formulaOutput, jobsFromCapital, roboticsBoost, sectorWorkers, totalBoost, workersNeeded } from '../src/game/formula.ts';
-import type { InvestmentOrder } from '../src/game/investment.ts';
-import { skillKeys, type EconomicSectorKey, type SkillKey } from '../src/game/ledger.ts';
-import { fuelMines, isFuelMine, minersNeeded, mineValue } from '../src/game/mining.ts';
-import type { ShareOrder } from '../src/game/departments.ts';
-import { basePrices, pricedKeys, type Prices } from '../src/game/prices.ts';
-import { yearlyLimit } from '../src/game/resources.ts';
-import { boostsOf, hasRenewables, lithiumPerFuel, materialsPerOutput, roboticsIn, wearRate } from '../src/game/effects.ts';
-import type { TradeOrder, TradeOrderResult } from '../src/game/trade.ts';
-import type { WorkforceOrder } from '../src/game/workforce.ts';
+import type { GameState } from '../game/state.ts';
+import type { CapitalKey, CountryState, ResourceKey } from '../game/world-turn1.ts';
+import type { CalcEntry } from '../game/calclog.ts';
+import { capacityInBuild, capacityUnitCost, type CapacityOrder } from '../game/extraction.ts';
+import { demandLimits, isLimited } from '../game/demand.ts';
+import { farmersWanted, farmLabourLimit } from '../game/farming.ts';
+import { capitalNeeded, effective, formulaOutput, jobsFromCapital, roboticsBoost, sectorWorkers, totalBoost, workersNeeded } from '../game/formula.ts';
+import type { InvestmentOrder } from '../game/investment.ts';
+import { skillKeys, type EconomicSectorKey, type SkillKey } from '../game/ledger.ts';
+import { fuelMines, isFuelMine, minersNeeded, mineValue } from '../game/mining.ts';
+import type { ShareOrder } from '../game/departments.ts';
+import { basePrices, pricedKeys, type Prices } from '../game/prices.ts';
+import { yearlyLimit } from '../game/resources.ts';
+import { boostsOf, hasRenewables, lithiumPerFuel, materialsPerOutput, roboticsIn, wearRate } from '../game/effects.ts';
+import type { TradeOrder, TradeOrderResult } from '../game/trade.ts';
+import type { WorkforceOrder } from '../game/workforce.ts';
 
 /** The plan's own numbers. */
 const plan = {

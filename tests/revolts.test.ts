@@ -17,7 +17,7 @@ import { systemStage, type RuleOrders } from '../src/game/systems.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { scienceStage } from '../src/game/science.ts';
 import { workforceStage } from '../src/game/workforce.ts';
-import { developmentPlan } from './dev-plan.ts';
+import { developmentPlan } from '../src/dev/dev-plan.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
 const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;

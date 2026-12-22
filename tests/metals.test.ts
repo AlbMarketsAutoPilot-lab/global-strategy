@@ -21,7 +21,7 @@ import { levelOf } from '../src/game/effects.ts';
 import { tradeResources, tradeStage } from '../src/game/trade.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { workforceStage } from '../src/game/workforce.ts';
-import { developmentPlan } from './dev-plan.ts';
+import { developmentPlan } from '../src/dev/dev-plan.ts';
 
 /** Units per scientist (section 53: per 100 points). */
 const EACH: Record<MetalKey, number> = { rareEarthsT: 0.001, lithiumT: 0.001, copperKt: 0.002 };
