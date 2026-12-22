@@ -501,7 +501,7 @@ Imports, exports, resources, manufactured goods, trade agreements, international
 - The buyer pays transport. Unsold surplus is not stored: mines simply produce less.
 - **Alliance priority:** a member's request for your surplus at world price without transport cannot be refused while you have that surplus.
 
-**Sanctions — Agreed.** Only an alliance, through its leader, can sanction another alliance or a country. While a sanction lasts there is no trade at all between the alliance's members and the target, and relations take −50, the same as war. Members must obey. The leader can lift it at any time. Countries outside both sides are unaffected.
+**Sanctions — Agreed.** Only an alliance, through its leader, can sanction another alliance or a country. While a sanction lasts there is no trade at all between the alliance's members and the target, and relations take −50, the same as war. Members must obey. The leader can lift it at any time. Countries outside both sides are unaffected. A sanction against a member of an alliance is a sanction against its whole alliance (section 50).
 
 ### 18. Culture and influence
 
@@ -1051,7 +1051,7 @@ Example, spying: A spends 2 million with satellites level 4 (power 2.4 million) 
 
 ### 50. What an alliance controls
 
-Diplomacy (spying included) and the military pass to the alliance; the leader decides their priorities. Science, culture, the economy, taxes and everything else stay with each country.
+Diplomacy (spying included) and the military pass to the alliance; the leader decides their priorities. Science, culture, the economy, taxes and everything else stay with each country. Inside an alliance all diplomacy is the alliance's: war or a sanction against one member is against the whole alliance.
 
 - A member stops funding diplomacy, spying and the military; the alliance contribution funds them.
 - Alliance power = the sum of each member's brought-in power + power funded by the alliance itself. Example: a country's spying 3 + alliance spying 3 = 6 on the same target, which beats counter-spying 4.
