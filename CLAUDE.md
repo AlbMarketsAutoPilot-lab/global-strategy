@@ -127,6 +127,30 @@ Sessions: A = steps 1 and 2 (medium effort); B = 3 (high); C = 4 (high); D = 5 (
 
 Update this table when a step is done.
 
+## 6f. Phase 6 — Government, taxes, happiness (approved plan, 22 December 2026)
+
+Acceptance test (Part XIII): every unit of spending is accounted for and explained. Open values become clearly marked settings, never guessed. All start values below are approved by the owner (22 December 2026) as OPEN, to test; ★ = not in the concept.
+
+Where the concept contradicts itself or gives no value, the owner approved: the departments are those of section 11, not section 9; science, defence, culture, diplomacy and spying are refused until their phase exists; government staff and students make no GDP (turn-1 GDP falls about 8%); ★ happiness is calculated at the end of stage 9 and acts next turn (section 41 says stage 4, but food and GDP are known later); ★ income per person = GDP per person; ★ world average = world total ÷ world population, and the score is 0 when it is 0; revolt thresholds come from section 46, not "below zero"; the AI Technocracy numbers of section 46 count. Security is +20 and culture 0 for every country until later phases.
+
+| Step | Task | Doc sections | Open values (settings) | Status |
+|---|---|---|---|---|
+| 1 | Power plant workers beyond the energy needed count as unemployed, as in tourism, trade and finance; no new workers are placed there | 6, 8 | ★ the rule itself. Trial with the test plan: world unemployment on turn 20 goes from 0.01% to 2.4%; nothing changes without orders | |
+| 2 | Government staff and budget efficiency: administration, and a 14th workplace `health` ★ | 8, 11 | 1 skilled administrator per 100 people; 1 skilled health or teaching worker per 200; ★ staff placed from turn 1; efficiency 80% + 20% × staff ÷ needed, at most 100% | |
+| 3 | Departments: the available money (reserve included) is split by standing shares; every payment names its department and none spends more than its share; what is lost to efficiency is logged | 9, 10, 11 | ★ shares: economy 40%, health 25%, infrastructure 20%, education 15%; the rest, and what is not spent, is reserve. Economy pays sectors, mines and purchases; ★ purchases are not reduced by efficiency. Without orders the economy share is not spent | |
+| 4 | Education costs and default enrolment | 8, 11 | 30% (skilled) and 60% (expert) of last turn's GDP per worker, per student and turn; ★ students already enrolled are paid first; ★ at most 2% of the workforce enrols per turn; ★ unpaid students go back to work, newest first | |
+| 5 | Services per person (health + education money × efficiency × staffing) and the infrastructure budget ÷ geography cost multiplier | 2, 11 | — | |
+| 6 | Systems of government (highest tax rate, productivity, services efficiency, freedom, revolt threshold) and a tax rate per country | 12, 46 | ★ every country starts as `Monarchy` (no economic bonus or penalty) until players and the AI choose; tax stays 20%. The ±2 points rule of section 37 waits for the AI: in the trial it lowered GDP and caused revolts. Rules for research, military and war, and "My own system", wait for later phases | |
+| 7 | Happiness: the nine inputs and weights of section 13, calculated and logged, no effects yet | 13 | weights as in section 13; ★ a food shortage caps happiness at 0 only from 1% | |
+| 8 | Effects: births, migration, revolts | 8, 13, 46 | ★ revolt damage (half of H) applied once, as workers on strike: output falls, and tax follows. No direct effect on investment. The dark age after a revolt (section 52) waits for a later phase | |
+| 9 | Acceptance check: 20 turns twice with one seed identical; income = spending + change in reserve; every payment has a department, a purpose and a log entry; services, infrastructure and happiness match formulas written separately in the test; migration nets to 0; a forced revolt starts, does its damage and ends by the rules; impossible orders refused with a reason; `docs/phase6-summary.md` | Part XIII | Check the iron, rare earth and lithium limits again | |
+
+Also approved: no limit on services workers; the iron, rare earth and lithium limits and `fuelChoiceOrder` stay unchanged (in the trial, doubling the limits gave +1.5% GDP, and gas, oil or uranium first gave less than coal first). Until the AI exists (Phase 13), a game without orders starts no new sectors; `tests/dev-plan.ts` can become the base of the economy minister. Each step updates `tests/dev-plan.ts` where needed (economy money only, costs with efficiency, staff and teachers left in place, idle power workers moved out), so that the Phase 5 test keeps passing. The trial was a simplified throwaway copy with one seed: differences under about 2% mean little.
+
+Sessions: A = steps 1 and 2 (medium effort); B = 3 (high); C = 4 and 5 (medium); D = 6 (medium) and 7 (high); E = 8 (high); F = 9 (medium).
+
+Update this table when a step is done.
+
 ## 7. Technical setup
 
 TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).
