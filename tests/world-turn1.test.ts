@@ -60,6 +60,7 @@ test('section 8 example: 6,522,723 working age → 4,565,906 workforce → 4,063
 test('GDP, industry, infrastructure, science, military, culture, influence, unemployment and extraction start at 0', () => {
   for (const c of world.countries) {
     for (const v of [c.gdp, c.resourceSales, c.peopleMoney, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence, c.unemployed, c.unemploymentRate, c.servicesPerPerson]) assert.equal(v, 0);
+    assert.deepEqual(c.research, { level: {}, points: {}, share: {} });
     assert.deepEqual(Object.keys(c.extractionCapacity), [...resourceKeys]);
     for (const k of resourceKeys) assert.equal(c.extractionCapacity[k], 0);
   }

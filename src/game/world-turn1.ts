@@ -36,6 +36,19 @@ export type CapitalKey = (typeof capitalKeys)[number];
 export const departmentKeys = ['economy', 'health', 'infrastructure', 'education'] as const;
 export type DepartmentKey = (typeof departmentKeys)[number];
 
+/** The 23 sub-branches of science (sections 14 and 47), in the concept's order. `space` is the military domain,
+ *  `satellites` is "Space and satellites" (science.ts). */
+export const subBranchKeys = [
+  'land', 'sea', 'air', 'space',
+  'agriculture', 'mining', 'energy', 'industry', 'manufacturing', 'services',
+  'robotics', 'semiconductors', 'artificialIntelligence', 'computing', 'materials', 'renewableEnergy', 'satellites', 'transport',
+  'medicine', 'publicHealth', 'biotechnology', 'longevity', 'wellbeing',
+] as const;
+export type SubBranchKey = (typeof subBranchKeys)[number];
+/** What a country keeps per sub-branch: its level, the points towards the next one, and its share of the points. */
+export const researchKeys = ['level', 'points', 'share'] as const;
+export type ResearchKey = (typeof researchKeys)[number];
+
 /** The premade systems of government of section 46 (rules in settings.systems, systems.ts). The log holds only numbers, so
  *  it shows a system as its place in this list, from 1: never change the order. */
 export const systemKeys = ['marketDemocracy', 'socialDemocracy', 'singlePartyState', 'militaryRule', 'autocracy', 'aiTechnocracy'] as const;
@@ -72,7 +85,11 @@ export interface CountryState {
   peopleMoney: number;
   industry: number;
   infrastructure: number;
+  /** The sum of all science levels (Phase 7 step 1); the science victory needs 300 (section 54). */
   science: number;
+  /** Science per sub-branch (science.ts); a missing value is 0. No shares at all = equal shares for every open sub-branch.
+   *  Value addresses <country>.research.<level|points|share>.<sub-branch>. */
+  research: Record<ResearchKey, Partial<Record<SubBranchKey, number>>>;
   military: number;
   culture: number;
   diplomaticInfluence: number;
@@ -205,7 +222,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
       departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0 },

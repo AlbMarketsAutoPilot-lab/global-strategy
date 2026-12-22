@@ -11,14 +11,15 @@
 //   <country>.capital.<sector>   (Phase 5 step 1; every economic sector except mining)
 //   <country>.food.<needed|fish|farmed|imported|shortage>   (Phase 5 step 4)
 //   <country>.departmentShares.<department>  .budget.<department>   (Phase 6 step 3; what the department may still spend)
+//   <country>.research.<level|points|share>.<sub-branch>   (Phase 7 step 1; missing = 0, set to 0 removes it)
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
 //   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
 //   world.prices.<resource or food>   (Phase 4 step 5; only goods with a price)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
-import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResourceKey } from './world-turn1.ts';
-import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, resourceKeys, systemKeys } from './world-turn1.ts';
+import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
+import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
@@ -122,6 +123,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const b = c.capacityBuilds[p[2] as ResourceKey];
     const key = p[3];
     return { get: () => b[key] ?? 0, set: (v) => { if (v === 0) delete b[key]; else b[key] = v; } };
+  }
+  if (p.length === 4 && p[1] === 'research' && (researchKeys as readonly string[]).includes(p[2]) && (subBranchKeys as readonly string[]).includes(p[3])) {
+    const of = c.research[p[2] as ResearchKey];
+    const k = p[3] as SubBranchKey;
+    return { get: () => of[k] ?? 0, set: (v) => { if (v === 0) delete of[k]; else of[k] = v; } };
   }
   if (p.length === 4 && p[1] === 'education' && (courseKeys as readonly string[]).includes(p[2]) && /^[1-9][0-9]*$/.test(p[3])) {
     const g = c.education[p[2] as CourseKey];
@@ -304,6 +310,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
       v[`${id}.departmentShares.${k}`] = c.departmentShares[k];
       v[`${id}.budget.${k}`] = c.budget[k];
     }
+    for (const what of researchKeys) for (const [k, n] of Object.entries(c.research[what])) v[`${id}.research.${what}.${k}`] = n;
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
     for (const r of resourceKeys) for (const t of Object.keys(c.capacityBuilds[r])) v[`${id}.capacityBuilds.${r}.${t}`] = c.capacityBuilds[r][t];
     for (const course of courseKeys) for (const t of Object.keys(c.education[course])) v[`${id}.education.${course}.${t}`] = c.education[course][t];
@@ -333,7 +340,7 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
     id = e.id + 1;
     entryIds.add(e.id);
     for (const ch of e.changes) {
-      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group or build is 0
+      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group, build or research value is 0
         problems.push(`Calculation ${e.id} (${e.rule}) found ${ch.address} at ${ch.before}, but it was ${expected[ch.address]}`);
       }
       expected[ch.address] = ch.after;

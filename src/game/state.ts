@@ -4,6 +4,7 @@
 import { buildTurn1World, type StartSystems, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { newRandomState, type RandomState } from './random.ts';
+import { shuffledDiscoveries, type Discoveries } from './discoveries.ts';
 import { newLedger, type Ledger } from './ledger.ts';
 import { startPrices, type Prices } from './prices.ts';
 import { newCalcLog, type CalcLog } from './calclog.ts';
@@ -32,6 +33,8 @@ export interface GameState extends WorldState {
   seed: number;
   /** Current position of every random stream, one per purpose (random.ts). Saved with the game. */
   random: RandomState;
+  /** The names of the discoveries of each sub-branch in this game's order, the same for every country (discoveries.ts). */
+  discoveries: Discoveries;
   alliances: AllianceState[];
   /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
   prices: Prices;
@@ -46,5 +49,6 @@ export interface GameState extends WorldState {
 export function newGame(seed: number, s: Settings = defaultSettings, systems: StartSystems = {}): GameState {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
-  return { seed, random: newRandomState(seed), ...world, alliances: [], prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  const random = newRandomState(seed);
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

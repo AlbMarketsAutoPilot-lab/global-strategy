@@ -45,6 +45,10 @@ export const settings = {
   departmentShares: { economy: 0.40, health: 0.25, infrastructure: 0.20, education: 0.15 },
   /** OPEN — to test (section 11, agreed). Inflation on the reserve: it loses reserve ÷ last turn's GDP, at most highest. */
   reserveInflation: { highest: 0.50 },
+  /** OPEN — to test (section 47). Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns +
+   *  ⌈n ÷ levelsPerExtraTurn⌉ turns. Not in the concept (owner, 22 December 2026, Phase 7): a country's points are divided by
+   *  its population ÷ peoplePerScale, so large and small countries need the same effort per person. */
+  research: { highestLevel: 20, firstCost: 500, costGrowth: 1.3, baseTurns: 2, levelsPerExtraTurn: 2, peoplePerScale: 500_000 },
   /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
    *  2026: section 6 wins over "wasted" in section 8). */
   skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },

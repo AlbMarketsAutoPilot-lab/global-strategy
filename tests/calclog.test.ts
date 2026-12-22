@@ -46,6 +46,7 @@ test('every value address can be set; alliance and world subjects are accepted',
   const g = game();
   const sets = [
     'gdp', 'resourceSales', 'peopleMoney', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
+    'research.level.robotics', 'research.points.land', 'research.share.wellbeing',
     'people.children', 'people.workingAge', 'people.elderly', 'extractionCapacity.coalKt',
   ].map((k, i) => ({ address: `france.${k}`, value: i + 1 }));
   calculate(g, { rule: 'test', section: '41', subject: 'world', inputs: {}, result: {}, sets });
