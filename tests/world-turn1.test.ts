@@ -75,8 +75,8 @@ test('output and capital are 0 in every economic sector; mining has none of its 
   }
 });
 
-test('no relationships, alliances or loans', () => {
+test('no alliances or loans', () => {
   for (const c of world.countries) {
-    assert.deepEqual([c.relationships, c.loans, c.allianceId], [[], [], null]);
+    assert.deepEqual([c.loans, c.allianceId], [[], null]);
   }
 });

@@ -36,6 +36,9 @@ export interface GameState extends WorldState {
   /** The names of the discoveries of each sub-branch in this game's order, the same for every country (discoveries.ts). */
   discoveries: Discoveries;
   alliances: AllianceState[];
+  /** The relation R of every pair of countries that has one, −100 to +100, by pairKey ("france|spain"); missing = 0
+   *  (relations.ts, section 49). Empty at the start. Value addresses world.relations.<pair> (calclog.ts). */
+  relations: Record<string, number>;
   /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
   prices: Prices;
   /** Every recorded move and the outside account balances (ledger.ts, section 42 rule 3). Empty at the start. */
@@ -50,5 +53,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

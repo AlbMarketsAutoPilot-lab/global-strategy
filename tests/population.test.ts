@@ -95,7 +95,7 @@ test('one turn: the taxes and department budgets, eleven logged calculations per
   const r = populationChange(start, neutralInputs);
   assert.deepEqual(c0.people, r.end);
   assert.deepEqual(c0.workers, workforceChange(startWorkers, r).end);
-  const shared = g0.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver'].includes(e.rule));
+  const shared = g0.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver', 'relation'].includes(e.rule));
   assert.equal(shared.length, g0.countries.length * 23 + 1); // + the world prices
   // Every worker move is made by the workforce calculation and goes through outside.population.workers.
   const wf = entries[13];

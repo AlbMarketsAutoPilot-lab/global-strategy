@@ -17,6 +17,7 @@
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
 //   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
 //   world.prices.<resource or food>   (Phase 4 step 5; only goods with a price)
+//   world.relations.<country>|<country>   (Phase 8 step 2; −100 to 100; in alphabetical order; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
@@ -84,6 +85,13 @@ function findCountry(state: GameState, id: string): CountryState {
 
 function resolveValue(state: GameState, address: string): ValueSlot {
   const p = address.split('.');
+  if (p[0] === 'world' && p[1] === 'relations' && p.length === 3) {
+    const [a, b, more] = p[2].split('|');
+    if (b === undefined || more !== undefined || a >= b) throw new Error(`Unknown value address: ${address}`);
+    findCountry(state, a);
+    findCountry(state, b);
+    return { get: () => state.relations[p[2]] ?? 0, set: (v) => { if (v === 0) delete state.relations[p[2]]; else state.relations[p[2]] = v; } };
+  }
   if (p[0] === 'world') {
     const r = p[2] as GoodKey;
     if (p.length !== 3 || p[1] !== 'prices' || state.prices[r] === undefined) throw new Error(`Unknown value address: ${address}`);
@@ -182,7 +190,7 @@ export interface Calculation {
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
    *  department that pays (except inflation on the reserve); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
-  /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness from −100 to 100. */
+  /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100. */
   sets?: { address: string; value: number }[];
   /** Optional plain-text explanation kept with the entry, for example why an order was refused. */
   note?: string;
@@ -228,7 +236,7 @@ function departmentSets(state: GameState, moves: NonNullable<Calculation['moves'
  * Records one calculation and makes its changes: first the moves (through the ledger), then the sets. Refused, with
  * nothing changed, if a payment has no department or is above what it may spend, the rule, section or subject is missing or unknown, an input or result is not a finite number,
  * a move is refused by the ledger, or a set has an unknown address, names a ledger account or a value that is not a
- * finite number 0 or more (happiness: from −100 to 100).
+ * finite number 0 or more (happiness and relations: from −100 to 100).
  */
 export function calculate(state: GameState, calc: Calculation): CalcEntry {
   if (typeof calc.rule !== 'string' || calc.rule.trim() === '') throw new Error('A calculation needs a rule');
@@ -241,7 +249,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   const slots: ValueSlot[] = [];
   for (const s of sets) {
     slots.push(resolveValue(state, s.address));
-    if (s.address.endsWith('.happiness')) {
+    if (s.address.endsWith('.happiness') || s.address.startsWith('world.relations.')) {
       if (!(s.value >= -100 && s.value <= 100)) throw new Error(`${s.address} must be from -100 to 100: ${s.value}`);
       continue;
     }
@@ -304,6 +312,7 @@ export interface CalcSnapshot {
 export function calcSnapshot(state: GameState): CalcSnapshot {
   const v: Record<string, number> = {};
   for (const r of goodKeys) if (state.prices[r] !== undefined) v[`world.prices.${r}`] = state.prices[r];
+  for (const [k, n] of Object.entries(state.relations)) v[`world.relations.${k}`] = n;
   for (const c of state.countries) {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];
@@ -347,7 +356,7 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
     id = e.id + 1;
     entryIds.add(e.id);
     for (const ch of e.changes) {
-      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group, build, research or diplomacy value is 0
+      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group, build, research, diplomacy or relation value is 0
         problems.push(`Calculation ${e.id} (${e.rule}) found ${ch.address} at ${ch.before}, but it was ${expected[ch.address]}`);
       }
       expected[ch.address] = ch.after;

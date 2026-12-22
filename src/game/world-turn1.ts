@@ -151,8 +151,6 @@ export interface CountryState {
   food: Record<FoodRecordKey, number>;
   /** The alliance the country belongs to; at most one (sections 20, 25). None at the start. */
   allianceId: string | null;
-  /** None at the start (section 2). */
-  relationships: string[];
   loans: string[];
 }
 
@@ -238,7 +236,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
       money: 0, debt: 0, stocks: { ...zeros(), food: 0 }, food: { needed: 0, fish: 0, farmed: 0, imported: 0, shortage: 0 }, allianceId: null,
-      relationships: [], loans: [],
+      loans: [],
     };
     return country;
   });

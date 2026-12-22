@@ -48,6 +48,10 @@ export const settings = {
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
    *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */
   diplomacy: { scorePerBudget: 4000, highestScore: 40, partnerTradeShare: 0.01 },
+  /** OPEN — to test (section 49, agreed). Each turn a relation moves by `move` of the way to its target; trade score = tradePerGdp ×
+   *  trade between the two ÷ the smaller GDP, at most highestTradeScore. Not in the concept (owner, 22 December 2026, Phase 8
+   *  step 2): a relation closer to 0 than smallest becomes 0. */
+  relations: { move: 0.20, tradePerGdp: 300, highestTradeScore: 30, smallest: 0.1 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */
   defaultScientists: { highestExpertShare: 0.5 },

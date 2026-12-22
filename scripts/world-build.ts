@@ -20,7 +20,7 @@ const zerosOk = w.countries.every((c) =>
   && economicSectorKeys.every((k) => c.output[k] === 0) && capitalKeys.every((k) => c.capital[k] === 0)
   && resourceKeys.every((k) => c.extractionCapacity[k] === 0)
   && c.money === 0 && c.debt === 0 && resourceKeys.every((k) => c.stocks[k] === 0)
-  && c.allianceId === null && c.relationships.length + c.loans.length === 0);
+  && c.allianceId === null && c.loans.length === 0);
 
 const sorted = [...w.countries].sort((a, b) => b.data.population - a.data.population);
 // Largest, second largest, middle and smallest by population.
