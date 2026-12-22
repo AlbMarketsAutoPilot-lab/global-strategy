@@ -42,8 +42,12 @@ export const settings = {
    *  level of Artificial intelligence (section 47), at most 1. */
   budgetEfficiency: { base: 0.80, fromStaff: 0.20, perAiLevel: 0.05 },
   /** OPEN — to test (not in the concept; owner, 22 December 2026, Phase 6 step 3). Share of the available money (tax +
-   *  reserve) each department gets at the start (science since Phase 7 step 2, taken from health); a country may change its own shares. Together at most 1. */
-  departmentShares: { economy: 0.40, health: 0.20, infrastructure: 0.20, education: 0.15, science: 0.05 },
+   *  reserve) each department gets at the start (science since Phase 7 step 2 and diplomacy since Phase 8 step 1, both taken from health); a country may change its own shares. Together at most 1. */
+  departmentShares: { economy: 0.40, health: 0.17, infrastructure: 0.20, education: 0.15, science: 0.05, diplomacy: 0.03 },
+  /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
+   *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
+   *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */
+  diplomacy: { scorePerBudget: 4000, highestScore: 40, partnerTradeShare: 0.01 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */
   defaultScientists: { highestExpertShare: 0.5 },

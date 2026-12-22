@@ -33,7 +33,7 @@ test('from turn 2: last turn’s GDP without the resource sales the budget alrea
   assert.equal(c.money, 150 + 180, '20% of 903, rounded down');
   assert.equal(c.peopleMoney, 723);
   assert.deepEqual(g.calcLog.entries.map((e) => [e.rule, e.subject, e.inputs, e.result]), [['taxes', 'spain',
-    { taxRate: 0.2, reserve: 150, lastGdp: 1003, lastResourceSales: 100 }, { tax: 180, available: 330, peopleMoney: 723 }]], 'countries without income are not logged');
+    { taxRate: 0.2, reserve: 150, lastGdp: 1003, lastResourceSales: 100, lateIncome: 0 }, { tax: 180, available: 330, peopleMoney: 723, nationalIncome: 180 }]], 'countries without income are not logged');
   c.gdp = c.resourceSales = 0;
   taxStage(g);
   assert.deepEqual([c.money, c.peopleMoney], [330, 0], 'no GDP: no tax, and the people have nothing left');
@@ -80,11 +80,11 @@ test('20 turns without orders: money = all taxes so far less what the department
     }
   }
   const line = yearlyReport(g, 20, 'spain').significant.find((l) => l.address === 'spain.money');
-  assert.deepEqual(line?.reasons.map((r) => r.rule).sort(), ['defaultEnrolment', 'infrastructure', 'reserveInflation', 'services', 'studentPlaces', 'taxes'], 'the report explains the budget');
+  assert.deepEqual(line?.reasons.map((r) => r.rule).sort(), ['defaultEnrolment', 'diplomacyPayment', 'infrastructure', 'reserveInflation', 'services', 'studentPlaces', 'taxes'], 'the report explains the budget');
 });
 
 test('tax money buys resources; the seller’s budget gets the full price once and no tax on it next turn', () => {
-  const g = newGame(1, { ...settings, departmentShares: { ...settings.departmentShares, health: 0, infrastructure: 0, education: 0 }, reserveInflation: { highest: 0 } } as unknown as Settings);
+  const g = newGame(1, { ...settings, departmentShares: { ...settings.departmentShares, health: 0, infrastructure: 0, education: 0, diplomacy: 0 }, reserveInflation: { highest: 0 } } as unknown as Settings);
   const c = get(g, 'spain');
   nextTurn(g, { stages: { ...stages, worldSimulation: (s) => {
     calculate(s, { rule: 'testMine', section: 'test', subject: 'spain', inputs: {}, result: {}, moves: [{ from: 'outside.nature.coalKt', to: 'spain.stocks.coalKt', amount: 1000, reason: 'test' }] });

@@ -33,7 +33,7 @@ export const capitalKeys = ['agriculture', 'industry', 'manufacturing', 'energy'
 export type CapitalKey = (typeof capitalKeys)[number];
 
 /** The departments that exist so far (section 11; departments.ts lists the closed ones). */
-export const departmentKeys = ['economy', 'health', 'infrastructure', 'education', 'science'] as const;
+export const departmentKeys = ['economy', 'health', 'infrastructure', 'education', 'science', 'diplomacy'] as const;
 export type DepartmentKey = (typeof departmentKeys)[number];
 
 /** The 23 sub-branches of science (sections 14 and 47), in the concept's order. `space` is the military domain,
@@ -83,6 +83,9 @@ export interface CountryState {
   /** What the people had left after tax this turn, money units (budget.ts): they buy missing food with it. It is only a
    *  value, not an account; what they spend is in the log. 0 before turn 1 (Phase 5 step 6). */
   peopleMoney: number;
+  /** National budget of section 49, money units (budget.ts): this turn's tax + the resource sales and tourist fees received last
+   *  turn, without the reserve. Set in stage 2, 0 before turn 1. Only a value, not an account. */
+  nationalIncome: number;
   industry: number;
   infrastructure: number;
   /** The sum of all science levels (Phase 7 step 1); the science victory needs 300 (section 54). */
@@ -118,6 +121,9 @@ export interface CountryState {
   /** Standing share of the available money for each department, 0 to 1 (departments.ts). Value addresses
    *  <country>.departmentShares.<department>. */
   departmentShares: Record<DepartmentKey, number>;
+  /** Standing weights of the countries the diplomacy money goes to, together 1 (diplomacy.ts); empty = the default. Value
+   *  addresses <country>.diplomacyShares.<other country>; a missing value is 0. */
+  diplomacyShares: Record<string, number>;
   /** What each department may still spend this turn, money units: a limit, not an account; the money is in `money`. Set in
    *  stage 2, 0 before turn 1. Value addresses <country>.budget.<department>. */
   budget: Record<DepartmentKey, number>;
@@ -222,10 +228,10 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
-      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0 },
+      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0 }, diplomacyShares: {},
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),

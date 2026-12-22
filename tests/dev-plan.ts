@@ -106,7 +106,7 @@ export function developmentPlan(): DevelopmentPlan {
     }
     const economy = Math.min(0.40, Math.max(0.10, 1.25 * (economySpent.by.get(`${c.data.id}.money`) ?? 0) / c.money));
     const rest = (1 - economy) / 60;
-    return { economy, health: 20 * rest, infrastructure: 20 * rest, education: 15 * rest, science: 5 * rest };
+    return { economy, health: 17 * rest, infrastructure: 20 * rest, education: 15 * rest, science: 5 * rest, diplomacy: 3 * rest };
   }
   const gdp = new Map<string, CalcEntry>();
   const lastInput = (c: CountryState, key: string): number => production.get(c.data.id)?.inputs[key] ?? 1;

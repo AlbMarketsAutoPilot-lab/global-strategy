@@ -40,6 +40,7 @@ const PURPOSES: Record<DepartmentKey, RegExp> = {
   health: /^(health services|lost to budget efficiency)$/,
   infrastructure: /^(infrastructure|lost to budget efficiency)$/,
   education: /^(student places|schools|lost to budget efficiency)$/,
+  diplomacy: /^(diplomacy|lost to budget efficiency)$/,
   science: /^(scientists|lost to budget efficiency|(rareEarthsT|lithiumT|copperKt) bought from [\w-]+|transport of (rareEarthsT|lithiumT|copperKt) from [\w-]+)$/,
 };
 
@@ -62,7 +63,7 @@ const world = (g: GameState, f: (c: CountryState) => number): number => g.countr
 const staff = (c: CountryState, place: 'administration' | 'health' | 'teaching'): number => c.jobs.skilled[place] + c.jobs.expert[place];
 const clamp = (n: number): number => Math.max(-100, Math.min(100, n));
 
-const closed = ['defence', 'culture', 'diplomacy', 'spying'] as const;
+const closed = ['defence', 'culture', 'spying'] as const;
 /** One impossible order of each kind per turn. */
 function wrongShares(turn: number): [ShareOrder, RegExp] {
   const list: [Record<string, number>, RegExp][] = [
@@ -353,7 +354,7 @@ function play(kind: Kind): Run {
         const of = (share.get(id) as Record<DepartmentKey, number>)[k];
         const spent = byDepartment.get(`${id} ${k}`) ?? 0;
         if (spent > of + 1) bad(`${id} ${k} spent ${spent}, its share is ${of}`);
-        if (k !== 'economy' && k !== 'science') same(`${id} ${k} spent`, spent, of, 1); // science waits for experts and metals
+        if (k !== 'economy' && k !== 'science' && k !== 'diplomacy') same(`${id} ${k} spent`, spent, of, 1); // science waits for experts and metals
         unspent += of - spent;
       }
       // The reserve again, from the other side: what was not shared out, not spent, and what came in after the split.

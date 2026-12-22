@@ -8,6 +8,8 @@
 // - What is left after tax is the people's money for this turn; they buy missing food with it (foodmarket.ts).
 // - Before the taxes, inflation reduces the reserve (Phase 6 step 5b): it loses reserve ÷ last turn's GDP, at most half. Only
 //   money that could have been spent last turn counts; what arrived after the split (resource sales, tourist fees) does not.
+// - The national budget that diplomacy is measured against (section 49, Phase 8 step 1) is this turn's tax + last turn's
+//   resource sales and tourist fees, before inflation and without the reserve (nationalIncome).
 // The departments share out the money right after (departments.ts, Phase 6 step 3). Later phases add the alliance share,
 // tribute, contributions and fixed payments.
 import type { GameState } from './state.ts';
@@ -23,16 +25,23 @@ export function labourOnlyGdp(c: CountryState, s: Settings): number {
   return s.productionConstantA * effective(c.workers, s) * productivity(c, s);
 }
 
+/** What each money account got last turn after its money was split: resource sales and tourist fees. Loans and other money that
+ *  is not income must be left out here when they exist (section 49 needs the income only). */
+function lateIncomes(state: GameState): Map<string, number> {
+  const late = new Map<string, number>();
+  for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
+    const m = state.ledger.moves[i];
+    if (m.turn === state.turn - 1 && m.kind === 'money' && m.reason !== 'taxes') late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
+  }
+  return late;
+}
+
 /** Stage 2, before the taxes: inflation on every country's reserve. It is a loss, not a payment, so no department pays it.
  *  One logged "reserveInflation" calculation per country that loses something. */
 export function inflationStage(state: GameState): void {
   const { highest } = state.settings.reserveInflation;
   if (!(highest >= 0 && highest <= 1)) throw new Error(`reserveInflation.highest must be a number from 0 to 1: ${highest}`);
-  const late = new Map<string, number>(); // arrived last turn, after the money was split
-  for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
-    const m = state.ledger.moves[i];
-    if (m.turn === state.turn - 1 && m.kind === 'money' && m.reason !== 'taxes') late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
-  }
+  const late = lateIncomes(state);
   for (const c of state.countries) {
     const id = c.data.id;
     const lateIncome = late.get(`${id}.money`) ?? 0;
@@ -50,6 +59,7 @@ export function inflationStage(state: GameState): void {
 export function taxStage(state: GameState): void {
   const s = state.settings;
   const unit = unitOf(state, 'money');
+  const late = lateIncomes(state);
   for (const c of state.countries) {
     const id = c.data.id;
     const rate = c.taxRate;
@@ -65,11 +75,17 @@ export function taxStage(state: GameState): void {
       inputs.lastGdp = c.gdp;
       inputs.lastResourceSales = c.resourceSales;
     }
-    if (taxed === 0 && c.peopleMoney === 0) continue;
+    const lateIncome = late.get(`${id}.money`) ?? 0;
+    inputs.lateIncome = lateIncome;
+    if (taxed === 0 && c.peopleMoney === 0 && lateIncome === 0 && c.nationalIncome === 0) continue;
     const tax = roundDown(taxed * rate, unit);
     const peopleMoney = taxed - tax;
-    calculate(state, { rule: 'taxes', section: '11', subject: id, inputs, result: { tax, available: c.money + tax, peopleMoney },
+    const nationalIncome = tax + lateIncome;
+    const sets = [];
+    if (peopleMoney !== c.peopleMoney) sets.push({ address: `${id}.peopleMoney`, value: peopleMoney });
+    if (nationalIncome !== c.nationalIncome) sets.push({ address: `${id}.nationalIncome`, value: nationalIncome });
+    calculate(state, { rule: 'taxes', section: '11', subject: id, inputs, result: { tax, available: c.money + tax, peopleMoney, nationalIncome },
       moves: tax > 0 ? [{ from: 'outside.economy.money', to: `${id}.money`, amount: tax, reason: 'taxes' }] : [],
-      sets: peopleMoney !== c.peopleMoney ? [{ address: `${id}.peopleMoney`, value: peopleMoney }] : [] });
+      sets });
   }
 }

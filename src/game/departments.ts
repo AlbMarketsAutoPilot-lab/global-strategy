@@ -6,7 +6,8 @@
 //   payment without a department or above what it has left. So what is not spent is reserve and is split again next turn;
 // - resource sales and tourist fees come in after the split, so they are shared out next turn.
 // One order per country and turn may change the shares; they stand until changed. Economy pays public investment, mines and
-// purchases; education pays student places (education.ts); science pays scientists (science.ts) and what it does not spend is reserve; what health, infrastructure and education still have at the end of
+// purchases; education pays student places (education.ts); science pays scientists (science.ts) and
+// diplomacy other countries (diplomacy.ts), and what these two do not spend is reserve; what health, infrastructure and education still have at the end of
 // the turn is spent in stage 9 (services.ts).
 // Budget efficiency: public investment pays the order's amount and the sector gets amount × efficiency; mines are ordered in
 // units, so they cost their price ÷ efficiency. Purchases from other countries are not reduced.
@@ -17,7 +18,7 @@ import { roundDown, unitOf } from './ledger.ts';
 
 /** Departments of section 11 that do not exist yet, and what opens them. */
 export const closedDepartments: Readonly<Record<string, string>> = {
-  defence: 'the military phase', culture: 'the culture phase', diplomacy: 'the diplomacy phase', spying: 'the spying phase',
+  defence: 'the military phase', culture: 'the culture phase', spying: 'the spying phase',
 };
 
 /** New standing shares, 0 to 1; a department that is not named keeps its share. */
