@@ -6,7 +6,7 @@ import { settings, type Settings } from '../src/game/settings.ts';
 import { allUnassigned, economicSectorKeys, placesTotal, skillKeys } from '../src/game/ledger.ts';
 import { farmersWanted } from '../src/game/farming.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
-import { effectiveWorkers, productionStage } from '../src/game/production.ts';
+import { capitalBoost, effectiveWorkers, employed, formulaOutput, jobsFromCapital, productionStage, scienceBoost } from '../src/game/production.ts';
 import { workforceStage } from '../src/game/workforce.ts';
 import { nextTurn } from '../src/game/turn.ts';
 import { idleStart } from './idle-start.ts';
@@ -105,4 +105,60 @@ test('20 turns: output is always A × effective workers of the turn; only this t
     for (const e of entries) assert.equal(e.result.total, 1000 * (e.inputs.agricultureEffectiveWorkers + e.inputs.servicesEffectiveWorkers));
   }
   for (const c of g.countries) assert.ok(c.output.services > 0, c.data.id);
+});
+
+// Phase 5 step 2: the production formula and jobs.
+
+test('section 6 industry example: 1.32 billion, 1.65 billion without the shortage', () => {
+  const i = { effective: 500000, capital: 750000000, scienceLevel: 5, supply: 0.8 };
+  assert.ok(Math.abs(capitalBoost(i.capital, i.effective, settings) - 2.2) < 1e-12);
+  assert.equal(scienceBoost(5, settings), 1.5);
+  assert.equal(Math.round(formulaOutput(i, settings)), 1320000000);
+  assert.equal(Math.round(formulaOutput({ ...i, supply: 1 }, settings)), 1650000000);
+  assert.equal(formulaOutput({ ...i, supply: 7 }, settings), formulaOutput({ ...i, supply: 1 }, settings), 'supply is at most 1');
+});
+
+test('capital boost: ×1 without capital, ×2 at k = 1, always rising, never above ×3', () => {
+  assert.equal(capitalBoost(0, 100, settings), 1);
+  assert.equal(capitalBoost(100000, 100, settings), 2);
+  let last = 1;
+  for (let capital = 1000; capital < 1e12; capital *= 10) {
+    const b = capitalBoost(capital, 100, settings);
+    assert.ok(b > last && b < 3);
+    last = b;
+  }
+});
+
+test('no workers or no supply gives no output, whatever the capital', () => {
+  assert.equal(formulaOutput({ effective: 0, capital: 1e9, scienceLevel: 5, supply: 1 }, settings), 0);
+  assert.equal(formulaOutput({ effective: 100, capital: 1e9, scienceLevel: 5, supply: 0 }, settings), 0);
+  for (const bad of [{ effective: -1 }, { capital: -1 }, { scienceLevel: -1 }, { supply: -1 }, { supply: NaN }]) {
+    assert.throws(() => formulaOutput({ effective: 1, capital: 0, scienceLevel: 0, supply: 1, ...bad }, settings));
+  }
+});
+
+test('jobs: capital ÷ 1,000 in whole people, fewer with robotics; the highest skill works first', () => {
+  assert.equal(jobsFromCapital(0, 0, settings), 0);
+  assert.equal(jobsFromCapital(750000999, 0, settings), 750000);
+  assert.equal(jobsFromCapital(750000000, 5, settings), 500000);
+  assert.throws(() => jobsFromCapital(-1, 0, settings));
+  const w = { unskilled: 100, skilled: 20, expert: 5 };
+  assert.deepEqual(employed(w, 0), { unskilled: 0, skilled: 0, expert: 0 });
+  assert.deepEqual(employed(w, 3), { unskilled: 0, skilled: 0, expert: 3 });
+  assert.deepEqual(employed(w, 15), { unskilled: 0, skilled: 10, expert: 5 });
+  assert.deepEqual(employed(w, 60), { unskilled: 35, skilled: 20, expert: 5 });
+  assert.deepEqual(employed(w, 1000), w);
+});
+
+test('the stage uses the capital of agriculture and services; sectors that need supply wait for step 3', () => {
+  const g = newGame(1);
+  const c = g.countries[0];
+  const w = effectiveWorkers(c, 'services', settings);
+  c.capital.services = w * 1000; // k = 1: boost ×2
+  c.capital.industry = 1000000;
+  c.jobs.expert.industry = 100;
+  productionStage(g);
+  assert.equal(c.output.services, w * 2000);
+  assert.equal(c.output.agriculture, effectiveWorkers(c, 'agriculture', settings) * 1000);
+  assert.equal(c.output.industry, 0);
 });

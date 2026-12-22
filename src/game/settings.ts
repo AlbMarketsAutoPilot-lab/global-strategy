@@ -32,6 +32,13 @@ export const settings = {
   /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
    *  2026: section 6 wins over "wasted" in section 8). */
   skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },
+  /** OPEN — to test (section 6, agreed). Capital boost = 1 + this × k ÷ (k + 1), so it never goes above 1 + this. */
+  capitalBoostMax: 2,
+  /** OPEN — to test (section 6, agreed). Science levels that add +100%: science boost = 1 + level ÷ this. */
+  scienceLevelsToDouble: 10,
+  /** OPEN — to test (section 6, agreed). Robotics levels that double the capital one job needs: jobs = capital ÷
+   *  (A × (1 + level ÷ this)). */
+  roboticsLevelsToDouble: 10,
   /** OPEN — to test (section 8: "At most 20% of a sector's workers can move to another sector per turn"). People
    *  leaving one sector in a turn, all levels together, are at most this share of the sector's workers at the start
    *  of stage 3, rounded down to whole people. */
