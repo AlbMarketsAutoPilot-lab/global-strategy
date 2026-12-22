@@ -8,7 +8,7 @@ import {
   move, snapshot, checkLedger, takeFromPlaces, allUnassigned, placesTotal, placeKeys, sectorKeys, skillKeys, type Places,
 } from '../src/game/ledger.ts';
 
-// Phase 3 step 4 part A: worker accounts by level and place (unassigned or one of the 7 sectors).
+// Phase 3 step 4 part A: worker accounts by level and place (unassigned or one of the 13 workplaces).
 
 test('turn 1: every worker is unassigned (startAllocation "allUnassigned"); level totals = sum of places', () => {
   const g = newGame(1);
@@ -48,7 +48,7 @@ test('ledger: moves between places keep level totals and workforce; old level-on
   assert.equal(c.workforce, wf - 3);
   assert.deepEqual(checkLedger(before, g), []);
   assert.throws(() => move(g, { from: `${id}.workers.skilled`, to: 'outside.population.workers', amount: 1, reason: 'test' }));
-  assert.throws(() => move(g, { from: `${id}.workers.skilled.mining`, to: 'outside.population.workers', amount: 1, reason: 'test' }));
+  assert.throws(() => move(g, { from: `${id}.workers.skilled.banking`, to: 'outside.population.workers', amount: 1, reason: 'test' }));
   assert.throws(() => move(g, { from: `${id}.workers.skilled.research`, to: 'outside.population.workers', amount: 1, reason: 'test' }), /below 0/);
 });
 
@@ -120,6 +120,8 @@ test('only the jobs of the section 8 table; refused orders change nothing and ar
     { level: 'unskilled', from: 'unassigned', to: 'administration', amount: 1 },
     { level: 'unskilled', from: 'unassigned', to: 'research', amount: 1 },
     { level: 'unskilled', from: 'unassigned', to: 'teaching', amount: 1 },
+    { level: 'unskilled', from: 'unassigned', to: 'manufacturing', amount: 1 },
+    { level: 'unskilled', from: 'unassigned', to: 'finance', amount: 1 },
     { level: 'skilled', from: 'unassigned', to: 'research', amount: 1 },
   ];
   const r = allocate(g, id, bad);
@@ -132,6 +134,7 @@ test('only the jobs of the section 8 table; refused orders change nothing and ar
     const ok = allocate(g, id, [{ level: k, from: 'unassigned', to: s, amount: 1 }]);
     assert.equal(ok[0].done, true, `${k} → ${s}`);
   }
+  assert.equal(sectorKeys.length, 13);
   assert.deepEqual(allowedSectors.expert, sectorKeys);
 });
 

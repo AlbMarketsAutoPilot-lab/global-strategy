@@ -51,7 +51,7 @@ export const settings = {
    *  food formula (Phase 5). */
   resourceUnits: {
     farmlandHa: 1, //         1 ha
-    waterKm3: 0.00001, //     10,000 m³
+    waterKm3: 0.000001, //    1,000 m³ (owner, 22 December 2026, Phase 5; 10,000 m³ before)
     fishT: 1, //              1 t
     forestKm2: 10, //         10 m³ of timber
     oilKbd: 0.0002, //        0.2 barrels per day, for a year
@@ -64,6 +64,11 @@ export const settings = {
     lithiumT: 0.005, //       5 kg
     uraniumTu: 0.01, //       10 kg
   },
+  /** OPEN — to test (section 6 and the section 53 table; perHectare ★ not in the concept, owner, 22 December 2026).
+   *  perPerson: food units each person needs a turn. outputPerUnit: agriculture output, in money units, that gives 1
+   *  food unit. perHectare: the most food 1 ha of farmland gives a year. waterPer1000Output: water units needed per
+   *  1,000 agriculture output. Used by the start allocation (Phase 5 step 1); the food rules come in step 4. */
+  food: { perPerson: 1, outputPerUnit: 250, perHectare: 10, waterPer1000Output: 1 },
   /** OPEN — to test (Phase 4 step 5; not in the concept; owner, 22 December 2026). One unit of yearly extraction
    *  capacity costs this many years of its output at base price. With 5% wear, 3 pays back in about 3.2 years at base
    *  price, 7 years at half price and 1 year at 3× the base price, the same for every resource. */

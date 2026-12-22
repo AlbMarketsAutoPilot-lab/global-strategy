@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTurn1World, splitWhole, splitWorkers, resourceKeys } from '../src/game/world-turn1.ts';
+import { buildTurn1World, splitWhole, splitWorkers, resourceKeys, capitalKeys } from '../src/game/world-turn1.ts';
+import { economicSectorKeys } from '../src/game/ledger.ts';
 import { settings } from '../src/game/settings.ts';
 import { countries140 } from '../src/data/countries140.ts';
 import { map140 } from '../src/maps/map140.ts';
@@ -61,6 +62,14 @@ test('GDP, industry, infrastructure, science, military, culture, influence and e
     for (const v of [c.gdp, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence]) assert.equal(v, 0);
     assert.deepEqual(Object.keys(c.extractionCapacity), [...resourceKeys]);
     for (const k of resourceKeys) assert.equal(c.extractionCapacity[k], 0);
+  }
+});
+
+test('capital is 0 in every economic sector; mining has none of its own (its capital is the extraction capacity)', () => {
+  assert.deepEqual([...capitalKeys, 'mining'].sort(), [...economicSectorKeys].sort());
+  for (const c of world.countries) {
+    assert.deepEqual(Object.keys(c.capital), [...capitalKeys]);
+    for (const k of capitalKeys) assert.equal(c.capital[k], 0);
   }
 });
 

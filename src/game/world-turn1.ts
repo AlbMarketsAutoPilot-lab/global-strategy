@@ -6,7 +6,7 @@ import { map140 } from '../maps/map140.ts';
 import { sea140 } from '../maps/sea140.ts';
 import { distanceKm } from '../maps/distance.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
-import type { CourseKey, Places, SkillKey } from './ledger.ts';
+import type { CourseKey, EconomicSectorKey, Places, SkillKey } from './ledger.ts';
 
 /** The 13 resources; extraction capacity starts at 0 for each (section 7). */
 export const resourceKeys = [
@@ -14,6 +14,11 @@ export const resourceKeys = [
   'ironOreKt', 'copperKt', 'bauxiteKt', 'rareEarthsT', 'lithiumT', 'uraniumTu',
 ] as const;
 export type ResourceKey = (typeof resourceKeys)[number];
+
+/** The sectors that hold capital (section 6). Mining is not one of them: its capital is the extraction capacity
+ *  (Phase 5, owner, 22 December 2026), so it is not counted twice. */
+export const capitalKeys = ['agriculture', 'industry', 'manufacturing', 'energy', 'services', 'tourism', 'trade', 'finance'] as const satisfies readonly EconomicSectorKey[];
+export type CapitalKey = (typeof capitalKeys)[number];
 
 export interface Neighbour {
   id: string;
@@ -44,6 +49,8 @@ export interface CountryState {
   military: number;
   culture: number;
   diplomaticInfluence: number;
+  /** Capital of each sector, money units (section 6). 0 at the start. Value addresses <country>.capital.<sector>. */
+  capital: Record<CapitalKey, number>;
   /** Game units per year (settings.resourceUnits). 0 at the start (section 7). */
   extractionCapacity: Record<ResourceKey, number>;
   /** Capacity ordered but not working yet (Phase 4 step 2), by the turn it is ready, as text keys ("3" = ready on
@@ -92,7 +99,10 @@ export function splitWorkers(workforce: number, s: Settings = defaultSettings) {
 
 /** One level's places with everyone unassigned (settings.startAllocation "allUnassigned", Phase 3 step 4). */
 function unassigned(n: number): Places {
-  return { unassigned: n, industry: 0, agriculture: 0, services: 0, military: 0, administration: 0, research: 0, teaching: 0, students: 0 };
+  return {
+    unassigned: n, agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0,
+    military: 0, administration: 0, research: 0, teaching: 0, students: 0,
+  };
 }
 
 /** Builds the turn-1 world from the data files and the given settings. */
@@ -117,6 +127,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
       gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
+      capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),
       capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),

@@ -3,9 +3,10 @@
 // of section 8 and either carried out in full through the ledger or refused in full with a reason; both are logged.
 //
 // Rules:
-// - only the jobs a level may do (section 8 table): unskilled in agriculture, industry, services and military; skilled
-//   also in administration and teaching (skilled-course teachers); expert in every sector. Going back to unassigned
-//   is always allowed;
+// - only the jobs a level may do (section 8 table; the 9 economic sectors by the owner, 22 December 2026): unskilled in
+//   every economic sector except manufacturing and finance, and in the military; skilled in all 9, the military,
+//   administration and teaching (skilled-course teachers); expert everywhere. Going back to unassigned is always
+//   allowed;
 // - the students place is not a job: allocation orders never move workers into or out of it (Phase 3 step 5);
 // - never more workers than the place holds (no over-allocation);
 // - teachers may leave teaching only while those left are enough for their course's students (Phase 3 step 5);
@@ -17,13 +18,13 @@
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
-import { placeKeys, sectorKeys, skillKeys, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
+import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
 import { enrol, graduate, teacherReason, type EnrolmentOrder, type EnrolmentResult } from './education.ts';
 
 /** The sectors each level may work in (section 8 table). */
 export const allowedSectors: Record<SkillKey, readonly SectorKey[]> = {
-  unskilled: ['industry', 'agriculture', 'services', 'military'],
-  skilled: ['industry', 'agriculture', 'services', 'military', 'administration', 'teaching'],
+  unskilled: ['agriculture', 'industry', 'energy', 'mining', 'services', 'tourism', 'trade', 'military'],
+  skilled: [...economicSectorKeys, 'military', 'administration', 'teaching'],
   expert: sectorKeys,
 };
 

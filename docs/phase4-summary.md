@@ -51,7 +51,7 @@ Not in this run: "not enough money for capacity", because `capacityPayer` is `no
 
 | Setting | Now | Section |
 | --- | --- | --- |
-| `resourceUnits` (real units per game unit) | farmland 1 ha; water 0.00001 km³; fish 1 t; timber 10 m³; oil 0.0002 kb/d; gas 0.00001 bcm; coal 0.02 kt; iron ore 0.005 kt; copper 0.0001 kt; bauxite 0.002 kt; rare earths 0.01 t; lithium 0.005 t; uranium 0.01 t | 4.2, 53 |
+| `resourceUnits` (real units per game unit) | farmland 1 ha; water 0.000001 km³ (1,000 m³ since Phase 5 step 1; 0.00001 before); fish 1 t; timber 10 m³; oil 0.0002 kb/d; gas 0.00001 bcm; coal 0.02 kt; iron ore 0.005 kt; copper 0.0001 kt; bauxite 0.002 kt; rare earths 0.01 t; lithium 0.005 t; uranium 0.01 t | 4.2, 53 |
 | `capacityCostYears`, `capacityPayer` | 3 years of output at base price; `nobody` | 6, 7 |
 | `capacityBuildTurns`, `capacityWear` | 1 turn; 5% a turn | 6, 7 |
 | `extractionNeedsCapacity` | all except farmland and water | 53 |

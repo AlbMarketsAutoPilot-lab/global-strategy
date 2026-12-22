@@ -6,14 +6,15 @@
 // Value addresses (plain text, saved with the game), for values that are not ledger accounts:
 //   <country>.gdp  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3
 //   <country>.people.<children|workingAge|elderly>
+//   <country>.capital.<sector>   (Phase 5 step 1; every economic sector except mining)
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
 //   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
 //   world.prices.<resource>   (Phase 4 step 5; only resources with a price)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
-import type { CountryState, ResourceKey } from './world-turn1.ts';
-import { resourceKeys } from './world-turn1.ts';
+import type { CapitalKey, CountryState, ResourceKey } from './world-turn1.ts';
+import { capitalKeys, resourceKeys } from './world-turn1.ts';
 import { courseKeys, move, rollbackTo, type CourseKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
@@ -88,6 +89,10 @@ function resolveValue(state: GameState, address: string): ValueSlot {
   if (p.length === 3 && p[1] === 'people' && (peopleKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as PeopleKey;
     return { get: () => c.people[k], set: (v) => { c.people[k] = v; } };
+  }
+  if (p.length === 3 && p[1] === 'capital' && (capitalKeys as readonly string[]).includes(p[2])) {
+    const k = p[2] as CapitalKey;
+    return { get: () => c.capital[k], set: (v) => { c.capital[k] = v; } };
   }
   if (p.length === 3 && p[1] === 'extractionCapacity' && (resourceKeys as readonly string[]).includes(p[2])) {
     const r = p[2] as ResourceKey;
@@ -228,6 +233,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];
     for (const k of peopleKeys) v[`${id}.people.${k}`] = c.people[k];
+    for (const k of capitalKeys) v[`${id}.capital.${k}`] = c.capital[k];
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
     for (const r of resourceKeys) for (const t of Object.keys(c.capacityBuilds[r])) v[`${id}.capacityBuilds.${r}.${t}`] = c.capacityBuilds[r][t];
     for (const course of courseKeys) for (const t of Object.keys(c.education[course])) v[`${id}.education.${course}.${t}`] = c.education[course][t];

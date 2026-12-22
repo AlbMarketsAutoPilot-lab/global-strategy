@@ -3,7 +3,7 @@
 // only from the move record (ledger.ts) and the calculation log (calclog.ts), working back from the values as they
 // are now, so it also works for past turns. It only reads: the game state is never changed.
 import type { GameState } from './state.ts';
-import { resourceKeys } from './world-turn1.ts';
+import { capitalKeys, resourceKeys } from './world-turn1.ts';
 import { skillKeys, placeKeys, balance } from './ledger.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
@@ -51,6 +51,7 @@ export function countryAddresses(id: string): string[] {
   for (const k of skillKeys) for (const pl of placeKeys) a.push(`${id}.workers.${k}.${pl}`);
   for (const k of plainValueKeys) a.push(`${id}.${k}`);
   for (const k of peopleKeys) a.push(`${id}.people.${k}`);
+  for (const k of capitalKeys) a.push(`${id}.capital.${k}`);
   for (const r of resourceKeys) a.push(`${id}.extractionCapacity.${r}`);
   return a;
 }

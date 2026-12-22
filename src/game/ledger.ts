@@ -5,8 +5,8 @@
 //
 // Account addresses (plain text, saved with the game):
 //   <country>.money   <country>.debt   <country>.stocks.<resource>   <country>.workers.<skill>.<place>
-//   (place = unassigned, one of the 7 sectors, or students; Phase 3 step 4, approved by the owner on 17 December
-//   2026; students added in Phase 3 step 5, owner's request: students have their own place in the account)
+//   (place = unassigned, one of the 13 workplaces, or students; Phase 3 step 4, approved by the owner on 17 December
+//   2026; 13 instead of 7 since Phase 5 step 1, owner, 22 December 2026; students added in Phase 3 step 5, owner's request: students have their own place in the account)
 //   alliance.<id>.budget
 //   outside.<name>.<kind>   e.g. outside.nature.coalKt, outside.population.workers
 import type { GameState } from './state.ts';
@@ -27,8 +27,15 @@ export type OutsideName = (typeof outsideNames)[number];
 export const skillKeys = ['unskilled', 'skilled', 'expert'] as const;
 export type SkillKey = (typeof skillKeys)[number];
 
-/** The 7 sectors workers are allocated to (section 8; Phase 3 step 4). */
-export const sectorKeys = ['industry', 'agriculture', 'services', 'military', 'administration', 'research', 'teaching'] as const;
+/** The 9 economic sectors of section 6: the ones that produce output. */
+export const economicSectorKeys = [
+  'agriculture', 'industry', 'manufacturing', 'energy', 'mining', 'services', 'tourism', 'trade', 'finance',
+] as const;
+export type EconomicSectorKey = (typeof economicSectorKeys)[number];
+
+/** The 13 workplaces workers are allocated to: the 9 economic sectors and 4 public ones (section 8; Phase 5 step 1,
+ *  owner, 22 December 2026; 7 before). */
+export const sectorKeys = [...economicSectorKeys, 'military', 'administration', 'research', 'teaching'] as const;
 export type SectorKey = (typeof sectorKeys)[number];
 
 /** Where a worker of one level can be: not yet allocated, in one sector, or studying (Phase 3 step 5). Students
