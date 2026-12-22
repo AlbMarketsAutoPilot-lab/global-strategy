@@ -225,16 +225,24 @@ export const settings = {
    *  country starts with, 0 to 1; each changes its own by an order (systems.ts). */
   taxRate: 0.20,
   /** OPEN — to test (section 46, agreed there; owner, 22 December 2026). The premade systems of government: highest tax rate;
-   *  economic productivity and public services efficiency as a change (0.10 = +10%); weight of freedom in happiness (section
-   *  13: high 15, medium 10, low 5) and revolt threshold, both unused until steps 7 and 8. Research speed, military
+   *  economic productivity and public services efficiency as a change (0.10 = +10%); score and weight of freedom in
+   *  happiness (section 13; high 15, medium 10, low 5); revolt threshold, unused until step 8. Research speed, military
    *  production, declaring war and "My own system" come with their phases. */
   systems: {
-    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomWeight: 15, revoltThreshold: 0 },
-    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomWeight: 15, revoltThreshold: 0 },
-    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomWeight: 5, revoltThreshold: -20 },
-    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomWeight: 5, revoltThreshold: -30 },
-    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomWeight: 10, revoltThreshold: -10 },
-    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomWeight: 5, revoltThreshold: -10 },
+    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0 },
+    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0 },
+    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20 },
+    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30 },
+    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10 },
+    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10 },
+  },
+  /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
+   *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);
+   *  peace = security of every country until later phases. ★ foodCapFrom: a food shortage of at least this share keeps
+   *  happiness at 0 or below (the concept says any shortage). */
+  happiness: {
+    weights: { food: 20, income: 15, jobs: 15, taxes: 10, services: 10, infrastructure: 10, security: 10, culture: 5 },
+    food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, foodCapFrom: 0.01,
   },
   /** ★ OPEN — not in the concept (owner, 22 December 2026). System of every country that does not choose one. */
   startSystem: 'autocracy' as 'marketDemocracy' | 'socialDemocracy' | 'singlePartyState' | 'militaryRule' | 'autocracy' | 'aiTechnocracy',

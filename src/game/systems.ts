@@ -17,6 +17,7 @@ export interface SystemRules {
   highestTaxRate: number;
   productivity: number;
   servicesEfficiency: number;
+  freedomScore: number;
   freedomWeight: number;
   revoltThreshold: number;
 }

@@ -65,7 +65,8 @@ test('refused calculations change nothing', () => {
     { sets: [{ address: 'spain.money', value: 5 }] }, // ledger account: moves only
     { sets: [{ address: 'spain.stocks.coalKt', value: 5 }] },
     { sets: [{ address: 'spain.workforce', value: 5 }] },
-    { sets: [{ address: 'spain.happiness', value: 5 }] },
+    { sets: [{ address: 'spain.mood', value: 5 }] },
+    { sets: [{ address: 'spain.happiness', value: 101 }] },
     { sets: [{ address: 'spain.gdp', value: -1 }] },
     // the second move fails after the first was made: the first is undone
     { moves: [{ from: 'outside.economy.money', to: 'spain.money', amount: 10 }, { from: 'spain.money', to: 'france.money', amount: 11, department: 'economy' }] },

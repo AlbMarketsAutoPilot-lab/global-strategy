@@ -4,7 +4,7 @@
 // value before and after. The yearly report (step 6) is built from this log.
 //
 // Value addresses (plain text, saved with the game), for values that are not ledger accounts:
-//   <country>.gdp  .resourceSales  .peopleMoney  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate  .budgetEfficiency  .servicesPerPerson  .taxRate  .systemChangeOpen
+//   <country>.gdp  .resourceSales  .peopleMoney  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate  .budgetEfficiency  .servicesPerPerson  .taxRate  .systemChangeOpen  .happiness
 //   <country>.system   (Phase 6 step 6; the system of government as its number in systemKeys, from 1)
 //   <country>.people.<children|workingAge|elderly>
 //   <country>.output.<sector>   (Phase 5 step 1; the 9 economic sectors)
@@ -23,7 +23,7 @@ import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type 
 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
-  'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen',
+  'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen', 'happiness',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
@@ -169,7 +169,7 @@ export interface Calculation {
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
    *  department that pays (except inflation on the reserve); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
-  /** Other values to set, in order. Each new value must be a finite number, 0 or more. */
+  /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness from −100 to 100. */
   sets?: { address: string; value: number }[];
   /** Optional plain-text explanation kept with the entry, for example why an order was refused. */
   note?: string;
@@ -215,7 +215,7 @@ function departmentSets(state: GameState, moves: NonNullable<Calculation['moves'
  * Records one calculation and makes its changes: first the moves (through the ledger), then the sets. Refused, with
  * nothing changed, if a payment has no department or is above what it may spend, the rule, section or subject is missing or unknown, an input or result is not a finite number,
  * a move is refused by the ledger, or a set has an unknown address, names a ledger account or a value that is not a
- * finite number 0 or more.
+ * finite number 0 or more (happiness: from −100 to 100).
  */
 export function calculate(state: GameState, calc: Calculation): CalcEntry {
   if (typeof calc.rule !== 'string' || calc.rule.trim() === '') throw new Error('A calculation needs a rule');
@@ -228,6 +228,10 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   const slots: ValueSlot[] = [];
   for (const s of sets) {
     slots.push(resolveValue(state, s.address));
+    if (s.address.endsWith('.happiness')) {
+      if (!(s.value >= -100 && s.value <= 100)) throw new Error(`${s.address} must be from -100 to 100: ${s.value}`);
+      continue;
+    }
     if (typeof s.value !== 'number' || !Number.isFinite(s.value) || s.value < 0) {
       throw new Error(`${s.address} must be set to a finite number, 0 or more: ${s.value}`);
     }

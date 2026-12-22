@@ -20,15 +20,15 @@ const open = (g: GameState, id: string): void => {
 };
 
 test('the six systems have the rules of section 46', () => {
-  // highest tax rate, productivity, services efficiency, freedom weight, revolt threshold
+  // highest tax rate, productivity, services efficiency, freedom score and weight, revolt threshold
   const expected: Record<SystemKey, number[]> = {
-    marketDemocracy: [0.4, 0.1, 0, 15, 0], socialDemocracy: [0.6, 0, 0.1, 15, 0], singlePartyState: [0.7, -0.05, 0, 5, -20],
-    militaryRule: [0.6, -0.1, -0.1, 5, -30], autocracy: [0.5, 0, 0, 10, -10], aiTechnocracy: [0.5, 0.05, 0.1, 5, -10],
+    marketDemocracy: [0.4, 0.1, 0, 50, 15, 0], socialDemocracy: [0.6, 0, 0.1, 50, 15, 0], singlePartyState: [0.7, -0.05, 0, -50, 5, -20],
+    militaryRule: [0.6, -0.1, -0.1, -50, 5, -30], autocracy: [0.5, 0, 0, 0, 10, -10], aiTechnocracy: [0.5, 0.05, 0.1, -50, 5, -10],
   };
   assert.deepEqual(Object.keys(settings.systems), [...systemKeys]);
   for (const k of systemKeys) {
     const r = settings.systems[k];
-    assert.deepEqual([r.highestTaxRate, r.productivity, r.servicesEfficiency, r.freedomWeight, r.revoltThreshold], expected[k], k);
+    assert.deepEqual([r.highestTaxRate, r.productivity, r.servicesEfficiency, r.freedomScore, r.freedomWeight, r.revoltThreshold], expected[k], k);
   }
 });
 

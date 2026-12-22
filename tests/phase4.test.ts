@@ -214,8 +214,8 @@ function play(seed: number): Run {
 
   const results: Stage = (g) => {
     stages.annualResults(g);
-    const e = g.calcLog.entries[g.calcLog.entries.length - 1];
-    if (e.rule !== 'resourcePrices') bad('the last calculation is not the prices');
+    const e = g.calcLog.entries[g.calcLog.entries.length - 1 - g.countries.length]; // happiness of every country comes last
+    if (e.rule !== 'resourcePrices') bad('the last calculation before happiness is not the prices');
     const same = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(1, a, b);
     let fuelDemand = 0;
     let fuelNeed = need.fuel;

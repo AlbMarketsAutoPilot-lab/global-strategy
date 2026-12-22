@@ -148,9 +148,9 @@ test('migration: senders lose and receivers gain working age; H = 0 countries un
   for (const c of g.countries) {
     const rules = g.calcLog.entries.filter((e) => e.subject === c.data.id).map((e) => e.rule);
     const h = hOf(c.data.id);
-    if (h < 0) assert.deepEqual(rules, ['births', 'deaths', 'ageing', 'emigration', 'workforce']);
-    else if (h === 0) assert.deepEqual(rules, ['births', 'deaths', 'ageing', 'workforce']);
-    else assert.ok(rules.join() === 'births,deaths,ageing,immigration,workforce' || rules.join() === 'births,deaths,ageing,workforce');
+    if (h < 0) assert.deepEqual(rules, ['births', 'deaths', 'ageing', 'emigration', 'workforce', 'happiness']);
+    else if (h === 0) assert.deepEqual(rules, ['births', 'deaths', 'ageing', 'workforce', 'happiness']);
+    else assert.ok(rules.join() === 'births,deaths,ageing,immigration,workforce,happiness' || rules.join() === 'births,deaths,ageing,workforce,happiness');
   }
 });
 
