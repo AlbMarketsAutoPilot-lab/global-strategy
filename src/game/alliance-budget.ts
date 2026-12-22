@@ -12,13 +12,14 @@
 // Not in the concept:
 // - both go only to members that paid this turn and are still members. Who leaves loses what it paid this turn; it stays in the budget.
 //   Who is expelled gets its part of the whole budget at once (payOut), or a leader could profit from expelling a rich member; so do
-//   the members that go free when the leader dissolves the alliance, and its leader when it is the only one left;
+//   the members that go free when the leader dissolves the alliance, a forced member that becomes independent, and its leader when it is the only one left;
 // - a part = national income ÷ that of all members that paid this turn and are still members. If nobody has any (a world without
 //   output), all members get the same, so that nothing is lost.
 // The part for science pays members' scientists in stage 4 (alliance-science.ts), the part for diplomacy is spent in stage 6 (diplomacy.ts).
 import { alliancePartKeys, type AlliancePartKey, type AllianceParts, type AllianceState, type GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate, contributionReason, contributionRule, incomeShareReason, incomeShareRule, returnReason, returnRule } from './calclog.ts';
+import { forgetSets } from './independence.ts';
 import { roundDown, splitAmount, unitOf } from './ledger.ts';
 
 /** Reasons of moves into an alliance's budget that are real income, shared out equally (section 24). Phase 10 pays the interest,
@@ -189,7 +190,8 @@ export function payOut(state: GameState, a: AllianceState, members: readonly str
 /** What makes an alliance's own values 0 before it is gone. */
 export function zeroParts(a: AllianceState): { address: string; value: number }[] {
   return [...(['shares', 'split'] as const).flatMap((what) => alliancePartKeys.filter((k: AlliancePartKey) => a[what][k] !== 0).map((k) => ({ address: `alliance.${a.id}.${what}.${k}`, value: 0 }))),
-    ...(['diplomacyShares', 'scienceShares', 'topUp'] as const).flatMap((what) => Object.keys(a[what]).map((k) => ({ address: `alliance.${a.id}.${what}.${k}`, value: 0 })))];
+    ...(['diplomacyShares', 'scienceShares', 'topUp'] as const).flatMap((what) => Object.keys(a[what]).map((k) => ({ address: `alliance.${a.id}.${what}.${k}`, value: 0 }))),
+    ...forgetSets(a, [])];
 }
 
 /** End of stage 8: the income shares, then everything except the reserve goes back. */

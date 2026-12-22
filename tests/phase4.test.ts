@@ -34,7 +34,7 @@ interface Run { game: GameState; outcomes: Outcome[]; problems: string[]; stats:
 
 function startGame(seed: number): GameState {
   const g = newGame(seed, { ...settings, capacityPayer: 'nobody' }); // the money here is for trade; paying for mines: investment.test.ts
-  g.alliances.push({ id: 'test', name: 'Test', leaderId: ALLIES[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, members: ALLIES.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
+  g.alliances.push({ id: 'test', name: 'Test', leaderId: ALLIES[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {}, members: ALLIES.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const id of ALLIES) (g.countries.find((c) => c.data.id === id) as CountryState).allianceId = 'test';
   return g;
 }

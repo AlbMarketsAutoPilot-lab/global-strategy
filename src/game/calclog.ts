@@ -27,6 +27,7 @@
 //   alliance.<id>.shares.<diplomacy|science|reserve>  .split.<the same>   (Phase 9 step 2; an alliance that is gone = 0)
 //   alliance.<id>.diplomacyShares.<country>   (Phase 9 step 3; the leader's order; missing = 0, set to 0 removes it)
 //   alliance.<id>.scienceShares.<country>  .topUp.<country>   (Phase 9 step 4; the leader's order, and what the alliance may still pay for that member's scientists this turn; missing = 0, set to 0 removes it)
+//   alliance.<id>.independence.<country>  .growth.<country>.<turn>   (Phase 9 step 5; a forced member's good turns in a row, and GDP ÷ last year's GDP; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import { alliancePartKeys, type AlliancePartKey, type GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
@@ -122,12 +123,23 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const k = p[3] as AlliancePartKey;
     return { get: () => of?.[k] ?? 0, set: (v) => { if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`); of[k] = v; } };
   }
-  if (p[0] === 'alliance' && p.length === 4 && (p[2] === 'diplomacyShares' || p[2] === 'scienceShares' || p[2] === 'topUp')) {
+  if (p[0] === 'alliance' && p.length === 4 && (p[2] === 'diplomacyShares' || p[2] === 'scienceShares' || p[2] === 'topUp' || p[2] === 'independence')) {
     const of = state.alliances.find((a) => a.id === p[1])?.[p[2]];
     const k = findCountry(state, p[3]).data.id;
     return { get: () => of?.[k] ?? 0, set: (v) => {
       if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`);
       if (v === 0) delete of[k]; else of[k] = v;
+    } };
+  }
+  if (p[0] === 'alliance' && p.length === 5 && p[2] === 'growth' && /^[1-9][0-9]*$/.test(p[4])) {
+    const of = state.alliances.find((a) => a.id === p[1])?.growth;
+    const k = findCountry(state, p[3]).data.id;
+    return { get: () => of?.[k]?.[p[4]] ?? 0, set: (v) => {
+      if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`);
+      if (v !== 0) { (of[k] ??= {})[p[4]] = v; return; }
+      if (of[k] === undefined) return;
+      delete of[k][p[4]];
+      if (Object.keys(of[k]).length === 0) delete of[k];
     } };
   }
   if (p[0] === 'world' && p[1] === 'relations' && p.length === 3) {
@@ -471,7 +483,8 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`alliance.${a.id}.shares.${k}`] = a.shares[k];
     v[`alliance.${a.id}.split.${k}`] = a.split[k];
   }
-  for (const a of state.alliances) for (const what of ['diplomacyShares', 'scienceShares', 'topUp'] as const) for (const [k, n] of Object.entries(a[what])) v[`alliance.${a.id}.${what}.${k}`] = n;
+  for (const a of state.alliances) for (const what of ['diplomacyShares', 'scienceShares', 'topUp', 'independence'] as const) for (const [k, n] of Object.entries(a[what])) v[`alliance.${a.id}.${what}.${k}`] = n;
+  for (const a of state.alliances) for (const [k, years] of Object.entries(a.growth)) for (const [t, n] of Object.entries(years)) v[`alliance.${a.id}.growth.${k}.${t}`] = n;
   for (const a of state.alliances) for (const m of a.members) v[`${m.countryId}.membership.${a.id}`] = m.type === 'forced' ? 2 : 1;
   for (const c of state.countries) {
     const id = c.data.id;

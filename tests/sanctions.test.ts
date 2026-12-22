@@ -27,7 +27,7 @@ function checked<T>(g: GameState, run: () => T): T {
 }
 /** An alliance; the first member leads it. */
 function ally(g: GameState, id: string, ...members: string[]): void {
-  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
+  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {}, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const m of members) get(g, m).allianceId = id;
 }
 const like = (g: GameState, a: string, b: string, value: number): void => {

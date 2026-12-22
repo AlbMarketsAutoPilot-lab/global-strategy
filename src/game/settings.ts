@@ -68,6 +68,10 @@ export const settings = {
    *  autoRelation, with the chance (relation − lowestRelation) ÷ chanceRange. waitTurns = turns before a country can join the same
    *  leader again after leaving, expulsion or a refusal; offerTurns = turns after an invitation in which it can still be answered. */
   alliances: { lowestRelation: 20, autoRelation: 50, chanceRange: 80, waitTurns: 5, offerTurns: 1 },
+  /** OPEN — to test (section 28, agreed there). A forced member may leave after `turns` turns in a row in which it won at least `wins`
+   *  of the 8 comparisons with the leader's country: happiness by happinessPoints, the average growth of the last growthYears years by
+   *  growthPoints (0.01 = 1 percentage point), the other six by this share. */
+  independence: { turns: 10, wins: 5, share: 0.1, happinessPoints: 10, growthPoints: 0.01, growthYears: 10 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 9 step 2). How a new alliance splits its budget until its leader
    *  changes it; what is left goes back to the members at the end of the turn. */
   allianceShares: { diplomacy: 0.12, science: 0, reserve: 0 },

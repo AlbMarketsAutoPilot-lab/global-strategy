@@ -50,7 +50,7 @@ test('an accepted invitation founds an alliance: the inviter leads, both are mem
   const g = newGame(1);
   like(g, 'spain', 'portugal', 100);
   assert.deepEqual(short(meet(g, { spain: { invite: ['portugal'] } })), ['spain invite portugal', 'portugal accept spain']);
-  assert.deepEqual(g.alliances, [{ id: 'spain-1', name: 'Alliance of Spain', leaderId: 'spain', budget: 0, shares: settings.allianceShares, split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, members: [{ countryId: 'spain', type: 'voluntary' }, { countryId: 'portugal', type: 'voluntary' }] }]);
+  assert.deepEqual(g.alliances, [{ id: 'spain-1', name: 'Alliance of Spain', leaderId: 'spain', budget: 0, shares: settings.allianceShares, split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {}, members: [{ countryId: 'spain', type: 'voluntary' }, { countryId: 'portugal', type: 'voluntary' }] }]);
   assert.ok(allied(get(g, 'spain'), get(g, 'portugal')));
   assert.deepEqual([g.invitations, g.allianceWaits], [{}, {}]);
   const e = g.calcLog.entries.at(-1);
@@ -215,7 +215,7 @@ test('a country can leave one alliance and join another in the same turn', () =>
 test('dissolving frees the voluntary members; forced members stay under the leader and cannot leave', () => {
   const g = spainWith('france', 'portugal');
   calculate(g, { rule: 'testForced', section: 'test', subject: 'france', inputs: {}, result: {}, sets: [{ address: 'france.membership.spain-1', value: 2 }] });
-  assert.deepEqual(short(meet(g, { france: { leave: true } })), ['france leave: a forced member cannot leave']);
+  assert.deepEqual(short(meet(g, { france: { leave: true } })), ['france leave: a forced member cannot leave before it was better than the leader for 10 turns in a row: 0 so far']);
   assert.deepEqual(short(meet(g, { spain: { dissolve: true } })), ['spain dissolve']);
   assert.deepEqual(g.alliances[0].members, [{ countryId: 'spain', type: 'voluntary' }, { countryId: 'france', type: 'forced' }]);
   const h = spainWith('france', 'portugal');

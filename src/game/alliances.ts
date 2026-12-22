@@ -3,8 +3,10 @@
 // research in alliance-science.ts.
 // - A country in no alliance invites a neighbour; if that one accepts, the alliance is founded and the inviter leads it. A leader
 //   invites and answers requests to join. The newcomer must be a land or sea neighbour of any member.
-// - A voluntary member leaves when it wants; the leader expels any member. A forced member cannot leave (step 5).
-// - The leader can dissolve the alliance: voluntary members go free, forced members stay under it.
+// - A voluntary member leaves when it wants; the leader expels any member. A forced member can leave only when it
+//   meets the independence rule (step 5, independence.ts); it is then paid its part of the budget at once.
+// - The leader can dissolve the alliance: voluntary members go free, and forced members that meet the
+//   independence rule; the others stay under it. If nobody would go free, it is refused (not in the concept).
 // Not in the concept:
 // - the relation with the leader must be lowestRelation or more, when it is proposed and when it is accepted;
 // - the leader cannot leave or hand over; an alliance with only its leader left ends at the end of this stage;
@@ -22,6 +24,7 @@ import { alliancePartKeys, noParts, type AllianceMember, type AllianceState, typ
 import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
+import { forgetWithout, independenceProblem } from './independence.ts';
 import { chance } from './random.ts';
 import { relation } from './relations.ts';
 import { countryOf } from './trade.ts';
@@ -100,6 +103,12 @@ function answerable(state: GameState, id: string, other: string): Invitation | n
   return asked?.status === 2 ? asked : null;
 }
 
+/** Who goes free when the leader dissolves the alliance: the leader too if no forced member has to stay. */
+function goingFree(state: GameState, a: AllianceState): string[] {
+  const stay = a.members.filter((m) => m.type === 'forced' && independenceProblem(state, a, m.countryId) !== '').map((m) => m.countryId);
+  return a.members.map((m) => m.countryId).filter((id) => !stay.includes(id) && (stay.length === 0 || id !== a.leaderId));
+}
+
 /** Why this part of an order must be refused, or ''. */
 export function allianceRefusal(state: GameState, id: string, what: Action, other: string): string {
   const c = countryOf(state, id) as CountryState;
@@ -108,9 +117,13 @@ export function allianceRefusal(state: GameState, id: string, what: Action, othe
   if (what === 'leave') {
     if (own === null) return 'it is in no alliance';
     if (leads) return 'the leader cannot leave its alliance, only dissolve it';
-    return (memberOf(own, id) as AllianceMember).type === 'forced' ? 'a forced member cannot leave' : '';
+    return (memberOf(own, id) as AllianceMember).type === 'forced' ? independenceProblem(state, own, id) : '';
   }
-  if (what === 'dissolve') return own === null ? 'it is in no alliance' : leads ? '' : 'only the leader can dissolve the alliance';
+  if (what === 'dissolve') {
+    if (own === null) return 'it is in no alliance';
+    if (!leads) return 'only the leader can dissolve the alliance';
+    return own.members.length > 1 && goingFree(state, own).length === 0 ? 'its forced members do not meet the independence rule, so nobody would go free' : '';
+  }
   if (other === id) return `a country cannot ${what} itself`;
   const partner = countryOf(state, other);
   if (partner === null) return `unknown country: ${String(other)}`;
@@ -145,18 +158,23 @@ function waitSets(state: GameState, leaderId: string, countryId: string): Sets {
   return [...(state.invitations[key] === undefined ? [] : [{ address: `world.invitations.${key}`, value: 0 }]), ...(until > state.turn ? [{ address: `world.allianceWaits.${key}`, value: until }] : [])];
 }
 
+/** The alliance of this country, and what founds it if there is none yet: it then leads it. The calculation must make it or another
+ *  country a member. */
+export function foundSets(state: GameState, leaderId: string): { alliance: AllianceState; sets: Sets } {
+  const leader = countryOf(state, leaderId) as CountryState;
+  const own = allianceOf(state, leader);
+  if (own !== null) return { alliance: own, sets: [] };
+  const a: AllianceState = { id: `${leaderId}-${state.turn}`, name: `Alliance of ${leader.data.name}`, leaderId, members: [], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {} }; // empty until the calculation fills it
+  state.alliances.push(a);
+  return { alliance: a, sets: [...alliancePartKeys.filter((k) => state.settings.allianceShares[k] !== 0).map((k) => ({ address: `alliance.${a.id}.shares.${k}`, value: state.settings.allianceShares[k] })),
+    { address: membership(leaderId, a.id), value: 1 }] };
+}
+
 /** The changes when an invitation or request is accepted: the invitation closes and the country is a member. Founds the alliance if
  *  the leader has none yet. */
 function joinSets(state: GameState, i: Invitation): Sets {
-  const leader = countryOf(state, i.leaderId) as CountryState;
-  const sets: Sets = [{ address: `world.invitations.${joinKey(i.leaderId, i.countryId)}`, value: 0 }];
-  let a = allianceOf(state, leader);
-  if (a === null) {
-    a = { id: `${i.leaderId}-${state.turn}`, name: `Alliance of ${leader.data.name}`, leaderId: i.leaderId, members: [], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {} }; // empty until the calculation fills it
-    state.alliances.push(a);
-    for (const k of alliancePartKeys) if (state.settings.allianceShares[k] !== 0) sets.push({ address: `alliance.${a.id}.shares.${k}`, value: state.settings.allianceShares[k] });
-    sets.push({ address: membership(i.leaderId, a.id), value: 1 });
-  }
+  const { alliance: a, sets: founding } = foundSets(state, i.leaderId);
+  const sets: Sets = [{ address: `world.invitations.${joinKey(i.leaderId, i.countryId)}`, value: 0 }, ...founding];
   sets.push({ address: membership(i.countryId, a.id), value: 1 });
   return sets;
 }
@@ -176,16 +194,17 @@ function act(state: GameState, id: string, what: Action, other = '', inputs: Rec
   if (what === 'leave' || what === 'expel') {
     const a = own as AllianceState;
     const goes = what === 'leave' ? id : other;
-    if (what === 'expel') payOut(state, a, [goes]); // who leaves loses what it paid this turn
-    sets = [{ address: membership(goes, a.id), value: 0 }, ...waitSets(state, a.leaderId, goes)];
-    note = what === 'leave' ? `left the alliance ${a.id}` : `expelled ${other} from the alliance ${a.id}`;
+    const freed = what === 'leave' && (memberOf(a, id) as AllianceMember).type === 'forced';
+    if (what === 'expel' || freed) payOut(state, a, [goes]); // a voluntary member that leaves loses what it paid this turn
+    sets = [...forgetWithout(a, [goes]), { address: membership(goes, a.id), value: 0 }, ...waitSets(state, a.leaderId, goes)];
+    note = freed ? `became independent of the alliance ${a.id}` : what === 'leave' ? `left the alliance ${a.id}` : `expelled ${other} from the alliance ${a.id}`;
   } else if (what === 'dissolve') {
     const a = own as AllianceState;
-    const forced = a.members.filter((m) => m.type === 'forced');
-    const free = a.members.filter((m) => m.type !== 'forced' && (forced.length === 0 || m.countryId !== id));
-    payOut(state, a, free.map((m) => m.countryId));
-    sets = [...(free.length === a.members.length ? zeroParts(a) : []), ...free.map((m) => ({ address: membership(m.countryId, a.id), value: 0 }))];
-    note = `dissolved the alliance ${a.id}${forced.length === 0 ? '' : `; forced members stay: ${forced.map((m) => m.countryId).join(', ')}`}`;
+    const free = goingFree(state, a);
+    const stay = a.members.filter((m) => m.countryId !== id && !free.includes(m.countryId)).map((m) => m.countryId);
+    payOut(state, a, free);
+    sets = [...(stay.length === 0 ? zeroParts(a) : forgetWithout(a, free)), ...free.map((x) => ({ address: membership(x, a.id), value: 0 }))];
+    note = `dissolved the alliance ${a.id}${stay.length === 0 ? '' : `; forced members stay: ${stay.join(', ')}`}`;
   } else if (what === 'invite' || what === 'ask') {
     rule = 'allianceInvitation';
     const [leaderId, countryId] = what === 'invite' ? [id, other] : [other, id];

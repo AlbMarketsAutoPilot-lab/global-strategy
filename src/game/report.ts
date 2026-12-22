@@ -76,7 +76,7 @@ function sanctionAddresses(state: GameState, id: string): string[] {
 }
 
 /** Every membership in an alliance this country is or was in, the other members' too, the money and split of
- *  those alliances, and its own invitations, requests and waits. */
+ *  those alliances, the independence counters, and its own invitations, requests and waits. */
 function allianceAddresses(state: GameState, id: string): string[] {
   const keys = new Set<string>();
   for (const a of state.alliances) for (const m of a.members) keys.add(`${m.countryId}.membership.${a.id}`);
@@ -86,7 +86,7 @@ function allianceAddresses(state: GameState, id: string): string[] {
   const all = [...keys].map((address) => ({ address, p: address.split('.') }));
   const own = new Set(all.filter(({ p }) => p[1] === 'membership' && p[0] === id).map(({ p }) => p[2]));
   const money = [...own].sort().flatMap((a) => [`alliance.${a}.budget`, ...(['shares', 'split'] as const).flatMap((what) => alliancePartKeys.map((k) => `alliance.${a}.${what}.${k}`)),
-    ...(['diplomacyShares', 'scienceShares'] as const).flatMap((what) => countries140.map((o) => `alliance.${a}.${what}.${o.id}`))]);
+    ...(['diplomacyShares', 'scienceShares', 'independence'] as const).flatMap((what) => countries140.map((o) => `alliance.${a}.${what}.${o.id}`))]);
   return [...money, ...all.filter(({ p }) => p[0] !== 'alliance' && (p[1] === 'membership' ? own.has(p[2]) : (p[1] === 'invitations' || p[1] === 'allianceWaits') && p[2].split('|').includes(id))).map(({ address }) => address).sort()];
 }
 

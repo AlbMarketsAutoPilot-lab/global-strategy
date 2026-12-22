@@ -45,6 +45,12 @@ export interface AllianceState {
   /** What the alliance may still pay for each member's scientists this turn; set at the end of stage 3, empty again after stage 4.
    *  Value addresses alliance.<id>.topUp.<country>. */
   topUp: Record<string, number>;
+  /** Turns in a row that each forced member was enough better than the leader to become independent (independence.ts, section 28);
+   *  missing = 0. Value addresses alliance.<id>.independence.<country>. */
+  independence: Record<string, number>;
+  /** GDP ÷ last year's GDP of the leader and the forced members, by country and turn, for the last 10 years; empty without forced
+   *  members. Value addresses alliance.<id>.growth.<country>.<turn>. */
+  growth: Record<string, Record<string, number>>;
 }
 
 /** An offer or an agreed deal (deals.ts, section 17). Its terms never change; only its status does. */

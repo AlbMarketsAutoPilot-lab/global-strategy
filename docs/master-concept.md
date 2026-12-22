@@ -628,6 +628,14 @@ Example: leader with 3 million people, forced member with 10 million.
 
 The forced member wins 5 of 8, so this turn counts toward the 10.
 
+**Details — Agreed (22 December 2026, values to test).**
+
+- The comparison is made at the end of every turn, from the turn the country becomes a forced member. One bad turn sets the counter back to 0, also when it was 10.
+- When both have 0, nobody wins that indicator. Employed workers are the workforce without students and unemployed. Education counts skilled and expert workers. Revenue leaves out shares of the alliance's income.
+- Growth is averaged over the years both have, at most 10, counted from the start of the forced membership.
+- Independence is an order. The country gets its part of the alliance's budget at once, keeps its science levels and relations, and can join the same leader again after 5 turns.
+- When the leader dissolves the alliance, forced members that meet the rule go free too. If nobody would go free, it cannot be dissolved.
+
 ### 29. When an alliance captures a country
 
 The same rules apply. Example: the alliance of Albania, Greece and Italy captures France. France becomes a forced member, keeps its population, resources and government, pays the forced contribution, and cannot leave until it meets the independence conditions.
