@@ -445,7 +445,7 @@ Equal to the world average gives 0; 1.5× gives +20; 2× gives +33; 3× gives +5
 | Housing & infrastructure | Ratio to world average | 10 |
 | Security | Peace +20, war −50, paying tribute −30, forced member −30, voluntary alliance member +10, added together | 10 |
 | Culture | Ratio to world average | 5 |
-| Freedom | Market or Social Democracy +50, Monarchy 0, Single-Party State, Military Rule, AI Technocracy −50; My own system follows its rules | High 15, Medium 10, Low 5 |
+| Freedom | Market or Social Democracy +50, Autocracy 0, Single-Party State, Military Rule, AI Technocracy −50; My own system follows its rules | High 15, Medium 10, Low 5 |
 
 ```latex
 \text{Happiness} = \frac{\sum (\text{weight} \times \text{score})}{\sum \text{weights}}
@@ -854,7 +854,7 @@ At the start every player either picks a premade system or builds **My own syste
 | Social Democracy | Premade rules |
 | Single-Party State | Premade rules |
 | Military Rule | Premade rules |
-| Monarchy | Premade rules |
+| Autocracy | Premade rules |
 | AI Technocracy | Rules to be decided |
 | My own system | Player picks every rule; can change any rule at any time |
 
@@ -862,7 +862,7 @@ Systems use generic names; no real country is named as an example. A premade sys
 
 **Rules of the premade systems — Agreed (values to test).** "My own system" sets each of the same eight rules within a range.
 
-| Rule | Market Democracy | Social Democracy | Single-Party State | Military Rule | Monarchy | AI Technocracy |
+| Rule | Market Democracy | Social Democracy | Single-Party State | Military Rule | Autocracy | AI Technocracy |
 | --- | --- | --- | --- | --- | --- | --- |
 | Maximum tax rate | 40% | 60% | 70% | 60% | 50% | 50% |
 | Economic productivity | +10% | 0 | −5% | −10% | 0 | +5% |

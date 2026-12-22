@@ -22,6 +22,7 @@ import { fuelMines, isFuelMine, minersNeeded, mineValue } from '../src/game/mini
 import type { ShareOrder } from '../src/game/departments.ts';
 import { basePrices, pricedKeys, type Prices } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
+import { boostsOf, productivity } from '../src/game/systems.ts';
 import type { TradeOrder, TradeOrderResult } from '../src/game/trade.ts';
 import type { WorkforceOrder } from '../src/game/workforce.ts';
 
@@ -277,7 +278,7 @@ export function developmentPlan(): DevelopmentPlan {
     // 4. What is left.
     const A = s.productionConstantA;
     const inServices = effective(sectorWorkers(c, 'services'), s);
-    const useful = capitalNeeded(A * inServices + limits.servicesCapital, inServices, 0, s);
+    const useful = capitalNeeded(A * inServices * productivity(c, s) + limits.servicesCapital, inServices, boostsOf(c, s), s);
     pay('services', Math.min(plan.servicesCapital * A * inServices, useful) - c.capital.services * (1 - s.capitalWear));
     pay('agriculture', plan.farmCapital * A * effective(sectorWorkers(c, 'agriculture'), s) - c.capital.agriculture * (1 - s.capitalWear));
     if (left > 0 && allWorth > 0) {
@@ -296,13 +297,13 @@ export function developmentPlan(): DevelopmentPlan {
     const limits = demandLimits(state, c);
     const { energy } = needsOf(state, c, c.capital);
     const want = {} as Record<Exclude<EconomicSectorKey, 'services'>, number>;
-    const jobsFor = (k: Growing | 'energy', output: number): number => Math.ceil(workersNeeded(output, c.capital[k], 0, s) / skill(state, c, k));
+    const jobsFor = (k: Growing | 'energy', output: number): number => Math.ceil(workersNeeded(output, c.capital[k], boostsOf(c, s), s) / skill(state, c, k));
     for (const k of ['manufacturing', 'finance', 'energy', 'industry', 'tourism', 'trade'] as const) {
       want[k] = Math.floor(c.capital[k] / s.productionConstantA);
       if (isLimited(k)) want[k] = Math.min(want[k], jobsFor(k, limits[k]));
       if (k === 'energy') want[k] = Math.min(want[k], jobsFor(k, energy * 1000 * 1.03));
     }
-    want.mining = Math.ceil((minersNeeded(mineValue(state, c, base), 0, s) / skill(state, c, 'mining')) * 1.01);
+    want.mining = Math.ceil((minersNeeded(mineValue(state, c, base), boostsOf(c, s), s) / skill(state, c, 'mining')) * 1.01);
     const food = gdp.get(c.data.id)?.inputs;
     const unsold = (food?.foodReturned ?? 0) / Math.max(1, food?.foodMade ?? 0);
     const farmers = people(c, 'agriculture');

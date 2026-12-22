@@ -4,7 +4,8 @@
 // value before and after. The yearly report (step 6) is built from this log.
 //
 // Value addresses (plain text, saved with the game), for values that are not ledger accounts:
-//   <country>.gdp  .resourceSales  .peopleMoney  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate  .budgetEfficiency  .servicesPerPerson
+//   <country>.gdp  .resourceSales  .peopleMoney  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate  .budgetEfficiency  .servicesPerPerson  .taxRate  .systemChangeOpen
+//   <country>.system   (Phase 6 step 6; the system of government as its number in systemKeys, from 1)
 //   <country>.people.<children|workingAge|elderly>
 //   <country>.output.<sector>   (Phase 5 step 1; the 9 economic sectors)
 //   <country>.capital.<sector>   (Phase 5 step 1; every economic sector except mining)
@@ -17,12 +18,12 @@
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResourceKey } from './world-turn1.ts';
-import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, resourceKeys } from './world-turn1.ts';
+import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, resourceKeys, systemKeys } from './world-turn1.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
-  'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson',
+  'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
@@ -90,6 +91,7 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const k = p[1] as PlainValueKey;
     return { get: () => c[k], set: (v) => { c[k] = v; } };
   }
+  if (p.length === 2 && p[1] === 'system') return { get: () => systemKeys.indexOf(c.system) + 1, set: (v) => { c.system = systemKeys[v - 1]; } };
   if (p.length === 3 && p[1] === 'people' && (peopleKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as PeopleKey;
     return { get: () => c.people[k], set: (v) => { c.people[k] = v; } };
@@ -229,6 +231,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
     if (typeof s.value !== 'number' || !Number.isFinite(s.value) || s.value < 0) {
       throw new Error(`${s.address} must be set to a finite number, 0 or more: ${s.value}`);
     }
+    if (s.address.endsWith('.system') && systemKeys[s.value - 1] === undefined) throw new Error(`${s.address} must be the number of a system: ${s.value}`);
   }
 
   const startMoveId = state.ledger.nextId;
@@ -287,6 +290,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   for (const c of state.countries) {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];
+    v[`${id}.system`] = systemKeys.indexOf(c.system) + 1;
     for (const k of peopleKeys) v[`${id}.people.${k}`] = c.people[k];
     for (const k of economicSectorKeys) v[`${id}.output.${k}`] = c.output[k];
     for (const k of capitalKeys) v[`${id}.capital.${k}`] = c.capital[k];

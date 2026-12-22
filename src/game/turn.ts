@@ -1,6 +1,6 @@
 // The turn engine (Phase 2 step 5, section 41): one turn is one year. nextTurn runs the 9 stages in the order set by
 // settings.turnStageOrder (OPEN), checks that every change is recorded and explained, then moves to the next turn.
-// Stage 2 takes inflation off the reserve (Phase 6 step 5b), takes the taxes (Phase 5 step 6) and splits the money between the departments (Phase 6 step 3; no share orders until players and the AI exist). Stage 3 runs graduation, the payment of student places, workforce allocation, enrolment and the default enrolment (Phase 3 steps 4 and 5, Phase 6 step 4; no orders until players and the AI exist). Stage 4 runs extraction and production together (Phase 4 step 2, Phase 5 step 3), the meal at home (Phase 5 step 4), capital wear and public investment (Phase 5 step 7), then births, deaths, ageing (Phase 3 step 1), migration (step 3) and workforce (step 2). Stage 8 runs trade (Phase 4 step 6; no orders until players and the AI exist), then food imports and the food shortage, which acts on births and deaths next turn (Phase 5 step 4). Stage 9 starts with the stocks left at the end of the turn (Phase 4 step 4), then counts GDP (Phase 5 step 5), then tourist fees (Phase 5 step 8), infrastructure and services (Phase 6 step 5) and private investment (step 7), and ends with next turn's world prices (step 5); the other stages are empty until later phases fill them in.
+// Stage 2 takes inflation off the reserve (Phase 6 step 5b), carries out orders for the system of government and the tax rate (step 6; none until players and the AI exist), takes the taxes (Phase 5 step 6) and splits the money between the departments (Phase 6 step 3; no share orders until players and the AI exist). Stage 3 runs graduation, the payment of student places, workforce allocation, enrolment and the default enrolment (Phase 3 steps 4 and 5, Phase 6 step 4; no orders until players and the AI exist). Stage 4 runs extraction and production together (Phase 4 step 2, Phase 5 step 3), the meal at home (Phase 5 step 4), capital wear and public investment (Phase 5 step 7), then births, deaths, ageing (Phase 3 step 1), migration (step 3) and workforce (step 2). Stage 8 runs trade (Phase 4 step 6; no orders until players and the AI exist), then food imports and the food shortage, which acts on births and deaths next turn (Phase 5 step 4). Stage 9 starts with the stocks left at the end of the turn (Phase 4 step 4), then counts GDP (Phase 5 step 5), then tourist fees (Phase 5 step 8), infrastructure and services (Phase 6 step 5) and private investment (step 7), and ends with next turn's world prices (step 5); the other stages are empty until later phases fill them in.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
@@ -15,6 +15,7 @@ import { gdpStage } from './gdp.ts';
 import { populationStage } from './population.ts';
 import { priceStage } from './prices.ts';
 import { servicesStage } from './services.ts';
+import { systemStage } from './systems.ts';
 import { tourismStage } from './tourism.ts';
 import { tradeStage } from './trade.ts';
 import { workforceStage } from './workforce.ts';
@@ -36,10 +37,10 @@ export type StageName = (typeof stageNames)[number];
 /** A stage changes the state only through ledger moves and logged calculations (calculate in calclog.ts). */
 export type Stage = (state: GameState) => void;
 
-/** The stages as they stand now. Stage 2 takes inflation off the reserve, takes the taxes and sets the department budgets (sections 9, 11, 12), stage 3 runs workforce allocation, stage 4 runs extraction and production (sections 6, 7, 53), then population and workforce (section 8), stage 8 trade and food (sections 6, 17, 53), stage 9 the stocks left over (section 17), GDP, tourist money, services and private investment (sections 6, 11), then next turn's prices (section 53); the others are empty until later phases. */
+/** The stages as they stand now. Stage 2 takes inflation off the reserve, changes systems and tax rates, takes the taxes and sets the department budgets (sections 9, 11, 12), stage 3 runs workforce allocation, stage 4 runs extraction and production (sections 6, 7, 53), then population and workforce (section 8), stage 8 trade and food (sections 6, 17, 53), stage 9 the stocks left over (section 17), GDP, tourist money, services and private investment (sections 6, 11), then next turn's prices (section 53); the others are empty until later phases. */
 export const stages: Record<StageName, Stage> = {
   nationalReport: () => {},
-  taxesAndBudget: (state) => { inflationStage(state); taxStage(state); departmentStage(state); },
+  taxesAndBudget: (state) => { inflationStage(state); systemStage(state); taxStage(state); departmentStage(state); },
   workforce: (state) => { workforceStage(state); },
   nationalDevelopment: (state) => { economyStage(state); publicInvestmentStage(state); populationStage(state, foodInputs(state)); },
   loanPayments: () => {},

@@ -39,16 +39,16 @@ test('from turn 2: last turn’s GDP without the resource sales the budget alrea
   assert.deepEqual([c.money, c.peopleMoney], [330, 0], 'no GDP: no tax, and the people have nothing left');
 });
 
-test('tax rates 0 and 100% work, others are refused', () => {
-  for (const [rate, share] of [[0, 0], [1, 1]]) {
+test('tax rates 0 and 50%, the highest of an autocracy, work, others are refused', () => {
+  for (const [rate, share] of [[0, 0], [0.5, 0.5]]) {
     const g = newGame(1, withRate(rate));
     taxStage(g);
     for (const c of g.countries) {
       const all = labourOnlyGdp(c, settings);
-      assert.deepEqual([c.money, c.peopleMoney], [all * share, all * (1 - share)]);
+      assert.deepEqual([c.money, c.peopleMoney], [Math.floor(all * share), all - Math.floor(all * share)]);
     }
   }
-  for (const bad of [-0.1, 1.1, NaN]) assert.throws(() => taxStage(newGame(1, withRate(bad))), /taxRate/);
+  for (const bad of [-0.1, 0.51, 1.1, NaN]) assert.throws(() => taxStage(newGame(1, withRate(bad))), /taxRate/);
 });
 
 test('20 turns without orders: money = all taxes so far less what the departments spent and inflation took, each 20% of the GDP before; the people never spend more than they have', () => {

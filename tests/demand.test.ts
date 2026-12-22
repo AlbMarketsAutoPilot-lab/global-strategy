@@ -57,7 +57,7 @@ test('culture factor: 1 without culture, own per person ÷ world average, betwee
 test('at the limit output stops, only the workers needed have a job, the rest are unemployed, and nobody new is sent there', () => {
   const { g, c } = trader();
   const base = basePrices(g);
-  const needed = Math.ceil(workersNeeded(2e8, 5e8, 0, settings) - 1e-9);
+  const needed = Math.ceil(workersNeeded(2e8, 5e8, { scienceLevel: 0, productivity: 1 }, settings) - 1e-9);
   assert.equal(employedIn(g, c, 'trade', base, demandLimits(g, c), 0).unskilled, needed);
   assert.equal(fillFreeJobs(g, c, 'trade', { unskilled: 100, skilled: 0, expert: 0 }, base, 0).unskilled, 0);
   c.jobs.unskilled.trade = needed - 30;

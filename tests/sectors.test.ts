@@ -24,15 +24,17 @@ const last = (g: GameState, rule: string, note = ''): CalcEntry =>
   [...g.calcLog.entries].reverse().find((e) => e.rule === rule && (e.note ?? '').startsWith(note)) as CalcEntry;
 const run = (g: GameState, c: CountryState): CalcEntry => { produce(g, c, basePrices(g)); return last(g, 'production'); };
 
+const at = (scienceLevel: number) => ({ scienceLevel, productivity: 1 });
+
 test('mine workers: the number that makes the formula give exactly the mine’s full value', () => {
-  near(minersNeeded(1000, 0, settings), (Math.sqrt(76) - 8) / 2, 1e-9);
-  assert.equal(minersNeeded(0, 0, settings), 0);
+  near(minersNeeded(1000, at(0), settings), (Math.sqrt(76) - 8) / 2, 1e-9);
+  assert.equal(minersNeeded(0, at(0), settings), 0);
   for (const science of [0, 5]) {
-    const w = minersNeeded(1e6, science, settings);
-    near(formulaOutput({ effective: w, capital: 3e6, scienceLevel: science, supply: 1 }, settings), 1e6, 1e-3);
-    assert.equal(staffShare(1e6, w, science, settings), 1);
-    assert.equal(staffShare(1e6, w * 100, science, settings), 1, 'never above the capacity');
-    const half = staffShare(1e6, w / 2, science, settings);
+    const w = minersNeeded(1e6, at(science), settings);
+    near(formulaOutput({ effective: w, capital: 3e6, ...at(science), supply: 1 }, settings), 1e6, 1e-3);
+    assert.equal(staffShare(1e6, w, at(science), settings), 1);
+    assert.equal(staffShare(1e6, w * 100, at(science), settings), 1, 'never above the capacity');
+    const half = staffShare(1e6, w / 2, at(science), settings);
     assert.ok(half > 0.5 && half < 0.52, `${half}`);
   }
 });

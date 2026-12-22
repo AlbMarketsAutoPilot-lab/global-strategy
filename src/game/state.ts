@@ -1,7 +1,7 @@
 // The game state (Phase 2 step 1, sections 2, 20, 24, 25 and 41): the turn-1 world plus the game record (seed,
 // turn) and the alliances. A new game has no alliances; every country starts with no money, debt or stocks; its
 // first money is the tax of turn 1 (budget.ts).
-import { buildTurn1World, type WorldState } from './world-turn1.ts';
+import { buildTurn1World, type StartSystems, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { newRandomState, type RandomState } from './random.ts';
 import { newLedger, type Ledger } from './ledger.ts';
@@ -42,9 +42,9 @@ export interface GameState extends WorldState {
   calcLog: CalcLog;
 }
 
-/** Starts a new game on turn 1 with the given seed (a whole number, 0 or more). */
-export function newGame(seed: number, s: Settings = defaultSettings): GameState {
+/** Starts a new game on turn 1 with the given seed (a whole number, 0 or more) and the chosen systems of government. */
+export function newGame(seed: number, s: Settings = defaultSettings, systems: StartSystems = {}): GameState {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
-  const world = buildTurn1World(s);
+  const world = buildTurn1World(s, systems);
   return { seed, random: newRandomState(seed), ...world, alliances: [], prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

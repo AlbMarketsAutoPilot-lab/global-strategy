@@ -7,6 +7,7 @@ import { sea140 } from '../maps/sea140.ts';
 import { distanceKm } from '../maps/distance.ts';
 import { budgetEfficiency, newStaff } from './government.ts';
 import { newFarmers, type NewFarmers } from './farming.ts';
+import { rateRefusal, systemProblem } from './systems.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import type { CourseKey, EconomicSectorKey, Places, SectorKey, SkillKey } from './ledger.ts';
 
@@ -34,6 +35,11 @@ export type CapitalKey = (typeof capitalKeys)[number];
 /** The departments that exist so far (section 11; departments.ts lists the closed ones). */
 export const departmentKeys = ['economy', 'health', 'infrastructure', 'education'] as const;
 export type DepartmentKey = (typeof departmentKeys)[number];
+
+/** The premade systems of government of section 46 (rules in settings.systems, systems.ts). The log holds only numbers, so
+ *  it shows a system as its place in this list, from 1: never change the order. */
+export const systemKeys = ['marketDemocracy', 'socialDemocracy', 'singlePartyState', 'militaryRule', 'autocracy', 'aiTechnocracy'] as const;
+export type SystemKey = (typeof systemKeys)[number];
 
 export interface Neighbour {
   id: string;
@@ -78,6 +84,12 @@ export interface CountryState {
   budgetEfficiency: number;
   /** Services each person got in the last turn played, money units (services.ts, section 11). 0 before turn 1. */
   servicesPerPerson: number;
+  /** System of government (section 46). Value address <country>.system, as its number in systemKeys. */
+  system: SystemKey;
+  /** 1 = the country may change its system now: once, after a revolt or a capture; 0 = it may not. */
+  systemChangeOpen: number;
+  /** Share of last turn's GDP taken as tax, 0 to 1 (section 12). It stands until an order changes it. */
+  taxRate: number;
   /** Standing share of the available money for each department, 0 to 1 (departments.ts). Value addresses
    *  <country>.departmentShares.<department>. */
   departmentShares: Record<DepartmentKey, number>;
@@ -160,8 +172,13 @@ function placeAtStart(c: CountryState, farmers: number, s: Settings): void {
   }
 }
 
-/** Builds the turn-1 world from the data files and the given settings. */
-export function buildTurn1World(s: Settings = defaultSettings): WorldState {
+/** Systems of government chosen at the start, by country id; the others get settings.startSystem. */
+export type StartSystems = Readonly<Record<string, SystemKey>>;
+
+/** Builds the turn-1 world from the data files and the given settings. The systems are chosen here and not by a turn-1
+ *  order, because the farmers placed at the start depend on their productivity. */
+export function buildTurn1World(s: Settings = defaultSettings, systems: StartSystems = {}): WorldState {
+  for (const id of Object.keys(systems)) if (!countries140.some((c) => c.id === id)) throw new Error(`Unknown country in the start systems: ${id}`);
   const land = new Map(map140.map((m) => [m.id, m.landNeighbours]));
   const sea = new Map(sea140.map((x) => [x.id, x.seaNeighbours]));
   const withKm = (id: string, list: readonly string[]): Neighbour[] => list.map((n) => ({ id: n, km: distanceKm(id, n) }));
@@ -182,6 +199,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       education: { skilled: {}, expert: {} },
       gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
+      system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, taxRate: s.taxRate,
       departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0 },
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
@@ -193,6 +211,10 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
     };
     return country;
   });
+  for (const c of countries) {
+    const wrong = systemProblem(c.system, s) || rateRefusal(c, c.taxRate, s);
+    if (wrong !== '') throw new Error(`${c.data.id} cannot start with this system and taxRate: ${wrong}`);
+  }
   if (s.startAllocation === 'feedThenServices') {
     const farmers = newFarmers(countries, s);
     for (const c of countries) {

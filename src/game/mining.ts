@@ -9,7 +9,7 @@ import type { Settings } from './settings.ts';
 import type { Prices } from './prices.ts';
 import type { FuelKey } from './use.ts';
 import { capacityThisTurn, minedKeys } from './extraction.ts';
-import { capitalBoost, scienceBoost, workersNeeded } from './formula.ts';
+import { capitalBoost, totalBoost, workersNeeded, type Boosts } from './formula.ts';
 
 /** Mines that run on their own fuel, first of all sectors, so mining and energy cannot block each other. Lithium is a
  *  fuel only with Renewable energy (Phase 7), so its mines use energy like the others. */
@@ -36,13 +36,13 @@ export function mineCapital(value: number, s: Settings): number {
 }
 
 /** Effective workers needed to run mines of this value in full. */
-export function minersNeeded(value: number, scienceLevel: number, s: Settings): number {
-  return workersNeeded(value, mineCapital(value, s), scienceLevel, s);
+export function minersNeeded(value: number, boosts: Boosts, s: Settings): number {
+  return workersNeeded(value, mineCapital(value, s), boosts, s);
 }
 
 /** Share of the mines' capacity the employed workers can run, 0 to 1. */
-export function staffShare(value: number, effective: number, scienceLevel: number, s: Settings): number {
+export function staffShare(value: number, effective: number, boosts: Boosts, s: Settings): number {
   if (value <= 0) return 0;
-  if (effective >= minersNeeded(value, scienceLevel, s)) return 1;
-  return Math.min(1, (s.productionConstantA * effective * capitalBoost(mineCapital(value, s), effective, s) * scienceBoost(scienceLevel, s)) / value);
+  if (effective >= minersNeeded(value, boosts, s)) return 1;
+  return Math.min(1, (s.productionConstantA * effective * capitalBoost(mineCapital(value, s), effective, s) * totalBoost(boosts, s)) / value);
 }

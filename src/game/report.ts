@@ -50,6 +50,7 @@ export function countryAddresses(id: string): string[] {
   for (const r of goodKeys) a.push(`${id}.stocks.${r}`);
   for (const k of skillKeys) for (const pl of placeKeys) a.push(`${id}.workers.${k}.${pl}`);
   for (const k of plainValueKeys) a.push(`${id}.${k}`);
+  a.push(`${id}.system`);
   for (const k of peopleKeys) a.push(`${id}.people.${k}`);
   for (const k of economicSectorKeys) a.push(`${id}.output.${k}`);
   for (const k of capitalKeys) a.push(`${id}.capital.${k}`);

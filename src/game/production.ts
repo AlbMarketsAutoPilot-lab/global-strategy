@@ -24,6 +24,7 @@ import { PER, planEnergy, stockNeeds } from './energy.ts';
 import { eatAtHome } from './food.ts';
 import { capitalSectors, fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
 import { basePrices, type Prices } from './prices.ts';
+import { boostsOf } from './systems.ts';
 import { useResources, type Needs } from './use.ts';
 
 /** Uses the farmland and water that this much agriculture output needs and grows its food (section 6). Returns the
@@ -49,17 +50,18 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const id = c.data.id;
   const unit = unitOf(state, 'money');
   const needs = s.sectorNeeds;
-  const inputs: Record<string, number> = { constantA: s.productionConstantA };
+  const boosts = boostsOf(c, s);
+  const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: boosts.productivity };
   const output = Object.fromEntries(economicSectorKeys.map((k) => [k, 0])) as Record<EconomicSectorKey, number>;
 
   for (const k of ['agriculture', 'services'] as const) {
     const w = effective(employedIn(state, c, k, base, limits, 0), s);
-    const can = formulaOutput({ effective: w, capital: c.capital[k], scienceLevel: 0, supply: 1 }, s);
+    const can = formulaOutput({ effective: w, capital: c.capital[k], ...boosts, supply: 1 }, s);
     inputs[`${k}EffectiveWorkers`] = w;
     inputs[`${k}Capital`] = c.capital[k];
     if (k === 'agriculture') output[k] = roundDown(can * farm(state, c, can), unit);
     else {
-      const labour = formulaOutput({ effective: w, capital: 0, scienceLevel: 0, supply: 1 }, s);
+      const labour = formulaOutput({ effective: w, capital: 0, ...boosts, supply: 1 }, s);
       inputs.servicesCapitalLimit = limits.servicesCapital;
       output[k] = roundDown(Math.min(can, labour + limits.servicesCapital), unit);
     }
@@ -82,9 +84,9 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const value = mineValue(state, c, base);
   let staffed = 0;
   if (value > 0) {
-    const needed = minersNeeded(value, 0, s);
+    const needed = minersNeeded(value, boosts, s);
     const w = effective(employedIn(state, c, 'mining', base, limits, 0), s);
-    staffed = staffShare(value, w, 0, s);
+    staffed = staffShare(value, w, boosts, s);
     inputs.miningEffectiveWorkers = w;
     inputs.miningWorkersNeeded = needed;
     inputs.miningCapital = mineCapital(value, s);

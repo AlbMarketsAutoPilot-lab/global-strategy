@@ -1,5 +1,5 @@
 // The production formula (Phase 5 step 2, section 6): output = A × effective workers × capital boost × science boost ×
-// supply, and the jobs a sector's capital gives. Used by every sector (production.ts) and by the mines (mining.ts).
+// productivity of the system of government (Phase 6 step 6, systems.ts) × supply, and the jobs a sector's capital gives. Used by every sector (production.ts) and by the mines (mining.ts).
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { roundDown, skillKeys, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
@@ -43,12 +43,24 @@ export function scienceBoost(level: number, s: Settings): number {
   return 1 + level / s.scienceLevelsToDouble;
 }
 
+/** What raises or lowers a sector's output besides workers, capital and supply. Every caller must give both. */
+export interface Boosts {
+  scienceLevel: number;
+  /** 1 + economic productivity of the country's system of government (section 46). */
+  productivity: number;
+}
+
+/** Science boost × productivity. */
+export function totalBoost(b: Boosts, s: Settings): number {
+  if (!(Number.isFinite(b.productivity) && b.productivity > 0)) throw new Error(`Productivity must be above 0: ${b.productivity}`);
+  return scienceBoost(b.scienceLevel, s) * b.productivity;
+}
+
 /** What goes into the production formula of one sector. */
-export interface ProductionInputs {
+export interface ProductionInputs extends Boosts {
   /** Effective workers who have a job. */
   effective: number;
   capital: number;
-  scienceLevel: number;
   /** Share of the needed resources and energy available; above 1 counts as 1. */
   supply: number;
 }
@@ -57,7 +69,7 @@ export interface ProductionInputs {
 export function formulaOutput(i: ProductionInputs, s: Settings): number {
   if (!Number.isFinite(i.effective) || i.effective < 0) throw new Error(`Effective workers must be 0 or more: ${i.effective}`);
   if (!Number.isFinite(i.supply) || i.supply < 0) throw new Error(`Supply must be 0 or more: ${i.supply}`);
-  return s.productionConstantA * i.effective * capitalBoost(i.capital, i.effective, s) * scienceBoost(i.scienceLevel, s) * Math.min(1, i.supply);
+  return s.productionConstantA * i.effective * capitalBoost(i.capital, i.effective, s) * totalBoost(i, s) * Math.min(1, i.supply);
 }
 
 /** Jobs in a sector that needs capital = capital ÷ (A × (1 + robotics level ÷ 10)), in whole people, rounded down. */
@@ -78,11 +90,11 @@ export function employed(workers: Skills, jobs: number): Skills {
 
 /**
  * Effective workers needed to make this output: the production formula solved for workers. With y = A × workers, K =
- * capital, g = science boost and m = capitalBoostMax: g × y × (1 + m × K ÷ (K + y)) = output.
+ * capital, g = science boost × productivity and m = capitalBoostMax: g × y × (1 + m × K ÷ (K + y)) = output.
  */
-export function workersNeeded(output: number, capital: number, scienceLevel: number, s: Settings): number {
+export function workersNeeded(output: number, capital: number, boosts: Boosts, s: Settings): number {
   if (output <= 0) return 0;
-  const g = scienceBoost(scienceLevel, s);
+  const g = totalBoost(boosts, s);
   const b = g * capital * (1 + s.capitalBoostMax) - output;
   const y = (-b + Math.sqrt(b * b + 4 * g * output * capital)) / (2 * g);
   return y / s.productionConstantA;
@@ -90,10 +102,11 @@ export function workersNeeded(output: number, capital: number, scienceLevel: num
 
 /** Capital with which this many effective workers can make this output (the production formula solved for capital): 0 if
  *  they need none, Infinity if no capital is enough. */
-export function capitalNeeded(output: number, effective: number, scienceLevel: number, s: Settings): number {
+export function capitalNeeded(output: number, effective: number, boosts: Boosts, s: Settings): number {
   const y = s.productionConstantA * effective;
-  if (output <= y * scienceBoost(scienceLevel, s)) return 0;
-  const extra = output / (y * scienceBoost(scienceLevel, s)) - 1; // = m × k ÷ (k + 1)
+  const g = totalBoost(boosts, s);
+  if (output <= y * g) return 0;
+  const extra = output / (y * g) - 1; // = m × k ÷ (k + 1)
   return extra < s.capitalBoostMax ? (y * extra) / (s.capitalBoostMax - extra) : Infinity;
 }
 

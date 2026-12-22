@@ -7,7 +7,8 @@
 //   there are now.
 // - Education money that students did not use goes to schools: services, but no student places.
 // - Services per person = (health + all education money of this turn, student places included) × budget efficiency ×
-//   staffing ÷ population. New every turn, not stored. Staffing = health and teaching staff ÷ needed, at most 1.
+//   staffing × (1 + services efficiency of the system of government, systems.ts) ÷ population. The system changes what the
+//   money does, not the money; it can lift the total above 100%. It does not count for infrastructure. New every turn, not stored. Staffing = health and teaching staff ÷ needed, at most 1.
 // Both values are used by happiness from step 7.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
@@ -15,6 +16,7 @@ import { calculate } from './calclog.ts';
 import { staffIn, staffNeeded } from './government.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import type { Settings } from './settings.ts';
+import { systemRules } from './systems.ts';
 
 const population = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
 
@@ -82,11 +84,12 @@ function provideServices(state: GameState, c: CountryState, students: number): v
   const people = population(c);
   const staffed = staffing(c, state.settings);
   const effective = money * c.budgetEfficiency;
-  const services = effective * staffed;
+  const system = 1 + systemRules(c, state.settings).servicesEfficiency;
+  const services = effective * staffed * system;
   const servicesPerPerson = people === 0 ? 0 : services / people;
   calculate(state, { rule: 'services', section: '11', subject: id,
-    inputs: { health: health.spent, studentPlaces: students, schools: schools.spent, efficiency: c.budgetEfficiency, staffing: staffed, population: people },
-    result: { servicesPerPerson, services, lostToEfficiency: money - effective, lostToStaffing: effective - services },
+    inputs: { health: health.spent, studentPlaces: students, schools: schools.spent, efficiency: c.budgetEfficiency, staffing: staffed, system, population: people },
+    result: { servicesPerPerson, services, lostToEfficiency: money - effective, lostToStaffing: effective - effective * staffed, fromSystem: services - effective * staffed },
     moves: [...health.moves, ...schools.moves],
     sets: servicesPerPerson !== c.servicesPerPerson ? [{ address: `${id}.servicesPerPerson`, value: servicesPerPerson }] : [] });
 }

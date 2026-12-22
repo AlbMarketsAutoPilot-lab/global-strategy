@@ -1,7 +1,9 @@
 // Taxes and the national budget (Phase 5 step 6, sections 7, 11 and 12; owner, 22 December 2026). Stage 2:
 // - tax = tax rate × (last turn's GDP − last turn's resource sales), rounded down. The budget already received those sales
 //   in full, so they are not taxed again; food sales are taxed, because the farmers got that money.
-// - Turn 1 has no last turn, so it taxes the labour-only GDP: A × all effective workers (section 7).
+// - Turn 1 has no last turn, so it taxes the labour-only GDP: A × all effective workers (section 7) × the
+//   productivity of the system of government.
+// - Every country has its own tax rate (systems.ts, Phase 6 step 6): it stands until an order changes it.
 // - The tax goes into the country's money. What was not spent before is still there: that is the reserve.
 // - What is left after tax is the people's money for this turn; they buy missing food with it (foodmarket.ts).
 // - Before the taxes, inflation reduces the reserve (Phase 6 step 5b): it loses reserve ÷ last turn's GDP, at most half. Only
@@ -14,10 +16,11 @@ import type { Settings } from './settings.ts';
 import { calculate, inflationReason, inflationRule } from './calclog.ts';
 import { effective } from './formula.ts';
 import { roundDown, unitOf } from './ledger.ts';
+import { productivity, rateRefusal } from './systems.ts';
 
 /** What the workforce makes from labour alone, whatever sector it works in (section 7), money units. */
 export function labourOnlyGdp(c: CountryState, s: Settings): number {
-  return s.productionConstantA * effective(c.workers, s);
+  return s.productionConstantA * effective(c.workers, s) * productivity(c, s);
 }
 
 /** Stage 2, before the taxes: inflation on every country's reserve. It is a loss, not a payment, so no department pays it.
@@ -46,11 +49,12 @@ export function inflationStage(state: GameState): void {
 /** Stage 2: every country's taxes. One logged "taxes" calculation per country, only when there is or was income. */
 export function taxStage(state: GameState): void {
   const s = state.settings;
-  const rate: number = s.taxRate;
-  if (!(Number.isFinite(rate) && rate >= 0 && rate <= 1)) throw new Error(`taxRate must be a number from 0 to 1: ${rate}`);
   const unit = unitOf(state, 'money');
   for (const c of state.countries) {
     const id = c.data.id;
+    const rate = c.taxRate;
+    const wrong = rateRefusal(c, rate, s);
+    if (wrong !== '') throw new Error(`${id}.taxRate: ${wrong}`);
     const inputs: Record<string, number> = { taxRate: rate, reserve: c.money };
     let taxed: number;
     if (state.turn === 1) {

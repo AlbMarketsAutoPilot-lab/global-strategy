@@ -221,9 +221,23 @@ export const settings = {
   /** OPEN — not in the concept (owner, 22 December 2026). When money earned by selling can be spent: "nextTurn", so
    *  the order of trades does not matter. The only way built so far. */
   salesIncomeUsable: 'nextTurn',
-  /** OPEN — to test (section 12; 20% is the rate of the concept's examples; owner, 22 December 2026). Tax rate of every
-   *  country, 0 to 1. The player and the AI choose their own rate from Phase 6. */
+  /** OPEN — to test (section 12; 20% is the rate of the concept's examples; owner, 22 December 2026). Tax rate every
+   *  country starts with, 0 to 1; each changes its own by an order (systems.ts). */
   taxRate: 0.20,
+  /** OPEN — to test (section 46, agreed there; owner, 22 December 2026). The premade systems of government: highest tax rate;
+   *  economic productivity and public services efficiency as a change (0.10 = +10%); weight of freedom in happiness (section
+   *  13: high 15, medium 10, low 5) and revolt threshold, both unused until steps 7 and 8. Research speed, military
+   *  production, declaring war and "My own system" come with their phases. */
+  systems: {
+    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomWeight: 15, revoltThreshold: 0 },
+    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomWeight: 15, revoltThreshold: 0 },
+    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomWeight: 5, revoltThreshold: -20 },
+    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomWeight: 5, revoltThreshold: -30 },
+    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomWeight: 10, revoltThreshold: -10 },
+    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomWeight: 5, revoltThreshold: -10 },
+  },
+  /** ★ OPEN — not in the concept (owner, 22 December 2026). System of every country that does not choose one. */
+  startSystem: 'autocracy' as 'marketDemocracy' | 'socialDemocracy' | 'singlePartyState' | 'militaryRule' | 'autocracy' | 'aiTechnocracy',
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start

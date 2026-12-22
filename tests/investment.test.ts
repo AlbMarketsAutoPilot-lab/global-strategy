@@ -34,12 +34,12 @@ test('rounding down stays down for large amounts; a hair below a whole unit stil
 
 test('capital needed is the formula solved for capital', () => {
   for (const boost of [1.1, 2, 2.9]) {
-    const k = capitalNeeded(boost * 5e6, 5000, 0, settings);
-    assert.ok(Math.abs(formulaOutput({ effective: 5000, capital: k, scienceLevel: 0, supply: 1 }, settings) - boost * 5e6) < 1);
+    const k = capitalNeeded(boost * 5e6, 5000, { scienceLevel: 0, productivity: 1 }, settings);
+    assert.ok(Math.abs(formulaOutput({ effective: 5000, capital: k, scienceLevel: 0, productivity: 1, supply: 1 }, settings) - boost * 5e6) < 1);
   }
-  assert.equal(capitalNeeded(5e6, 5000, 0, settings), 0);
-  assert.equal(capitalNeeded(15e6, 5000, 0, settings), Infinity);
-  assert.equal(capitalNeeded(1, 0, 0, settings), Infinity);
+  assert.equal(capitalNeeded(5e6, 5000, { scienceLevel: 0, productivity: 1 }, settings), 0);
+  assert.equal(capitalNeeded(15e6, 5000, { scienceLevel: 0, productivity: 1 }, settings), Infinity);
+  assert.equal(capitalNeeded(1, 0, { scienceLevel: 0, productivity: 1 }, settings), Infinity);
 });
 
 test('public orders: paid from the budget in order, refused with a logged reason, never for mines', () => {

@@ -63,7 +63,7 @@ test('priority list: farming, then free jobs with the highest skill first, then 
   workforceStage(g);
   const farmers = newGame(1).countries.find((x) => x.data.id === 'australia')?.jobs.unskilled.agriculture;
   assert.equal(c.jobs.unskilled.agriculture, farmers);
-  const needed = minersNeeded(mineValue(g, c, basePrices(g)), 0, settings);
+  const needed = minersNeeded(mineValue(g, c, basePrices(g)), { scienceLevel: 0, productivity: 1 }, settings);
   const miners = effectiveWorkers(c, 'mining', settings);
   assert.ok(needed > 0 && miners >= needed && miners < needed + 3, `${miners} for ${needed}`);
   assert.equal(c.jobs.expert.mining + c.jobs.expert.industry, all.expert);
@@ -100,7 +100,7 @@ test('power plants: only the workers needed for the energy need have a job, and 
   economyStage(g);
   const p = entry(g, 'production')?.inputs as Record<string, number>;
   assert.equal(p.energyShare, 1);
-  const needed = workersNeeded(p.energyNeeded * 1000, 1e9, 0, settings);
+  const needed = workersNeeded(p.energyNeeded * 1000, 1e9, { scienceLevel: 0, productivity: 1 }, settings);
   assert.equal(p.energyWorkersNeeded, needed);
   assert.equal(p.energyEffectiveWorkers, 500000, 'all have a place in the plants');
   const idle = 500000 - Math.ceil(needed);

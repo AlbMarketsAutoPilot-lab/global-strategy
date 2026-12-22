@@ -106,7 +106,7 @@ test('20 turns: output is always the formula with the workers and capital of the
     assert.equal(entries.length, 140);
     for (const e of entries) {
       const i = e.inputs;
-      const make = (effective: number, capital: number): number => roundDown(formulaOutput({ effective, capital, scienceLevel: 0, supply: 1 }, settings), 1);
+      const make = (effective: number, capital: number): number => roundDown(formulaOutput({ effective, capital, scienceLevel: 0, productivity: 1, supply: 1 }, settings), 1);
       const most = Math.floor(1000 * i.servicesEffectiveWorkers + i.servicesCapitalLimit); // step 8
       assert.equal(e.result.services, Math.min(most, make(i.servicesEffectiveWorkers, i.servicesCapital)));
       // Farmland and water are used in whole units, so farming may lose a hair.
@@ -121,7 +121,7 @@ test('20 turns: output is always the formula with the workers and capital of the
 // Phase 5 step 2: the production formula and jobs.
 
 test('section 6 industry example: 1.32 billion, 1.65 billion without the shortage', () => {
-  const i = { effective: 500000, capital: 750000000, scienceLevel: 5, supply: 0.8 };
+  const i = { effective: 500000, capital: 750000000, scienceLevel: 5, productivity: 1, supply: 0.8 };
   assert.ok(Math.abs(capitalBoost(i.capital, i.effective, settings) - 2.2) < 1e-12);
   assert.equal(scienceBoost(5, settings), 1.5);
   assert.equal(Math.round(formulaOutput(i, settings)), 1320000000);
@@ -141,10 +141,10 @@ test('capital boost: ×1 without capital, ×2 at k = 1, always rising, never abo
 });
 
 test('no workers or no supply gives no output, whatever the capital', () => {
-  assert.equal(formulaOutput({ effective: 0, capital: 1e9, scienceLevel: 5, supply: 1 }, settings), 0);
-  assert.equal(formulaOutput({ effective: 100, capital: 1e9, scienceLevel: 5, supply: 0 }, settings), 0);
+  assert.equal(formulaOutput({ effective: 0, capital: 1e9, scienceLevel: 5, productivity: 1, supply: 1 }, settings), 0);
+  assert.equal(formulaOutput({ effective: 100, capital: 1e9, scienceLevel: 5, productivity: 1, supply: 0 }, settings), 0);
   for (const bad of [{ effective: -1 }, { capital: -1 }, { scienceLevel: -1 }, { supply: -1 }, { supply: NaN }]) {
-    assert.throws(() => formulaOutput({ effective: 1, capital: 0, scienceLevel: 0, supply: 1, ...bad }, settings));
+    assert.throws(() => formulaOutput({ effective: 1, capital: 0, scienceLevel: 0, productivity: 1, supply: 1, ...bad }, settings));
   }
 });
 
