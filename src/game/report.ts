@@ -75,6 +75,18 @@ function sanctionAddresses(state: GameState, id: string): string[] {
   return [...keys].filter((k) => concerns(state, k, c)).sort().map((k) => `world.sanctions.${k}`);
 }
 
+/** Every membership in an alliance this country is or was in, the other members' too, and its own invitations, requests and waits. */
+function allianceAddresses(state: GameState, id: string): string[] {
+  const keys = new Set<string>();
+  for (const a of state.alliances) for (const m of a.members) keys.add(`${m.countryId}.membership.${a.id}`);
+  for (const k of Object.keys(state.invitations)) keys.add(`world.invitations.${k}`);
+  for (const k of Object.keys(state.allianceWaits)) keys.add(`world.allianceWaits.${k}`);
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance')) for (const ch of e.changes) keys.add(ch.address);
+  const all = [...keys].map((address) => ({ address, p: address.split('.') }));
+  const own = new Set(all.filter(({ p }) => p[1] === 'membership' && p[0] === id).map(({ p }) => p[2]));
+  return all.filter(({ p }) => (p[1] === 'membership' ? own.has(p[2]) : (p[1] === 'invitations' || p[1] === 'allianceWaits') && p[2].split('|').includes(id))).map(({ address }) => address).sort();
+}
+
 function isAccount(address: string): boolean {
   const p = address.split('.');
   return p[1] === 'money' || p[1] === 'debt' || p[1] === 'stocks' || p[1] === 'workers';
@@ -111,7 +123,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId)];
+  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId), ...allianceAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 

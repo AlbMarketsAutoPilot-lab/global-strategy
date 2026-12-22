@@ -21,6 +21,9 @@
 //   world.deals.<number>   (Phase 8 step 3; 1 = open offer, 2 = agreed; set to 0 removes the deal)
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.sanctions.<alliance>|<country or alliance>:<id>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
+//   world.invitations.<leader>|<country>   (Phase 9 step 1; 1 = invited, 2 = asked to join; missing = 0, set to 0 removes it)
+//   world.allianceWaits.<leader>|<country>   (Phase 9 step 1; the first turn it can join again; missing = 0, set to 0 removes it)
+//   <country>.membership.<alliance>   (Phase 9 step 1; 1 = voluntary, 2 = forced; missing = 0, set to 0 = no member; the alliance goes with its last member)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
@@ -86,6 +89,29 @@ function findCountry(state: GameState, id: string): CountryState {
   throw new Error(`Unknown country in value address: ${id}`);
 }
 
+/** What a country is in this alliance: 0 = no member, 1 = voluntary, 2 = forced. */
+function membershipSlot(state: GameState, c: CountryState, allianceId: string): ValueSlot {
+  const alliance = (): GameState['alliances'][number] | undefined => state.alliances.find((a) => a.id === allianceId);
+  const member = () => alliance()?.members.find((m) => m.countryId === c.data.id);
+  return { get: () => { const m = member(); return m === undefined ? 0 : m.type === 'forced' ? 2 : 1; }, set: (v) => {
+    const a = alliance();
+    if (a === undefined) throw new Error(`Unknown alliance: ${allianceId}`);
+    if (v !== 0 && v !== 1 && v !== 2) throw new Error(`${c.data.id}.membership.${allianceId} must be 0, 1 or 2: ${v}`);
+    if (v !== 0 && c.allianceId !== null && c.allianceId !== allianceId) throw new Error(`${c.data.id} is already in the alliance ${c.allianceId}`);
+    a.members = a.members.filter((m) => v !== 0 || m.countryId !== c.data.id);
+    if (v === 0) {
+      if (c.allianceId === allianceId) c.allianceId = null;
+      if (a.members.length === 0) state.alliances = state.alliances.filter((x) => x !== a);
+      return;
+    }
+    const type = v === 2 ? 'forced' : 'voluntary';
+    const m = member();
+    if (m === undefined) a.members.push({ countryId: c.data.id, type });
+    else m.type = type;
+    c.allianceId = allianceId;
+  } };
+}
+
 function resolveValue(state: GameState, address: string): ValueSlot {
   const p = address.split('.');
   if (p[0] === 'world' && p[1] === 'relations' && p.length === 3) {
@@ -105,6 +131,20 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       if (state.agreements[p[2]] === undefined) throw new Error(`No trade agreement or proposal to change: ${address}`);
       state.agreements[p[2]].status = v;
     } };
+  }
+  if (p[0] === 'world' && p[1] === 'invitations' && p.length === 3) {
+    return { get: () => state.invitations[p[2]]?.status ?? 0, set: (v) => {
+      if (v === 0) { delete state.invitations[p[2]]; return; }
+      if (state.invitations[p[2]] === undefined) throw new Error(`No invitation to change: ${address}`);
+      state.invitations[p[2]].status = v;
+    } };
+  }
+  if (p[0] === 'world' && p[1] === 'allianceWaits' && p.length === 3) {
+    const [a, b, more] = p[2].split('|');
+    if (b === undefined || more !== undefined || a === b) throw new Error(`Unknown value address: ${address}`);
+    findCountry(state, a);
+    findCountry(state, b);
+    return { get: () => state.allianceWaits[p[2]] ?? 0, set: (v) => { if (v === 0) delete state.allianceWaits[p[2]]; else state.allianceWaits[p[2]] = v; } };
   }
   if (p[0] === 'world' && p[1] === 'sanctions' && p.length === 3) {
     if (!/^[^|]+\|(country|alliance):[^|]+$/.test(p[2])) throw new Error(`Unknown value address: ${address}`);
@@ -129,6 +169,7 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const k = p[1] as PlainValueKey;
     return { get: () => c[k], set: (v) => { c[k] = v; } };
   }
+  if (p.length === 3 && p[1] === 'membership') return membershipSlot(state, c, p[2]);
   if (p.length === 2 && p[1] === 'system') return { get: () => systemKeys.indexOf(c.system) + 1, set: (v) => { c.system = systemKeys[v - 1]; } };
   if (p.length === 3 && p[1] === 'people' && (peopleKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as PeopleKey;
@@ -343,6 +384,9 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   for (const [k, d] of Object.entries(state.deals)) v[`world.deals.${k}`] = d.status;
   for (const [k, a] of Object.entries(state.agreements)) v[`world.agreements.${k}`] = a.status;
   for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
+  for (const [k, i] of Object.entries(state.invitations)) v[`world.invitations.${k}`] = i.status;
+  for (const [k, n] of Object.entries(state.allianceWaits)) v[`world.allianceWaits.${k}`] = n;
+  for (const a of state.alliances) for (const m of a.members) v[`${m.countryId}.membership.${a.id}`] = m.type === 'forced' ? 2 : 1;
   for (const c of state.countries) {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];

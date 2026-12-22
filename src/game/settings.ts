@@ -63,6 +63,11 @@ export const settings = {
   /** OPEN — to test (sections 17 and 49, agreed: the same as war). What a sanction takes from the relation target of every pair it
    *  hits, once whatever the number of sanctions. */
   sanctions: { relationPenalty: 50 },
+  /** OPEN — to test (sections 37 and 49; the waits are not in the concept; owner, 22 December 2026, Phase 9 step 1). Joining an
+   *  alliance needs a relation of lowestRelation with its leader. A country without its own orders accepts an invitation from
+   *  autoRelation, with the chance (relation − lowestRelation) ÷ chanceRange. waitTurns = turns before a country can join the same
+   *  leader again after leaving, expulsion or a refusal; offerTurns = turns after an invitation in which it can still be answered. */
+  alliances: { lowestRelation: 20, autoRelation: 50, chanceRange: 80, waitTurns: 5, offerTurns: 1 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */
   defaultScientists: { highestExpertShare: 0.5 },

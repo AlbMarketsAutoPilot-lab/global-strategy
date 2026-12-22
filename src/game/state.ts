@@ -66,6 +66,17 @@ export interface Sanction {
   status: number;
 }
 
+/** An open invitation of a leader or request of a country to join (alliances.ts, sections 21 and 37). */
+export interface Invitation {
+  /** The leader; for a new alliance the country that wants to found it. */
+  leaderId: string;
+  /** The country that would join. */
+  countryId: string;
+  turn: number;
+  /** 1 = the leader invited the country, 2 = the country asked; one that is over is removed. */
+  status: number;
+}
+
 export interface GameState extends WorldState {
   /** The recorded random seed; the same seed replays the same game (sections 39, 53.1). How the start seed is
    *  chosen is OPEN (settings.startSeed). */
@@ -74,7 +85,14 @@ export interface GameState extends WorldState {
   random: RandomState;
   /** The names of the discoveries of each sub-branch in this game's order, the same for every country (discoveries.ts). */
   discoveries: Discoveries;
+  /** Empty at the start. Value addresses <country>.membership.<alliance> = 1 voluntary, 2 forced (alliances.ts); an alliance without
+   *  members is gone. */
   alliances: AllianceState[];
+  /** Open invitations and requests by "<leader>|<country>". Empty at the start. Value addresses world.invitations.<key> = the status. */
+  invitations: Record<string, Invitation>;
+  /** The first turn in which a country can join a leader again, by "<leader>|<country>". Empty at the start. Value addresses
+   *  world.allianceWaits.<key>. */
+  allianceWaits: Record<string, number>;
   /** The relation R of every pair of countries that has one, −100 to +100, by pairKey ("france|spain"); missing = 0
    *  (relations.ts, section 49). Empty at the start. Value addresses world.relations.<pair> (calclog.ts). */
   relations: Record<string, number>;
@@ -100,5 +118,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, deals: {}, agreements: {}, sanctions: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], invitations: {}, allianceWaits: {}, relations: {}, deals: {}, agreements: {}, sanctions: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }
