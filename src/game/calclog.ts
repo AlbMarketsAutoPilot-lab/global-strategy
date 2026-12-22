@@ -9,6 +9,7 @@
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
 //   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
+//   world.prices.<resource>   (Phase 4 step 5; only resources with a price)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CountryState, ResourceKey } from './world-turn1.ts';
@@ -74,6 +75,11 @@ function findCountry(state: GameState, id: string): CountryState {
 
 function resolveValue(state: GameState, address: string): ValueSlot {
   const p = address.split('.');
+  if (p[0] === 'world') {
+    const r = p[2] as ResourceKey;
+    if (p.length !== 3 || p[1] !== 'prices' || state.prices[r] === undefined) throw new Error(`Unknown value address: ${address}`);
+    return { get: () => state.prices[r] as number, set: (v) => { state.prices[r] = v; } };
+  }
   const c = findCountry(state, p[0]);
   if (p.length === 2 && (plainValueKeys as readonly string[]).includes(p[1])) {
     const k = p[1] as PlainValueKey;
@@ -214,9 +220,10 @@ export interface CalcSnapshot {
   values: Record<string, number>;
 }
 
-/** Takes a snapshot of every value address of every country. */
+/** Takes a snapshot of every value address of the world and of every country. */
 export function calcSnapshot(state: GameState): CalcSnapshot {
   const v: Record<string, number> = {};
+  for (const r of resourceKeys) if (state.prices[r] !== undefined) v[`world.prices.${r}`] = state.prices[r];
   for (const c of state.countries) {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];

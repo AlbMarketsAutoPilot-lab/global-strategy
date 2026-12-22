@@ -99,6 +99,25 @@ export const settings = {
    *  when an order for fuel does not give its own; each fuel exactly once. Coal and gas come first because section 53
    *  gives them no other use in amounts; oil is also needed by the military, lithium by manufacturing and research. */
   fuelChoiceOrder: ['coalKt', 'gasBcm', 'uraniumTu', 'oilKbd', 'lithiumT'],
+  /** OPEN — to test (Phase 4 step 5; not in the concept; owner, 22 December 2026). Which resources have a world price.
+   *  Farmland and water cannot be shipped and are used at home, so they have none. */
+  pricedResources: {
+    farmlandHa: false, waterKm3: false, fishT: true, forestKm2: true, oilKbd: true, gasBcm: true, coalKt: true,
+    ironOreKt: true, copperKt: true, bauxiteKt: true, rareEarthsT: true, lithiumT: true, uraniumTu: true,
+  },
+  /** OPEN — to test (section 53: "a typical resource costs about A per unit"; owner, 22 December 2026: typical = the
+   *  median world yearly limit of the priced resources). Base price of the typical resource, in A; it sets K. To be
+   *  reviewed in Phase 5: at 1, the inputs of 1,000 industry output cost about 1,660. */
+  typicalPrice: 1,
+  /** OPEN — to test (section 53). Lowest and highest price, as a multiple of the base price. */
+  priceLimits: { lowest: 0.5, highest: 3 },
+  /** OPEN — not in the concept (owner, 22 December 2026). Demand ÷ supply on turn 1, and for a resource with neither
+   *  demand nor supply. 1 = the base price. */
+  firstTurnDemandSupply: 1,
+  /** OPEN — not in the concept (owner, 22 December 2026). How fuel that was needed but not burned counts as demand:
+   *  "worldLimits" = split over coal, gas, oil and uranium (and lithium with Renewable energy) by their world yearly
+   *  limits, in fuel units. */
+  unburnedFuelSplit: 'worldLimits',
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start

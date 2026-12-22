@@ -64,7 +64,7 @@ test('one turn: five logged calculations per country in stage 4 and one in stage
   const r = populationChange(start, neutralInputs);
   assert.deepEqual(c0.people, r.end);
   assert.deepEqual(c0.workers, workforceChange(startWorkers, r).end);
-  assert.equal(g0.calcLog.entries.length, g0.countries.length * 6);
+  assert.equal(g0.calcLog.entries.length, g0.countries.length * 6 + 1); // + the world prices
   // Every worker move is made by the workforce calculation and goes through outside.population.workers.
   const wf = entries[4];
   assert.ok(wf.moveIds.length > 0);

@@ -89,8 +89,8 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
     assert.equal(m.kind, 'workers');
     assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
   }
-  // Stage 4 logs extraction, births, deaths, ageing and workforce, and stage 9 the surplus not stored, for every country, every turn.
-  assert.equal(a.calcLog.entries.length, TURNS * a.countries.length * 6);
+  // Stage 4 logs extraction, births, deaths, ageing and workforce, and stage 9 the surplus not stored, for every country, every turn; stage 9 also logs the world prices once.
+  assert.equal(a.calcLog.entries.length, TURNS * (a.countries.length * 6 + 1));
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {

@@ -158,7 +158,7 @@ test('plain-text report', () => {
   assert.deepEqual(reportText(yearlyReport(g, 2, A)), [
     `Yearly report: ${A}, turn 2 (significant change: 5% or more)`,
     'money: 1,000 → 1,250 (+250, +25%)',
-    '  why: production (section 7, calculation 3) +250; inputs: none; result: none',
+    '  why: production (section 7, calculation 4) +250; inputs: none; result: none',
     'Smaller changes: 1',
   ]);
   assert.deepEqual(reportText(yearlyReport(g, 3, A)).slice(1), ['No significant changes.']);

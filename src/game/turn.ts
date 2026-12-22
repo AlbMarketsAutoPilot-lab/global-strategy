@@ -1,12 +1,13 @@
 // The turn engine (Phase 2 step 5, section 41): one turn is one year. nextTurn runs the 9 stages in the order set by
 // settings.turnStageOrder (OPEN), checks that every change is recorded and explained, then moves to the next turn.
-// Stage 3 runs graduation, workforce allocation and enrolment (Phase 3 steps 4 and 5; no orders until players and the AI exist). Stage 4 runs extraction (Phase 4 step 2), then births, deaths, ageing (Phase 3 step 1), migration (step 3) and workforce (step 2). Stage 9 starts with the stocks left at the end of the turn (Phase 4 step 4); the other stages are empty until later phases fill them in.
+// Stage 3 runs graduation, workforce allocation and enrolment (Phase 3 steps 4 and 5; no orders until players and the AI exist). Stage 4 runs extraction (Phase 4 step 2), then births, deaths, ageing (Phase 3 step 1), migration (step 3) and workforce (step 2). Stage 9 starts with the stocks left at the end of the turn (Phase 4 step 4) and ends with next turn's world prices (step 5); the other stages are empty until later phases fill them in.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
 import { carryOverStage } from './carryover.ts';
 import { extractionStage } from './extraction.ts';
 import { populationStage } from './population.ts';
+import { priceStage } from './prices.ts';
 import { workforceStage } from './workforce.ts';
 
 /** The 9 stages of section 41, in the order the section lists them. */
@@ -26,7 +27,7 @@ export type StageName = (typeof stageNames)[number];
 /** A stage changes the state only through ledger moves and logged calculations (calculate in calclog.ts). */
 export type Stage = (state: GameState) => void;
 
-/** The stages as they stand now. Stage 3 runs workforce allocation, stage 4 runs extraction (sections 7, 53), then population and workforce (section 8), stage 9 the stocks left over (section 17); the others are empty until later phases. */
+/** The stages as they stand now. Stage 3 runs workforce allocation, stage 4 runs extraction (sections 7, 53), then population and workforce (section 8), stage 9 the stocks left over (section 17), then next turn's prices (section 53); the others are empty until later phases. */
 export const stages: Record<StageName, Stage> = {
   nationalReport: () => {},
   taxesAndBudget: () => {},
@@ -36,7 +37,7 @@ export const stages: Record<StageName, Stage> = {
   internationalActions: () => {},
   aiDecisions: () => {},
   worldSimulation: () => {},
-  annualResults: (state) => { carryOverStage(state); },
+  annualResults: (state) => { carryOverStage(state); priceStage(state); },
 };
 
 /** Checks a stage order: every stage of section 41 exactly once, nothing else. Returns the problems found. */

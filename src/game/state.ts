@@ -4,6 +4,7 @@ import { buildTurn1World, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { newRandomState, type RandomState } from './random.ts';
 import { newLedger, type Ledger } from './ledger.ts';
+import { startPrices, type Prices } from './prices.ts';
 import { newCalcLog, type CalcLog } from './calclog.ts';
 
 export type MembershipType = 'voluntary' | 'forced';
@@ -31,6 +32,8 @@ export interface GameState extends WorldState {
   /** Current position of every random stream, one per purpose (random.ts). Saved with the game. */
   random: RandomState;
   alliances: AllianceState[];
+  /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
+  prices: Prices;
   /** Every recorded move and the outside account balances (ledger.ts, section 42 rule 3). Empty at the start. */
   ledger: Ledger;
   /** Every calculation: rule, inputs, result and the changes it made (calclog.ts, section 42 rule 5). Empty at
@@ -41,5 +44,6 @@ export interface GameState extends WorldState {
 /** Starts a new game on turn 1 with the given seed (a whole number, 0 or more). */
 export function newGame(seed: number, s: Settings = defaultSettings): GameState {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
-  return { seed, random: newRandomState(seed), ...buildTurn1World(s), alliances: [], ledger: newLedger(), calcLog: newCalcLog() };
+  const world = buildTurn1World(s);
+  return { seed, random: newRandomState(seed), ...world, alliances: [], prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }
