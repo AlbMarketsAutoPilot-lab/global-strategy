@@ -7,7 +7,12 @@ import { calcSnapshot, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, move, snapshot } from '../src/game/ledger.ts';
 import { demandAndSupply } from '../src/game/prices.ts';
 import { distanceKm } from '../src/maps/distance.ts';
-import { equalShares, tradeResources, transportRate, type TradeOrder } from '../src/game/trade.ts';
+import { nextTurn, stages, type StageName, type Stage } from '../src/game/turn.ts';
+import { extractionStage } from '../src/game/extraction.ts';
+import { useResources } from '../src/game/use.ts';
+import { yearlyLimit } from '../src/game/resources.ts';
+import { calculate } from '../src/game/calclog.ts';
+import { equalShares, tradeResources, tradeStage, transportRate, type TradeOrder } from '../src/game/trade.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((x) => x.data.id === id) as CountryState;
 function give(g: GameState, id: string, r: ResourceKey, amount: number): void {
@@ -242,4 +247,66 @@ test('many made-up markets: accounts balance, nothing oversold or overspent, equ
       assert.ok(highest <= lowest, `${r} in market ${k}: ${highest} against ${lowest}`);
     }
   }
+});
+
+/** The normal stages, with money for buyers in stage 2, use in stage 4 and the given orders in stage 8. */
+function withOrders(ordersOn: (g: GameState) => TradeOrder[], useOn: (g: GameState) => void = () => {}): Record<StageName, Stage> {
+  return {
+    ...stages,
+    taxesAndBudget: (g) => {
+      for (const id of ['portugal', 'japan']) {
+        calculate(g, { rule: 'testMoney', section: '7', subject: id, inputs: {}, result: { money: 200_000 },
+          moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount: 200_000, reason: 'test' }] });
+      }
+    },
+    nationalDevelopment: (g) => {
+      extractionStage(g, (id) => (id === 'chile' && g.turn % 5 === 1
+        ? [{ resource: 'copperKt', amount: 100 }] : []));
+      useOn(g);
+    },
+    worldSimulation: (g) => { tradeStage(g, ordersOn(g)); },
+  };
+}
+
+test('a turn without orders trades nothing and logs no trade', () => {
+  const g = newGame(1);
+  nextTurn(g);
+  assert.ok(!g.calcLog.entries.some((e) => e.rule === 'trade' || e.rule === 'tradeOrder'));
+});
+
+test('full turns: home use first, the surplus is sold, bought goods are used next turn, the rest is lost', () => {
+  const g = newGame(1);
+  assert.ok(yearlyLimit(get(g, 'chile'), 'copperKt', g.settings) >= 100);
+  let stage8 = 0;
+  const run2 = withOrders((x) => {
+    stage8 = get(x, 'chile').stocks.copperKt;
+    return x.turn === 2 ? [buy('portugal', 'copperKt', 50)] : [];
+  }, (x) => {
+    if (x.turn === 2) assert.equal(useResources(x, 'chile', { copperKt: 30 }, 'home use').share, 1);
+    if (x.turn === 3) assert.equal(useResources(x, 'portugal', { copperKt: 20 }, 'use of bought goods').share, 1);
+  });
+  nextTurn(g, { stages: run2 });
+  assert.equal(stage8, 0);
+  nextTurn(g, { stages: run2 });
+  assert.equal(stage8, 70);
+  assert.equal(get(g, 'chile').stocks.copperKt, 0);
+  assert.equal(get(g, 'portugal').stocks.copperKt, 50);
+  nextTurn(g, { stages: run2 });
+  assert.equal(get(g, 'portugal').stocks.copperKt, 0);
+});
+
+test('20 turns with trade twice with one seed are identical; trades use the price known at the start of the turn', () => {
+  const play = (): GameState => {
+    const g = newGame(7);
+    const st = withOrders((x) => [buy('portugal', 'copperKt', 40 + x.turn), buy('japan', 'copperKt', 90)]);
+    for (let t = 1; t <= 20; t++) {
+      const price = g.prices.copperKt;
+      nextTurn(g, { stages: st });
+      for (const e of g.calcLog.entries) if (e.turn === t && e.rule === 'trade') assert.equal(e.inputs.price, price);
+    }
+    return g;
+  };
+  const a = play();
+  assert.ok(a.calcLog.entries.some((e) => e.rule === 'trade'));
+  assert.equal(JSON.stringify(a), JSON.stringify(play()));
 });

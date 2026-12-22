@@ -127,7 +127,7 @@ export const settings = {
   landlockedPays: 'buyer' as 'buyer' | 'either',
   /** OPEN — not in the concept (owner, 22 December 2026). How buyers and sellers are matched. "equalShareNearest" =
    *  every buyer first gets the same share of what it asked, then the goods come from the lowest transport cost first.
-   *  Alliance members are served before the world market (section 24). The only way built so far. */
+   *  Alliance members are served before the world market (section 50). The only way built so far. */
   tradeMatching: 'equalShareNearest',
   /** OPEN — not in the concept (owner, 22 December 2026). The outside account transport money goes to. */
   transportMoneyTo: 'economy',

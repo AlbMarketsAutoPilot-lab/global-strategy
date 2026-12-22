@@ -1,4 +1,4 @@
-// Trade between countries (Phase 4 step 6, sections 2, 17, 24 and 53). Owner, 22 December 2026: all that is left in
+// Trade between countries (Phase 4 step 6, sections 2, 17, 50 and 53). Owner, 22 December 2026: all that is left in
 // stock after home use is on offer at the world price. Alliance members buy a member's surplus first, without
 // transport; then the world market. When more is asked than there is, every buyer gets the same share of what it asked
 // for. Goods then come from the lowest transport cost first. A buyer that cannot pay has all its orders cut by the
@@ -409,4 +409,12 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[]):
     trades.push({ buyer, seller, resource: r, amount: t.amount, paid, transport, calcId: e.id });
   }
   return { orders: results, trades };
+}
+
+/**
+ * The trade part of stage 8 (section 41): after home use (stage 4) and every country's decisions, before stage 9 takes
+ * back what was not sold. Goods bought can be used next turn (carryover.ts). No orders until players and the AI exist.
+ */
+export function tradeStage(state: GameState, orders: readonly TradeOrder[] = []): { orders: TradeOrderResult[]; trades: Trade[] } {
+  return tradeResources(state, orders);
 }
