@@ -72,7 +72,7 @@ function sanctionAddresses(state: GameState, id: string): string[] {
     if (e.rule === 'sanction' || e.rule === 'sanctionEnd') for (const ch of e.changes) keys.add(ch.address.slice('world.sanctions.'.length));
   }
   const c = state.countries.find((x) => x.data.id === id) as GameState['countries'][number];
-  return [...keys].filter((k) => concerns(k, c)).sort().map((k) => `world.sanctions.${k}`);
+  return [...keys].filter((k) => concerns(state, k, c)).sort().map((k) => `world.sanctions.${k}`);
 }
 
 function isAccount(address: string): boolean {

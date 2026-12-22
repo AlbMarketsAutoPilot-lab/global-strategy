@@ -3,9 +3,10 @@
 // food and deals (trade.ts). Their relations take settings.sanctions.relationPenalty (relations.ts). Members must obey.
 // A sanction belongs to the alliance, not to its leader. Who is hit follows from today's members, so a country that joins or leaves
 // is bound or free at once. Here, first in stage 6, so a change counts for this turn's diplomacy, trade and relations.
+// Inside an alliance all diplomacy is the alliance's (owner, 22 December 2026): a sanction against a member is one against its whole
+// alliance, and a country under a sanction that joins an alliance brings the sanction with it, for as long as it is a member.
 // Not in the concept:
 // - in this order: endings by rule, lifted sanctions, new sanctions;
-// - a single member of another alliance can be the target; then its allies are not hit;
 // - several sanctions on the same two countries count as one;
 // - a sanction ends by itself when one of the alliances is gone or the target country joins the alliance that sanctions it;
 // - no cost, no shortest length, no wait before the next one;
@@ -42,14 +43,18 @@ export interface SanctionResult {
 
 const keyOf = (allianceId: string, t: SanctionTarget): string => `${allianceId}|${t.against}:${t.id}`;
 const named = (t: SanctionTarget): string => (t.against === 'alliance' ? `the alliance ${t.id}` : String(t.id));
-const isTarget = (x: Sanction, c: CountryState): boolean => (x.against === 'country' ? c.data.id === x.target : c.allianceId === x.target);
+/** Whether a sanction is aimed at this country or its alliance. */
+function isTarget(state: GameState, x: Pick<Sanction, 'against' | 'target'>, c: CountryState): boolean {
+  if (x.against === 'alliance') return c.allianceId === x.target;
+  return c.data.id === x.target || (c.allianceId !== null && c.allianceId === countryOf(state, x.target)?.allianceId);
+}
 
 /** Whether a sanction stops all trade between these two countries now. Never between allies. */
 export function blocked(state: GameState, a: CountryState, b: CountryState): boolean {
   if (allied(a, b)) return false;
   for (const key in state.sanctions) {
     const x = state.sanctions[key];
-    if ((a.allianceId === x.allianceId && isTarget(x, b)) || (b.allianceId === x.allianceId && isTarget(x, a))) return true;
+    if ((a.allianceId === x.allianceId && isTarget(state, x, b)) || (b.allianceId === x.allianceId && isTarget(state, x, a))) return true;
   }
   return false;
 }
@@ -66,9 +71,18 @@ export function blockedPairs(state: GameState): Set<string> {
 }
 
 /** Whether a sanction is ordered by this country's alliance or aimed at the country or its alliance, for the yearly report. */
-export function concerns(key: string, c: CountryState): boolean {
-  const [by, target] = key.split('|');
-  return target === `country:${c.data.id}` || (c.allianceId !== null && (by === c.allianceId || target === `alliance:${c.allianceId}`));
+export function concerns(state: GameState, key: string, c: CountryState): boolean {
+  const [by, aim] = key.split('|');
+  const [against, target] = aim.split(':');
+  return by === c.allianceId || isTarget(state, { against: against as Sanction['against'], target }, c);
+}
+
+/** What an order is really aimed at: the whole alliance if the country is a member of one, unless the country brought a sanction of
+ *  its own along. */
+function aimOf(state: GameState, own: string, t: SanctionTarget): SanctionTarget {
+  if (t.against !== 'country' || state.sanctions[keyOf(own, t)] !== undefined) return t;
+  const theirs = countryOf(state, t.id)?.allianceId ?? null;
+  return theirs === null || theirs === own ? t : { against: 'alliance', id: theirs };
 }
 
 /** Why this part of an order must be refused, or ''. */
@@ -77,7 +91,7 @@ export function sanctionRefusal(state: GameState, id: string, what: 'lift' | 'im
   if (own === null) return 'only an alliance can sanction, and this country is in none';
   if (!state.alliances.some((a) => a.id === own && a.leaderId === id)) return 'only the leader of the alliance decides on sanctions';
   if (t.against !== 'country' && t.against !== 'alliance') return `a sanction is against a country or an alliance: ${String(t.against)}`;
-  const there = state.sanctions[keyOf(own, t)] !== undefined;
+  const there = state.sanctions[keyOf(own, aimOf(state, own, t))] !== undefined;
   if (what === 'lift') return there ? '' : 'there is no such sanction to lift';
   if (t.against === 'alliance') {
     if (!state.alliances.some((a) => a.id === t.id)) return `unknown alliance: ${String(t.id)}`;
@@ -98,11 +112,12 @@ function act(state: GameState, id: string, what: 'lift' | 'impose', t: SanctionT
     return { countryId: id, what, target: t, refusal, calcId: e.id };
   }
   const allianceId = (countryOf(state, id) as CountryState).allianceId as string;
-  const key = keyOf(allianceId, t);
+  const aim = aimOf(state, allianceId, t);
+  const key = keyOf(allianceId, aim);
   const status = what === 'impose' ? 1 : 0;
-  if (what === 'impose') state.sanctions[key] = { allianceId, against: t.against, target: t.id, sinceTurn: state.turn, status: 0 }; // 0 until the calculation starts it
+  if (what === 'impose') state.sanctions[key] = { allianceId, against: aim.against, target: aim.id, sinceTurn: state.turn, status: 0 }; // 0 until the calculation starts it
   const e = calculate(state, { rule: 'sanction', section: '17', subject: id, inputs: { sinceTurn: state.sanctions[key].sinceTurn }, result: { status, refused: 0 },
-    note: `${what === 'impose' ? 'started' : 'lifted'}: sanction of the alliance ${allianceId} against ${named(t)}`, sets: [{ address: `world.sanctions.${key}`, value: status }] });
+    note: `${what === 'impose' ? 'started' : 'lifted'}: sanction of the alliance ${allianceId} against ${named(aim)}${aim === t ? '' : `, because of its member ${t.id}`}`, sets: [{ address: `world.sanctions.${key}`, value: status }] });
   return { countryId: id, what, target: t, refusal: '', calcId: e.id };
 }
 
