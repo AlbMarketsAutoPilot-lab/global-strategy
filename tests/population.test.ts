@@ -46,7 +46,7 @@ test('bad input is refused', () => {
   assert.throws(() => populationChange({ children: 0, workingAge: 0, elderly: 0 }, { ...neutralInputs, happiness: NaN }), /finite/);
 });
 
-test('stage 4: four logged calculations per country, every change explained, same seed same result', async () => {
+test('stage 4: five logged calculations per country, every change explained, same seed same result', async () => {
   const { newGame } = await import('../src/game/state.ts');
   const { nextTurn } = await import('../src/game/turn.ts');
   const { yearlyReport } = await import('../src/game/report.ts');
@@ -60,15 +60,20 @@ test('stage 4: four logged calculations per country, every change explained, sam
   const startWorkers = { ...c0.workers };
   nextTurn(g0); // nextTurn itself fails if any change is not logged or the totals do not balance
   const entries = g0.calcLog.entries.filter((e) => e.subject === c0.data.id);
-  assert.deepEqual(entries.map((e) => e.rule), ['births', 'deaths', 'ageing', 'workforce']);
+  assert.deepEqual(entries.map((e) => e.rule), ['extraction', 'births', 'deaths', 'ageing', 'workforce']);
   const r = populationChange(start, neutralInputs);
   assert.deepEqual(c0.people, r.end);
   assert.deepEqual(c0.workers, workforceChange(startWorkers, r).end);
-  assert.equal(g0.calcLog.entries.length, g0.countries.length * 4);
+  assert.equal(g0.calcLog.entries.length, g0.countries.length * 5);
   // Every worker move is made by the workforce calculation and goes through outside.population.workers.
-  const wf = entries[3];
+  const wf = entries[4];
   assert.ok(wf.moveIds.length > 0);
   for (const m of g0.ledger.moves) {
+    if (m.kind === 'farmlandHa' || m.kind === 'waterKm3') {
+      assert.equal(m.from, `outside.nature.${m.kind}`);
+      assert.match(m.to, /\.stocks\./);
+      continue;
+    }
     assert.equal(m.kind, 'workers');
     assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
     assert.ok(m.calcId !== undefined);

@@ -46,11 +46,11 @@ test('20 turns in a row pass their checks', () => {
   const g = newGame(5);
   for (let i = 0; i < 20; i++) nextTurn(g);
   assert.equal(g.turn, 21);
-  // Stage 4 changes people and workers (Phase 3 steps 1 and 2); money, debt and stocks are untouched, and the
-  // total of each kind is unchanged.
+  // Stage 4 changes people and workers (Phase 3 steps 1 and 2) and extracts farmland and water, which need no
+  // capacity (Phase 4 step 2); money, debt and other stocks are untouched, and the total of each kind is unchanged.
   const now = snapshot(g).balances;
   const start = snapshot(newGame(5)).balances;
-  for (const a of Object.keys(start)) if (!a.includes('.workers.')) assert.equal(now[a] ?? 0, start[a], a);
+  for (const a of Object.keys(start)) if (!/\.workers\.|\.(farmlandHa|waterKm3)$/.test(a)) assert.equal(now[a] ?? 0, start[a], a);
   assert.deepEqual(totalsByKind(snapshot(g)), totalsByKind(snapshot(newGame(5))));
   assert.notDeepEqual(calcSnapshot(g).values, calcSnapshot(newGame(5)).values);
 });

@@ -108,3 +108,92 @@ export function orderCapacity(state: GameState, countryId: string, orders: reado
   }
   return out;
 }
+
+/** Adds capacity whose ready turn has come (rule "capacityReady"). If the limit has fallen since the order, capacity
+ *  still stops at the limit. */
+function finishBuilds(state: GameState, c: CountryState): void {
+  const id = c.data.id;
+  const inputs: Record<string, number> = {};
+  const result: Record<string, number> = {};
+  const sets: { address: string; value: number }[] = [];
+  for (const r of resourceKeys) {
+    let due = 0;
+    for (const t of Object.keys(c.capacityBuilds[r])) {
+      if (Number(t) > state.turn) continue;
+      due += c.capacityBuilds[r][t];
+      sets.push({ address: `${id}.capacityBuilds.${r}.${t}`, value: 0 });
+    }
+    if (due === 0) continue;
+    const room = Math.max(0, yearlyLimit(c, r, state.settings) - c.extractionCapacity[r]);
+    const added = Math.min(due, room);
+    inputs[r] = due;
+    result[r] = added;
+    if (added > 0) sets.push({ address: `${id}.extractionCapacity.${r}`, value: c.extractionCapacity[r] + added });
+  }
+  if (sets.length > 0) calculate(state, { rule: 'capacityReady', section: '7', subject: id, inputs, result, sets });
+}
+
+/** What a country extracts of one resource this turn: the smaller of capacity and yearly limit; the whole limit if
+ *  the resource needs no capacity. Rounded down to the resource rounding unit. */
+export function extractionAmount(state: GameState, c: CountryState, r: ResourceKey): number {
+  const limit = yearlyLimit(c, r, state.settings);
+  const can = needsCapacity(state.settings, r) ? Math.min(c.extractionCapacity[r], limit) : limit;
+  return roundDown(can, unitOf(state, r));
+}
+
+/** Moves this turn's extraction from nature to the country's stocks: one calculation, one move per resource. */
+function extract(state: GameState, c: CountryState): void {
+  const id = c.data.id;
+  const inputs: Record<string, number> = {};
+  const result: Record<string, number> = {};
+  const moves: { from: string; to: string; amount: number; reason: string }[] = [];
+  for (const r of resourceKeys) {
+    const amount = extractionAmount(state, c, r);
+    if (amount === 0) continue;
+    inputs[`${r}Limit`] = yearlyLimit(c, r, state.settings);
+    if (needsCapacity(state.settings, r)) inputs[`${r}Capacity`] = c.extractionCapacity[r];
+    result[r] = amount;
+    moves.push({ from: `outside.nature.${r}`, to: `${id}.stocks.${r}`, amount, reason: 'extraction' });
+  }
+  if (moves.length > 0) calculate(state, { rule: 'extraction', section: '53', subject: id, inputs, result, moves });
+}
+
+/** Working capacity loses settings.capacityWear, to the nearest whole unit (rule "capacityWear"). */
+function wear(state: GameState, c: CountryState): void {
+  const id = c.data.id;
+  const rate: number = state.settings.capacityWear;
+  if (!(rate >= 0 && rate <= 1)) throw new Error(`capacityWear must be between 0 and 1: ${rate}`);
+  const inputs: Record<string, number> = { wearRate: rate };
+  const result: Record<string, number> = {};
+  const sets: { address: string; value: number }[] = [];
+  for (const r of resourceKeys) {
+    const have = c.extractionCapacity[r];
+    const lost = Math.round(have * rate);
+    if (lost === 0) continue;
+    inputs[r] = have;
+    result[r] = lost;
+    sets.push({ address: `${id}.extractionCapacity.${r}`, value: have - lost });
+  }
+  if (sets.length > 0) calculate(state, { rule: 'capacityWear', section: '6', subject: id, inputs, result, sets });
+}
+
+/** Capacity orders for each country; none until players and the AI exist. */
+export type CapacityOrdersOf = (countryId: string) => readonly CapacityOrder[];
+const noOrders: CapacityOrdersOf = () => [];
+
+/**
+ * The extraction part of stage 4 (section 41), country by country: finished capacity is added, resources are
+ * extracted, capacity wears, then new orders are taken. Orders come last so a country can renew the capacity it has
+ * just lost and stay at its limit. Returns what happened to each order.
+ */
+export function extractionStage(state: GameState, ordersOf: CapacityOrdersOf = noOrders): CapacityResult[] {
+  const all: CapacityResult[] = [];
+  for (const c of state.countries) {
+    finishBuilds(state, c);
+    extract(state, c);
+    wear(state, c);
+    const orders = ordersOf(c.data.id);
+    if (orders.length > 0) for (const r of orderCapacity(state, c.data.id, orders)) all.push(r);
+  }
+  return all;
+}

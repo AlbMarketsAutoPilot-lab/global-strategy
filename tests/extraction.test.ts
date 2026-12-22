@@ -6,7 +6,9 @@ import { settings, type Settings } from '../src/game/settings.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { calcSnapshot, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
-import { capacityInBuild, orderCapacity } from '../src/game/extraction.ts';
+import { capacityInBuild, extractionStage, orderCapacity, type CapacityOrder } from '../src/game/extraction.ts';
+import { populationStage } from '../src/game/population.ts';
+import { nextTurn, stages } from '../src/game/turn.ts';
 
 const get = (g: GameState, id: string): CountryState => {
   const c = g.countries.find((x) => x.data.id === id);
@@ -90,4 +92,80 @@ test('every resource says whether it needs capacity; bad settings stop with an e
     assert.throws(() => orderCapacity(newGame(1, withSettings({ capacityBuildTurns: t })), 'chile', []), /capacityBuildTurns/);
   }
   assert.throws(() => orderCapacity(newGame(1, withSettings({ capacityPayer: 'x' })), 'chile', []), /capacityPayer/);
+});
+
+/** The real stages, with test orders on given turns. */
+const play = (g: GameState, turns: number, ordersOf: (turn: number, id: string) => CapacityOrder[]): void => {
+  const run = { ...stages, nationalDevelopment: (s: GameState) => {
+    extractionStage(s, (id) => ordersOf(s.turn, id));
+    populationStage(s);
+  } };
+  for (let i = 0; i < turns; i++) nextTurn(g, { stages: run });
+};
+
+test('without orders only farmland and water are extracted, up to the limit', () => {
+  const g = newGame(1);
+  nextTurn(g);
+  for (const c of g.countries) for (const r of resourceKeys) {
+    const free = r === 'farmlandHa' || r === 'waterKm3';
+    assert.equal(c.stocks[r], free ? yearlyLimit(c, r) : 0, `${c.data.id} ${r}`);
+    assert.equal(c.extractionCapacity[r], 0);
+  }
+});
+
+test('ordered on turn 1: works on turn 2, then wears 5% a turn', () => {
+  const g = newGame(1);
+  const c = get(g, 'chile');
+  const order = (t: number, id: string): CapacityOrder[] => (t === 1 && id === 'chile' ? [{ resource: 'copperKt', amount: 1000 }] : []);
+  play(g, 1, order);
+  assert.equal(c.stocks.copperKt, 0);
+  play(g, 1, order);
+  assert.equal(c.stocks.copperKt, 1000);
+  assert.equal(c.extractionCapacity.copperKt, 950);
+  assert.deepEqual(c.capacityBuilds.copperKt, {});
+  play(g, 1, order);
+  assert.equal(c.stocks.copperKt, 1950);
+  assert.equal(c.extractionCapacity.copperKt, 902); // 950 − 48 (47.5 to the nearest whole unit)
+});
+
+test('capacityBuildTurns 3: ordered on turn 1, first extracted on turn 4', () => {
+  const g = newGame(1, withSettings({ capacityBuildTurns: 3 }));
+  const c = get(g, 'chile');
+  const order = (t: number, id: string): CapacityOrder[] => (t === 1 && id === 'chile' ? [{ resource: 'copperKt', amount: 10 }] : []);
+  play(g, 3, order);
+  assert.equal(c.stocks.copperKt, 0);
+  play(g, 1, order);
+  assert.equal(c.stocks.copperKt, 10);
+});
+
+test('all 140 countries at full capacity: renewing the worn part keeps extraction at the limit for 10 turns', () => {
+  const g = newGame(1);
+  play(g, 10, (_t, id) => {
+    const c = get(g, id);
+    const out: CapacityOrder[] = [];
+    for (const r of resourceKeys) {
+      const amount = yearlyLimit(c, r) - c.extractionCapacity[r] - capacityInBuild(c, r);
+      if (settings.extractionNeedsCapacity[r] && amount > 0) out.push({ resource: r, amount });
+    }
+    return out;
+  });
+  for (const c of g.countries) for (const r of resourceKeys) {
+    const turns = settings.extractionNeedsCapacity[r] ? 9 : 10;
+    assert.equal(c.stocks[r], yearlyLimit(c, r) * turns, `${c.data.id} ${r}`);
+    assert.equal(g.ledger.outside[`outside.nature.${r}`] <= 0, true);
+  }
+});
+
+test('extraction is the smaller of capacity and limit, and finished builds stop at a limit that has fallen', () => {
+  const g = newGame(1);
+  const c = get(g, 'chile');
+  const limit = yearlyLimit(c, 'forestKm2');
+  orderCapacity(g, 'chile', [{ resource: 'forestKm2', amount: limit }]);
+  c.timberM3 = 1000; // limit now 100 units
+  g.turn = 2;
+  extractionStage(g);
+  assert.equal(c.stocks.forestKm2, 100);
+  c.timberM3 = 500; // limit now 50, capacity 95
+  extractionStage(g);
+  assert.equal(c.stocks.forestKm2, 150);
 });
