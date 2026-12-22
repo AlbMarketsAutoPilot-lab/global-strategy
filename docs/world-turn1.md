@@ -16,6 +16,7 @@ Made by `scripts/world-build.ts`. Do not edit by hand. The world is built by `sr
 | Effective workers: unskilled / skilled / expert (section 6) | 1 / 2 / 3 | OPEN — to test |
 | Food: per person / output per food unit / most per hectare / per tonne of fish / water units per 1,000 output (sections 6, 53) | 1 / 250 / 10 / 1 / 1 | OPEN — to test |
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | 100 | Fixed by the owner |
+| Tax rate, share of last turn's GDP without resource sales (sections 11, 12) | 20% | OPEN — to test |
 | Alliance contribution: voluntary / forced member, share of national budget (section 25) | 25% / 50% | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with

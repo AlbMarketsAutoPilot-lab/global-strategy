@@ -183,6 +183,9 @@ export const settings = {
   /** OPEN — not in the concept (owner, 22 December 2026). When money earned by selling can be spent: "nextTurn", so
    *  the order of trades does not matter. The only way built so far. */
   salesIncomeUsable: 'nextTurn',
+  /** OPEN — to test (section 12; 20% is the rate of the concept's examples; owner, 22 December 2026). Tax rate of every
+   *  country, 0 to 1. The player and the AI choose their own rate from Phase 6. */
+  taxRate: 0.20,
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start

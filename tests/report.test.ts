@@ -11,10 +11,11 @@ function setThreshold(g: GameState, t: number): void {
   g.settings = { ...g.settings, significantChange: t } as unknown as Settings;
 }
 
-/** Plays one turn whose national-development stage runs the given function. */
+/** Plays one turn whose national-development stage runs the given function, without taxes. */
 function playTurn(g: GameState, f: Stage): void {
   const s = { ...stages } as Record<StageName, Stage>;
   s.nationalDevelopment = f;
+  s.taxesAndBudget = () => {};
   nextTurn(g, { stages: s });
 }
 
@@ -128,7 +129,7 @@ test('the report reads only: the state is unchanged', () => {
   const before = JSON.stringify(g);
   yearlyReport(g, 1, A);
   assert.equal(JSON.stringify(g), before);
-  assert.equal(countryAddresses(A).length, 2 + 14 + 3 * 15 + 11 + 3 + 9 + 8 + 5 + 13); // 15 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5
+  assert.equal(countryAddresses(A).length, 2 + 14 + 3 * 15 + 12 + 3 + 9 + 8 + 5 + 13); // 15 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5; the people’s money since step 6
   assert.ok(stageNames.length === 9);
 });
 

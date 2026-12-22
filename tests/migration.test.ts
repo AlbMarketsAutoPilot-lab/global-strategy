@@ -143,7 +143,7 @@ test('migration: senders lose and receivers gain working age; H = 0 countries un
   const { nextTurn, stages } = await import('../src/game/turn.ts');
   const { populationStage, neutralInputs } = await import('../src/game/population.ts');
   const g = newGame(3);
-  const run = { ...stages, nationalDevelopment: (s: typeof g) => populationStage(s, (id) => ({ ...neutralInputs, happiness: hOf(id) })) };
+  const run = { ...stages, taxesAndBudget: () => {}, nationalDevelopment: (s: typeof g) => populationStage(s, (id) => ({ ...neutralInputs, happiness: hOf(id) })) };
   nextTurn(g, { stages: run });
   for (const c of g.countries) {
     const rules = g.calcLog.entries.filter((e) => e.subject === c.data.id).map((e) => e.rule);

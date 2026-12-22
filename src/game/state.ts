@@ -1,5 +1,6 @@
 // The game state (Phase 2 step 1, sections 2, 20, 24, 25 and 41): the turn-1 world plus the game record (seed,
-// turn) and the alliances. A new game has no alliances; every country starts with no money, debt or stocks.
+// turn) and the alliances. A new game has no alliances; every country starts with no money, debt or stocks; its
+// first money is the tax of turn 1 (budget.ts).
 import { buildTurn1World, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { newRandomState, type RandomState } from './random.ts';

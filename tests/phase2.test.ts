@@ -78,7 +78,7 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
   // The only moves are workers joining or leaving through outside.population.workers (Phase 3 step 2), farmland and
   // water, which need no capacity, extracted from nature (Phase 4 step 2), used by farming (Phase 5 step 4) and returned
-  // when unused (Phase 4 step 4), and food: grown, sold between countries, eaten, and lost when nobody buys it.
+  // when unused (Phase 4 step 4), food: grown, sold between countries, eaten, and lost when nobody buys it, and taxes.
   assert.ok(a.ledger.moves.length > 0);
   for (const m of a.ledger.moves) {
     if (m.kind === 'farmlandHa' || m.kind === 'waterKm3') {
@@ -86,6 +86,10 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
       if (m.reason === 'agriculture') assert.equal(m.to, `outside.use.${m.kind}`);
       else assert.equal(back ? m.to : m.from, `outside.nature.${m.kind}`);
       assert.match(back || m.reason === 'agriculture' ? m.from : m.to, /\.stocks\./);
+      continue;
+    }
+    if (m.kind === 'money') { // taxes (Phase 5 step 6)
+      assert.deepEqual([m.from, m.reason], ['outside.economy.money', 'taxes']);
       continue;
     }
     if (m.kind === 'food') {
@@ -103,7 +107,7 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
   // Stage 3 logs the automatic placement from turn 2 on (on turn 1 everyone already has a place).
   // Stage 4 logs extraction, the land and water farming uses, the food grown, production, the meal at home, births, deaths, ageing and workforce, for every country, every turn. Stage 9 logs the surplus not stored, unless a country has none, the GDP, and the world prices once. Stage 8 logs food trade and shortages only where there are any.
   const perCountry = a.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver'].includes(e.rule)).length;
-  assert.equal(perCountry, TURNS * (a.countries.length * 10 + 1) + (TURNS - 1) * a.countries.length);
+  assert.equal(perCountry, TURNS * (a.countries.length * 11 + 1) + (TURNS - 1) * a.countries.length);
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {

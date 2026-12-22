@@ -8,7 +8,8 @@ import { calculate } from '../src/game/calclog.ts';
 import { effectiveWorkers } from '../src/game/formula.ts';
 import { farmersWanted, farmLabourLimit, farmOutputLimits, newFarmers } from '../src/game/farming.ts';
 import { countShortage, foodInputs } from '../src/game/food.ts';
-import { peopleMoney, tradeFood } from '../src/game/foodmarket.ts';
+import { taxStage } from '../src/game/budget.ts';
+import { tradeFood } from '../src/game/foodmarket.ts';
 import { populationChange } from '../src/game/population.ts';
 import { demandAndSupply, priceStage } from '../src/game/prices.ts';
 import { economyStage } from '../src/game/production.ts';
@@ -142,7 +143,7 @@ test('without export farming 48 countries are short on turn 1, Egypt most; with 
   assert.equal(b.prices.food, 250);
   assert.ok(get(b, 'egypt').food.imported > 1e8);
   // The same workers farm instead of serving, so turn-1 output is the same.
-  const total = (g: GameState) => g.countries.reduce((n, c) => n + peopleMoney(c), 0);
+  const total = (g: GameState) => g.countries.reduce((n, c) => n + c.output.agriculture + c.output.services, 0);
   assert.equal(total(a), total(b));
 });
 
@@ -174,7 +175,9 @@ test('export farming never takes a worker from a free job', () => {
 test('people pay for imported food, no budget changes, and allies pay no transport', () => {
   const g = newGame(1);
   for (const id of ['egypt', 'usa']) get(g, id).allianceId = 'x';
-  get(g, 'egypt').money = 7;
+  taxStage(g);
+  const budgets = g.countries.map((c) => c.money);
+  const moneyMoves = g.ledger.moves.filter((m) => m.kind === 'money').length;
   economyStage(g);
   const bought = tradeFood(g);
   assert.ok((bought.get('egypt') as number) > 0);
@@ -187,17 +190,16 @@ test('people pay for imported food, no budget changes, and allies pay no transpo
     if (e.subject === 'egypt' && e.note?.includes('usa')) { fromAlly += e.result.food; assert.equal(e.result.transport, 0); }
   }
   assert.ok(fromAlly > 0);
-  for (const [id, n] of spent) assert.ok(n <= peopleMoney(get(g, id)), id);
-  assert.equal(get(g, 'egypt').money, 7);
-  for (const c of g.countries) if (c.data.id !== 'egypt') assert.equal(c.money, 0);
-  assert.ok(g.ledger.moves.every((m) => m.kind !== 'money'));
+  for (const [id, n] of spent) assert.ok(n <= get(g, id).peopleMoney, id);
+  assert.deepEqual(g.countries.map((c) => c.money), budgets);
+  assert.equal(g.ledger.moves.filter((m) => m.kind === 'money').length, moneyMoves);
 });
 
 test('people with too little money buy less and are short; food cannot be ordered by a budget', () => {
   const g = newGame(1);
   economyStage(g);
   const c = get(g, 'egypt');
-  c.output = { ...c.output, services: 1e9, agriculture: 0 }; // about 3.6 million food units at 250 and transport
+  c.peopleMoney = 1e9; // about 3.6 million food units at 250 and transport
   const bought = tradeFood(g).get('egypt') as number;
   assert.ok(bought > 3e6 && bought <= 4e6, `${bought}`);
   countShortage(g, new Map([['egypt', bought]]));
@@ -256,7 +258,7 @@ test('20 turns without orders: food adds up, nobody eats what is not there, nobo
       assert.ok(f.fish + f.farmed + f.imported <= f.needed);
       close(f.shortage, 1 - (f.fish + f.farmed + f.imported) / f.needed, 1e-9);
       assert.ok(f.shortage < 0.12, `${c.data.id} ${f.shortage}`);
-      assert.deepEqual([c.stocks.food, c.unemployed, c.money], [0, 0, 0]);
+      assert.deepEqual([c.stocks.food, c.unemployed], [0, 0]);
       assert.ok(c.output.agriculture <= effectiveWorkers(c, 'agriculture', settings) * 1100);
       sum += f.farmed + f.imported;
     }

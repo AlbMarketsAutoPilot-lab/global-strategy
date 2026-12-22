@@ -56,6 +56,9 @@ export interface CountryState {
   /** The part of that GDP that came from selling the country's own resources to others: the budget already has it, so it is
    *  not taxed again (Phase 5 step 5). */
   resourceSales: number;
+  /** What the people had left after tax this turn, money units (budget.ts): they buy missing food with it. It is only a
+   *  value, not an account; what they spend is in the log. 0 before turn 1 (Phase 5 step 6). */
+  peopleMoney: number;
   industry: number;
   infrastructure: number;
   science: number;
@@ -158,7 +161,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0,
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,

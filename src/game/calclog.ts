@@ -4,7 +4,7 @@
 // value before and after. The yearly report (step 6) is built from this log.
 //
 // Value addresses (plain text, saved with the game), for values that are not ledger accounts:
-//   <country>.gdp  .resourceSales  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate
+//   <country>.gdp  .resourceSales  .peopleMoney  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3  .unemployed  .unemploymentRate
 //   <country>.people.<children|workingAge|elderly>
 //   <country>.output.<sector>   (Phase 5 step 1; the 9 economic sectors)
 //   <country>.capital.<sector>   (Phase 5 step 1; every economic sector except mining)
@@ -20,7 +20,7 @@ import { capitalKeys, foodRecordKeys, goodKeys, resourceKeys } from './world-tur
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
-  'gdp', 'resourceSales', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
+  'gdp', 'resourceSales', 'peopleMoney', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
   'unemployed', 'unemploymentRate',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];

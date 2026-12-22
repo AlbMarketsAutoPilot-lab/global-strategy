@@ -16,7 +16,7 @@ const sum = (f: (c: (typeof w.countries)[number]) => number) => w.countries.redu
 const links = sum((c) => c.landNeighbours.length + c.seaNeighbours.length) / 2;
 const allKm = w.countries.flatMap((c) => [...c.landNeighbours, ...c.seaNeighbours].map((n) => n.km));
 const zerosOk = w.countries.every((c) =>
-  [c.gdp, c.resourceSales, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence, c.unemployed, c.unemploymentRate].every((v) => v === 0)
+  [c.gdp, c.resourceSales, c.peopleMoney, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence, c.unemployed, c.unemploymentRate].every((v) => v === 0)
   && economicSectorKeys.every((k) => c.output[k] === 0) && capitalKeys.every((k) => c.capital[k] === 0)
   && resourceKeys.every((k) => c.extractionCapacity[k] === 0)
   && c.money === 0 && c.debt === 0 && resourceKeys.every((k) => c.stocks[k] === 0)
@@ -54,6 +54,7 @@ Made by \`scripts/world-build.ts\`. Do not edit by hand. The world is built by \
 | Effective workers: unskilled / skilled / expert (section 6) | ${s.skillProductivity.unskilled} / ${s.skillProductivity.skilled} / ${s.skillProductivity.expert} | OPEN — to test |
 | Food: per person / output per food unit / most per hectare / per tonne of fish / water units per 1,000 output (sections 6, 53) | ${s.food.perPerson} / ${s.food.outputPerUnit} / ${s.food.perHectare} / ${s.food.perFishTonne} / ${s.sectorNeeds.agriculture.waterKm3} | OPEN — to test |
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | ${fmt(s.timberM3PerKm2)} | Fixed by the owner |
+| Tax rate, share of last turn's GDP without resource sales (sections 11, 12) | ${pct(s.taxRate)} | OPEN — to test |
 | Alliance contribution: voluntary / forced member, share of national budget (section 25) | ${pct(s.allianceContribution.voluntary)} / ${pct(s.allianceContribution.forced)} | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with
