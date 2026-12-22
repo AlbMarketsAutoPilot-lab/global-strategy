@@ -103,7 +103,7 @@ function sanctions(g: GameState, by: string, ...targets: SanctionTarget[]): void
   for (const r of sanctionStage(g, (id) => (id === by ? { impose: targets } : null))) assert.equal(r.refusal, '');
 }
 function ally(g: GameState, id: string, members: readonly string[]): void {
-  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
+  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const m of members) get(g, m).allianceId = id;
 }
 function rich(g: GameState, id: string): void {

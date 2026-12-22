@@ -60,7 +60,7 @@ const add = <K>(m: Map<K, number>, k: K, n: number): void => { m.set(k, (m.get(k
 function start(mixed: boolean): GameState {
   const g = newGame(SEED);
   if (mixed) for (const [id, members] of [['west', WEST], ['east', EAST]] as const) {
-    g.alliances.push({ id, name: id, leaderId: members[0], members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })), budget: 0, shares: noParts(), split: noParts() });
+    g.alliances.push({ id, name: id, leaderId: members[0], members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })), budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {} });
     for (const c of g.countries) if (members.includes(c.data.id)) c.allianceId = id;
   }
   return g;
@@ -153,6 +153,10 @@ function play(kind: 'plain' | 'mixed'): Run {
   const joined = (): boolean => mixed && g.turn >= 15 && g.turn < 18;
   const sideOf = (id: string): string => (!mixed ? '' : id === 'egypt' ? (joined() ? 'west' : '') : WEST.includes(id) ? 'west' : EAST.includes(id) ? 'east' : '');
   const allies = (a: string, b: string): boolean => sideOf(a) !== '' && sideOf(a) === sideOf(b);
+  /** Section 50 (Phase 9 step 3): one alliance is one side in diplomacy, a free country is its own. These alliances have no money, so
+   *  their members spend nothing, but others spend on the whole alliance. */
+  const party = (id: string): string => sideOf(id) || id;
+  const partyOf = (side: string): string[] => ids.filter((id) => party(id) === side);
   /** Section 17 with this game's orders: no trade between the two. */
   const barred = (a: string, b: string): boolean => {
     const [x, y] = [sideOf(a), sideOf(b)].sort();
@@ -199,6 +203,7 @@ function play(kind: 'plain' | 'mixed'): Run {
       [{ spain: 1e308, uk: 1e308 }, /^the weights are too large$/], [{}, /^the order gives no country any weight$/]] as [DiplomacyOrder, RegExp][])[g.turn % 5];
     for (const x of diplomacyShareStage(state, (id) => (id === WRONG ? wrong[0] : DIPLOMACY[g.turn]?.[id] ?? null))) {
       if (x.countryId === WRONG) refused(`diplomacy ${JSON.stringify(x.order)}`, x.reason, x.calcId, wrong[1]);
+      else if (sideOf(x.countryId) !== '') refused(`diplomacy of the member ${x.countryId}`, x.reason, x.calcId, x.countryId === 'usa' ? /^france is a member of its own alliance$/ : /^its alliance decides on diplomacy/);
       else if (x.done) orders.set(x.countryId, x.order);
       else bad(`the diplomacy of ${x.countryId} was refused: ${x.reason}`);
     }
@@ -235,16 +240,21 @@ function play(kind: 'plain' | 'mixed'): Run {
     const from = g.ledger.moves.length;
     const calc = g.calcLog.entries.length;
     diplomacyStage(state);
-    const need = (id: string): number => Math.max(1, (income.get(id) as number) / 100); // 4,000 × money ÷ national budget = 40
+    const incomes = new Map<string, number>();
+    for (const id of ids) add(incomes, party(id), income.get(id) as number);
+    const need = (side: string): number => Math.max(1, (incomes.get(side) as number) / 100); // 4,000 × money ÷ national budget = 40
     const targets = new Map(g.countries.map((c) => [c.data.id, new Set([...c.landNeighbours, ...c.seaNeighbours].map((n) => n.id))]));
     for (const [k, n] of lastTrade) {
       const [a, b] = k.split('|');
       if (n >= 0.01 * Math.min(lastGdp.get(a) as number, lastGdp.get(b) as number)) { targets.get(a)?.add(b); targets.get(b)?.add(a); }
     }
     const plans = new Map(ids.map((id) => {
+      if (sideOf(id) !== '') { if (budget.get(id) !== 0) bad(`${id} is a member and has diplomacy money`); return [id, new Map<string, number>()]; }
       const order = orders.get(id);
-      const list = order !== undefined ? Object.entries(order).map(([k, weight]) => ({ id: k, weight, need: need(k) }))
-        : [...targets.get(id) as Set<string>].filter((k) => !barred(id, k)).map((k) => ({ id: k, weight: need(k), need: need(k) }));
+      const weights = new Map<string, number>();
+      if (order !== undefined) for (const [k, weight] of Object.entries(order)) add(weights, party(k), weight);
+      else for (const k of targets.get(id) as Set<string>) if (!barred(id, k)) weights.set(party(k), need(party(k)));
+      const list = [...weights].map(([k, weight]) => ({ id: k, weight, need: need(k) }));
       return [id, split((budget.get(id) as number) * country(id).budgetEfficiency, list)];
     }));
     const logged = new Map(g.calcLog.entries.slice(calc).map((e) => [e.subject, e]));
@@ -267,7 +277,7 @@ function play(kind: 'plain' | 'mixed'): Run {
         same(`diplomacy of ${id} with ${k}`, e?.result[`to.${k}`] ?? 0, amount, 1);
         const real = e?.result[`to.${k}`] ?? 0;
         effective += real;
-        if (real > 0) { add(points, pair(id, k), (income.get(k) as number) > 0 ? (4000 * real) / (income.get(k) as number) : 40); touched.add(pair(id, k)); }
+        if (real > 0) for (const m of partyOf(k)) { add(points, pair(id, m), (incomes.get(k) as number) > 0 ? (4000 * real) / (incomes.get(k) as number) : 40); touched.add(pair(id, m)); }
       }
       for (const k of Object.keys(e?.result ?? {})) if (k.startsWith('to.') && !mine.has(k.slice(3))) bad(`${id} spent diplomacy money on ${k.slice(3)}`);
       const total = (paid.get(id) ?? 0) + (lost.get(id) ?? 0);
@@ -645,7 +655,9 @@ function play(kind: 'plain' | 'mixed'): Run {
       const before = R.get(k) ?? 0;
       const stop = barred(ids[i], ids[j]);
       if (stop) touched.add(k);
-      const money = Math.min(40, points.get(k) ?? 0);
+      const friends = allies(ids[i], ids[j]); // all of them voluntary
+      if (friends) touched.add(k);
+      const money = friends ? 40 : Math.min(40, points.get(k) ?? 0);
       const goods = Math.min(30, (300 * (trade.get(k) ?? 0)) / Math.min(country(ids[i]).gdp, country(ids[j]).gdp));
       const target = money + goods - (stop ? 50 : 0);
       let after = before + 0.2 * (target - before);
@@ -761,7 +773,7 @@ test('impossible orders are refused with a logged reason and change nothing', (t
     assert.deepEqual([e.moveIds.length, e.changes.length], [0, 0], x.what);
     seen.add(`${e.rule} ${String(x.expect)}`);
   }
-  assert.equal(mixed.outcomes.length, TURNS * 7);
+  assert.equal(mixed.outcomes.length, TURNS * 7 + 4); // 7 a turn, and the 4 diplomacy orders of alliance members (Phase 9 step 3)
   t.diagnostic(`${mixed.outcomes.length} refused, ${seen.size} reasons`);
   assert.ok(seen.size >= 30, `${seen.size} reasons`);
 });

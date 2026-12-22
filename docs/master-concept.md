@@ -1066,6 +1066,14 @@ Diplomacy (spying included) and the military pass to the alliance; the leader de
 - Alliance power = the sum of each member's brought-in power + power funded by the alliance itself. Example: a country's spying 3 + alliance spying 3 = 6 on the same target, which beats counter-spying 4.
 - A member that leaves takes back its own current share, and the same amount leaves the alliance.
 
+**Alliance diplomacy — Agreed (22 December 2026, values to test).**
+
+- One alliance is one side: the money it spends counts for the relation of every member, and whoever spends on a member spends on the whole alliance, measured against the national income of all its members together. The limit of 40 points counts for both sides together.
+- The alliance pays from its budget, at the budget efficiency of the leader's country. The leader decides which countries get the money; until then it goes to the neighbours and trade partners of all members.
+- A member's own diplomacy share goes to its other departments in proportion and comes back when it leaves. In the turn it joins, the money its department still has is spent for the alliance.
+- Voluntary allies have the full 40 diplomacy points with each other without paying, until one of them leaves. A forced member has none with its allies.
+- Trade, trade agreements, deals and the relation itself stay with each pair of countries.
+
 **Resources inside an alliance — Agreed.** A country never gives its resources away, even within an alliance; export always means a sale. Each member uses its own resources first. Its surplus is offered to alliance members that lack that resource before it goes to export, at the world price with no transport cost.
 
 **Leadership — Agreed.** A leader that becomes weaker than a member changes nothing, as long as members choose to stay. The leader cannot be captured separately (pooled military). The leader can dissolve its alliance at any time: voluntary members go free; forced members go free only if they meet the independence rule, otherwise they stay forced members under the former leader.

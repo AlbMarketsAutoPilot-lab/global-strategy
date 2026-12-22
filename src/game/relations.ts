@@ -9,14 +9,19 @@
 // rises, so a pair with a very small target never gets a relation.
 // R is kept once per pair (state.relations). Only pairs with a relation are logged: one "relation" calculation a turn with all its
 // parts, which are the separate dimensions of section 16.
+// Alliances (Phase 9 step 3, section 50; sides.ts): the money is that of the two sides and the national budget that of the whole other
+// side, so every pair of countries between two sides has the same diplomacy score; trade and GDP stay those of the two countries.
+// Not in the concept: two voluntary members of one alliance get the full diplomacy score without any money, from the turn the second
+// one joins until one leaves; a forced member gets none with its allies.
 // A pair that a sanction hits (Phase 8 step 5, sanctions.ts) gets settings.sanctions.relationPenalty less, once, also without any
 // relation before. Culture and the penalties for war and spying come with their phases.
 import type { GameState } from './state.ts';
 import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
-import { calculate } from './calclog.ts';
+import { calculate, diplomacyRule } from './calclog.ts';
 import { pairKey, tradeInTurn } from './diplomacy.ts';
 import { blockedPairs } from './sanctions.ts';
+import { sidesOf, voluntaryAllies, type Side } from './sides.ts';
 
 /** The relation of two countries now, −100 to +100. */
 export const relation = (state: GameState, a: string, b: string): number => state.relations[pairKey(a, b)] ?? 0;
@@ -51,16 +56,17 @@ export function nextRelation(before: number, target: number, s: Settings): numbe
   return Math.abs(after) < s.relations.smallest ? 0 : after;
 }
 
-/** This turn's effective diplomacy money: by paying country, then by target. */
-function moneySpent(state: GameState): Map<string, Map<string, number>> {
+/** This turn's effective diplomacy money: by paying side, then by target side. */
+function moneySpent(state: GameState, sideOf: ReadonlyMap<string, Side>): Map<string, Map<string, number>> {
   const out = new Map<string, Map<string, number>>();
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
     const e = entries[i];
-    if (e.rule !== 'diplomacyPayment') continue;
-    const by = new Map<string, number>();
-    for (const [k, n] of Object.entries(e.result)) if (k.startsWith('to.')) by.set(k.slice(3), n);
-    out.set(e.subject, by);
+    if (e.rule !== diplomacyRule) continue;
+    const id = e.subject.startsWith('alliance.') ? e.subject.slice('alliance.'.length) : (sideOf.get(e.subject) as Side).id;
+    const by = out.get(id) ?? new Map<string, number>();
+    for (const [k, n] of Object.entries(e.result)) if (k.startsWith('to.')) by.set(k.slice(3), (by.get(k.slice(3)) ?? 0) + n);
+    out.set(id, by);
   }
   return out;
 }
@@ -69,25 +75,32 @@ function moneySpent(state: GameState): Map<string, Map<string, number>> {
 export function relationsStage(state: GameState): void {
   const s = state.settings;
   checkRelationSettings(s);
-  const spent = moneySpent(state);
+  const sideOf = sidesOf(state);
+  const sides = new Map([...sideOf.values()].map((x) => [x.id, x]));
+  const spent = moneySpent(state, sideOf);
   const trade = tradeInTurn(state, state.turn);
   const countries = new Map(state.countries.map((c) => [c.data.id, c]));
   const sanctioned = blockedPairs(state);
   const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned]);
-  for (const [from, by] of spent) for (const to of by.keys()) pairs.add(pairKey(from, to));
+  const addPairs = (x: Side, y: Side): void => { for (const a of x.members) for (const b of y.members) if (a !== b) pairs.add(pairKey(a.data.id, b.data.id)); };
+  for (const [from, by] of spent) for (const to of by.keys()) addPairs(sides.get(from) as Side, sides.get(to) as Side);
+  for (const x of sides.values()) if (x.alliance !== null) addPairs(x, x);
   for (const pair of [...pairs].sort()) { // sorted, so a game replays the same whatever was found first
     const [a, b] = pair.split('|').map((id) => countries.get(id) as CountryState);
     const before = state.relations[pair] ?? 0;
     const inputs: Record<string, number> = { before };
     let points = 0;
-    for (const [from, to] of [[a, b], [b, a]]) {
-      const money = spent.get(from.data.id)?.get(to.data.id) ?? 0;
+    const [sideA, sideB] = [sideOf.get(a.data.id) as Side, sideOf.get(b.data.id) as Side];
+    const allies = sideA === sideB && voluntaryAllies(sideA, a.data.id, b.data.id);
+    if (allies) inputs.voluntaryAllies = 1;
+    for (const [from, to] of [[sideA, sideB], [sideB, sideA]]) {
+      const money = spent.get(from.id)?.get(to.id) ?? 0;
       if (money === 0) continue;
-      points += diplomacyPoints(money, to.nationalIncome, s);
-      inputs[`spentBy.${from.data.id}`] = money;
-      inputs[`budgetOf.${to.data.id}`] = to.nationalIncome;
+      points += diplomacyPoints(money, to.income, s);
+      inputs[`spentBy.${from.id}`] = money;
+      inputs[`budgetOf.${to.id}`] = to.income;
     }
-    const diplomacy = Math.min(s.diplomacy.highestScore, points);
+    const diplomacy = allies ? s.diplomacy.highestScore : Math.min(s.diplomacy.highestScore, points);
     const traded = trade.get(pair) ?? 0;
     const smallerGdp = Math.min(a.gdp, b.gdp);
     if (traded > 0) Object.assign(inputs, { traded, smallerGdp });

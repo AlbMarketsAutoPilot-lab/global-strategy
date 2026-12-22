@@ -1,6 +1,6 @@
 // Alliances: who is a member (Phase 9 step 1, sections 20, 21, 25, 27, 37 and 50; owner, 22 December 2026). First in stage 6, so a
-// change counts for this turn's sanctions, diplomacy and trade. Its money is in alliance-budget.ts; its diplomacy and research come with
-// the next steps.
+// change counts for this turn's sanctions, diplomacy and trade. Its money is in alliance-budget.ts, its diplomacy in diplomacy.ts; its
+// research comes with step 4.
 // - A country in no alliance invites a neighbour; if that one accepts, the alliance is founded and the inviter leads it. A leader
 //   invites and answers requests to join. The newcomer must be a land or sea neighbour of any member.
 // - A voluntary member leaves when it wants; the leader expels any member. A forced member cannot leave (step 5).
@@ -152,7 +152,7 @@ function joinSets(state: GameState, i: Invitation): Sets {
   const sets: Sets = [{ address: `world.invitations.${joinKey(i.leaderId, i.countryId)}`, value: 0 }];
   let a = allianceOf(state, leader);
   if (a === null) {
-    a = { id: `${i.leaderId}-${state.turn}`, name: `Alliance of ${leader.data.name}`, leaderId: i.leaderId, members: [], budget: 0, shares: noParts(), split: noParts() }; // empty until the calculation fills it
+    a = { id: `${i.leaderId}-${state.turn}`, name: `Alliance of ${leader.data.name}`, leaderId: i.leaderId, members: [], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {} }; // empty until the calculation fills it
     state.alliances.push(a);
     for (const k of alliancePartKeys) if (state.settings.allianceShares[k] !== 0) sets.push({ address: `alliance.${a.id}.shares.${k}`, value: state.settings.allianceShares[k] });
     sets.push({ address: membership(i.leaderId, a.id), value: 1 });

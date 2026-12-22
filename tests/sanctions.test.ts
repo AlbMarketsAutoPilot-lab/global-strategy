@@ -27,7 +27,7 @@ function checked<T>(g: GameState, run: () => T): T {
 }
 /** An alliance; the first member leads it. */
 function ally(g: GameState, id: string, ...members: string[]): void {
-  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
+  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const m of members) get(g, m).allianceId = id;
 }
 const like = (g: GameState, a: string, b: string, value: number): void => {
@@ -182,7 +182,7 @@ test('relations: −50 in the target, also without a relation before, and recove
   checked(g, () => relationsStage(g));
   assert.equal(relation(g, 'chile', 'spain'), -10);
   assert.equal(relation(g, 'chile', 'italy'), 22);
-  assert.equal(Object.keys(g.relations).length, 2);
+  assert.deepEqual(Object.keys(g.relations).sort(), ['chile|italy', 'chile|spain', 'italy|spain']); // the two allies like each other (Phase 9 step 3)
   const e = g.calcLog.entries.filter((x) => x.id >= first).find((x) => x.note === 'chile and spain');
   assert.deepEqual(e?.result, { diplomacy: 0, trade: 0, sanction: -50, target: -50, relation: -10 });
   checked(g, () => relationsStage(g));
@@ -190,7 +190,7 @@ test('relations: −50 in the target, also without a relation before, and recove
   order(g, { spain: { lift: [country('chile')] } });
   checked(g, () => relationsStage(g));
   assert.ok(Math.abs(relation(g, 'chile', 'spain') + 14.4) < 1e-9);
-  assert.equal(g.calcLog.entries.at(-1)?.result.sanction, undefined);
+  assert.equal(g.calcLog.entries.filter((x) => x.note === 'chile and spain').at(-1)?.result.sanction, undefined);
   for (const relationPenalty of [-1, 101, NaN]) {
     assert.throws(() => relationsStage(newGame(1, { ...settings, sanctions: { relationPenalty } } as unknown as Settings)), /relationPenalty/);
   }
@@ -211,7 +211,7 @@ test('default diplomacy money avoids sanctioned countries in both directions; an
   checked(g, () => diplomacyStage(g));
   const paid = (id: string): Record<string, number> => g.calcLog.entries.find((e) => e.rule === 'diplomacyPayment' && e.subject === id)?.result ?? {};
   assert.equal(paid('spain')['to.france'], undefined);
-  assert.ok(paid('france')['to.spain'] > 0);
+  assert.ok(paid('france')['to.x'] > 0); // Spain's whole alliance (Phase 9 step 3)
   checked(g, () => relationsStage(g));
   const e = g.calcLog.entries.find((x) => x.rule === 'relation' && x.note === 'france and spain');
   assert.deepEqual([e?.result.diplomacy, e?.result.sanction, e?.result.target], [40, -50, -10]);

@@ -29,10 +29,10 @@ test('the example of section 49: 0.5 million on a budget of 100 million gives a 
   const g = newGame(1);
   const b = get(g, 'france');
   b.nationalIncome = 100_000_000;
-  assert.equal(diplomacyNeed(g, b), 1_000_000);
+  assert.equal(diplomacyNeed(g, b.nationalIncome), 1_000_000);
   assert.equal(settings.diplomacy.scorePerBudget * 500_000 / b.nationalIncome, 20);
   b.nationalIncome = 0;
-  assert.equal(diplomacyNeed(g, b), 1, 'a country without income needs one unit');
+  assert.equal(diplomacyNeed(g, b.nationalIncome), 1, 'a country without income needs one unit');
 });
 
 test('an order: split by weight, never above the need, the rest to the others and then to the reserve; the loss is logged', () => {

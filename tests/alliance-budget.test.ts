@@ -65,7 +65,7 @@ test('members pay 25% or 50% of their national income before the departments spl
   assert.match(String(stages.taxesAndBudget), /inflationStage.*systemStage.*taxStage.*allianceBudgetStage.*departmentStage/);
   assert.match(String(stages.worldSimulation), /tradeFood.*alliancePayoutStage/);
   checked(g, () => departmentStage(g));
-  assert.equal(get(g, 'spain').budget.economy, Math.floor(753 * 0.4));
+  assert.equal(get(g, 'spain').budget.economy, Math.floor((753 * 0.4) / 0.97)); // its 3% for diplomacy goes to the others (Phase 9 step 3)
 });
 
 test('what is not kept goes back in proportion to national income, so a forced member loses most of its extra 25%', () => {
@@ -282,13 +282,17 @@ test('a game with the test alliances: every contribution is paid once by the rul
     const g = p.state;
     const paid = entries(g, 'allianceContribution', t);
     assert.deepEqual(paid.map((e) => e.subject).sort(), [...members.keys()].sort());
-    let [put, back] = [0, 0];
+    let [put, back, diplomacy] = [0, 0, 0];
     for (const m of g.ledger.moves) if (m.turn === t) {
       if (m.reason === 'alliance contribution') { put += m.amount; assert.equal(m.amount, Math.floor((get(g, m.from.split('.')[0]).nationalIncome) / 4)); }
       if (m.reason === 'alliance contribution returned') { back += m.amount; assert.ok(members.has(m.to.split('.')[0])); }
-      if (m.from.startsWith('alliance.')) assert.equal(m.reason, 'alliance contribution returned');
+      if (m.from.startsWith('alliance.') && m.reason !== 'alliance contribution returned') {
+        assert.ok(m.reason === 'diplomacy' || m.reason === 'lost to budget efficiency', m.reason);
+        diplomacy += m.amount;
+      }
     }
-    assert.equal(put, back); // reserve share 0, and steps 3 and 4 do not spend yet
+    assert.equal(put, back + diplomacy); // reserve share 0, and step 4 does not spend yet
+    assert.ok(diplomacy <= put * 0.12);
     for (const a of g.alliances) assert.deepEqual([a.budget, a.split], [0, { diplomacy: 0, science: 0, reserve: 0 }]);
   }
   assert.ok(entries(p.state, 'allianceContribution', 12).length > 5);

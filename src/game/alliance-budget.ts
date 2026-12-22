@@ -15,7 +15,7 @@
 //   the members that go free when the leader dissolves the alliance, and its leader when it is the only one left;
 // - a part = national income ÷ that of all members that paid this turn and are still members. If nobody has any (a world without
 //   output), all members get the same, so that nothing is lost.
-// Until steps 3 and 4 nothing spends the parts for diplomacy and science, so they go back too.
+// The part for diplomacy is spent in stage 6 (diplomacy.ts); until step 4 nothing spends the part for science, so it goes back too.
 import { alliancePartKeys, type AlliancePartKey, type AllianceParts, type AllianceState, type GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate, contributionReason, contributionRule, incomeShareReason, incomeShareRule, returnReason, returnRule } from './calclog.ts';
@@ -188,7 +188,8 @@ export function payOut(state: GameState, a: AllianceState, members: readonly str
 
 /** What makes an alliance's own values 0 before it is gone. */
 export function zeroParts(a: AllianceState): { address: string; value: number }[] {
-  return (['shares', 'split'] as const).flatMap((what) => alliancePartKeys.filter((k: AlliancePartKey) => a[what][k] !== 0).map((k) => ({ address: `alliance.${a.id}.${what}.${k}`, value: 0 })));
+  return [...(['shares', 'split'] as const).flatMap((what) => alliancePartKeys.filter((k: AlliancePartKey) => a[what][k] !== 0).map((k) => ({ address: `alliance.${a.id}.${what}.${k}`, value: 0 }))),
+    ...Object.keys(a.diplomacyShares).map((k) => ({ address: `alliance.${a.id}.diplomacyShares.${k}`, value: 0 }))];
 }
 
 /** End of stage 8: the income shares, then everything except the reserve goes back. */

@@ -13,13 +13,23 @@
 // - the budget pays the effective money ÷ budget efficiency and the difference is logged as lost. Not in GDP.
 // Paid in stage 6: every country's income and this turn's efficiency are known by then. One logged "diplomacyPayment" per country
 // holds the effective money of every target ("to.<country>").
-// For Phase 9: alliance members do not fund diplomacy (section 11).
+// Alliances (Phase 9 step 3, section 50): an alliance is one side (sides.ts). Its money comes from alliance.split.diplomacy, at the
+// budget efficiency of its leader's country, and counts for every member; who spends on a member spends on the whole alliance, against
+// the income of all its members. "to.<target>" is then the alliance's id. Not in the concept:
+// - without an order the targets are the neighbours and partners of all members, never a member;
+// - the leader's order (same stage and form as a country's) stands in alliance.diplomacyShares by country; a country's money goes to its
+//   whole side of today, and a country that has become a member is left out. Other members' orders are refused; a member's
+//   own older order waits until it has left;
+// - what a member's own department still has this turn, because it joined after the split, is spent on the side's targets too, at
+//   its own efficiency (section 50: "brought-in power"). Who leaves or goes free has no diplomacy money until the next split;
+// - what the alliance does not spend goes back to its members at the end of stage 8 (alliance-budget.ts).
 import type { GameState } from './state.ts';
-import type { CountryState } from './world-turn1.ts';
-import { calculate } from './calclog.ts';
+import type { CountryState, DepartmentKey } from './world-turn1.ts';
+import { calculate, diplomacyReason, diplomacyRule, lostReason } from './calclog.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import { blockedPairs } from './sanctions.ts';
 import type { Settings } from './settings.ts';
+import { sidesOf, type Side } from './sides.ts';
 
 /** The new split as weights, for example { france: 2, italy: 1 }; a country that is not named gets nothing. */
 export type DiplomacyOrder = Record<string, number>;
@@ -37,10 +47,13 @@ export interface DiplomacyResult {
 
 /** Why an order must be refused, or '' if it may be carried out. */
 export function diplomacyRefusal(state: GameState, c: CountryState, order: DiplomacyOrder): string {
+  const own = state.alliances.find((a) => a.id === c.allianceId);
+  if (own !== undefined && own.leaderId !== c.data.id) return 'its alliance decides on diplomacy, and only the leader gives orders';
   let total = 0;
   for (const [k, v] of Object.entries(order)) {
     if (k === c.data.id) return 'a country cannot spend diplomacy money on itself';
     if (!state.countries.some((x) => x.data.id === k)) return `unknown country: ${k}`;
+    if (own?.members.some((m) => m.countryId === k)) return `${k} is a member of its own alliance`;
     if (!(Number.isFinite(v) && v >= 0)) return `the weight of ${k} must be 0 or more: ${v}`;
     total += v;
   }
@@ -48,7 +61,7 @@ export function diplomacyRefusal(state: GameState, c: CountryState, order: Diplo
   return total > 0 ? '' : 'the order gives no country any weight';
 }
 
-/** Changes who a country's diplomacy money goes to, in full or not at all. One logged "diplomacyShares" calculation. */
+/** Changes who a country's diplomacy money goes to, or its alliance's if it leads one, in full or not at all. One logged "diplomacyShares" calculation. */
 export function setDiplomacyShares(state: GameState, c: CountryState, order: DiplomacyOrder): DiplomacyResult {
   const id = c.data.id;
   const reason = diplomacyRefusal(state, c, order);
@@ -57,11 +70,13 @@ export function setDiplomacyShares(state: GameState, c: CountryState, order: Dip
   for (const [k, v] of Object.entries(order)) if (Number.isFinite(v)) { inputs[k] = v; total += v; }
   const what = Object.entries(order).map(([k, v]) => `${k} ${v}`).join(', ');
   const sets = [];
+  const own = state.alliances.find((a) => a.id === c.allianceId);
+  const [now, holder] = own === undefined ? [c.diplomacyShares, id] : [own.diplomacyShares, `alliance.${own.id}`];
   if (reason === '') {
     for (const other of state.countries) {
       const k = other.data.id;
       const share = (order[k] ?? 0) / total;
-      if (share !== (c.diplomacyShares[k] ?? 0)) sets.push({ address: `${id}.diplomacyShares.${k}`, value: share });
+      if (share !== (now[k] ?? 0)) sets.push({ address: `${holder}.diplomacyShares.${k}`, value: share });
     }
   }
   const e = calculate(state, { rule: 'diplomacyShares', section: '49', subject: id, inputs, result: { refused: reason === '' ? 0 : 1 },
@@ -101,10 +116,10 @@ export function tradeInTurn(state: GameState, turn: number): Map<string, number>
   return out;
 }
 
-/** Effective money that gives the highest score with this country; at least one unit. */
-export function diplomacyNeed(state: GameState, target: CountryState): number {
+/** Effective money that gives the highest score with a side of this national income; at least one unit. */
+export function diplomacyNeed(state: GameState, income: number): number {
   const { highestScore, scorePerBudget } = state.settings.diplomacy;
-  return Math.max(unitOf(state, 'money'), (target.nationalIncome * highestScore) / scorePerBudget);
+  return Math.max(unitOf(state, 'money'), (income * highestScore) / scorePerBudget);
 }
 
 function checkDiplomacySettings(s: Settings): void {
@@ -151,40 +166,73 @@ function fill(money: number, weights: ReadonlyMap<string, number>, needs: Readon
   return given;
 }
 
-/** Stage 6: every country pays its diplomacy. One logged "diplomacyPayment" calculation per country that spends something. */
+/** Who a side's money goes to, by side: the order of the country or the leader, or the default targets of all members. */
+function weightsOf(side: Side, sideOf: ReadonlyMap<string, Side>, needs: ReadonlyMap<string, number>, targets: ReadonlyMap<string, ReadonlySet<string>>): Map<string, number> {
+  const out = new Map<string, number>();
+  const ordered = Object.entries(side.alliance?.diplomacyShares ?? side.members[0].diplomacyShares);
+  for (const [k, w] of ordered) {
+    const to = (sideOf.get(k) as Side).id;
+    if (to !== side.id) out.set(to, (out.get(to) ?? 0) + w);
+  }
+  if (ordered.length > 0) return out;
+  for (const m of side.members) for (const k of targets.get(m.data.id) as ReadonlySet<string>) {
+    const to = (sideOf.get(k) as Side).id;
+    if (to !== side.id) out.set(to, needs.get(to) as number);
+  }
+  return out;
+}
+
+/** Where diplomacy money comes from: a country's department or an alliance's part for diplomacy. */
+interface Payer {
+  side: Side;
+  /** Subject of the calculation: the country or "alliance.<id>". */
+  subject: string;
+  account: string;
+  department?: DepartmentKey;
+  /** What it may spend. */
+  has: number;
+  efficiency: number;
+}
+
+/** Stage 6: every country and every alliance pays its diplomacy. One logged "diplomacyPayment" calculation for each that spends something. */
 export function diplomacyStage(state: GameState): void {
   checkDiplomacySettings(state.settings);
   const unit = unitOf(state, 'money');
-  const needs = new Map(state.countries.map((c) => [c.data.id, diplomacyNeed(state, c)]));
+  const sideOf = sidesOf(state);
+  const sides = [...new Set(sideOf.values())];
+  const needs = new Map(sides.map((x) => [x.id, diplomacyNeed(state, x.income)]));
   const targets = defaultTargets(state);
-  const plans = new Map<string, Map<string, number>>();
-  for (const c of state.countries) {
-    const id = c.data.id;
-    const ordered = Object.entries(c.diplomacyShares);
-    const weights = new Map(ordered.length > 0 ? ordered : [...targets.get(id) as Set<string>].map((k) => [k, needs.get(k) as number]));
-    plans.set(id, fill(c.budget.diplomacy * c.budgetEfficiency, weights, needs));
+  const payers: Payer[] = state.countries.map((c) => ({ side: sideOf.get(c.data.id) as Side, subject: c.data.id, account: `${c.data.id}.money`, department: 'diplomacy',
+    has: c.budget.diplomacy, efficiency: c.budgetEfficiency }));
+  for (const side of sides) if (side.alliance !== null) {
+    const a = side.alliance;
+    payers.push({ side, subject: `alliance.${a.id}`, account: `alliance.${a.id}.budget`, has: a.split.diplomacy,
+      efficiency: (side.members.find((c) => c.data.id === a.leaderId) as CountryState).budgetEfficiency });
   }
-  for (const c of state.countries) {
-    const id = c.data.id;
+  const money = new Map<string, number>(); // effective, by side
+  for (const p of payers) money.set(p.side.id, (money.get(p.side.id) ?? 0) + p.has * p.efficiency);
+  const plans = new Map(sides.map((x) => [x.id, fill(money.get(x.id) as number, weightsOf(x, sideOf, needs, targets), needs)]));
+  for (const { side, subject, account, department, has, efficiency } of payers) {
+    if (has === 0) continue;
+    const part = (has * efficiency) / (money.get(side.id) as number); // of the side's money; 1 except in the turn a member joins
     const amounts: Record<string, number> = {};
     let effective = 0;
     let cut = 0;
-    for (const [k, planned] of plans.get(id) as Map<string, number>) {
-      const back = plans.get(k)?.get(id) ?? 0;
-      const together = planned / (needs.get(k) as number) + back / (needs.get(id) as number); // 1 = the highest score
-      const amount = roundDown(together > 1 ? planned / together : planned, unit);
-      if (together > 1) cut += planned - amount;
+    for (const [k, planned] of plans.get(side.id) as Map<string, number>) {
+      const back = plans.get(k)?.get(side.id) ?? 0;
+      const together = planned / (needs.get(k) as number) + back / (needs.get(side.id) as number); // 1 = the highest score
+      const amount = roundDown((together > 1 ? planned / together : planned) * part, unit);
+      if (together > 1) cut += planned * part - amount;
       if (amount > 0) amounts[`to.${k}`] = amount;
       effective += amount;
     }
     if (effective === 0) continue;
-    const paid = Math.min(c.budget.diplomacy, Math.ceil(effective / c.budgetEfficiency / unit) * unit);
+    const paid = Math.min(has, Math.ceil(effective / efficiency / unit) * unit);
     const lost = paid - effective;
-    const from = { from: `${id}.money`, to: 'outside.economy.money', department: 'diplomacy' as const };
-    const moves = [{ ...from, amount: effective, reason: 'diplomacy' }];
-    if (lost > 0) moves.push({ ...from, amount: lost, reason: 'lost to budget efficiency' });
-    calculate(state, { rule: 'diplomacyPayment', section: '49', subject: id,
-      inputs: { diplomacyBudget: c.budget.diplomacy, efficiency: c.budgetEfficiency, ownOrder: Object.keys(c.diplomacyShares).length > 0 ? 1 : 0 },
-      result: { effective, lost, cut, ...amounts }, moves });
+    const from = { from: account, to: 'outside.economy.money', ...(department === undefined ? {} : { department }) };
+    const moves = [{ ...from, amount: effective, reason: diplomacyReason }];
+    if (lost > 0) moves.push({ ...from, amount: lost, reason: lostReason });
+    const ownOrder = Object.keys(side.alliance?.diplomacyShares ?? side.members[0].diplomacyShares).length > 0 ? 1 : 0;
+    calculate(state, { rule: diplomacyRule, section: '49', subject, inputs: { diplomacyBudget: has, efficiency, ownOrder }, result: { effective, lost, cut, ...amounts }, moves });
   }
 }

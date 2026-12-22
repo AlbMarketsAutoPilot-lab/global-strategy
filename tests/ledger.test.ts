@@ -7,7 +7,7 @@ import { balance, checkLedger, move, roundDown, snapshot, splitAmount, totalsByK
 
 function game(): Accounts {
   const g = newGame(7, idleStart);
-  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts() });
+  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {} });
   return g;
 }
 
