@@ -451,7 +451,7 @@ Equal to the world average gives 0; 1.5× gives +20; 2× gives +33; 3× gives +5
 \text{Happiness} = \frac{\sum (\text{weight} \times \text{score})}{\sum \text{weights}}
 ```
 
-Direct modifiers are added afterwards: Wellbeing +2 per level, Public health +3 to the services score, spy actions, and events.
+Direct modifiers are added afterwards: Wellbeing +1 per level, Public health +1.5 to the services score, spy actions, and events.
 
 Turn 1 (everything at world average, fed, no unemployment, 20% tax, peace): Market Democracy +19, Military Rule +11. Later example, Market Democracy with income 1.5×, unemployment 8%, tax 25%, services 1.2×, housing 0.8×, peace and culture 2×: happiness +11.1; the same country under Military Rule +2.2, still safe above its −30 revolt threshold.
 
@@ -897,10 +897,10 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Space and satellites | +5% spying power, +5% space strength, −3% transport cost per km | Expensive early levels |
 | Transport and logistics | −5% transport cost per km, +5% new military units per budget | Favours far-trading countries |
 | Medicine | −10% deaths in all age groups | Faster population growth |
-| Public health | −10% child deaths, +3 points to the services input of happiness | Happier, younger population |
+| Public health | −10% child deaths, +1.5 points to the services input of happiness | Happier, younger population |
 | Biotechnology | +10% food per farmland | For countries short of farmland |
 | Longevity | −10% elderly deaths; fewer people move from working age to elderly | More workers, more elderly |
-| Wellbeing | +2 happiness points | Stability without more services spending |
+| Wellbeing | +1 happiness point | Stability without more services spending |
 
 ```latex
 \text{Points per turn} = \text{Scientists} \times \text{Funding} \times \text{Supply}

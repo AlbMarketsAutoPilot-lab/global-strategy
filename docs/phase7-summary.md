@@ -73,7 +73,7 @@ Recommendations; only the last one changes a setting:
 - **Half of the experts: keep until the AI exists (Phase 13).** More scientists give 2% to 4%, but at 80% there are fewer experts (65 instead of
   69 million), because teachers run out.
 - **Slow start: keep the 20% rule.** The gain is real, but the rule is in the concept; the AI's economy minister must leave room for scientists.
-- **Wellbeing 2 → 1 and Public health 3 → 1.5: done** (owner, 22 December 2026; section 47 says 2 and 3). By turn 40 half of the world was
+- **Wellbeing 2 → 1 and Public health 3 → 1.5: done** (owner, 22 December 2026; sections 13 and 47 updated). By turn 40 half of the world was
   above +20, so few countries could lose people. Now it is 7 countries, with 7 below 0 and some migration; world GDP is the same.
 
 ## Open settings of Phase 7 (`src/game/settings.ts`, start values approved by the owner, to test)
@@ -86,7 +86,7 @@ Recommendations; only the last one changes a setting:
 | `budgetEfficiency.perAiLevel` | 5 points, at most 100% in total | 47 |
 | `wearPerMaterialsLevel` | 0.2 points | 47 |
 | `transportCost.perTransportLevel`, `perSatellitesLevel` | 5% and 3% | 2, 47 |
-| `happiness.publicHealthPoints`, `wellbeingPoints` | 1.5 and 1 (concept: 3 and 2) | 47 |
+| `happiness.publicHealthPoints`, `wellbeingPoints` | 1.5 and 1 | 47 |
 
 ## Known problems
 

@@ -258,7 +258,7 @@ export const settings = {
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);
    *  peace = security of every country until later phases. ★ foodCapFrom: a food shortage of at least this share keeps
    *  happiness at 0 or below (the concept says any shortage). Points per science level (section 47): publicHealthPoints on
-   *  the services score, wellbeingPoints on the total; 3 and 2 in the concept, halved by the owner
+   *  the services score, wellbeingPoints on the total; 3 and 2 before, halved by the owner
    *  (22 December 2026), because by turn 40 half of the world was above +20. */
   happiness: {
     weights: { food: 20, income: 15, jobs: 15, taxes: 10, services: 10, infrastructure: 10, security: 10, culture: 5 },
