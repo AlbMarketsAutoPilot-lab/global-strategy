@@ -145,6 +145,7 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
     energyShare = Math.min(1, made / energyNeeded);
     inputs.energyNeeded = energyNeeded;
     inputs.energyShare = energyShare;
+    inputs.energyPossible = possible.energy;
   }
 
   // 5. Other mines, industry, manufacturing, then the rest.

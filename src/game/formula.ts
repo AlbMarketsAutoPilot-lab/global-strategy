@@ -88,6 +88,15 @@ export function workersNeeded(output: number, capital: number, scienceLevel: num
   return y / s.productionConstantA;
 }
 
+/** Capital with which this many effective workers can make this output (the production formula solved for capital): 0 if
+ *  they need none, Infinity if no capital is enough. */
+export function capitalNeeded(output: number, effective: number, scienceLevel: number, s: Settings): number {
+  const y = s.productionConstantA * effective;
+  if (output <= y * scienceBoost(scienceLevel, s)) return 0;
+  const extra = output / (y * scienceBoost(scienceLevel, s)) - 1; // = m × k ÷ (k + 1)
+  return extra < s.capitalBoostMax ? (y * extra) / (s.capitalBoostMax - extra) : Infinity;
+}
+
 /** Who works when only so much labour can be used (`needed` in effective workers): highest skill first. */
 export function employedFor(workers: Skills, needed: number, s: Settings): Skills {
   const out: Skills = { unskilled: 0, skilled: 0, expert: 0 };

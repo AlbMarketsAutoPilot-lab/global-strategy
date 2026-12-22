@@ -5,7 +5,6 @@ import { newGame, type GameState } from '../src/game/state.ts';
 import type { CountryState } from '../src/game/world-turn1.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { calculate } from '../src/game/calclog.ts';
-import { effectiveWorkers } from '../src/game/formula.ts';
 import { farmersWanted, farmLabourLimit, farmOutputLimits, newFarmers } from '../src/game/farming.ts';
 import { countShortage, foodInputs } from '../src/game/food.ts';
 import { taxStage } from '../src/game/budget.ts';
@@ -259,7 +258,8 @@ test('20 turns without orders: food adds up, nobody eats what is not there, nobo
       close(f.shortage, 1 - (f.fish + f.farmed + f.imported) / f.needed, 1e-9);
       assert.ok(f.shortage < 0.12, `${c.data.id} ${f.shortage}`);
       assert.deepEqual([c.stocks.food, c.unemployed], [0, 0]);
-      assert.ok(c.output.agriculture <= effectiveWorkers(c, 'agriculture', settings) * 1100);
+      const l = farmOutputLimits(c, settings);
+      assert.ok(c.output.agriculture <= Math.min(l.land, l.water) + 1);
       sum += f.farmed + f.imported;
     }
     assert.equal(sum, eaten);

@@ -110,16 +110,24 @@ export const settings = {
    *  capacity costs this many years of its output at base price. With 5% wear, 3 pays back in about 3.2 years at base
    *  price, 7 years at half price and 1 year at 3× the base price, the same for every resource. */
   capacityCostYears: 3,
-  /** OPEN — not in the concept (owner, 22 December 2026: "nobody" until Phase 5, when countries have money). Who pays
+  /** OPEN — not in the concept (owner, 22 December 2026: "country" since Phase 5 step 7, "nobody" before). Who pays
    *  the cost of capacity: "nobody" = the cost is only logged; "country" = national budget → outside.economy, and an order the
    *  country cannot pay is refused. */
-  capacityPayer: 'nobody' as 'nobody' | 'country',
+  capacityPayer: 'country' as 'nobody' | 'country',
   /** OPEN — to test (not in the concept; owner, 22 December 2026). Capacity ordered on turn t works from turn t + this
    *  many turns. A whole number, 1 or more. */
   capacityBuildTurns: 1,
   /** OPEN — to test (not in the concept for extraction; owner, 22 December 2026: same as capital wear, section 6).
    *  Share of capacity lost each turn after extracting, to the nearest whole unit. */
   capacityWear: 0.05,
+  /** OPEN — to test (section 6, agreed). Share of every sector's capital lost each turn after production, to the nearest
+   *  whole unit. Mines wear through capacityWear instead. */
+  capitalWear: 0.05,
+  /** OPEN — to test (section 6: share 15% of GDP − taxes; margin and energyReserve ★ not in the concept, owner, 22
+   *  December 2026, Phase 5 step 7). A sector gets only the private money it can use. margin: a sector this close to its
+   *  limit counts as full, one with more than this share of its goods unsold as unable to sell, and one with less than 1 −
+   *  this of its supplies as short of them. energyReserve: private money builds power plants up to this much above the need. */
+  privateInvestment: { share: 0.15, margin: 0.01, energyReserve: 0.1 },
   /** OPEN — not in the concept (owner, 22 December 2026). Whether a resource needs capacity to be extracted. Farmland
    *  and water do not: they are used up to their yearly limit from turn 1, or nobody could farm on turn 1. */
   extractionNeedsCapacity: {

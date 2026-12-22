@@ -16,12 +16,14 @@ const get = (g: GameState, id: string): CountryState => {
   assert.ok(c, id);
   return c;
 };
+/** Nobody pays for capacity: these tests are about building, not money (the default until Phase 5 step 7). */
+const free = { capacityPayer: 'nobody' };
 const withSettings = (o: object): Settings => ({ ...settings, ...o }) as Settings;
 /** No cap on stocks, so they add up everything extracted so far (the end-of-turn rule is tested in carryover.test.ts). */
 const keepAll = { stockCarryOver: Object.fromEntries(resourceKeys.map((r) => [r, null])) };
 
-test('an order is built, not working yet, and its cost is only logged', () => {
-  const g = newGame(1);
+test('an order is built, not working yet, and its cost is only logged when nobody pays', () => {
+  const g = newGame(1, withSettings(free));
   const c = get(g, 'chile');
   const l = snapshot(g);
   const v = calcSnapshot(g);
@@ -35,7 +37,7 @@ test('an order is built, not working yet, and its cost is only logged', () => {
 });
 
 test('the limit counts capacity and builds together; exactly the limit is allowed, one more is refused', () => {
-  const g = newGame(1);
+  const g = newGame(1, withSettings(free));
   const c = get(g, 'chile');
   const limit = yearlyLimit(c, 'copperKt');
   c.extractionCapacity.copperKt = 100;
@@ -160,7 +162,7 @@ test('capacityBuildTurns 3: ordered on turn 1, first extracted on turn 4', () =>
 });
 
 test('all 140 countries at full capacity: renewing the worn part keeps extraction at the limit for 10 turns', () => {
-  const g = newGame(1, withSettings(keepAll));
+  const g = newGame(1, withSettings({ ...keepAll, ...free }));
   play(g, 10, (_t, id) => {
     const c = get(g, id);
     const out: CapacityOrder[] = [];
@@ -178,7 +180,7 @@ test('all 140 countries at full capacity: renewing the worn part keeps extractio
 });
 
 test('extraction is the smaller of capacity and limit, and finished builds stop at a limit that has fallen', () => {
-  const g = newGame(1);
+  const g = newGame(1, withSettings(free));
   const c = get(g, 'chile');
   const limit = yearlyLimit(c, 'forestKm2');
   orderCapacity(g, 'chile', [{ resource: 'forestKm2', amount: limit }]);

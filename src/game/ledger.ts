@@ -192,11 +192,13 @@ export function unitOf(state: Accounts, kind: Kind): number {
 }
 
 /** Whole units in an amount, rounded down. A value a hair below a whole unit because of floating-point error
- *  (for example 100 × 0.29 = 28.999999999999996) counts as that whole unit. */
+ *  (for example 100 × 0.29 = 28.999999999999996) counts as that whole unit. The tolerance is only as large as that
+ *  error, so big amounts are rounded down too (fixed in Phase 5 step 7; above about 500 million they went to the nearest
+ *  unit before). */
 function wholeUnits(amount: number, unit: number): number {
   const q = amount / unit;
   const r = Math.round(q);
-  if (Math.abs(q - r) <= 1e-9 * Math.max(1, Math.abs(q))) return r;
+  if (Math.abs(q - r) <= Math.max(1e-9, 4 * Number.EPSILON * Math.abs(q))) return r;
   return Math.floor(q);
 }
 

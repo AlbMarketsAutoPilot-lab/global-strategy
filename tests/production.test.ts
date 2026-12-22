@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
 import { buildTurn1World, splitWorkers } from '../src/game/world-turn1.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
-import { allUnassigned, economicSectorKeys, placesTotal, skillKeys } from '../src/game/ledger.ts';
+import { allUnassigned, economicSectorKeys, placesTotal, roundDown, skillKeys } from '../src/game/ledger.ts';
 import { farmersWanted } from '../src/game/farming.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { capitalBoost, effectiveWorkers, employed, formulaOutput, jobsFromCapital, scienceBoost } from '../src/game/formula.ts';
@@ -94,7 +94,7 @@ test('"wait": unassigned workers stay where they are; unknown settings are refus
   assert.throws(() => newGame(1, { ...settings, startAllocation: 'x' } as unknown as Settings), /startAllocation/);
 });
 
-test('20 turns: output is always A × effective workers of the turn; only this turn’s arrivals are unassigned', () => {
+test('20 turns: output is always the formula with the workers and capital of the turn; only this turn’s arrivals are unassigned', () => {
   const g = newGame(3);
   for (let t = 0; t < 20; t++) {
     const turn = g.turn;
@@ -104,7 +104,15 @@ test('20 turns: output is always A × effective workers of the turn; only this t
     assert.ok(idle(g) <= arrived, `turn ${turn}`);
     const entries = g.calcLog.entries.filter((e) => e.turn === turn && e.rule === 'production');
     assert.equal(entries.length, 140);
-    for (const e of entries) assert.equal(e.result.total, 1000 * (e.inputs.agricultureEffectiveWorkers + e.inputs.servicesEffectiveWorkers));
+    for (const e of entries) {
+      const i = e.inputs;
+      const make = (effective: number, capital: number): number => roundDown(formulaOutput({ effective, capital, scienceLevel: 0, supply: 1 }, settings), 1);
+      assert.equal(e.result.services, make(i.servicesEffectiveWorkers, i.servicesCapital));
+      // Farmland and water are used in whole units, so farming may lose a hair.
+      const farms = make(i.agricultureEffectiveWorkers, i.agricultureCapital);
+      assert.ok(e.result.agriculture <= farms && e.result.agriculture >= farms - 3000, `${e.subject}: ${e.result.agriculture} of ${farms}`);
+      assert.equal(e.result.total, e.result.agriculture + e.result.services);
+    }
   }
   for (const c of g.countries) assert.ok(c.output.services > 0, c.data.id);
 });

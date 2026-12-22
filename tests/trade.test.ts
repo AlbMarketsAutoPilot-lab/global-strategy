@@ -249,6 +249,8 @@ test('many made-up markets: accounts balance, nothing oversold or overspent, equ
   }
 });
 
+/** Nobody pays for capacity, so only trade moves money. */
+const freeMines: Settings = { ...settings, capacityPayer: 'nobody' };
 /** The normal stages, with money for buyers in stage 2, use in stage 4 and the given orders in stage 8. */
 function withOrders(ordersOn: (g: GameState) => TradeOrder[], useOn: (g: GameState) => void = () => {}): Record<StageName, Stage> {
   return {
@@ -275,7 +277,7 @@ test('a turn without orders trades nothing and logs no trade', () => {
 });
 
 test('full turns: home use first, the surplus is sold, bought goods are used next turn, the rest is lost', () => {
-  const g = newGame(1);
+  const g = newGame(1, freeMines);
   assert.ok(yearlyLimit(get(g, 'chile'), 'copperKt', g.settings) >= 100);
   let stage8 = 0;
   const run2 = withOrders((x) => {
@@ -297,7 +299,7 @@ test('full turns: home use first, the surplus is sold, bought goods are used nex
 
 test('20 turns with trade twice with one seed are identical; trades use the price known at the start of the turn', () => {
   const play = (): GameState => {
-    const g = newGame(7);
+    const g = newGame(7, freeMines);
     const st = withOrders((x) => [buy('portugal', 'copperKt', 40 + x.turn), buy('japan', 'copperKt', 90)]);
     for (let t = 1; t <= 20; t++) {
       const price = g.prices.copperKt;

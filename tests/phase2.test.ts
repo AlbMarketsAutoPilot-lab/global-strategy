@@ -106,8 +106,10 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
   }
   // Stage 3 logs the automatic placement from turn 2 on (on turn 1 everyone already has a place).
   // Stage 4 logs extraction, the land and water farming uses, the food grown, production, the meal at home, births, deaths, ageing and workforce, for every country, every turn. Stage 9 logs the surplus not stored, unless a country has none, the GDP, and the world prices once. Stage 8 logs food trade and shortages only where there are any.
-  const perCountry = a.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver'].includes(e.rule)).length;
-  assert.equal(perCountry, TURNS * (a.countries.length * 11 + 1) + (TURNS - 1) * a.countries.length);
+  // and private investment. Capital wears in every country that has some, so not on turn 1 (Phase 5 step 7).
+  const perCountry = a.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver', 'capitalWear'].includes(e.rule)).length;
+  assert.ok(a.calcLog.entries.every((e) => e.rule !== 'capitalWear' || e.turn > 1));
+  assert.equal(perCountry, TURNS * (a.countries.length * 12 + 1) + (TURNS - 1) * a.countries.length);
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {

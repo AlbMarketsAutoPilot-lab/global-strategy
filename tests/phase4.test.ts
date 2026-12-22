@@ -10,6 +10,7 @@ import { snapshot, totalsByKind, type Move } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { capacityInBuild, type CapacityOrder } from '../src/game/extraction.ts';
+import { settings } from '../src/game/settings.ts';
 import { fullMinesStage } from './full-mines.ts';
 import { populationStage } from '../src/game/population.ts';
 import { basePrices, pricedKeys, worldLimits } from '../src/game/prices.ts';
@@ -31,7 +32,7 @@ interface Outcome { what: string; kind: 'capacity' | 'use' | 'trade'; refusal: s
 interface Run { game: GameState; outcomes: Outcome[]; problems: string[]; stats: Record<string, number> }
 
 function startGame(seed: number): GameState {
-  const g = newGame(seed);
+  const g = newGame(seed, { ...settings, capacityPayer: 'nobody' }); // the money here is for trade; paying for mines: investment.test.ts
   g.alliances.push({ id: 'test', name: 'Test', leaderId: ALLIES[0], budget: 0, members: ALLIES.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
   for (const id of ALLIES) (g.countries.find((c) => c.data.id === id) as CountryState).allianceId = 'test';
   return g;
