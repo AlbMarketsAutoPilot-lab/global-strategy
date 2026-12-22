@@ -1,6 +1,7 @@
 // A simple development plan for the tests (Phase 5 step 9; owner, 22 December 2026). It is not a game rule and not the AI:
 // it gives the same orders by the same rules in every country, so that the economy can be tested with orders. Each turn:
-// 0. it spends only the economy department's money (Phase 6 step 3) and counts what budget efficiency loses;
+// 0. it spends only the economy department's money (Phase 6 step 3) and counts what budget efficiency loses; economy gets
+//    1.25 × what it spent last turn, from 10% to 40% of the money, and the others the rest, 25:20:15 (Phase 6 step 5b);
 // 1. mines to sell: at most 25% of the budget, for resources priced above 0.7× base, only with enough miners and energy;
 // 2. tourism, trade and finance up to their demand limits;
 // 3. factories, 60% industry and 40% manufacturing, as many as the budget can pay for;
@@ -18,6 +19,7 @@ import { capitalNeeded, effective, sectorWorkers, workersNeeded } from '../src/g
 import type { InvestmentOrder } from '../src/game/investment.ts';
 import { skillKeys, type EconomicSectorKey, type SkillKey } from '../src/game/ledger.ts';
 import { fuelMines, isFuelMine, minersNeeded, mineValue } from '../src/game/mining.ts';
+import type { ShareOrder } from '../src/game/departments.ts';
 import { basePrices, pricedKeys, type Prices } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import type { TradeOrder, TradeOrderResult } from '../src/game/trade.ts';
@@ -68,6 +70,8 @@ interface Package {
 export interface DevelopmentPlan {
   /** Call at the start of the turn. */
   startTurn(state: GameState): void;
+  /** Stage 2, after the taxes: shares for the departments, so that money economy cannot use goes to the others. */
+  shares(state: GameState, c: CountryState): ShareOrder | null;
   /** Stage 3. */
   workforce(state: GameState, c: CountryState): WorkforceOrder[];
   /** Stage 4: capacity and public investment together, because they share the budget. */
@@ -86,6 +90,22 @@ export function developmentPlan(): DevelopmentPlan {
   const filled = new Map<string, number>();
   const kindOf = (r: ResourceKey): string => (r === 'rareEarthsT' || r === 'lithiumT' ? 'manufacturing' : isFuelMine(r) ? 'fuel' : 'industry');
   const production = new Map<string, CalcEntry>();
+  /** What economy spent last turn, by money account; read once a turn. */
+  let economySpent = { turn: 0, by: new Map<string, number>() };
+  function shares(state: GameState, c: CountryState): ShareOrder | null {
+    if (state.turn === 1 || c.money === 0) return null;
+    if (economySpent.turn !== state.turn) {
+      const by = new Map<string, number>();
+      for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
+        const m = state.ledger.moves[i];
+        if (m.turn === state.turn - 1 && m.department === 'economy') by.set(m.from, (by.get(m.from) ?? 0) + m.amount);
+      }
+      economySpent = { turn: state.turn, by };
+    }
+    const economy = Math.min(0.40, Math.max(0.10, 1.25 * (economySpent.by.get(`${c.data.id}.money`) ?? 0) / c.money));
+    const rest = (1 - economy) / 60;
+    return { economy, health: 25 * rest, infrastructure: 20 * rest, education: 15 * rest };
+  }
   const gdp = new Map<string, CalcEntry>();
   const lastInput = (c: CountryState, key: string): number => production.get(c.data.id)?.inputs[key] ?? 1;
 
@@ -337,6 +357,7 @@ export function developmentPlan(): DevelopmentPlan {
 
   return {
     startTurn: (state) => { base = basePrices(state); },
+    shares,
     workforce,
     invest,
     purchases,

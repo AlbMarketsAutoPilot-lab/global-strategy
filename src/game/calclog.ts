@@ -165,12 +165,27 @@ export interface Calculation {
   inputs: Record<string, number>;
   result: Record<string, number>;
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
-   *  department that pays; what that department may still spend goes down by the same amount. */
+   *  department that pays (except inflation on the reserve); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more. */
   sets?: { address: string; value: number }[];
   /** Optional plain-text explanation kept with the entry, for example why an order was refused. */
   note?: string;
+}
+
+/** The only calculation that may take money from a country without a department (Phase 6 step 5b): inflation on the reserve
+ *  is a loss, not a payment (budget.ts). */
+export const inflationRule = 'reserveInflation';
+export const inflationReason = 'inflation on the reserve';
+
+/** Is this exactly that loss: one move of the country's own money out of the economy, with its fixed reason? */
+function isInflation(calc: Calculation): boolean {
+  if (calc.rule !== inflationRule) return false;
+  const m = calc.moves ?? [];
+  if (m.length !== 1 || m[0].from !== `${calc.subject}.money` || m[0].to !== 'outside.economy.money' || m[0].reason !== inflationReason || m[0].department !== undefined) {
+    throw new Error(`${inflationRule} must be one move from ${calc.subject}.money to outside.economy.money with the reason "${inflationReason}"`);
+  }
+  return true;
 }
 
 /** What the departments have left after these payments, as values to set. Fails if a payment names no department, or more
@@ -207,7 +222,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkSubject(state, calc.subject);
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
-  const sets = [...(calc.sets ?? []), ...departmentSets(state, calc.moves ?? [])];
+  const sets = [...(calc.sets ?? []), ...(isInflation(calc) ? [] : departmentSets(state, calc.moves ?? []))];
   const slots: ValueSlot[] = [];
   for (const s of sets) {
     slots.push(resolveValue(state, s.address));

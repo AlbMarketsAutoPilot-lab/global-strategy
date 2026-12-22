@@ -8,6 +8,8 @@ import { newGame, type GameState } from '../src/game/state.ts';
 import { capitalKeys, goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey } from '../src/game/world-turn1.ts';
 import { economicSectorKeys, snapshot, totalsByKind, type EconomicSectorKey, type Move } from '../src/game/ledger.ts';
 import { calcSnapshot, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
+import { inflationStage, taxStage } from '../src/game/budget.ts';
+import { departmentStage } from '../src/game/departments.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { capacityInBuild, capacityUnitCost, type CapacityOrder } from '../src/game/extraction.ts';
 import { publicInvestmentStage, type InvestmentOrder } from '../src/game/investment.ts';
@@ -88,7 +90,12 @@ function play(seed: number, withPlan: boolean): Run {
 
   const taxes: Stage = (g) => {
     turnStart = g.ledger.moves.length;
-    stages.taxesAndBudget(g);
+    if (withPlan) {
+      inflationStage(g);
+      taxStage(g);
+      const orders = departmentStage(g, (id) => plan.shares(g, country(id)));
+      record('shares', orders, (i) => orders[i].reason, orders.map(() => null));
+    } else stages.taxesAndBudget(g);
     for (const c of g.countries) available.set(`${c.data.id}.money`, c.money);
     const tax = sums(turnStart, (m) => (m.reason === 'taxes' ? m.to : null));
     for (const c of g.countries) {
@@ -297,12 +304,12 @@ function play(seed: number, withPlan: boolean): Run {
     // The whole turn: every payment names its department, and each pays at most its share; health, infrastructure and education all of it.
     for (let i = turnStart; i < g.ledger.moves.length; i++) {
       const m = g.ledger.moves[i];
-      if (m.kind === 'money' && !m.from.startsWith('outside.') && m.department === undefined) bad(`move ${m.id} (${m.reason}) names ${String(m.department)}`);
+      if (m.kind === 'money' && !m.from.startsWith('outside.') && m.department === undefined && m.reason !== 'inflation on the reserve') bad(`move ${m.id} (${m.reason}) names ${String(m.department)}`);
     }
-    const payments = sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') ? `${m.from} ${m.department}` : null));
-    for (const [a, n] of payments) if (n > (available.get(a.split(' ')[0]) as number) * s.departmentShares[a.split(' ')[1] as 'economy'] + 1) bad(`${a} paid ${n} of ${available.get(a)} in the turn`);
+    const payments = sums(turnStart, (m) => (m.kind === 'money' && m.department !== undefined ? `${m.from} ${m.department}` : null));
+    for (const [a, n] of payments) if (n > (available.get(a.split(' ')[0]) as number) * country(a.split('.')[0]).departmentShares[a.split(' ')[1] as 'economy'] + 1) bad(`${a} paid ${n} of ${available.get(a)} in the turn`);
     for (const c of g.countries) for (const k of ['health', 'infrastructure', 'education'] as const) {
-      const share = (available.get(`${c.data.id}.money`) as number) * s.departmentShares[k];
+      const share = (available.get(`${c.data.id}.money`) as number) * c.departmentShares[k];
       if (Math.abs((payments.get(`${c.data.id}.money ${k}`) ?? 0) - share) > 1) bad(`${c.data.id} ${k} did not spend its share ${share}`);
     }
     if (withPlan) plan.afterYear(g);

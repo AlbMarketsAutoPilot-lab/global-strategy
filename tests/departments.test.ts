@@ -139,7 +139,7 @@ test('20 turns without orders: every split adds up and every department except e
     for (const x of s.countries) for (const k of departmentKeys) assert.ok(Math.abs(x.budget[k] - x.money * settings.departmentShares[k]) <= 1, `${x.data.id} ${k}`);
   } };
   for (let t = 1; t <= 20; t++) nextTurn(g, { stages: run });
-  assert.ok(g.ledger.moves.every((m) => m.kind !== 'money' || m.from.startsWith('outside.') || m.department !== undefined));
+  assert.ok(g.ledger.moves.every((m) => m.kind !== 'money' || m.from.startsWith('outside.') || m.department !== undefined || m.reason === 'inflation on the reserve'));
   for (const c of g.countries) assert.deepEqual([c.budget.health, c.budget.infrastructure, c.budget.education], [0, 0, 0]);
   assert.ok(g.ledger.moves.every((m) => m.department !== 'economy'));
 });

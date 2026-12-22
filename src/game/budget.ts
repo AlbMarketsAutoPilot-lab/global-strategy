@@ -4,18 +4,43 @@
 // - Turn 1 has no last turn, so it taxes the labour-only GDP: A × all effective workers (section 7).
 // - The tax goes into the country's money. What was not spent before is still there: that is the reserve.
 // - What is left after tax is the people's money for this turn; they buy missing food with it (foodmarket.ts).
+// - Before the taxes, inflation reduces the reserve (Phase 6 step 5b): it loses reserve ÷ last turn's GDP, at most half. Only
+//   money that could have been spent last turn counts; what arrived after the split (resource sales, tourist fees) does not.
 // The departments share out the money right after (departments.ts, Phase 6 step 3). Later phases add the alliance share,
 // tribute, contributions and fixed payments.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
-import { calculate } from './calclog.ts';
+import { calculate, inflationReason, inflationRule } from './calclog.ts';
 import { effective } from './formula.ts';
 import { roundDown, unitOf } from './ledger.ts';
 
 /** What the workforce makes from labour alone, whatever sector it works in (section 7), money units. */
 export function labourOnlyGdp(c: CountryState, s: Settings): number {
   return s.productionConstantA * effective(c.workers, s);
+}
+
+/** Stage 2, before the taxes: inflation on every country's reserve. It is a loss, not a payment, so no department pays it.
+ *  One logged "reserveInflation" calculation per country that loses something. */
+export function inflationStage(state: GameState): void {
+  const { highest } = state.settings.reserveInflation;
+  if (!(highest >= 0 && highest <= 1)) throw new Error(`reserveInflation.highest must be a number from 0 to 1: ${highest}`);
+  const late = new Map<string, number>(); // arrived last turn, after the money was split
+  for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
+    const m = state.ledger.moves[i];
+    if (m.turn === state.turn - 1 && m.kind === 'money' && m.reason !== 'taxes') late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
+  }
+  for (const c of state.countries) {
+    const id = c.data.id;
+    const lateIncome = late.get(`${id}.money`) ?? 0;
+    const reserve = Math.max(0, c.money - lateIncome);
+    if (state.turn === 1 || reserve === 0) continue;
+    const rate = c.gdp > 0 ? Math.min(highest, reserve / c.gdp) : highest;
+    const lost = roundDown(reserve * rate, unitOf(state, 'money'));
+    if (lost === 0) continue;
+    calculate(state, { rule: inflationRule, section: '11', subject: id, inputs: { reserve, lateIncome, lastGdp: c.gdp, highest }, result: { rate, lost },
+      moves: [{ from: `${id}.money`, to: 'outside.economy.money', amount: lost, reason: inflationReason }] });
+  }
 }
 
 /** Stage 2: every country's taxes. One logged "taxes" calculation per country, only when there is or was income. */
