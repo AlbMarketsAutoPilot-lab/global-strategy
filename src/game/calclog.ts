@@ -26,6 +26,7 @@
 //   <country>.membership.<alliance>   (Phase 9 step 1; 1 = voluntary, 2 = forced; missing = 0, set to 0 = no member; the alliance goes with its last member)
 //   alliance.<id>.shares.<diplomacy|science|reserve>  .split.<the same>   (Phase 9 step 2; an alliance that is gone = 0)
 //   alliance.<id>.diplomacyShares.<country>   (Phase 9 step 3; the leader's order; missing = 0, set to 0 removes it)
+//   alliance.<id>.scienceShares.<country>  .topUp.<country>   (Phase 9 step 4; the leader's order, and what the alliance may still pay for that member's scientists this turn; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import { alliancePartKeys, type AlliancePartKey, type GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
@@ -121,8 +122,8 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const k = p[3] as AlliancePartKey;
     return { get: () => of?.[k] ?? 0, set: (v) => { if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`); of[k] = v; } };
   }
-  if (p[0] === 'alliance' && p.length === 4 && p[2] === 'diplomacyShares') {
-    const of = state.alliances.find((a) => a.id === p[1])?.diplomacyShares;
+  if (p[0] === 'alliance' && p.length === 4 && (p[2] === 'diplomacyShares' || p[2] === 'scienceShares' || p[2] === 'topUp')) {
+    const of = state.alliances.find((a) => a.id === p[1])?.[p[2]];
     const k = findCountry(state, p[3]).data.id;
     return { get: () => of?.[k] ?? 0, set: (v) => {
       if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`);
@@ -298,8 +299,8 @@ function isInflation(calc: Calculation): boolean {
 /** Phase 9 step 2: a member's contribution to its alliance (section 11: from the national budget, before the departments). */
 export const contributionRule = 'allianceContribution';
 export const contributionReason = 'alliance contribution';
-/** The only rules, beside inflation, that take money out of an alliance's budget: contributions that go back, shares of its income, and
- *  its diplomacy (Phase 9 step 3), which leaves the economy like a country's. */
+/** The only rules, beside inflation, that take money out of an alliance's budget: contributions that go back, shares of its income,
+ *  its diplomacy (Phase 9 step 3) and its part of a member's scientists (step 4), which leave the economy like a country's. */
 export const returnRule = 'allianceReturn';
 export const returnReason = 'alliance contribution returned';
 export const incomeShareRule = 'allianceIncomeShare';
@@ -307,6 +308,8 @@ export const incomeShareReason = 'alliance income share';
 export const diplomacyRule = 'diplomacyPayment';
 export const diplomacyReason = 'diplomacy';
 export const lostReason = 'lost to budget efficiency';
+export const scienceRule = 'sciencePayment';
+export const scientistsReason = 'scientists';
 
 /** Is this exactly that contribution: one move from a member to its own alliance, at most its percentage of the national income? */
 function isContribution(state: GameState, calc: Calculation): boolean {
@@ -323,12 +326,19 @@ function isContribution(state: GameState, calc: Calculation): boolean {
   return true;
 }
 
-/** Fails if a move takes money out of an alliance's budget and is not one of the fixed ones: to a member of that alliance, or diplomacy
- *  within what its split has left for it. Returns what is left of that as values to set. */
+/** Fails if a move takes money out of an alliance's budget and is not one of the fixed ones: to a member of that alliance, diplomacy
+ *  within what its split has left for it, or the scientists of a member (the subject) within its top-up and what the split has left for
+ *  science. Returns what is left of these as values to set. */
 function checkAlliancePayments(state: GameState, calc: Calculation): { address: string; value: number }[] {
   let diplomacy = 0;
+  let science = 0;
+  const own = calc.rule === scienceRule ? state.alliances.find((a) => a.members.some((x) => x.countryId === calc.subject)) : undefined;
   for (const m of calc.moves ?? []) {
     if (!m.from.startsWith('alliance.')) continue;
+    if (own !== undefined && m.from === `alliance.${own.id}.budget` && m.to === 'outside.economy.money' && (m.reason === scientistsReason || m.reason === lostReason)) {
+      science += m.amount;
+      continue;
+    }
     const reason = calc.rule === returnRule ? returnReason : calc.rule === incomeShareRule ? incomeShareReason : null;
     if (calc.rule === diplomacyRule && m.from === `${calc.subject}.budget` && m.to === 'outside.economy.money' && (m.reason === diplomacyReason || m.reason === lostReason)) {
       diplomacy += m.amount;
@@ -339,11 +349,14 @@ function checkAlliancePayments(state: GameState, calc: Calculation): { address: 
       throw new Error(`No rule allows this payment from ${m.from} to ${m.to}: ${calc.rule}, ${String(m.reason)}`);
     }
   }
-  if (diplomacy === 0) return [];
-  const address = `${calc.subject}.split.diplomacy`;
-  const has = valueAt(state, address);
-  if (diplomacy > has) throw new Error(`${address} would go below 0: ${has} − ${diplomacy}`);
-  return [{ address, value: has - diplomacy }];
+  const spent: [string, number][] = [];
+  if (diplomacy > 0) spent.push([`${calc.subject}.split.diplomacy`, diplomacy]);
+  if (own !== undefined && science > 0) spent.push([`alliance.${own.id}.split.science`, science], [`alliance.${own.id}.topUp.${calc.subject}`, science]);
+  return spent.map(([address, amount]) => {
+    const has = valueAt(state, address);
+    if (amount > has) throw new Error(`${address} would go below 0: ${has} − ${amount}`);
+    return { address, value: has - amount };
+  });
 }
 
 /** What the departments have left after these payments, as values to set. Fails if a payment names no department, or more
@@ -458,7 +471,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`alliance.${a.id}.shares.${k}`] = a.shares[k];
     v[`alliance.${a.id}.split.${k}`] = a.split[k];
   }
-  for (const a of state.alliances) for (const [k, n] of Object.entries(a.diplomacyShares)) v[`alliance.${a.id}.diplomacyShares.${k}`] = n;
+  for (const a of state.alliances) for (const what of ['diplomacyShares', 'scienceShares', 'topUp'] as const) for (const [k, n] of Object.entries(a[what])) v[`alliance.${a.id}.${what}.${k}`] = n;
   for (const a of state.alliances) for (const m of a.members) v[`${m.countryId}.membership.${a.id}`] = m.type === 'forced' ? 2 : 1;
   for (const c of state.countries) {
     const id = c.data.id;

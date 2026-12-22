@@ -7,7 +7,7 @@ import { openEconomy } from './open-budget.ts';
 
 function game(): GameState {
   const g = newGame(7);
-  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {} });
+  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {} });
   return g;
 }
 

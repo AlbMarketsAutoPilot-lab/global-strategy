@@ -60,7 +60,7 @@ const add = <K>(m: Map<K, number>, k: K, n: number): void => { m.set(k, (m.get(k
 function start(mixed: boolean): GameState {
   const g = newGame(SEED);
   if (mixed) for (const [id, members] of [['west', WEST], ['east', EAST]] as const) {
-    g.alliances.push({ id, name: id, leaderId: members[0], members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })), budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {} });
+    g.alliances.push({ id, name: id, leaderId: members[0], members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })), budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {} });
     for (const c of g.countries) if (members.includes(c.data.id)) c.allianceId = id;
   }
   return g;

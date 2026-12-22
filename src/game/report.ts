@@ -86,7 +86,7 @@ function allianceAddresses(state: GameState, id: string): string[] {
   const all = [...keys].map((address) => ({ address, p: address.split('.') }));
   const own = new Set(all.filter(({ p }) => p[1] === 'membership' && p[0] === id).map(({ p }) => p[2]));
   const money = [...own].sort().flatMap((a) => [`alliance.${a}.budget`, ...(['shares', 'split'] as const).flatMap((what) => alliancePartKeys.map((k) => `alliance.${a}.${what}.${k}`)),
-    ...countries140.map((o) => `alliance.${a}.diplomacyShares.${o.id}`)]);
+    ...(['diplomacyShares', 'scienceShares'] as const).flatMap((what) => countries140.map((o) => `alliance.${a}.${what}.${o.id}`))]);
   return [...money, ...all.filter(({ p }) => p[0] !== 'alliance' && (p[1] === 'membership' ? own.has(p[2]) : (p[1] === 'invitations' || p[1] === 'allianceWaits') && p[2].split('|').includes(id))).map(({ address }) => address).sort()];
 }
 

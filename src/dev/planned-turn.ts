@@ -3,6 +3,7 @@
 // alliances the countries also follow alliance-plan.ts (Phase 9 step 1), which is off unless asked for.
 import { agreementStage } from '../game/agreements.ts';
 import { allianceBudgetStage, alliancePayoutStage } from '../game/alliance-budget.ts';
+import { allianceScienceShareStage } from '../game/alliance-science.ts';
 import { allianceStage } from '../game/alliances.ts';
 import { inflationStage, taxStage } from '../game/budget.ts';
 import { departmentStage } from '../game/departments.ts';
@@ -47,7 +48,7 @@ function plannedStages(state: GameState, withAlliances: boolean): Record<StageNa
     taxesAndBudget: (s) => {
       inflationStage(s); systemStage(s); taxStage(s); allianceBudgetStage(s);
       departmentStage(s, (id) => plan.shares(s, country(id)));
-      scienceShareStage(s); diplomacyShareStage(s);
+      scienceShareStage(s); diplomacyShareStage(s); allianceScienceShareStage(s);
     },
     workforce: (s) => { plan.startTurn(s); workforceStage(s, (id) => plan.workforce(s, country(id))); },
     nationalDevelopment: (s) => {

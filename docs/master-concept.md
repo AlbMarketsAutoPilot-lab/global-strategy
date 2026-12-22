@@ -534,6 +534,7 @@ The **decisions a member gives up are diplomacy (spying included) and the milita
 - A science or military breakthrough made by any member becomes valid for every member, however small.
 - A breakthrough made at alliance level (paid from the alliance budget) is also valid for every member.
 - Each member still needs its own workforce, resources and money to use the technology.
+- A member behind the best one gains one level per sub-branch and turn, without its own research. The common research and its rules are in section 47.
 
 ### 24. Alliance budget and income — Agreed
 
@@ -936,6 +937,16 @@ Points per turn can never exceed cost ÷ minimum time; anything above is wasted.
 Level 20 takes at least 150 turns in a sub-branch. Each level reached is announced as a discovery with a generic name; names and order come from the recorded seed.
 
 **Alliances:** members' points in the same sub-branch are pooled toward one shared level. The alliance budget can fund any member's scientists. A country that leaves or is expelled keeps the levels it has but gets no new ones from the alliance.
+
+**Research of an alliance — Agreed (22 December 2026, values to test).**
+
+- The points of all members in a sub-branch are added before the population scale, then divided by the population of the largest member. A sub-branch never gets less than its best member would reach alone.
+- The points go towards the level above the highest one any member has. The top speed holds once, for the whole alliance. When the level is reached, every member at the highest level gets it.
+- Each member decides its own research split.
+- A new member shares from the next turn. Who leaves keeps its levels and the progress towards the next one.
+- The leader may use a part of the alliance budget (0% at the start) for members' scientists. Without an order it goes to members whose own science money is too small. The member pays first and always buys its own metals; the efficiency is the member's own. What is not used goes back to the members in the same turn.
+- This money is no income of the member and is not in its GDP.
+- Forced members get the same as voluntary ones.
 
 Example: Land from level 5 to 6 (cost 1,857, minimum 5 turns, cap 371 points per turn). 300 scientists at 80% funding make 240 points and need 8 turns. 600 fully funded scientists make 600, capped at 371, and need the minimum 5 turns.
 

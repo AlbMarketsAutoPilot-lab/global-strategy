@@ -39,6 +39,12 @@ export interface AllianceState {
   /** The leader's standing order for the alliance's diplomacy money: 0 to 1 by country, together 1; empty = the default targets
    *  (diplomacy.ts). Value addresses alliance.<id>.diplomacyShares.<country>. */
   diplomacyShares: Record<string, number>;
+  /** The leader's standing order for the alliance's science money: 0 to 1 by member, together 1; empty = the default
+   *  (alliance-science.ts). Value addresses alliance.<id>.scienceShares.<country>. */
+  scienceShares: Record<string, number>;
+  /** What the alliance may still pay for each member's scientists this turn; set at the end of stage 3, empty again after stage 4.
+   *  Value addresses alliance.<id>.topUp.<country>. */
+  topUp: Record<string, number>;
 }
 
 /** An offer or an agreed deal (deals.ts, section 17). Its terms never change; only its status does. */

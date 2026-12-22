@@ -50,7 +50,7 @@ test('an accepted invitation founds an alliance: the inviter leads, both are mem
   const g = newGame(1);
   like(g, 'spain', 'portugal', 100);
   assert.deepEqual(short(meet(g, { spain: { invite: ['portugal'] } })), ['spain invite portugal', 'portugal accept spain']);
-  assert.deepEqual(g.alliances, [{ id: 'spain-1', name: 'Alliance of Spain', leaderId: 'spain', budget: 0, shares: settings.allianceShares, split: noParts(), diplomacyShares: {}, members: [{ countryId: 'spain', type: 'voluntary' }, { countryId: 'portugal', type: 'voluntary' }] }]);
+  assert.deepEqual(g.alliances, [{ id: 'spain-1', name: 'Alliance of Spain', leaderId: 'spain', budget: 0, shares: settings.allianceShares, split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, members: [{ countryId: 'spain', type: 'voluntary' }, { countryId: 'portugal', type: 'voluntary' }] }]);
   assert.ok(allied(get(g, 'spain'), get(g, 'portugal')));
   assert.deepEqual([g.invitations, g.allianceWaits], [{}, {}]);
   const e = g.calcLog.entries.at(-1);
