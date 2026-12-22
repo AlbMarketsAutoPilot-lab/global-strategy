@@ -3,7 +3,8 @@
 //   the science boost, in every sector (formula.ts): where land, ore, the energy need or a demand limit caps output, it
 //   means fewer workers, not more output. Services efficiency is used in services.ts.
 // - A system is chosen when the game is created (newGame). Later it may change only after a revolt or a capture (section 46):
-//   country.systemChangeOpen is 0 until step 8 (revolts) or the military phase sets it to 1, and one change closes it again.
+//   country.systemChangeOpen counts the turns left for it, set at the end of a revolt (revolts.ts) and by the military phase;
+//   one change closes it.
 // - Each country has one tax rate; an order changes it in full, or is refused if it is above the system's highest rate. When
 //   a system changes and the rate is above the new limit, the rate drops to that limit in the same calculation.
 // Both kinds of order run in stage 2 before the taxes, the system first, so they count in the same turn.
@@ -53,7 +54,7 @@ export function systemRefusal(c: CountryState, system: string, s: Settings): str
   const problem = systemProblem(system, s);
   if (problem !== '') return problem;
   if (system === c.system) return `the country already has ${system}`;
-  return c.systemChangeOpen === 1 ? '' : 'a system may be changed only after a revolt or a capture';
+  return c.systemChangeOpen > 0 ? '' : 'a system may be changed only after a revolt or a capture';
 }
 
 /** What happened to one country's order. */

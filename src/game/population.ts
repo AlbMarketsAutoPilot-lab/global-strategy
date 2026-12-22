@@ -13,9 +13,9 @@ export interface People {
   elderly: number;
 }
 
-/** Inputs that come from later phases. */
+/** What births, deaths and migration depend on besides the people. */
 export interface PopulationInputs {
-  /** Happiness H, −100 to +100 (Phase 6). */
+  /** Happiness H, −100 to +100 at the end of last turn (happiness.ts). */
   happiness: number;
   /** Food supply ÷ food needed last turn; the food factor uses at most 1 (food.ts). */
   foodRatio: number;
@@ -25,8 +25,7 @@ export interface PopulationInputs {
   foodShortageShare: number;
 }
 
-/** NEUTRAL: H = 0 (until Phase 6), enough food, health level 0 (until Phase 7). The game takes food from last turn's
- *  shortage (foodInputs in food.ts). */
+/** NEUTRAL: H = 0, enough food, health level 0 (until Phase 7). The game uses lastTurnInputs below. */
 export const neutralInputs: PopulationInputs = { happiness: 0, foodRatio: 1, healthLevel: 0, foodShortageShare: 0 };
 
 /** Happiness factor = 1 + (H − 20) ÷ 200 when H is above +20, otherwise 1. */
@@ -96,12 +95,22 @@ export function populationChange(start: People, inputs: PopulationInputs, s: Set
 export type InputsOf = (countryId: string) => PopulationInputs;
 const neutralFor: InputsOf = () => neutralInputs;
 
+/** The inputs of the turn being played: happiness and food shortage of last turn, both 0 on turn 1, so turn 1 is neutral. The
+ *  health level stays neutral until Phase 7. */
+export function lastTurnInputs(state: GameState): InputsOf {
+  const by = new Map<string, PopulationInputs>();
+  for (const c of state.countries) {
+    by.set(c.data.id, { ...neutralInputs, happiness: c.happiness, foodRatio: 1 - c.food.shortage, foodShortageShare: c.food.shortage });
+  }
+  return (id) => by.get(id) ?? neutralInputs;
+}
+
 /** The outside account that migrating workers pass through; it must end every turn where it started. */
 export const migrationAccount = 'outside.migration.workers';
 
 /**
  * Stage 4 part (section 41): population and workforce for every country, with the neutral inputs unless others
- * are given (the game gives last turn's food shortage: turn.ts). Three rounds, all counts from the start-of-turn people:
+ * are given (the game gives last turn's happiness and food shortage: turn.ts). Three rounds, all counts from the start-of-turn people:
  * 1. each country: births, deaths and ageing (three logged calculations that set its people values);
  * 2. the world: migration (Phase 3 step 3): one "emigration" calculation per country that loses people and one
  *    "immigration" calculation per country that takes them in; workers keep their level and move through

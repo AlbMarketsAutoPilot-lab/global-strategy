@@ -14,8 +14,8 @@ import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.t
 import { capacityInBuild, capacityUnitCost, type CapacityOrder } from '../src/game/extraction.ts';
 import { publicInvestmentStage, type InvestmentOrder } from '../src/game/investment.ts';
 import { economyStage } from '../src/game/production.ts';
-import { populationStage } from '../src/game/population.ts';
-import { countShortage, foodInputs } from '../src/game/food.ts';
+import { lastTurnInputs, populationStage } from '../src/game/population.ts';
+import { countShortage } from '../src/game/food.ts';
 import { tradeFood } from '../src/game/foodmarket.ts';
 import { basePrices } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
@@ -205,7 +205,7 @@ function play(seed: number, withPlan: boolean): Run {
       if (invested > 0) count('publicInvestments');
     }
     assert.ok(g.calcLog.entries.length > firstCalc);
-    populationStage(g, foodInputs(g));
+    populationStage(g, lastTurnInputs(g));
   };
 
   /** No output without workers and inputs, none above the formula, capacity, yearly limit or demand limit. */

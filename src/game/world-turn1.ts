@@ -88,8 +88,14 @@ export interface CountryState {
   system: SystemKey;
   /** −100 to +100 (happiness.ts, section 13), calculated at the end of a turn for the next one. 0 before turn 1. */
   happiness: number;
-  /** 1 = the country may change its system now: once, after a revolt or a capture; 0 = it may not. */
+  /** Turns in which the country may still change its system, once: after a revolt or a capture (revolts.ts); 0 = it may not. */
   systemChangeOpen: number;
+  /** Turns in a row that happiness ended below the system's revolt threshold (revolts.ts, section 13). */
+  unhappyTurns: number;
+  /** 0 = no revolt, 1 = revolt, 2 = its extra turn (revolts.ts), set at the end of a turn for the next one. */
+  revolt: number;
+  /** Share of every economic sector that was on strike in the last turn played, 0 to 1: it belongs to `output`. */
+  strike: number;
   /** Share of last turn's GDP taken as tax, 0 to 1 (section 12). It stands until an order changes it. */
   taxRate: number;
   /** Standing share of the available money for each department, 0 to 1 (departments.ts). Value addresses
@@ -201,7 +207,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       education: { skilled: {}, expert: {} },
       gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
-      system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, taxRate: s.taxRate, happiness: 0,
+      system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
       departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0 },
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,

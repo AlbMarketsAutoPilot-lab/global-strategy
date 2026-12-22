@@ -8,7 +8,6 @@ import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { unitOf } from './ledger.ts';
-import { neutralInputs, type InputsOf } from './population.ts';
 import { roundUp } from './use.ts';
 
 /** Food still missing after the meal at home, whole food units. */
@@ -56,15 +55,4 @@ export function countShortage(state: GameState, imported: ReadonlyMap<string, nu
       inputs: { needed: c.food.needed, fish: c.food.fish, farmed: c.food.farmed, imported: got }, result: { shortage },
       moves: got > 0 ? [{ from: `${id}.stocks.food`, to: 'outside.use.food', amount: got, reason: 'imported food eaten' }] : [], sets });
   }
-}
-
-/** Births and deaths of this turn follow last turn's food shortage (section 8); the other inputs stay neutral until their
- *  phases. */
-export function foodInputs(state: GameState): InputsOf {
-  const by = new Map<string, number>();
-  for (const c of state.countries) by.set(c.data.id, c.food.shortage);
-  return (id) => {
-    const shortage = by.get(id) ?? 0;
-    return { ...neutralInputs, foodRatio: 1 - shortage, foodShortageShare: shortage };
-  };
 }

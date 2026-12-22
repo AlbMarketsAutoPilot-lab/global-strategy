@@ -1,7 +1,8 @@
 // Jobs and unemployment (Phase 5 step 3, sections 6 and 8; owner, 22 December 2026). Services always have jobs; farming
 // has as many as the country's land and water can use (step 4); the other economic sectors have the jobs their capital gives (tourism, trade and finance no more than their demand limit needs, step 8; power plants no more than the energy the country needs, Phase 6 step 1), and the mines as many as they need to run in full.
 // Unemployed = unassigned workers + workers of a sector beyond its jobs. Students are not in the labour force; the
-// military, administration, health, research and teaching always employ their workers. Happiness uses the rate from Phase 6.
+// military, administration, health, research and teaching always employ their workers. People on strike (revolts.ts) keep their jobs.
+// Happiness uses the rate from Phase 6.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Prices } from './prices.ts';
@@ -12,6 +13,7 @@ import { demandLimits, isLimited, type DemandLimits } from './demand.ts';
 import { effective, employed, employedFor, formulaOutput, jobsFromCapital, sectorWorkers, workersNeeded, type Skills } from './formula.ts';
 import { farmLabourLimit } from './farming.ts';
 import { PER, planEnergy } from './energy.ts';
+import { atWork } from './revolts.ts';
 import { boostsOf } from './systems.ts';
 import { capitalSectors, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
 
@@ -30,11 +32,11 @@ export function withPlace(state: GameState, c: CountryState, k: CapitalSector, w
   return isLimited(k) ? employedFor(placed, workersNeeded(limits[k], c.capital[k], boostsOf(c, s), s), s) : placed;
 }
 
-/** What these placed workers of a capital sector could make with all its supplies, at most its demand limit. */
+/** What these placed workers of a capital sector could make with all its supplies, at most its demand limit, less the share on strike. */
 export function possibleOutput(state: GameState, c: CountryState, k: CapitalSector, placed: Skills, limits: DemandLimits): number {
   const s = state.settings;
   const can = formulaOutput({ effective: effective(placed, s), capital: c.capital[k], ...boostsOf(c, s), supply: 1 }, s);
-  return isLimited(k) ? Math.min(can, limits[k]) : can;
+  return atWork(c, s) * (isLimited(k) ? Math.min(can, limits[k]) : can);
 }
 
 /** The energy units the country needs this turn (energy.ts), with the workers it has and those joining. Before production. */
@@ -44,11 +46,12 @@ export function energyNeed(state: GameState, c: CountryState, base: Prices, limi
   for (const k of capitalSectors) possible[k] = possibleOutput(state, c, k, withPlace(state, c, k, together(sectorWorkers(c, k), joining[k]), limits), limits);
   const value = mineValue(state, c, base);
   const miners = employedFor(together(sectorWorkers(c, 'mining'), joining.mining), minersNeeded(value, boostsOf(c, s), s), s);
-  return planEnergy(state, c, base, possible, staffShare(value, effective(miners, s), boostsOf(c, s), s)).needed;
+  return planEnergy(state, c, base, possible, atWork(c, s) * staffShare(value, effective(miners, s), boostsOf(c, s), s)).needed;
 }
 
-/** Effective workers needed in the power plants to make this much energy; with too few plants, more than they have places for. */
-export const powerWorkersNeeded = (c: CountryState, energy: number, s: Settings): number => workersNeeded(energy * PER, c.capital.energy, boostsOf(c, s), s);
+/** Effective workers needed in the power plants to make this much energy; with too few plants, more than they have places for. In a
+ *  strike less energy is needed, but every plant is closed for the same share, so the plants need the same workers. */
+export const powerWorkersNeeded = (c: CountryState, energy: number, s: Settings): number => workersNeeded((energy * PER) / atWork(c, s), c.capital.energy, boostsOf(c, s), s);
 
 /** Workers of a sector who have a job, highest skill first. At a demand limit only those needed to make it; in power
  *  plants only those needed for `energy`, the units the country needs this turn, also when fuel is missing. */

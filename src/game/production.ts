@@ -11,6 +11,7 @@
 // 3. the energy sector makes only what is needed (energy is not stored or traded);
 // 4. energy share = energy made ÷ energy needed, the same for every sector;
 // 5. other mines, industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
+// In a revolt a strike closes the same share of every sector (revolts.ts): output, energy and materials fall by it.
 // The materials a sector gets are always enough for the energy it gets, so nothing is used for goods that are not made.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
@@ -24,6 +25,7 @@ import { PER, planEnergy, stockNeeds } from './energy.ts';
 import { eatAtHome } from './food.ts';
 import { capitalSectors, fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
 import { basePrices, type Prices } from './prices.ts';
+import { atWork } from './revolts.ts';
 import { boostsOf } from './systems.ts';
 import { useResources, type Needs } from './use.ts';
 
@@ -51,19 +53,21 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const unit = unitOf(state, 'money');
   const needs = s.sectorNeeds;
   const boosts = boostsOf(c, s);
+  const work = atWork(c, s);
   const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: boosts.productivity };
+  if (work < 1) inputs.strike = 1 - work;
   const output = Object.fromEntries(economicSectorKeys.map((k) => [k, 0])) as Record<EconomicSectorKey, number>;
 
   for (const k of ['agriculture', 'services'] as const) {
     const w = effective(employedIn(state, c, k, base, limits, 0), s);
-    const can = formulaOutput({ effective: w, capital: c.capital[k], ...boosts, supply: 1 }, s);
+    const can = work * formulaOutput({ effective: w, capital: c.capital[k], ...boosts, supply: 1 }, s);
     inputs[`${k}EffectiveWorkers`] = w;
     inputs[`${k}Capital`] = c.capital[k];
     if (k === 'agriculture') output[k] = roundDown(can * farm(state, c, can), unit);
     else {
-      const labour = formulaOutput({ effective: w, capital: 0, ...boosts, supply: 1 }, s);
+      const labour = work * formulaOutput({ effective: w, capital: 0, ...boosts, supply: 1 }, s);
       inputs.servicesCapitalLimit = limits.servicesCapital;
-      output[k] = roundDown(Math.min(can, labour + limits.servicesCapital), unit);
+      output[k] = roundDown(Math.min(can, labour + work * limits.servicesCapital), unit);
     }
   }
 
@@ -91,6 +95,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     inputs.miningWorkersNeeded = needed;
     inputs.miningCapital = mineCapital(value, s);
     inputs.miningStaffShare = staffed;
+    staffed *= work;
   }
 
   // 1. Fuel mines, on their own fuel.
@@ -156,6 +161,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     if (output[k] !== c.output[k]) sets.push({ address: `${id}.output.${k}`, value: output[k] });
   }
   result.total = total;
+  if (1 - work !== c.strike) sets.push({ address: `${id}.strike`, value: 1 - work });
   calculate(state, { rule: 'production', section: '6', subject: id, inputs, result, sets });
   return energyNeeded;
 }

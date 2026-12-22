@@ -137,7 +137,7 @@ test('the report reads only: the state is unchanged', () => {
   const before = JSON.stringify(g);
   yearlyReport(g, 1, A);
   assert.equal(JSON.stringify(g), before);
-  assert.equal(countryAddresses(A).length, 2 + 15 + 3 * 16 + 17 + 3 + 9 + 8 + 5 + 13 + 8); // shares and budgets of 4 departments since Phase 6 step 3; 16 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5; the people’s money since step 6; health workers and the budget efficiency since Phase 6 step 2; services per person since step 5; tax rate, system and whether it may change since step 6; happiness since step 7
+  assert.equal(countryAddresses(A).length, 2 + 18 + 3 * 16 + 17 + 3 + 9 + 8 + 5 + 13 + 8); // shares and budgets of 4 departments since Phase 6 step 3; 16 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5; the people’s money since step 6; health workers and the budget efficiency since Phase 6 step 2; services per person since step 5; tax rate, system and whether it may change since step 6; happiness since step 7; unhappy turns, revolt and strike since step 8
   assert.ok(stageNames.length === 9);
 });
 

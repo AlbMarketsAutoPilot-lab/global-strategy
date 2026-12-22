@@ -6,10 +6,10 @@ import type { CountryState } from '../src/game/world-turn1.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { calculate } from '../src/game/calclog.ts';
 import { farmersWanted, farmLabourLimit, farmOutputLimits, newFarmers } from '../src/game/farming.ts';
-import { countShortage, foodInputs } from '../src/game/food.ts';
+import { countShortage } from '../src/game/food.ts';
 import { taxStage } from '../src/game/budget.ts';
 import { tradeFood } from '../src/game/foodmarket.ts';
-import { populationChange } from '../src/game/population.ts';
+import { lastTurnInputs, populationChange } from '../src/game/population.ts';
 import { demandAndSupply, priceStage } from '../src/game/prices.ts';
 import { economyStage } from '../src/game/production.ts';
 import { tradeResources, type TradeOrder } from '../src/game/trade.ts';
@@ -207,7 +207,7 @@ test('people with too little money buy less and are short; food cannot be ordere
   assert.match(r.orders[0].refusal, /bought by the people/);
 });
 
-test('a shortage acts on births and deaths of the next turn; turn 1 is normal', () => {
+test('a shortage and happiness act on births and deaths of the next turn; turn 1 is normal', () => {
   const g = newGame(1, homeOnly);
   const start = { ...get(g, 'egypt').people };
   nextTurn(g);
@@ -216,10 +216,12 @@ test('a shortage acts on births and deaths of the next turn; turn 1 is normal', 
   assert.deepEqual(c.people, populationChange(start, normal).end);
   const s = c.food.shortage;
   assert.ok(s > 0.9);
-  assert.deepEqual(foodInputs(g)('egypt'), { happiness: 0, foodRatio: 1 - s, healthLevel: 0, foodShortageShare: s });
+  const h = c.happiness;
+  assert.ok(h < 0);
+  assert.deepEqual(lastTurnInputs(g)('egypt'), { happiness: h, foodRatio: 1 - s, healthLevel: 0, foodShortageShare: s });
   const second = { ...c.people };
   nextTurn(g);
-  assert.deepEqual(c.people, populationChange(second, { ...normal, foodRatio: 1 - s, foodShortageShare: s }).end);
+  assert.deepEqual(c.people, populationChange(second, { ...normal, happiness: h, foodRatio: 1 - s, foodShortageShare: s }).end);
   assert.ok(people(c) < second.children + second.workingAge + second.elderly);
 });
 

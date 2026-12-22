@@ -226,7 +226,7 @@ export const settings = {
   taxRate: 0.20,
   /** OPEN — to test (section 46, agreed there; owner, 22 December 2026). The premade systems of government: highest tax rate;
    *  economic productivity and public services efficiency as a change (0.10 = +10%); score and weight of freedom in
-   *  happiness (section 13; high 15, medium 10, low 5); revolt threshold, unused until step 8. Research speed, military
+   *  happiness (section 13; high 15, medium 10, low 5); revolt threshold (revolts.ts). Research speed, military
    *  production, declaring war and "My own system" come with their phases. */
   systems: {
     marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0 },
@@ -244,6 +244,10 @@ export const settings = {
     weights: { food: 20, income: 15, jobs: 15, taxes: 10, services: 10, infrastructure: 10, security: 10, culture: 5 },
     food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, foodCapFrom: 0.01,
   },
+  /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Revolts (revolts.ts): turns in a row below the revolt
+   *  threshold before one starts; damage = this share of |H| (0.5: H = −30 closes 15% of every economic sector). ★ Turns after
+   *  a revolt in which the country may change its system of government. */
+  revolt: { startTurns: 2, damageShare: 0.5, systemChangeTurns: 3 },
   /** ★ OPEN — not in the concept (owner, 22 December 2026). System of every country that does not choose one. */
   startSystem: 'autocracy' as 'marketDemocracy' | 'socialDemocracy' | 'singlePartyState' | 'militaryRule' | 'autocracy' | 'aiTechnocracy',
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */

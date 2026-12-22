@@ -1,5 +1,5 @@
 // Happiness (Phase 6 step 7, section 13; owner, 22 December 2026). The last part of stage 9, from this turn's values, for use
-// in the next turn; no rule uses it before step 8.
+// in the next turn: births and migration (population.ts) and revolts (revolts.ts). 0 before turn 1, so turn 1 is neutral.
 // - Nine inputs, each scored from −100 to +100; happiness = sum of weight × score ÷ sum of weights, from −100 to +100.
 // - Income (GDP), services and infrastructure (which stands for housing too) and culture, all per person, are compared with
 //   the world average = world total ÷ world population: 100 × (ratio − 1) ÷ (ratio + 1), and 0 when that average is 0.
