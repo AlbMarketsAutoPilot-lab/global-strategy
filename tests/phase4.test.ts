@@ -17,6 +17,7 @@ import { basePrices, pricedKeys, worldLimits } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { tradeStage, type TradeOrder } from '../src/game/trade.ts';
 import { fuelKeys, useResources, type Needs } from '../src/game/use.ts';
+import { openEconomy } from './open-budget.ts';
 
 const SEED = 12345;
 const TURNS = 20;
@@ -81,13 +82,13 @@ function play(seed: number): Run {
   let surplus = new Map<string, number>();
 
   const money: Stage = (g) => {
-    if (g.turn % 5 !== 1) return;
-    buyers.forEach((c, i) => {
+    if (g.turn % 5 === 1) buyers.forEach((c, i) => {
       if (i === NO_MONEY) return;
       const amount = i === POOR ? 100_000 : 10_000_000_000_000;
       calculate(g, { rule: 'testMoney', section: 'test', subject: c.data.id, inputs: {}, result: { amount },
         moves: [{ from: 'outside.economy.money', to: `${c.data.id}.money`, amount, reason: 'test money' }] });
     });
+    for (const c of g.countries) openEconomy(g, c.data.id);
   };
 
   const extraction = (g: GameState): void => {

@@ -31,6 +31,10 @@ export type FoodRecordKey = (typeof foodRecordKeys)[number];
 export const capitalKeys = ['agriculture', 'industry', 'manufacturing', 'energy', 'services', 'tourism', 'trade', 'finance'] as const satisfies readonly EconomicSectorKey[];
 export type CapitalKey = (typeof capitalKeys)[number];
 
+/** The departments that exist so far (section 11; departments.ts lists the closed ones). */
+export const departmentKeys = ['economy', 'health', 'infrastructure', 'education'] as const;
+export type DepartmentKey = (typeof departmentKeys)[number];
+
 export interface Neighbour {
   id: string;
   /** great-circle km between the two centres */
@@ -72,6 +76,12 @@ export interface CountryState {
   unemploymentRate: number;
   /** Share of the money spent that has effect, 0.8 to 1 (government.ts), set after the start placement and in stage 3. */
   budgetEfficiency: number;
+  /** Standing share of the available money for each department, 0 to 1 (departments.ts). Value addresses
+   *  <country>.departmentShares.<department>. */
+  departmentShares: Record<DepartmentKey, number>;
+  /** What each department may still spend this turn, money units: a limit, not an account; the money is in `money`. Set in
+   *  stage 2, 0 before turn 1. Value addresses <country>.budget.<department>. */
+  budget: Record<DepartmentKey, number>;
   /** Output of each economic sector in the last turn played, money units (production.ts). 0 before turn 1. Value
    *  addresses <country>.output.<sector>. */
   output: Record<EconomicSectorKey, number>;
@@ -170,6 +180,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       education: { skilled: {}, expert: {} },
       gdp: 0, resourceSales: 0, peopleMoney: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0,
+      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0 },
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),

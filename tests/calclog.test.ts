@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
 import { balance, move } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, valueAt } from '../src/game/calclog.ts';
+import { openEconomy } from './open-budget.ts';
 
 function game(): GameState {
   const g = newGame(7);
@@ -67,7 +68,7 @@ test('refused calculations change nothing', () => {
     { sets: [{ address: 'spain.happiness', value: 5 }] },
     { sets: [{ address: 'spain.gdp', value: -1 }] },
     // the second move fails after the first was made: the first is undone
-    { moves: [{ from: 'outside.economy.money', to: 'spain.money', amount: 10 }, { from: 'spain.money', to: 'france.money', amount: 11 }] },
+    { moves: [{ from: 'outside.economy.money', to: 'spain.money', amount: 10 }, { from: 'spain.money', to: 'france.money', amount: 11, department: 'economy' }] },
     // a set fails after valid moves: no move is made
     { moves: [{ from: 'outside.population.workers', to: 'spain.workers.skilled.unassigned', amount: 5 }], sets: [{ address: 'spain.gdp', value: NaN }] },
   ];
@@ -84,8 +85,9 @@ test('the same calculations on the same seed give the same log', () => {
   const b = game();
   for (const g of [a, b]) {
     production(g);
+    openEconomy(g, 'spain');
     calculate(g, { rule: 'contribution', section: '25', subject: 'spain', inputs: { budget: 3000, share: 0.25 }, result: { paid: 750 },
-      moves: [{ from: 'spain.money', to: 'alliance.a1.budget', amount: 750, reason: 'alliance contribution' }] });
+      moves: [{ from: 'spain.money', to: 'alliance.a1.budget', amount: 750, reason: 'alliance contribution', department: 'economy' }] });
   }
   assert.deepEqual(a, b);
   assert.deepEqual(JSON.parse(JSON.stringify(a.calcLog)), a.calcLog);

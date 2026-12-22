@@ -13,6 +13,7 @@ import { useResources } from '../src/game/use.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { calculate } from '../src/game/calclog.ts';
 import { equalShares, tradeResources, tradeStage, transportRate, type TradeOrder } from '../src/game/trade.ts';
+import { openEconomy } from './open-budget.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((x) => x.data.id === id) as CountryState;
 function give(g: GameState, id: string, r: ResourceKey, amount: number): void {
@@ -20,6 +21,7 @@ function give(g: GameState, id: string, r: ResourceKey, amount: number): void {
 }
 function pay(g: GameState, id: string, amount: number): void {
   if (amount > 0) move(g, { from: 'outside.economy.money', to: `${id}.money`, amount, reason: 'test' });
+  openEconomy(g, id);
 }
 const buy = (countryId: string, resource: ResourceKey, amount: number): TradeOrder => ({ countryId, resource, amount });
 /** Trades, then checks the accounts, the log, and that no one sold or spent more than it had at the start. */
@@ -82,8 +84,9 @@ test('one trade: goods to the buyer, price to the seller, transport to the outsi
   assert.equal(get(g, 'portugal').money, 100_000 - 30 * price - transport);
   assert.equal(g.ledger.outside['outside.economy.money'] - outside, transport);
   const e = g.calcLog.entries.filter((x) => x.turn === 1);
-  assert.deepEqual(e.map((x) => x.rule), ['tradeOrder', 'trade']);
-  assert.equal(e[1].moveIds.length, 3);
+  assert.deepEqual(e.map((x) => x.rule), ['testBudget', 'tradeOrder', 'trade']);
+  assert.equal(e[2].moveIds.length, 3);
+  assert.deepEqual(e[2].moveIds.map((id) => g.ledger.moves[id - 1].department), [undefined, 'economy', 'economy']);
 });
 
 test('impossible orders are refused with a logged reason and change nothing', () => {
@@ -259,6 +262,7 @@ function withOrders(ordersOn: (g: GameState) => TradeOrder[], useOn: (g: GameSta
       for (const id of ['portugal', 'japan']) {
         calculate(g, { rule: 'testMoney', section: '7', subject: id, inputs: {}, result: { money: 200_000 },
           moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount: 200_000, reason: 'test' }] });
+        openEconomy(g, id);
       }
     },
     nationalDevelopment: (g) => {

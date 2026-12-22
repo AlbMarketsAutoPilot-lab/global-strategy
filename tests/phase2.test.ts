@@ -12,6 +12,7 @@ import { calcSnapshot, checkCalcLog, calculate } from '../src/game/calclog.ts';
 import { nextInt, chance } from '../src/game/random.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { yearlyReport } from '../src/game/report.ts';
+import { openEconomy } from './open-budget.ts';
 
 const SEED = 12345;
 const TURNS = 20;
@@ -57,8 +58,9 @@ const sample: Record<StageName, Stage> = {
     const b = pickCountry(g);
     const amount = Math.floor(a.money / 10);
     if (a === b || amount <= 0) return;
+    openEconomy(g, a.data.id);
     calculate(g, { rule: 'sample trade', section: 'test', subject: a.data.id, inputs: { money: a.money }, result: { paid: amount },
-      moves: [{ from: `${a.data.id}.money`, to: `${b.data.id}.money`, amount }] });
+      moves: [{ from: `${a.data.id}.money`, to: `${b.data.id}.money`, amount, department: 'economy' }] });
   },
   worldSimulation: (g) => {
     if (!chance(g.random, 'worldEvents', 0.5)) return;
@@ -106,10 +108,10 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
   }
   // Stage 3 logs the automatic placement from turn 2 on (on turn 1 everyone already has a place).
   // Stage 4 logs extraction, the land and water farming uses, the food grown, production, the meal at home, births, deaths, ageing and workforce, for every country, every turn. Stage 9 logs the surplus not stored, unless a country has none, the GDP, and the world prices once. Stage 8 logs food trade and shortages only where there are any.
-  // and private investment. Stage 3 logs the budget efficiency only when it changes (Phase 6 step 2). Capital wears in every country that has some, so not on turn 1 (Phase 5 step 7).
+  // and private investment. Stage 2 logs the taxes and the department budgets (Phase 6 step 3). Stage 3 logs the budget efficiency only when it changes (Phase 6 step 2). Capital wears in every country that has some, so not on turn 1 (Phase 5 step 7).
   const perCountry = a.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver', 'capitalWear', 'budgetEfficiency'].includes(e.rule)).length;
   assert.ok(a.calcLog.entries.every((e) => e.rule !== 'capitalWear' || e.turn > 1));
-  assert.equal(perCountry, TURNS * (a.countries.length * 12 + 1) + (TURNS - 1) * a.countries.length);
+  assert.equal(perCountry, TURNS * (a.countries.length * 13 + 1) + (TURNS - 1) * a.countries.length);
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {

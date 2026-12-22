@@ -9,14 +9,15 @@
 //   <country>.output.<sector>   (Phase 5 step 1; the 9 economic sectors)
 //   <country>.capital.<sector>   (Phase 5 step 1; every economic sector except mining)
 //   <country>.food.<needed|fish|farmed|imported|shortage>   (Phase 5 step 4)
+//   <country>.departmentShares.<department>  .budget.<department>   (Phase 6 step 3; what the department may still spend)
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
 //   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
 //   world.prices.<resource or food>   (Phase 4 step 5; only goods with a price)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
-import type { CapitalKey, CountryState, FoodRecordKey, GoodKey, ResourceKey } from './world-turn1.ts';
-import { capitalKeys, foodRecordKeys, goodKeys, resourceKeys } from './world-turn1.ts';
+import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResourceKey } from './world-turn1.ts';
+import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, resourceKeys } from './world-turn1.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
@@ -101,6 +102,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const k = p[2] as CapitalKey;
     return { get: () => c.capital[k], set: (v) => { c.capital[k] = v; } };
   }
+  if (p.length === 3 && (p[1] === 'budget' || p[1] === 'departmentShares') && (departmentKeys as readonly string[]).includes(p[2])) {
+    const of = c[p[1]];
+    const k = p[2] as DepartmentKey;
+    return { get: () => of[k], set: (v) => { of[k] = v; } };
+  }
   if (p.length === 3 && p[1] === 'food' && (foodRecordKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as FoodRecordKey;
     return { get: () => c.food[k], set: (v) => { c.food[k] = v; } };
@@ -158,17 +164,39 @@ export interface Calculation {
   subject: string;
   inputs: Record<string, number>;
   result: Record<string, number>;
-  /** Ledger moves to make; a move without a reason gets the rule's name. */
-  moves?: { from: string; to: string; amount: number; reason?: string }[];
+  /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
+   *  department that pays; what that department may still spend goes down by the same amount. */
+  moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more. */
   sets?: { address: string; value: number }[];
   /** Optional plain-text explanation kept with the entry, for example why an order was refused. */
   note?: string;
 }
 
+/** What the departments have left after these payments, as values to set. Fails if a payment names no department, or more
+ *  than its department has left. */
+function departmentSets(state: GameState, moves: NonNullable<Calculation['moves']>): { address: string; value: number }[] {
+  const left = new Map<string, number>();
+  for (const m of moves) {
+    const p = m.from.split('.');
+    if (p.length !== 2 || p[0] === 'outside' || p[1] !== 'money') {
+      if (m.department !== undefined) throw new Error(`Only a payment from a country's money has a department: ${m.from}`);
+      continue;
+    }
+    if (m.department === undefined || !(departmentKeys as readonly string[]).includes(m.department)) {
+      throw new Error(`A payment from ${m.from} must name its department: ${String(m.department)}`);
+    }
+    const address = `${p[0]}.budget.${m.department}`;
+    const has = left.get(address) ?? findCountry(state, p[0]).budget[m.department];
+    if (m.amount > has) throw new Error(`${address} would go below 0: ${has} − ${m.amount}`);
+    left.set(address, has - m.amount);
+  }
+  return [...left].map(([address, value]) => ({ address, value }));
+}
+
 /**
  * Records one calculation and makes its changes: first the moves (through the ledger), then the sets. Refused, with
- * nothing changed, if the rule, section or subject is missing or unknown, an input or result is not a finite number,
+ * nothing changed, if a payment has no department or is above what it may spend, the rule, section or subject is missing or unknown, an input or result is not a finite number,
  * a move is refused by the ledger, or a set has an unknown address, names a ledger account or a value that is not a
  * finite number 0 or more.
  */
@@ -179,8 +207,9 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkSubject(state, calc.subject);
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
+  const sets = [...(calc.sets ?? []), ...departmentSets(state, calc.moves ?? [])];
   const slots: ValueSlot[] = [];
-  for (const s of calc.sets ?? []) {
+  for (const s of sets) {
     slots.push(resolveValue(state, s.address));
     if (typeof s.value !== 'number' || !Number.isFinite(s.value) || s.value < 0) {
       throw new Error(`${s.address} must be set to a finite number, 0 or more: ${s.value}`);
@@ -194,6 +223,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
     for (const m of calc.moves ?? []) {
       const reason = m.reason === undefined ? calc.rule : m.reason;
       const rec = move(state, { from: m.from, to: m.to, amount: m.amount, reason });
+      if (m.department !== undefined) rec.department = m.department;
       rec.calcId = state.calcLog.nextId;
       moveIds.push(rec.id);
     }
@@ -204,7 +234,6 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   }
 
   const changes: ValueChange[] = [];
-  const sets = calc.sets ?? [];
   for (let i = 0; i < sets.length; i++) {
     const before = slots[i].get();
     slots[i].set(sets[i].value);
@@ -247,6 +276,10 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     for (const k of economicSectorKeys) v[`${id}.output.${k}`] = c.output[k];
     for (const k of capitalKeys) v[`${id}.capital.${k}`] = c.capital[k];
     for (const k of foodRecordKeys) v[`${id}.food.${k}`] = c.food[k];
+    for (const k of departmentKeys) {
+      v[`${id}.departmentShares.${k}`] = c.departmentShares[k];
+      v[`${id}.budget.${k}`] = c.budget[k];
+    }
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
     for (const r of resourceKeys) for (const t of Object.keys(c.capacityBuilds[r])) v[`${id}.capacityBuilds.${r}.${t}`] = c.capacityBuilds[r][t];
     for (const course of courseKeys) for (const t of Object.keys(c.education[course])) v[`${id}.education.${course}.${t}`] = c.education[course][t];

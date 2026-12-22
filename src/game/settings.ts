@@ -40,6 +40,9 @@ export const settings = {
   governmentStaff: { peoplePerAdministrator: 100, peoplePerServiceWorker: 200, teachingShare: 0.5 },
   /** OPEN — to test (section 11, agreed). Budget efficiency = base + fromStaff × administration workers ÷ needed. */
   budgetEfficiency: { base: 0.80, fromStaff: 0.20 },
+  /** OPEN — to test (not in the concept; owner, 22 December 2026, Phase 6 step 3). Share of the available money (tax +
+   *  reserve) each department gets at the start; a country may change its own shares. Together at most 1. */
+  departmentShares: { economy: 0.40, health: 0.25, infrastructure: 0.20, education: 0.15 },
   /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
    *  2026: section 6 wins over "wasted" in section 8). */
   skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },
@@ -118,8 +121,8 @@ export const settings = {
    *  price, 7 years at half price and 1 year at 3× the base price, the same for every resource. */
   capacityCostYears: 3,
   /** OPEN — not in the concept (owner, 22 December 2026: "country" since Phase 5 step 7, "nobody" before). Who pays
-   *  the cost of capacity: "nobody" = the cost is only logged; "country" = national budget → outside.economy, and an order the
-   *  country cannot pay is refused. */
+   *  the cost of capacity: "nobody" = the cost is only logged; "country" = economy department → outside.economy, and an order
+   *  above what that department has left is refused. */
   capacityPayer: 'country' as 'nobody' | 'country',
   /** OPEN — to test (not in the concept; owner, 22 December 2026). Capacity ordered on turn t works from turn t + this
    *  many turns. A whole number, 1 or more. */

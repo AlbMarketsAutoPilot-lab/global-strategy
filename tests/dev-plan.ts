@@ -1,5 +1,6 @@
 // A simple development plan for the tests (Phase 5 step 9; owner, 22 December 2026). It is not a game rule and not the AI:
 // it gives the same orders by the same rules in every country, so that the economy can be tested with orders. Each turn:
+// 0. it spends only the economy department's money (Phase 6 step 3) and counts what budget efficiency loses;
 // 1. mines to sell: at most 25% of the budget, for resources priced above 0.7× base, only with enough miners and energy;
 // 2. tourism, trade and finance up to their demand limits;
 // 3. factories, 60% industry and 40% manufacturing, as many as the budget can pay for;
@@ -56,7 +57,7 @@ interface Needs {
   energy: number;
   materials: [ResourceKey, number][];
 }
-/** What it costs to run it, beyond the capital itself. */
+/** What it costs to run it, beyond the capital itself, as money that arrives (imports × budget efficiency). */
 interface Package {
   power: number;
   mines: { resource: ResourceKey; amount: number }[];
@@ -163,7 +164,7 @@ export function developmentPlan(): DevelopmentPlan {
     let fuel = fuelMissing(state, c, n.energy);
     for (const f of cheapest) if (fuel > 0) fuel -= build(f, Math.ceil(fuel * s.fuelAmounts[f])) / s.fuelAmounts[f];
     if (fuel > 0) imports += fuel * Math.min(...cheapest.map((f) => fuelCost(state.prices, f)));
-    imports *= plan.importMargin;
+    imports *= plan.importMargin * c.budgetEfficiency;
     return { power, mines, imports, cost: power + mineCost + imports };
   }
 
@@ -181,6 +182,10 @@ export function developmentPlan(): DevelopmentPlan {
 
   function invest(state: GameState, c: CountryState): { capacity: CapacityOrder[]; investment: InvestmentOrder[] } {
     const s = state.settings;
+    // All sums below are money that arrives: the economy department's money × budget efficiency, less a little for the
+    // rounding up of each mine's price. Purchases lose nothing, so they weigh × efficiency.
+    const efficiency = c.budgetEfficiency;
+    const arrives = Math.max(0, c.budget.economy * efficiency - 20);
     const id = c.data.id;
     const costOf = (r: ResourceKey): number => capacityUnitCost(s, r, base);
     const capacity = new Map<ResourceKey, number>();
@@ -193,9 +198,9 @@ export function developmentPlan(): DevelopmentPlan {
     const toSell = pricedKeys(s).filter((r) => running && r !== 'fishT' && (state.turn === 1 || (state.prices[r] as number) > plan.exportPrice * (base[r] as number)));
     const worth = toSell.map((r) => Math.max(0, yearlyLimit(c, r, s) - capacityOf(c, r)) * costOf(r));
     const allWorth = worth.reduce((a, b) => a + b, 0);
-    let budget = c.money;
+    let budget = arrives;
     toSell.forEach((r, i) => {
-      const units = allWorth > 0 ? Math.floor((Math.min(1, (plan.exportShare * c.money) / allWorth) * worth[i]) / costOf(r)) : 0;
+      const units = allWorth > 0 ? Math.floor((Math.min(1, (plan.exportShare * arrives) / allWorth) * worth[i]) / costOf(r)) : 0;
       if (units === 0) return;
       capacity.set(r, units);
       budget -= units * costOf(r);
@@ -243,7 +248,8 @@ export function developmentPlan(): DevelopmentPlan {
     const pay = (sector: CapitalKey, money: number): void => {
       const n = Math.max(0, Math.min(left, money));
       left -= n;
-      if (Math.floor(n) > 0) investment.push({ sector, amount: Math.floor(n) });
+      const amount = Math.floor(n / efficiency);
+      if (amount > 1) investment.push({ sector, amount });
     };
     pay('energy', p.power);
     for (const k of growing) pay(k, goal[k] - now[k]);
@@ -315,7 +321,7 @@ export function developmentPlan(): DevelopmentPlan {
     for (const c of state.countries) {
       const buy = (resource: ResourceKey, need: number): void => {
         const amount = Math.ceil(need);
-        if (amount > 0 && c.money >= (state.prices[resource] as number)) orders.push({ countryId: c.data.id, resource, amount });
+        if (amount > 0 && c.budget.economy >= (state.prices[resource] as number)) orders.push({ countryId: c.data.id, resource, amount });
       };
       const n = needsOf(state, c, { ...c.capital, energy: 0 });
       for (const [r, need] of n.materials) buy(r, need - capacityOf(c, r));

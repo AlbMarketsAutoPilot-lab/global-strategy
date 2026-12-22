@@ -10,6 +10,7 @@ import { roundDown, unitOf } from './ledger.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { yearlyLimit } from './resources.ts';
 import type { Settings } from './settings.ts';
+import { roundUp } from './use.ts';
 
 /** One order: build `amount` more units of yearly capacity for one resource. */
 export interface CapacityOrder {
@@ -64,6 +65,11 @@ export function capacityOrderCost(state: GameState, r: ResourceKey, amount: numb
   return roundDown(amount * capacityUnitCost(state.settings, r, base), unitOf(state, 'money'));
 }
 
+/** What the economy department pays for an order: the cost ÷ budget efficiency, rounded up. The part above the cost is lost. */
+export function capacityOrderPrice(state: GameState, c: CountryState, cost: number): number {
+  return cost === 0 ? 0 : roundUp(cost / c.budgetEfficiency, unitOf(state, 'money'));
+}
+
 /** Why an order must be refused, or '' if it may be carried out. */
 export function capacityRefusal(state: GameState, c: CountryState, o: CapacityOrder, base: Prices = basePrices(state)): string {
   const s = state.settings;
@@ -79,15 +85,16 @@ export function capacityRefusal(state: GameState, c: CountryState, o: CapacityOr
   if (o.amount > mayOrder) {
     return `over the yearly limit: ${o.amount} asked, at most ${mayOrder} more may be ordered (limit ${limit}, capacity ${c.extractionCapacity[o.resource]}, being built ${capacityInBuild(c, o.resource)})`;
   }
-  const cost = capacityOrderCost(state, o.resource, o.amount, base);
-  if (s.capacityPayer === 'country' && cost > c.money) return `not enough money: the order costs ${cost}, the country has ${c.money}`;
+  const price = capacityOrderPrice(state, c, capacityOrderCost(state, o.resource, o.amount, base));
+  if (s.capacityPayer === 'country' && price > c.budget.economy) return `not enough money: the order costs ${price}, the economy department has ${c.budget.economy}`;
   return '';
 }
 
 /**
  * Carries out one country's capacity orders in the order given. Each is one logged calculation ("capacityOrder"):
  * done = the amount is being built and is ready settings.capacityBuildTurns turns later; refused = no change and the
- * reason in the entry's note. The cost is always logged; it is paid only if settings.capacityPayer is "country".
+ * reason in the entry's note. The cost is always logged; it is paid only if settings.capacityPayer is "country",
+ * by the economy department, with what budget efficiency loses on top (departments.ts).
  */
 export function orderCapacity(state: GameState, countryId: string, orders: readonly CapacityOrder[]): CapacityResult[] {
   let found: CountryState | null = null;
@@ -110,20 +117,25 @@ export function orderCapacity(state: GameState, countryId: string, orders: reado
       beingBuilt: known ? capacityInBuild(c, o.resource) : 0,
       costPerUnit: known && needsCapacity(s, o.resource) ? capacityUnitCost(s, o.resource, base) : 0,
       buildTurns,
+      ...(s.capacityPayer === 'country' ? { efficiency: c.budgetEfficiency } : {}),
     };
     const what = `${String(o.resource)}, ${o.amount}`;
     if (reason !== '') {
       const e = calculate(state, { rule: 'capacityOrder', section: '7', subject: countryId, inputs,
-        result: { ordered: 0, cost: 0, paid: 0, refused: 1 }, note: `refused: ${what}: ${reason}` });
+        result: { ordered: 0, cost: 0, paid: 0, lost: 0, refused: 1 }, note: `refused: ${what}: ${reason}` });
       out.push({ order: o, done: false, reason, calcId: e.id });
       continue;
     }
     const cost = capacityOrderCost(state, o.resource, o.amount, base);
-    const paid = s.capacityPayer === 'country' ? cost : 0;
+    const paid = s.capacityPayer === 'country' ? capacityOrderPrice(state, c, cost) : 0;
+    const lost = paid > cost ? paid - cost : 0;
+    const to = 'outside.economy.money';
     const ready = String(state.turn + buildTurns);
     const e = calculate(state, { rule: 'capacityOrder', section: '7', subject: countryId, inputs,
-      result: { ordered: o.amount, cost, paid, refused: 0 }, note: `done: ${what}`,
-      moves: paid > 0 ? [{ from: `${countryId}.money`, to: 'outside.economy.money', amount: paid, reason: 'extraction capacity' }] : [],
+      result: { ordered: o.amount, cost, paid, lost, refused: 0 }, note: `done: ${what}`,
+      moves: [
+        ...(paid > 0 ? [{ from: `${countryId}.money`, to, amount: paid - lost, reason: 'extraction capacity', department: 'economy' as const }] : []),
+        ...(lost > 0 ? [{ from: `${countryId}.money`, to, amount: lost, reason: 'lost to budget efficiency', department: 'economy' as const }] : [])],
       sets: [{ address: `${countryId}.capacityBuilds.${o.resource}.${ready}`, value: (c.capacityBuilds[o.resource][ready] ?? 0) + o.amount }] });
     out.push({ order: o, done: true, reason: '', calcId: e.id });
   }

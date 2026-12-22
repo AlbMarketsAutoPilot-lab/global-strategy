@@ -112,7 +112,7 @@ test('20 turns with money for every limited sector: never above the limit of las
   const g = newGame(2);
   const run = { ...stages, nationalDevelopment: (s: GameState): void => {
     economyStage(s, (id) => (s.turn < 8 && id === 'germany' ? [{ resource: 'coalKt', amount: 200000 }] : []));
-    publicInvestmentStage(s, (id) => (id !== 'germany' ? [] : (['energy', 'tourism', 'trade', 'finance'] as const).map((sector) => ({ sector, amount: Math.floor(get(s, id).money / 8) }))));
+    publicInvestmentStage(s, (id) => (id !== 'germany' ? [] : (['energy', 'tourism', 'trade', 'finance'] as const).map((sector) => ({ sector, amount: Math.floor(get(s, id).budget.economy / 4) }))));
   } };
   const c = get(g, 'germany');
   for (const [k, n] of [['mining', 100000], ['energy', 1500000], ['tourism', 2000000], ['trade', 3000000]] as const) {

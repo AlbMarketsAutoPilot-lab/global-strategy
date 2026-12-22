@@ -4,11 +4,12 @@
 // for. Goods then come from the lowest transport cost first. A buyer that cannot pay has all its orders cut by the
 // same proportion, and the goods go to the others. The whole market is planned first, from the stocks and money at the
 // start, so nothing bought or earned now can be sold or spent now; then each trade is one logged calculation.
+// The economy department pays, transport included, and budget efficiency takes nothing (Phase 6 step 3, departments.ts).
 // Food (Phase 5 step 4) uses the same market, but the people buy it, not the budget: foodmarket.ts.
 import type { GameState } from './state.ts';
 import { goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
-import { calculate } from './calclog.ts';
+import { calculate, type Calculation } from './calclog.ts';
 import { splitAmount, unitOf } from './ledger.ts';
 import { roundUp } from './use.ts';
 import { distanceKm } from '../maps/distance.ts';
@@ -95,7 +96,7 @@ export function tradeRefusal(state: GameState, o: TradeOrder, already: readonly 
     return `amount must be more than 0 and a whole multiple of ${unit}: ${o.amount}`;
   }
   if (already.includes(o.resource)) return `${o.resource} is already ordered this turn`;
-  if (c.money < price * unit) return `not enough money: one unit costs ${price * unit} without transport, the country has ${c.money}`;
+  if (c.budget.economy < price * unit) return `not enough money: one unit costs ${price * unit} without transport, the economy department has ${c.budget.economy}`;
   return '';
 }
 
@@ -369,7 +370,7 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[]):
     lineOf.push(line);
     refusals.push(refusal);
   }
-  const planned = lines.length === 0 ? [] : planMarket(state, lines, state.countries.map((c) => c.money));
+  const planned = lines.length === 0 ? [] : planMarket(state, lines, state.countries.map((c) => c.budget.economy));
 
   const results: TradeOrderResult[] = [];
   for (let i = 0; i < orders.length; i++) {
@@ -386,7 +387,7 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[]):
     if (line.cutForMoney > 0) why.push('not enough money');
     if (notAvailable > 0) why.push('not enough for sale');
     const e = calculate(state, { rule: 'tradeOrder', section: '53', subject: o.countryId,
-      inputs: { [`${o.resource}Asked`]: line.asked, price: state.prices[o.resource] as number, money: state.countries[line.buyer].money },
+      inputs: { [`${o.resource}Asked`]: line.asked, price: state.prices[o.resource] as number, economyBudget: state.countries[line.buyer].budget.economy },
       result: { [`${o.resource}Bought`]: line.bought, cutForMoney: line.cutForMoney, notAvailable, refused: 0 },
       note: why.length === 0 ? 'filled' : why.join(', ') });
     results.push({ order: o, refusal: '', bought: line.bought, cutForMoney: line.cutForMoney, notAvailable, calcId: e.id });
@@ -400,12 +401,12 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[]):
     const price = state.prices[r] as number;
     const paid = t.amount * price;
     const transport = roundUp(paid * t.pair.rate, unitOf(state, 'money'));
-    const moves = [
+    const moves: Calculation['moves'] = [
       { from: `${seller}.stocks.${r}`, to: `${buyer}.stocks.${r}`, amount: t.amount, reason: `sold by ${seller} to ${buyer}` },
-      { from: `${buyer}.money`, to: `${seller}.money`, amount: paid, reason: `${r} bought from ${seller}` },
+      { from: `${buyer}.money`, to: `${seller}.money`, amount: paid, reason: `${r} bought from ${seller}`, department: 'economy' },
     ];
     if (transport > 0) {
-      moves.push({ from: `${buyer}.money`, to: `outside.${s.transportMoneyTo}.money`, amount: transport, reason: `transport of ${r} from ${seller}` });
+      moves.push({ from: `${buyer}.money`, to: `outside.${s.transportMoneyTo}.money`, amount: transport, reason: `transport of ${r} from ${seller}`, department: 'economy' });
     }
     const e = calculate(state, { rule: 'trade', section: '53', subject: buyer,
       inputs: { price, km: t.pair.km, transportRate: t.pair.rate }, result: { [r]: t.amount, paid, transport }, note: `bought from ${seller}`, moves });

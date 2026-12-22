@@ -1,5 +1,6 @@
 // Investment (Phase 5 step 7, sections 6 and 7; owner, 22 December 2026). 1 money unit invested = 1 capital.
-// - Stage 4, after production: capital wears, then the public investment orders are paid from the national budget.
+// - Stage 4, after production: capital wears, then the public investment orders are paid by the economy department; the
+//   sector gets the amount × budget efficiency and the rest is lost (Phase 6 step 3, departments.ts).
 // - Stage 9, after GDP: private investment = a share of the people's money (last turn's GDP without resource sales, less
 //   tax). Imported food is paid first; if less than the share is left, only that is invested. It is split by the value each
 //   sector added this turn, and a sector gets no more than it can use; the rest goes to the others. What nobody can use
@@ -20,7 +21,7 @@ import { isFuelMine } from './mining.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { yearlyLimit } from './resources.ts';
 
-/** One public order: put `amount` money units from the national budget into one sector. */
+/** One public order: pay `amount` money units of the economy department for one sector. */
 export interface InvestmentOrder {
   sector: CapitalKey;
   amount: number;
@@ -57,13 +58,19 @@ function wearCapital(state: GameState, c: CountryState): void {
   if (sets.length > 0) calculate(state, { rule: 'capitalWear', section: '6', subject: c.data.id, inputs, result, sets });
 }
 
+/** What arrives of a public payment: amount × budget efficiency, rounded down. */
+function investmentEffect(state: GameState, c: CountryState, amount: number): number {
+  return roundDown(amount * c.budgetEfficiency, unitOf(state, 'money'));
+}
+
 /** Why an order must be refused, or '' if it may be carried out. */
 export function investmentRefusal(state: GameState, c: CountryState, o: InvestmentOrder): string {
   if ((o.sector as string) === 'mining') return 'mines are built with capacity orders';
   if (!(capitalKeys as readonly string[]).includes(o.sector)) return `unknown sector: ${String(o.sector)}`;
   const unit = unitOf(state, 'money');
   if (!Number.isSafeInteger(o.amount) || o.amount <= 0 || o.amount % unit !== 0) return `amount must be more than 0 and a whole multiple of ${unit}: ${o.amount}`;
-  if (o.amount > c.money) return `not enough money: the order costs ${o.amount}, the country has ${c.money}`;
+  if (o.amount > c.budget.economy) return `not enough money: the order costs ${o.amount}, the economy department has ${c.budget.economy}`;
+  if (investmentEffect(state, c, o.amount) === 0) return `too small: at ${c.budgetEfficiency} budget efficiency nothing of ${o.amount} arrives`;
   return '';
 }
 
@@ -75,12 +82,15 @@ export function investPublic(state: GameState, c: CountryState, orders: readonly
   for (const o of orders) {
     const reason = investmentRefusal(state, c, o);
     const what = `${String(o.sector)}, ${o.amount}`;
-    const inputs = { amount: Number.isFinite(o.amount) ? o.amount : 0, money: c.money };
+    const inputs = { amount: Number.isFinite(o.amount) ? o.amount : 0, economyBudget: c.budget.economy, efficiency: c.budgetEfficiency };
+    const invested = reason === '' ? investmentEffect(state, c, o.amount) : 0;
+    const lost = reason === '' ? o.amount - invested : 0;
+    const pay = { from: `${id}.money`, to: 'outside.economy.money', department: 'economy' as const };
     const e = reason !== ''
-      ? calculate(state, { rule: 'publicInvestment', section: '6', subject: id, inputs, result: { invested: 0, refused: 1 }, note: `refused: ${what}: ${reason}` })
-      : calculate(state, { rule: 'publicInvestment', section: '6', subject: id, inputs, result: { invested: o.amount, refused: 0 }, note: `done: ${what}`,
-        moves: [{ from: `${id}.money`, to: 'outside.economy.money', amount: o.amount, reason: 'public investment' }],
-        sets: [{ address: `${id}.capital.${o.sector}`, value: c.capital[o.sector] + o.amount }] });
+      ? calculate(state, { rule: 'publicInvestment', section: '6', subject: id, inputs, result: { invested, lost, refused: 1 }, note: `refused: ${what}: ${reason}` })
+      : calculate(state, { rule: 'publicInvestment', section: '6', subject: id, inputs, result: { invested, lost, refused: 0 }, note: `done: ${what}`,
+        moves: [{ ...pay, amount: invested, reason: 'public investment' }, ...(lost > 0 ? [{ ...pay, amount: lost, reason: 'lost to budget efficiency' }] : [])],
+        sets: [{ address: `${id}.capital.${o.sector}`, value: c.capital[o.sector] + invested }] });
     out.push({ order: o, done: reason === '', reason, calcId: e.id });
   }
   return out;

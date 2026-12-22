@@ -4,7 +4,8 @@
 // - Turn 1 has no last turn, so it taxes the labour-only GDP: A × all effective workers (section 7).
 // - The tax goes into the country's money. What was not spent before is still there: that is the reserve.
 // - What is left after tax is the people's money for this turn; they buy missing food with it (foodmarket.ts).
-// Later phases add the alliance share, tribute, contributions, fixed payments, departments and efficiency.
+// The departments share out the money right after (departments.ts, Phase 6 step 3). Later phases add the alliance share,
+// tribute, contributions and fixed payments.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';

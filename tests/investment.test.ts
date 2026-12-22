@@ -14,6 +14,7 @@ import { basePrices } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { economyStage } from '../src/game/production.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
+import { openEconomy } from './open-budget.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
 /** Writes the log entries private investment reads, as this turn's production, GDP and food imports. */
@@ -45,6 +46,7 @@ test('public orders: paid from the budget in order, refused with a logged reason
   const g = newGame(1);
   const c = get(g, 'spain');
   c.money = 1000;
+  openEconomy(g, 'spain');
   const o = (sector: string, amount: number): InvestmentOrder => ({ sector, amount }) as InvestmentOrder;
   const r = investPublic(g, c, [o('trade', 600), o('energy', 500), o('energy', 400), o('mining', 1), o('x', 1), o('trade', 0), o('trade', 1.5)]);
   assert.deepEqual(r.map((x) => x.done), [true, false, true, false, false, false, false]);
@@ -59,7 +61,8 @@ test('public orders: paid from the budget in order, refused with a logged reason
 test('capital wears 5% before new orders, so what is ordered now works in full next turn', () => {
   const g = newGame(1);
   const c = get(g, 'spain');
-  Object.assign(c, { money: 100 });
+  c.money = 100;
+  openEconomy(g, 'spain');
   c.capital.trade = 1000;
   publicInvestmentStage(g, (id) => (id === 'spain' ? [{ sector: 'trade', amount: 100 }] : []));
   assert.equal(c.capital.trade, 1050);
@@ -70,6 +73,7 @@ test('mines: the budget pays the capacity once, and capital wear leaves it alone
   const g = newGame(1);
   const c = get(g, 'chile');
   c.money = 156_616;
+  openEconomy(g, 'chile');
   const r = orderCapacity(g, 'chile', [{ resource: 'copperKt', amount: 500 }, { resource: 'copperKt', amount: 1 }]);
   assert.deepEqual(r.map((x) => x.done), [true, false]);
   assert.equal(c.money, 0);
@@ -133,8 +137,8 @@ test('private money for mines: only resources mined and sold, up to the yearly l
   assert.equal(last(g).result.copperKt, Math.floor(10 * 3 * (basePrices(g).copperKt as number)));
 });
 
-test('20 turns, all sectors ordered: 1 money = 1 capital, private money never above what food leaves, farms never above land and water', () => {
-  const orders = (g: GameState) => (id: string): InvestmentOrder[] => capitalKeys.map((sector) => ({ sector, amount: Math.floor(get(g, id).money / 20) }));
+test('20 turns, all sectors ordered: what arrives of the money is capital, private money never above what food leaves, farms never above land and water', () => {
+  const orders = (g: GameState) => (id: string): InvestmentOrder[] => capitalKeys.map((sector) => ({ sector, amount: Math.floor(get(g, id).budget.economy / 8) }));
   const run: Record<StageName, Stage> = { ...stages, nationalDevelopment: (g) => { economyStage(g); publicInvestmentStage(g, orders(g)); } };
   const g = newGame(5);
   for (let t = 1; t <= 20; t++) {

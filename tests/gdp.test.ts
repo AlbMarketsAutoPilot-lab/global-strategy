@@ -13,6 +13,7 @@ import { tradeResources, type TradeOrder } from '../src/game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { useResources } from '../src/game/use.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
+import { openEconomy } from './open-budget.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
 const mine = (g: GameState, id: string, r: ResourceKey, amount: number): void => {
@@ -20,6 +21,7 @@ const mine = (g: GameState, id: string, r: ResourceKey, amount: number): void =>
 };
 const pay = (g: GameState, id: string, amount: number): void => {
   calculate(g, { rule: 'testMoney', section: 'test', subject: id, inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount, reason: 'test' }] });
+  openEconomy(g, id);
 };
 const buy = (countryId: string, resource: ResourceKey, amount: number): TradeOrder => ({ countryId, resource, amount });
 const entry = (g: GameState, id: string): CalcEntry | undefined => g.calcLog.entries.find((e) => e.turn === g.turn && e.rule === 'gdp' && e.subject === id);

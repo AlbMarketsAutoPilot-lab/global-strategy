@@ -43,11 +43,12 @@ test('each change points to its calculations, and start + reasons = end', () => 
   const kids0 = a.people.children;
   a.jobs.skilled.services -= 10; // spare administrators, so that more children do not change the budget efficiency
   a.jobs.skilled.administration += 10;
+  a.budget.economy = 50;
   playTurn(g, (s) => {
     calculate(s, { rule: 'production', section: '7', subject: A, inputs: { workers: 10 }, result: { output: 300 },
       moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 300 }], sets: [{ address: `${A}.people.children`, value: kids0 + 300 }] });
     calculate(s, { rule: 'trade', section: '22', subject: A, inputs: { price: 5 }, result: { paid: 50 },
-      moves: [{ from: `${A}.money`, to: `${B}.money`, amount: 50 }] });
+      moves: [{ from: `${A}.money`, to: `${B}.money`, amount: 50, department: 'economy' }] });
   });
   playTurn(g, (s) => {
     calculate(s, { rule: 'production', section: '7', subject: A, inputs: { workers: 10 }, result: { output: 100 },
@@ -55,7 +56,9 @@ test('each change points to its calculations, and start + reasons = end', () => 
   });
 
   const r1 = yearlyReport(g, 1, A);
-  assert.equal(r1.significant.length, 2);
+  assert.equal(r1.significant.length, 3);
+  const paid = r1.significant[2]; // what the department that paid may still spend
+  assert.deepEqual([paid.address, paid.start, paid.end, paid.reasons.map((x) => x.rule)], [`${A}.budget.economy`, 50, 0, ['trade']]);
   const money = r1.significant[0];
   assert.equal(money.address, `${A}.money`);
   assert.deepEqual([money.start, money.end, money.change, money.share], [0, 250, 250, null]);
@@ -131,7 +134,7 @@ test('the report reads only: the state is unchanged', () => {
   const before = JSON.stringify(g);
   yearlyReport(g, 1, A);
   assert.equal(JSON.stringify(g), before);
-  assert.equal(countryAddresses(A).length, 2 + 14 + 3 * 16 + 13 + 3 + 9 + 8 + 5 + 13); // 16 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5; the people’s money since step 6; health workers and the budget efficiency since Phase 6 step 2
+  assert.equal(countryAddresses(A).length, 2 + 14 + 3 * 16 + 13 + 3 + 9 + 8 + 5 + 13 + 8); // shares and budgets of 4 departments since Phase 6 step 3; 16 places per level, 9 outputs and 8 capitals since Phase 5 step 1; 2 unemployment values since step 3; food in stock and 5 food values since step 4; resource sales since step 5; the people’s money since step 6; health workers and the budget efficiency since Phase 6 step 2
   assert.ok(stageNames.length === 9);
 });
 
@@ -139,11 +142,12 @@ test('plain-text report', () => {
   const g = newGame(5);
   const A = g.countries[0].data.id;
   const k0 = g.countries[0].people.children;
+  g.countries[0].budget.economy = 200;
   playTurn(g, (s) => {
     calculate(s, { rule: 'production', section: '7', subject: A, inputs: { workers: 10 }, result: { output: 1200 },
       moves: [{ from: 'outside.economy.money', to: `${A}.money`, amount: 1200 }] });
     calculate(s, { rule: 'trade', section: '22', subject: A, inputs: {}, result: {},
-      moves: [{ from: `${A}.money`, to: `${g.countries[1].data.id}.money`, amount: 200 }] });
+      moves: [{ from: `${A}.money`, to: `${g.countries[1].data.id}.money`, amount: 200, department: 'economy' }] });
   });
   playTurn(g, (s) => {
     calculate(s, { rule: 'production', section: '7', subject: A, inputs: {}, result: {},
@@ -155,6 +159,8 @@ test('plain-text report', () => {
     `Yearly report: ${A}, turn 1 (significant change: 0% or more)`,
     'money: 0 → 1,000 (+1,000, from 0)',
     '  why: production (section 7, calculation 1) +1,200; inputs: workers 10; result: output 1,200',
+    '  why: trade (section 22, calculation 2) −200; inputs: none; result: none',
+    'budget.economy: 200 → 0 (−200, −100%)',
     '  why: trade (section 22, calculation 2) −200; inputs: none; result: none',
   ]);
   setThreshold(g, 0.05);

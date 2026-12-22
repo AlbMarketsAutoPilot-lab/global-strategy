@@ -10,7 +10,7 @@
 //   alliance.<id>.budget
 //   outside.<name>.<kind>   e.g. outside.nature.coalKt, outside.population.workers
 import type { GameState } from './state.ts';
-import type { CountryState, GoodKey } from './world-turn1.ts';
+import type { CountryState, DepartmentKey, GoodKey } from './world-turn1.ts';
 import { goodKeys } from './world-turn1.ts';
 
 /** The fixed list of outside accounts. Any other name is refused; new ones are added only with the owner's approval. */
@@ -103,6 +103,8 @@ export interface Move {
   /** Always more than 0 and a whole multiple of the kind's rounding unit. */
   amount: number;
   reason: string;
+  /** The department that pays, for every payment from a country's money made by a calculation (departments.ts). */
+  department?: DepartmentKey;
   /** The calculation that made this move (calclog.ts). Every move made in a turn must have one (checkCalcLog). */
   calcId?: number;
 }

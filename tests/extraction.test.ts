@@ -10,6 +10,7 @@ import { capacityInBuild, capacityOrderCost, orderCapacity, type CapacityOrder }
 import { fullMinesStage } from './full-mines.ts';
 import { populationStage } from '../src/game/population.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
+import { openEconomy } from './open-budget.ts';
 
 const get = (g: GameState, id: string): CountryState => {
   const c = g.countries.find((x) => x.data.id === id);
@@ -31,7 +32,7 @@ test('an order is built, not working yet, and its cost is only logged when nobod
   assert.equal(r.done, true);
   assert.equal(c.extractionCapacity.copperKt, 0);
   assert.deepEqual(c.capacityBuilds.copperKt, { 2: 500 });
-  assert.deepEqual(g.calcLog.entries[0].result, { ordered: 500, cost: 156_616, paid: 0, refused: 0 });
+  assert.deepEqual(g.calcLog.entries[0].result, { ordered: 500, cost: 156_616, paid: 0, lost: 0, refused: 0 });
   assert.equal(g.ledger.moves.length, 0);
   assert.deepEqual([...checkLedger(l, g), ...checkCalcLog(v, g)], []);
 });
@@ -84,9 +85,10 @@ test('payer "country": the budget pays into outside.economy; an order it cannot 
   const g = newGame(1, withSettings({ capacityPayer: 'country' }));
   const c = get(g, 'chile');
   c.money = 500;
+  openEconomy(g, 'chile');
   const r = orderCapacity(g, 'chile', [{ resource: 'copperKt', amount: 1 }, { resource: 'copperKt', amount: 1 }]);
   assert.deepEqual(r.map((x) => x.done), [true, false]);
-  assert.match(r[1].reason, /not enough money: the order costs 313, the country has 187/);
+  assert.match(r[1].reason, /not enough money: the order costs 313, the economy department has 187/);
   assert.equal(c.money, 187);
   assert.equal(g.ledger.outside['outside.economy.money'], 313);
 });

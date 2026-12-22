@@ -82,11 +82,14 @@ function play(seed: number, withPlan: boolean): Run {
     results.forEach((r, i) => outcomes.push({ what: `turn ${game.turn} ${kind} ${JSON.stringify(r.order)}`, refusal: refusal(i), calcId: r.calcId, expect: expect[i] }));
   };
   let turnStart = 0;
+  /** Money after the taxes, this turn. */
+  const available = new Map<string, number>();
   let taxable = new Map<string, number>();
 
   const taxes: Stage = (g) => {
     turnStart = g.ledger.moves.length;
     stages.taxesAndBudget(g);
+    for (const c of g.countries) available.set(`${c.data.id}.money`, c.money);
     const tax = sums(turnStart, (m) => (m.reason === 'taxes' ? m.to : null));
     for (const c of g.countries) {
       const labour = A * effective(c.workers);
@@ -126,7 +129,7 @@ function play(seed: number, withPlan: boolean): Run {
         if (!s.extractionNeedsCapacity[r]) mines[r] = Infinity;
         mines[r] = Math.min(mines[r], yearlyLimit(c, r, s));
       }
-      return [c.data.id, { output: { ...c.output }, capital: { ...c.capital }, money: c.money, mines }] as const;
+      return [c.data.id, { output: { ...c.output }, capital: { ...c.capital }, economy: c.budget.economy, mines }] as const;
     }));
 
     const investment = new Map<string, InvestmentOrder[]>();
@@ -162,20 +165,33 @@ function play(seed: number, withPlan: boolean): Run {
         wrong('mining', 1000, /^mines are built with capacity orders/);
         wrong('casinos', 1000, /^unknown sector/);
         wrong('industry', 0, /^amount must be/);
-        wrong('industry', country(id).money + 1, /^not enough money/);
+        wrong('industry', country(id).budget.economy + 1, /^not enough money/);
       }
       for (const o of investment.get(id) as InvestmentOrder[]) { list.push(o); expectInvest.push(null); }
       return list;
     } : undefined);
     if (withPlan) record('investment', done, (i) => done[i].reason, expectInvest);
 
-    const paid = sums(investFrom, (m) => (m.reason === 'public investment' ? m.from : null));
+    const invests = sums(investFrom, (m) => (m.reason === 'public investment' ? m.from : null));
+    const spentBy = sums(from, (m) => (m.from.endsWith('.money') && !m.from.startsWith('outside.') ? m.from : null));
+    // What must arrive and be lost, from the orders alone: each payment × budget efficiency, rounded down.
+    const arrives = new Map<string, number>();
+    const paidFor = new Map<string, number>();
+    if (withPlan) for (const c of g.countries) for (const o of investment.get(c.data.id) as InvestmentOrder[]) {
+      arrives.set(c.data.id, (arrives.get(c.data.id) ?? 0) + Math.floor(o.amount * c.budgetEfficiency + 1e-6));
+      paidFor.set(c.data.id, (paidFor.get(c.data.id) ?? 0) + o.amount);
+    }
     for (const c of g.countries) {
       const id = c.data.id;
-      const b = before.get(id) as { money: number; capital: Record<string, number> };
-      const invested = paid.get(`${id}.money`) ?? 0;
-      const spent = invested + (mines.get(`${id}.money`) ?? 0);
-      if (spent > b.money) bad(`${id} invested ${spent}, its budget had ${b.money}`);
+      const b = before.get(id) as { economy: number; capital: Record<string, number> };
+      const invested = invests.get(`${id}.money`) ?? 0;
+      const mined = mines.get(`${id}.money`) ?? 0;
+      const spent = spentBy.get(`${id}.money`) ?? 0;
+      if (spent > b.economy) bad(`${id} paid ${spent}, its economy department had ${b.economy}`);
+      if (Math.abs(invested - (arrives.get(id) ?? 0)) > 0) bad(`${id} invested ${invested}, ${arrives.get(id)} should arrive`);
+      const mineOrders = spent - (paidFor.get(id) ?? 0); // price of the mines, what is lost included
+      if (Math.abs(mineOrders * c.budgetEfficiency - mined) > resourceKeys.length) bad(`${id} paid ${mineOrders} for mines worth ${mined}`);
+      if (spent > invested + mined) count('efficiencyLost', (spent - invested - mined) / 1e9);
       let added = 0;
       for (const k of capitalKeys) added += c.capital[k] - (b.capital[k] - Math.round(b.capital[k] * s.capitalWear));
       if (added !== invested) bad(`${id} capital grew by ${added}, paid ${invested}`);
@@ -249,7 +265,7 @@ function play(seed: number, withPlan: boolean): Run {
 
   const trade: Stage = (g) => {
     if (!withPlan) return stages.worldSimulation(g);
-    const had = new Map(g.countries.map((c) => [`${c.data.id}.money`, c.money]));
+    const had = new Map(g.countries.map((c) => [`${c.data.id}.money`, c.budget.economy]));
     const from = g.ledger.moves.length;
     const orders: TradeOrder[] = [
       { countryId: WRONG, resource: 'food' as ResourceKey, amount: 1 }, { countryId: WRONG, resource: 'farmlandHa', amount: 1 },
@@ -277,6 +293,13 @@ function play(seed: number, withPlan: boolean): Run {
       }
     }
     for (const [a, n] of sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') && !m.to.startsWith('outside.') ? m.to.split('.')[0] : null))) resourceIncome.set(a, n);
+    // The whole turn: every payment names the economy department, and together they are at most its share of the money.
+    for (let i = turnStart; i < g.ledger.moves.length; i++) {
+      const m = g.ledger.moves[i];
+      if (m.kind === 'money' && !m.from.startsWith('outside.') && m.department !== 'economy') bad(`move ${m.id} (${m.reason}) names ${String(m.department)}`);
+    }
+    const payments = sums(turnStart, (m) => (m.kind === 'money' && !m.from.startsWith('outside.') ? m.from : null));
+    for (const [a, n] of payments) if (n > (available.get(a) as number) * s.departmentShares.economy + 1) bad(`${a} paid ${n} of ${available.get(a)} in the turn`);
     stages.annualResults(g);
     if (withPlan) plan.afterYear(g);
 
@@ -397,7 +420,7 @@ test('every country develops from GDP 0, and the world does better with the plan
 test('no output without workers and inputs or above a demand limit, no investment above the money there is, GDP counts nothing twice', (t) => {
   assert.deepEqual(first.problems.slice(0, 20), []);
   // Every situation really happened.
-  for (const k of ['industry from ironOreKt', 'manufacturing from rareEarthsT', 'energy from fuel', 'mining from extraction', 'atTheDemandLimit', 'goodsResold', 'goodsUnsold', 'trades', 'publicInvestments', 'privateInvested']) {
+  for (const k of ['industry from ironOreKt', 'manufacturing from rareEarthsT', 'energy from fuel', 'mining from extraction', 'atTheDemandLimit', 'goodsResold', 'goodsUnsold', 'trades', 'publicInvestments', 'efficiencyLost', 'privateInvested']) {
     assert.ok(first.stats[k] > 0, `${k} happened`);
   }
   t.diagnostic(JSON.stringify(first.stats));
