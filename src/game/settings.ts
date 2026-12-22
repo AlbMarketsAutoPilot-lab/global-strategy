@@ -56,6 +56,10 @@ export const settings = {
    *  deals in whole percent of the world price; offerTurns = turns after the offer in which it can still be answered. A country
    *  without its own orders sells its surplus from autoLowestPercent and while the relation is autoLowestRelation or more. */
   deals: { lowestPercent: 50, highestPercent: 200, offerTurns: 1, autoLowestPercent: 100, autoLowestRelation: -20 },
+  /** OPEN — to test (sections 16 and 17; the numbers are not in the concept; owner, 22 December 2026, Phase 8 step 4). A trade
+   *  agreement needs a relation of startRelation and ends below endRelation; the two pay transportShare of the transport cost
+   *  between them; offerTurns = turns after the proposal in which it can still be answered. */
+  tradeAgreements: { startRelation: 20, endRelation: 10, transportShare: 0.5, offerTurns: 1 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */
   defaultScientists: { highestExpertShare: 0.5 },

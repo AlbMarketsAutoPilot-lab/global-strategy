@@ -47,6 +47,14 @@ export interface Deal {
   status: number;
 }
 
+/** A proposed trade agreement or one in force (agreements.ts, sections 16 and 17). */
+export interface Agreement {
+  proposedBy: string;
+  proposedTurn: number;
+  /** 1 = open proposal, 2 = in force; an agreement that is over is removed. */
+  status: number;
+}
+
 export interface GameState extends WorldState {
   /** The recorded random seed; the same seed replays the same game (sections 39, 53.1). How the start seed is
    *  chosen is OPEN (settings.startSeed). */
@@ -61,6 +69,9 @@ export interface GameState extends WorldState {
   relations: Record<string, number>;
   /** Open offers and agreed deals by number (deals.ts). Empty at the start. Value addresses world.deals.<number> = the status. */
   deals: Record<string, Deal>;
+  /** Trade agreements and open proposals by pairKey (agreements.ts). Empty at the start. Value addresses
+   *  world.agreements.<pair> = the status. */
+  agreements: Record<string, Agreement>;
   /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
   prices: Prices;
   /** Every recorded move and the outside account balances (ledger.ts, section 42 rule 3). Empty at the start. */
@@ -75,5 +86,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, deals: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, alliances: [], relations: {}, deals: {}, agreements: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

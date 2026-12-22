@@ -115,7 +115,7 @@ test('a buy offer to a country without orders is agreed in stage 6 and delivered
   assert.deepEqual([offer.what, offer.refusal, yes.countryId, yes.what, yes.deal, yes.refusal], ['offer', '', 'chile', 'accept', offer.deal, '']);
   assert.deepEqual(g.deals[offer.deal], { id: offer.deal, seller: 'chile', buyer: 'portugal', resource: 'copperKt', amount: 33, percent: 115, standing: false, offeredBy: 'portugal', offeredTurn: 1, status: 2 });
   const { deals: [d] } = market(g);
-  const transport = Math.ceil(3795 * transportRate(get(g, 'portugal'), get(g, 'chile'), g.settings));
+  const transport = Math.ceil(3795 * transportRate(g, get(g, 'portugal'), get(g, 'chile')));
   assert.deepEqual([d.amount, d.paid, d.transport, d.cutForMoney, d.notAvailable], [33, 3795, transport, 0, 0]);
   assert.equal(get(g, 'chile').money, 3795);
   assert.equal(get(g, 'portugal').money, 10_000_000 - 3795 - transport);
@@ -231,7 +231,7 @@ test('money short: all deals of the buyer are cut alike; the goods go to the sel
   give(g, 'chile', 'ironOreKt', 100);
   g.prices.ironOreKt = 100;
   const iron = { resource: 'ironOreKt' as ResourceKey };
-  const rate = 1 + transportRate(get(g, 'spain'), get(g, 'chile'), g.settings);
+  const rate = 1 + transportRate(g, get(g, 'spain'), get(g, 'chile'));
   pay(g, 'spain', Math.ceil(10_000 * rate) + 2); // half of its deals
   talk(g, { spain: { offers: [want('chile', 100, 100, { standing: true }), want('chile', 100, 100, { ...iron, standing: true })] } });
   give(g, 'chile', 'copperKt', 60);

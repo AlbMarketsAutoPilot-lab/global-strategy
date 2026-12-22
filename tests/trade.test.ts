@@ -55,18 +55,18 @@ function run(g: GameState, orders: TradeOrder[]): ReturnType<typeof tradeResourc
 test('transport cost follows section 2: neighbours 2%, distance, landlocked buyer +5%, allies nothing', () => {
   const g = newGame(1);
   const s = settings as Settings;
-  assert.equal(transportRate(get(g, 'portugal'), get(g, 'spain'), s), 0.02);
+  assert.equal(transportRate(g, get(g, 'portugal'), get(g, 'spain')), 0.02);
   const far = 0.02 + 0.00001 * distanceKm('spain', 'australia');
-  assert.ok(Math.abs(transportRate(get(g, 'spain'), get(g, 'australia'), s) - far) < 1e-12);
+  assert.ok(Math.abs(transportRate(g, get(g, 'spain'), get(g, 'australia')) - far) < 1e-12);
   const inland = g.countries.find((c) => !c.data.coastal && !c.landNeighbours.some((n) => n.id === 'australia')) as CountryState;
   const base = 0.02 + 0.00001 * distanceKm(inland.data.id, 'australia');
-  assert.ok(Math.abs(transportRate(inland, get(g, 'australia'), s) - base - 0.05) < 1e-12);
-  assert.ok(Math.abs(transportRate(get(g, 'australia'), inland, s) - base) < 1e-12);
+  assert.ok(Math.abs(transportRate(g, inland, get(g, 'australia')) - base - 0.05) < 1e-12);
+  assert.ok(Math.abs(transportRate(g, get(g, 'australia'), inland) - base) < 1e-12);
   const either = { ...settings, landlockedPays: 'either' } as unknown as Settings;
-  assert.ok(Math.abs(transportRate(get(g, 'australia'), inland, either) - base - 0.05) < 1e-12);
+  assert.ok(Math.abs(transportRate({ ...g, settings: either }, get(g, 'australia'), inland) - base - 0.05) < 1e-12);
   get(g, 'spain').allianceId = 'a';
   get(g, 'australia').allianceId = 'a';
-  assert.equal(transportRate(get(g, 'spain'), get(g, 'australia'), s), 0);
+  assert.equal(transportRate(g, get(g, 'spain'), get(g, 'australia')), 0);
 });
 
 test('Transport and Satellites of the buyer are added and lower only the cost per km', () => {
@@ -77,17 +77,17 @@ test('Transport and Satellites of the buyer are added and lower only the cost pe
   const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-12, `${a}, expected ${b}`);
   const rate = (transport: number, satellites: number): number => {
     inland.research.level = { transport, satellites };
-    return transportRate(inland, get(g, 'australia'), s);
+    return transportRate(g, inland, get(g, 'australia'));
   };
   near(rate(1, 0), 0.07 + (0.00001 * km) / 1.05);
   near(rate(0, 1), 0.07 + (0.00001 * km) / 1.03);
   near(rate(5, 5), 0.07 + (0.00001 * km) / 1.4);
   near(rate(20, 20), 0.07 + (0.00001 * km) / 2.6);
-  near(transportRate(get(g, 'australia'), inland, s), 0.02 + 0.00001 * km); // the seller's science does not help
+  near(transportRate(g, get(g, 'australia'), inland), 0.02 + 0.00001 * km); // the seller's science does not help
   get(g, 'portugal').research.level = { transport: 20 };
-  assert.equal(transportRate(get(g, 'portugal'), get(g, 'spain'), s), 0.02);
+  assert.equal(transportRate(g, get(g, 'portugal'), get(g, 'spain')), 0.02);
   const wrong = { ...settings, transportCost: { ...settings.transportCost, perTransportLevel: -1 } } as unknown as Settings;
-  assert.throws(() => transportRate(inland, get(g, 'australia'), wrong), /perTransportLevel/);
+  assert.throws(() => transportRate({ ...g, settings: wrong }, inland, get(g, 'australia')), /perTransportLevel/);
 });
 
 test('one trade: goods to the buyer, price to the seller, transport to the outside economy, all logged', () => {

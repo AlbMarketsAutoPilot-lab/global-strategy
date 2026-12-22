@@ -11,6 +11,7 @@
 import type { Deal, GameState } from './state.ts';
 import { goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
+import { pairKey } from './diplomacy.ts';
 import { costPerKm } from './effects.ts';
 import { calculate, type Calculation } from './calclog.ts';
 import { splitAmount, unitOf } from './ledger.ts';
@@ -68,17 +69,22 @@ function areNeighbours(a: CountryState, b: CountryState): boolean {
 }
 
 /** Transport cost as a share of the price (section 2): 0 between allies, the base between neighbours. The buyer's
- *  science lowers the cost per km (section 47). */
-export function transportRate(buyer: CountryState, seller: CountryState, s: Settings): number {
+ *  science lowers the cost per km (section 47). With a trade agreement the two pay only a share of it, neighbours too
+ *  (Phase 8 step 4, agreements.ts). */
+export function transportRate(state: GameState, buyer: CountryState, seller: CountryState): number {
+  const s = state.settings;
   const t = s.transportCost;
   for (const n of [t.base, t.perKm, t.landlockedExtra] as number[]) {
     if (!(Number.isFinite(n) && n >= 0)) throw new Error(`transportCost values must be numbers, 0 or more: ${n}`);
   }
   if (s.landlockedPays !== 'buyer' && s.landlockedPays !== 'either') throw new Error(`Unknown landlockedPays: ${String(s.landlockedPays)}`);
   if (allied(buyer, seller)) return 0;
-  if (areNeighbours(buyer, seller)) return t.base;
+  const agreement = state.agreements[pairKey(buyer.data.id, seller.data.id)]?.status === 2;
+  const share: number = agreement ? s.tradeAgreements.transportShare : 1;
+  if (!(share >= 0 && share <= 1)) throw new Error(`tradeAgreements.transportShare must be from 0 to 1: ${share}`);
+  if (areNeighbours(buyer, seller)) return share * t.base;
   const landlocked = !buyer.data.coastal || (s.landlockedPays === 'either' && !seller.data.coastal);
-  return t.base + costPerKm(buyer, s) * distanceKm(buyer.data.id, seller.data.id) + (landlocked ? t.landlockedExtra : 0);
+  return share * (t.base + costPerKm(buyer, s) * distanceKm(buyer.data.id, seller.data.id) + (landlocked ? t.landlockedExtra : 0));
 }
 
 export function checkTradeSettings(s: Settings): void {
@@ -282,7 +288,7 @@ export function planMarket(state: GameState, lines: Line[], purses: readonly num
       if (l.resource !== r) continue;
       for (let i = 0; i < all.length; i++) {
         if (i === l.buyer || have[i] === 0) continue;
-        list.push({ buyer: l.buyer, seller: i, rate: transportRate(all[l.buyer], all[i], s), km: distanceKm(all[l.buyer].data.id, all[i].data.id) });
+        list.push({ buyer: l.buyer, seller: i, rate: transportRate(state, all[l.buyer], all[i]), km: distanceKm(all[l.buyer].data.id, all[i].data.id) });
       }
     }
     list.sort((a, b) => a.rate - b.rate || a.km - b.km || a.buyer - b.buyer || a.seller - b.seller);
@@ -408,7 +414,7 @@ function planDeals(state: GameState, deals: readonly Deal[], purses: readonly nu
   const plans = deals.map((deal): DealPlan => {
     const buyer = at.get(deal.buyer) as number;
     const seller = at.get(deal.seller) as number;
-    return { deal, offered: 0, keep: 0, pair: { buyer, seller, rate: transportRate(state.countries[buyer], state.countries[seller], state.settings), km: distanceKm(deal.buyer, deal.seller) } };
+    return { deal, offered: 0, keep: 0, pair: { buyer, seller, rate: transportRate(state, state.countries[buyer], state.countries[seller]), km: distanceKm(deal.buyer, deal.seller) } };
   });
   const goods = (p: DealPlan): string => `${p.pair.seller}.${p.deal.resource}`;
   const left = new Map(plans.map((p) => [goods(p), state.countries[p.pair.seller].stocks[p.deal.resource]]));
