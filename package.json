@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "build:page": "node scripts/page-build.ts",
     "test": "node --test \"tests/**/*.test.ts\""
   },
   "license": "UNLICENSED",
