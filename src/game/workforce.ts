@@ -14,13 +14,18 @@
 //   the start of stage 3 and rounded down; unassigned workers are not limited unless
 //   settings.moveLimitAppliesToUnassigned (OPEN, false).
 // Workers still unassigned after the orders are placed automatically (settings.unassignedWorkers "autoPlace", Phase 5
-// step 1): unskilled in farming up to the wanted number of farmers (farming.ts), everyone else in services.
+// steps 1 and 3) down the priority list settings.placementOrder: unskilled in farming up to the wanted number of farmers
+// (farming.ts), then the free jobs of the other sectors (jobs.ts), everyone else in services.
 // Until players and the AI exist (later phases) there are no orders and no enrolment.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
-import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
+import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type EconomicSectorKey, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
 import { farmersWanted, newFarmers } from './farming.ts';
+import { sectorWorkers, type Skills } from './formula.ts';
+import { fillFreeJobs } from './jobs.ts';
+import { basePrices, type Prices } from './prices.ts';
+import type { Settings } from './settings.ts';
 import { enrol, graduate, teacherReason, type EnrolmentOrder, type EnrolmentResult } from './education.ts';
 
 /** The sectors each level may work in (section 8 table). */
@@ -128,28 +133,46 @@ export function moveAllowance(state: GameState, c: CountryState): Record<PlaceKe
   return left;
 }
 
-/** Places a country's unassigned workers (settings.unassignedWorkers). One logged "autoPlacement" calculation when there
- *  is anyone to place. */
-function placeUnassigned(state: GameState, c: CountryState): void {
+/** The placement list, checked: every economic sector exactly once. */
+function placementOrder(s: Settings): readonly EconomicSectorKey[] {
+  const order: readonly EconomicSectorKey[] = s.placementOrder;
+  if (order.length !== economicSectorKeys.length || !economicSectorKeys.every((k) => order.includes(k))) {
+    throw new Error('placementOrder must list each economic sector exactly once');
+  }
+  return order;
+}
+
+/** Places a country's unassigned workers (settings.unassignedWorkers) down the priority list. One logged
+ *  "autoPlacement" calculation when there is anyone to place. */
+function placeUnassigned(state: GameState, c: CountryState, base: Prices): void {
   const s = state.settings;
   if (s.unassignedWorkers === 'wait') return;
   if (s.unassignedWorkers !== 'autoPlace') throw new Error(`Unknown unassignedWorkers: ${String(s.unassignedWorkers)}`);
   const id = c.data.id;
-  const farmers = newFarmers(c, s);
+  const order = placementOrder(s);
+  const left = sectorWorkers(c, 'unassigned');
+  if (left.unskilled + left.skilled + left.expert === 0) return;
   const inputs: Record<string, number> = { farmersWanted: farmersWanted(c, s).wanted };
+  for (const k of skillKeys) inputs[`${k}Unassigned`] = left[k];
+  const result: Record<string, number> = { agriculture: 0, services: 0 };
   const moves: { from: string; to: string; amount: number; reason: string }[] = [];
-  let services = 0;
-  for (const k of skillKeys) {
-    const idle = c.jobs[k].unassigned;
-    inputs[`${k}Unassigned`] = idle;
-    const from = `${id}.workers.${k}.unassigned`;
-    const farm = k === 'unskilled' ? farmers : 0;
-    if (farm > 0) moves.push({ from, to: `${id}.workers.${k}.agriculture`, amount: farm, reason: 'automatic placement' });
-    if (idle > farm) moves.push({ from, to: `${id}.workers.${k}.services`, amount: idle - farm, reason: 'automatic placement' });
-    services += idle - farm;
+  for (const place of order) {
+    let go: Skills;
+    if (place === 'services') go = { ...left };
+    else if (place === 'agriculture') go = { unskilled: Math.min(left.unskilled, newFarmers(c, s)), skilled: 0, expert: 0 };
+    else {
+      const offered: Skills = { ...left };
+      for (const k of skillKeys) if (!allowedSectors[k].includes(place)) offered[k] = 0;
+      go = fillFreeJobs(state, c, place, offered, base);
+    }
+    for (const k of skillKeys) {
+      if (go[k] === 0) continue;
+      left[k] -= go[k];
+      result[place] = (result[place] ?? 0) + go[k];
+      moves.push({ from: `${id}.workers.${k}.unassigned`, to: `${id}.workers.${k}.${place}`, amount: go[k], reason: 'automatic placement' });
+    }
   }
-  if (moves.length === 0) return;
-  calculate(state, { rule: 'autoPlacement', section: '8', subject: id, inputs, result: { agriculture: farmers, services }, moves });
+  calculate(state, { rule: 'autoPlacement', section: '8', subject: id, inputs, result, moves });
 }
 
 /** Orders for each country; none until players and the AI exist. */
@@ -167,6 +190,7 @@ const noEnrolment: EnrolmentOf = () => [];
 export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
   const all: OrderResult[] = [];
   const enrolled: EnrolmentResult[] = [];
+  const base = basePrices(state); // for the free jobs of the mines
   for (const c of state.countries) {
     graduate(state, c);
     const orders = ordersOf(c.data.id);
@@ -176,7 +200,7 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
       if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
       if (enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
     }
-    placeUnassigned(state, c);
+    placeUnassigned(state, c, base);
   }
   return { orders: all, enrolment: enrolled };
 }

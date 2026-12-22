@@ -13,20 +13,15 @@
 // 5. other mines, industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
 // The materials a sector gets are always enough for the energy it gets, so nothing is used for goods that are not made.
 import type { GameState } from './state.ts';
-import { resourceKeys, type CapitalKey, type CountryState, type ResourceKey } from './world-turn1.ts';
+import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { economicSectorKeys, roundDown, unitOf, type EconomicSectorKey } from './ledger.ts';
 import { extract, extractionAmount, extractionStage, minedKeys, type CapacityOrdersOf, type CapacityResult } from './extraction.ts';
-import { effective, effectiveWorkers, employed, formulaOutput, jobsFromCapital, sectorWorkers } from './formula.ts';
-import { employedMiners, fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare } from './mining.ts';
+import { effective, formulaOutput, jobsFromCapital, sectorWorkers } from './formula.ts';
+import { capitalSectors, countUnemployed, employedIn, labourSectors, type CapitalSector } from './jobs.ts';
+import { fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare } from './mining.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { useResources, type Needs } from './use.ts';
-
-/** The sectors that can always take workers and need no capital for jobs (section 6). */
-export const labourSectors = ['agriculture', 'services'] as const satisfies readonly CapitalKey[];
-/** The sectors whose jobs come from their capital (section 6). Mining's jobs come from its capacity (mining.ts). */
-export const capitalSectors = ['energy', 'industry', 'manufacturing', 'tourism', 'trade', 'finance'] as const satisfies readonly CapitalKey[];
-type CapitalSector = (typeof capitalSectors)[number];
 
 /** Needs are given per this much output (section 53), and one unit of energy or industry products is this much output. */
 const PER = 1000;
@@ -48,7 +43,7 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
   const output = Object.fromEntries(economicSectorKeys.map((k) => [k, 0])) as Record<EconomicSectorKey, number>;
 
   for (const k of labourSectors) {
-    const w = effectiveWorkers(c, k, s);
+    const w = effective(sectorWorkers(c, k), s);
     inputs[`${k}EffectiveWorkers`] = w;
     inputs[`${k}Capital`] = c.capital[k];
     output[k] = roundDown(formulaOutput({ effective: w, capital: c.capital[k], scienceLevel: 0, supply: 1 }, s), unit);
@@ -59,7 +54,7 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
   for (const k of capitalSectors) {
     const people = sectorWorkers(c, k);
     const jobs = jobsFromCapital(c.capital[k], 0, s);
-    const w = effective(employed(people, jobs), s);
+    const w = effective(employedIn(state, c, k, base), s);
     possible[k] = formulaOutput({ effective: w, capital: c.capital[k], scienceLevel: 0, supply: 1 }, s);
     if (jobs === 0 && people.unskilled + people.skilled + people.expert === 0) continue;
     inputs[`${k}EffectiveWorkers`] = w;
@@ -70,7 +65,7 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
   let staffed = 0;
   if (value > 0) {
     const needed = minersNeeded(value, 0, s);
-    const w = effective(employedMiners(sectorWorkers(c, 'mining'), needed, s), s);
+    const w = effective(employedIn(state, c, 'mining', base), s);
     staffed = staffShare(value, w, 0, s);
     inputs.miningEffectiveWorkers = w;
     inputs.miningWorkersNeeded = needed;
@@ -167,8 +162,8 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
 }
 
 /** Stage 4 before population changes, so that the workers of the start of the turn produce: country by country,
- *  finished capacity, extraction and production, capacity wear, then new capacity orders. */
+ *  finished capacity, extraction and production, the count of the unemployed, capacity wear, then new capacity orders. */
 export function economyStage(state: GameState, ordersOf?: CapacityOrdersOf): CapacityResult[] {
   const base = basePrices(state); // the same for every country
-  return extractionStage(state, (c) => produce(state, c, base), ordersOf);
+  return extractionStage(state, (c) => { produce(state, c, base); countUnemployed(state, c, base); }, ordersOf);
 }

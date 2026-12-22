@@ -6,7 +6,7 @@ import { resourceKeys, type CountryState, type ResourceKey } from '../src/game/w
 import { settings } from '../src/game/settings.ts';
 import { allUnassigned, economicSectorKeys, skillKeys, type SectorKey } from '../src/game/ledger.ts';
 import { minersNeeded, mineValue, staffShare } from '../src/game/mining.ts';
-import { effectiveWorkers, formulaOutput } from '../src/game/formula.ts';
+import { formulaOutput } from '../src/game/formula.ts';
 import { economyStage, produce } from '../src/game/production.ts';
 import { basePrices, demandAndSupply } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';

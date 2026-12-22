@@ -24,11 +24,15 @@ export const settings = {
    *  country's workers are on turn 1: "feedThenServices" = enough unskilled farmers to feed the people, up to the land,
    *  water and labour limits, and everyone else in services; "allUnassigned" = nobody is in a sector. */
   startAllocation: 'feedThenServices' as 'feedThenServices' | 'allUnassigned',
-  /** OPEN — not in the concept (owner, 22 December 2026, Phase 5 step 1). What happens to workers still unassigned after
-   *  the orders of stage 3: "autoPlace" = unskilled workers go to farming until the wanted number of farmers is
-   *  reached, everyone else to services; "wait" = they stay unassigned and produce nothing. The 20% move limit does
-   *  not apply to this placement. */
+  /** OPEN — not in the concept (owner, 22 December 2026, Phase 5 steps 1 and 3). What happens to workers still unassigned
+   *  after the orders of stage 3: "autoPlace" = they follow placementOrder; "wait" = they stay unassigned, produce
+   *  nothing and count as unemployed. The 20% move limit does not apply to this placement. */
   unassignedWorkers: 'autoPlace' as 'autoPlace' | 'wait',
+  /** OPEN — not in the concept (owner, 22 December 2026, Phase 5 step 3). The default priority list for new workers:
+   *  farming up to the farmers wanted (unskilled only), then the free jobs of each sector (highest skill first), then
+   *  services, which take everyone left (no limit on services workers: section 6 stands). Each economic sector exactly
+   *  once. The player's own list comes with player orders. */
+  placementOrder: ['agriculture', 'mining', 'energy', 'industry', 'manufacturing', 'tourism', 'trade', 'finance', 'services'],
   /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
    *  2026: section 6 wins over "wasted" in section 8). */
   skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },

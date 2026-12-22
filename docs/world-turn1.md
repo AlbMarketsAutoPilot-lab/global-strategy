@@ -34,7 +34,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Timber, m³ per year | 4,128,194,650 |
 | Neighbour links (land + sea) | 491 |
 | Shortest / longest neighbour distance, km | 152 / 8,900 |
-| GDP, output and capital per sector, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity, money, debt, stocks | all 0 |
+| GDP, output and capital per sector, industry, infrastructure, science, military, culture, diplomatic influence, unemployed, extraction capacity, money, debt, stocks | all 0 |
 | Relationships, alliances, loans | none |
 
 ## Start allocation and turn-1 output

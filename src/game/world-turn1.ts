@@ -50,6 +50,10 @@ export interface CountryState {
   military: number;
   culture: number;
   diplomaticInfluence: number;
+  /** People without a job in the last turn played, and their share of the workforce without students, 0 to 1
+   *  (jobs.ts). 0 before turn 1. */
+  unemployed: number;
+  unemploymentRate: number;
   /** Output of each economic sector in the last turn played, money units (production.ts). 0 before turn 1. Value
    *  addresses <country>.output.<sector>. */
   output: Record<EconomicSectorKey, number>;
@@ -143,6 +147,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
       gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
+      unemployed: 0, unemploymentRate: 0,
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),

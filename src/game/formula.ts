@@ -2,7 +2,7 @@
 // supply, and the jobs a sector's capital gives. Used by every sector (production.ts) and by the mines (mining.ts).
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
-import { roundDown, skillKeys, type SectorKey, type SkillKey } from './ledger.ts';
+import { roundDown, skillKeys, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
 
 /** People by level. */
 export type Skills = Record<SkillKey, number>;
@@ -14,8 +14,8 @@ export function effective(workers: Skills, s: Settings): number {
   return n;
 }
 
-/** The people of each level in one sector. */
-export function sectorWorkers(c: CountryState, sector: SectorKey): Skills {
+/** The people of each level in one place. */
+export function sectorWorkers(c: CountryState, sector: PlaceKey): Skills {
   return { unskilled: c.jobs.unskilled[sector], skilled: c.jobs.skilled[sector], expert: c.jobs.expert[sector] };
 }
 

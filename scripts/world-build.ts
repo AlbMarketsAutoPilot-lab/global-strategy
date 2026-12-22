@@ -16,7 +16,7 @@ const sum = (f: (c: (typeof w.countries)[number]) => number) => w.countries.redu
 const links = sum((c) => c.landNeighbours.length + c.seaNeighbours.length) / 2;
 const allKm = w.countries.flatMap((c) => [...c.landNeighbours, ...c.seaNeighbours].map((n) => n.km));
 const zerosOk = w.countries.every((c) =>
-  [c.gdp, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence].every((v) => v === 0)
+  [c.gdp, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence, c.unemployed, c.unemploymentRate].every((v) => v === 0)
   && economicSectorKeys.every((k) => c.output[k] === 0) && capitalKeys.every((k) => c.capital[k] === 0)
   && resourceKeys.every((k) => c.extractionCapacity[k] === 0)
   && c.money === 0 && c.debt === 0 && resourceKeys.every((k) => c.stocks[k] === 0)
@@ -71,7 +71,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Timber, m³ per year | ${fmt(sum((c) => c.timberM3))} |
 | Neighbour links (land + sea) | ${links} |
 | Shortest / longest neighbour distance, km | ${fmt(Math.round(Math.min(...allKm)))} / ${fmt(Math.round(Math.max(...allKm)))} |
-| GDP, output and capital per sector, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity, money, debt, stocks | ${allZero ? 'all 0' : 'NOT all 0'} |
+| GDP, output and capital per sector, industry, infrastructure, science, military, culture, diplomatic influence, unemployed, extraction capacity, money, debt, stocks | ${allZero ? 'all 0' : 'NOT all 0'} |
 | Relationships, alliances, loans | ${allZero ? 'none' : 'SOME FOUND'} |
 
 ## Start allocation and turn-1 output
