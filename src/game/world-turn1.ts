@@ -46,6 +46,9 @@ export interface CountryState {
   diplomaticInfluence: number;
   /** Game units per year (settings.resourceUnits). 0 at the start (section 7). */
   extractionCapacity: Record<ResourceKey, number>;
+  /** Capacity ordered but not working yet (Phase 4 step 2), by the turn it is ready, as text keys ("3" = ready on
+   *  turn 3); an empty entry is removed. Value addresses <country>.capacityBuilds.<resource>.<turn> (calclog.ts). */
+  capacityBuilds: Record<ResourceKey, Record<string, number>>;
   /** Yearly timber, m³ = forest km² × settings.timberM3PerKm2, rounded to whole m³ (section 4.2). */
   timberM3: number;
   /** National money (budget account), money units. 0 at the start (sections 2, 7). */
@@ -115,6 +118,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       education: { skilled: {}, expert: {} },
       gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       extractionCapacity: zeros(),
+      capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
       money: 0, debt: 0, stocks: zeros(), allianceId: null,
       relationships: [], loans: [],

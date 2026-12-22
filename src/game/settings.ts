@@ -64,6 +64,26 @@ export const settings = {
     lithiumT: 0.005, //       5 kg
     uraniumTu: 0.01, //       10 kg
   },
+  /** OPEN — to test (Phase 4 step 2; not in the concept; owner approved as a start, 22 December 2026). Money units per
+   *  unit of yearly extraction capacity, the same for every resource. To be reviewed in step 5: at price, a rare
+   *  resource sells for far more than an abundant one but costs the same to build. */
+  capacityCost: 1000,
+  /** OPEN — not in the concept (owner, 22 December 2026: "nobody" until Phase 5, when countries have money). Who pays
+   *  capacityCost: "nobody" = the cost is only logged; "country" = national budget → outside.economy, and an order the
+   *  country cannot pay is refused. */
+  capacityPayer: 'nobody' as 'nobody' | 'country',
+  /** OPEN — to test (not in the concept; owner, 22 December 2026). Capacity ordered on turn t works from turn t + this
+   *  many turns. A whole number, 1 or more. */
+  capacityBuildTurns: 1,
+  /** OPEN — to test (not in the concept for extraction; owner, 22 December 2026: same as capital wear, section 6).
+   *  Share of capacity lost each turn after extracting, to the nearest whole unit. */
+  capacityWear: 0.05,
+  /** OPEN — not in the concept (owner, 22 December 2026). Whether a resource needs capacity to be extracted. Farmland
+   *  and water do not: they are used up to their yearly limit from turn 1, or nobody could farm on turn 1. */
+  extractionNeedsCapacity: {
+    farmlandHa: false, waterKm3: false, fishT: true, forestKm2: true, oilKbd: true, gasBcm: true, coalKt: true,
+    ironOreKt: true, copperKt: true, bauxiteKt: true, rareEarthsT: true, lithiumT: true, uraniumTu: true,
+  },
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start
