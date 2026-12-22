@@ -69,7 +69,9 @@ test('without deals every trade is exactly as before: 40 made-up markets, record
     seen.update(JSON.stringify([res.orders, res.trades, g.ledger.moves.slice(from).map((m) => [m.from, m.to, m.amount, m.reason]), g.calcLog.entries]));
   }
   assert.equal(trades, 8584);
-  assert.equal(seen.digest('hex'), '147391ee1cb919aa9fb29bbea422f75aefdf6ca72d62463422f086cf6ea8aff5');
+  // Recorded again in Phase 8b (owner, 22 December 2026), when distances were rounded to a millionth of a km: 10 of the 8,584
+  // trades changed, all in one market; compared one by one, the others are as recorded before deals were built.
+  assert.equal(seen.digest('hex'), '83f0ef5ef340782c277e0667cb9ca04e1215340eeffc1229a2aa42367263fc99');
 });
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((x) => x.data.id === id) as CountryState;
