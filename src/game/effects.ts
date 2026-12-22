@@ -10,9 +10,11 @@
 //   it runs its lithium mines first, on their own lithium (mining.ts); research and factories get lithium before power plants;
 // - Materials science lowers the wear of capital and mines, not of infrastructure;
 // - Transport and Satellites are added and lower the transport cost per km of what the country buys, also of food;
+// - Medicine, Public health and Longevity (step 6) act on deaths and ageing in population.ts; Public health also on the services
+//   score of happiness and Wellbeing on its total (servicesPoints and wellbeingPoints, used in happiness.ts);
 // - Artificial intelligence raises budget efficiency (government.ts) and research points (science.ts).
-// A level is reached in stage 4, after production and the wear of the mines: those use it from the next turn, the wear of capital
-// (stage 4) and trade (stage 8) in the same turn. On turn 1 every level is 0.
+// A level is reached in stage 4, after production and the wear of the mines: those use it from the next turn; the wear of capital,
+// births, deaths and ageing (stage 4), trade (stage 8) and happiness (stage 9) in the same turn. On turn 1 every level is 0.
 import type { CountryState, SubBranchKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import type { EconomicSectorKey } from './ledger.ts';
@@ -74,3 +76,11 @@ export function costPerKm(buyer: CountryState, s: Settings): number {
   return t.perKm / (1 + effectSize('transportCost.perTransportLevel', t.perTransportLevel) * levelOf(buyer, 'transport')
     + effectSize('transportCost.perSatellitesLevel', t.perSatellitesLevel) * levelOf(buyer, 'satellites'));
 }
+
+/** Points that Public health adds to the services score of happiness. */
+export const servicesPoints = (c: CountryState, s: Settings): number =>
+  effectSize('happiness.publicHealthPoints', s.happiness.publicHealthPoints) * levelOf(c, 'publicHealth');
+
+/** Points that Wellbeing adds to happiness itself. */
+export const wellbeingPoints = (c: CountryState, s: Settings): number =>
+  effectSize('happiness.wellbeingPoints', s.happiness.wellbeingPoints) * levelOf(c, 'wellbeing');

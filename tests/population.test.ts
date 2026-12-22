@@ -4,7 +4,7 @@ import { populationChange, workforceChange, takeInProportion, neutralInputs, hap
 
 test('section 8 example table: 10 million people, H = 40, enough food, health level 0, 20,000 immigrants', () => {
   const start = { children: 2_500_000, workingAge: 6_500_000, elderly: 1_000_000 };
-  const r = populationChange(start, { happiness: 40, foodRatio: 1, healthLevel: 0, foodShortageShare: 0 });
+  const r = populationChange(start, { ...neutralInputs, happiness: 40 });
   assert.equal(r.births, 185_900);
   assert.deepEqual(r.deaths, { children: 12_500, workingAge: 19_500, elderly: 60_000 });
   assert.equal(r.agedToWorkingAge, 166_667);
@@ -29,6 +29,37 @@ test('factors follow section 8', () => {
   assert.equal(foodFactor(0.8), 0.8);
   assert.equal(healthFactor(10), 0.5);
   assert.equal(famineFactor(0.25), 1.5);
+});
+
+test('Medicine lowers all deaths, Public health those of children, Longevity those of the elderly; levels on the same deaths are added', () => {
+  const start = { children: 2_500_000, workingAge: 6_500_000, elderly: 1_000_000 };
+  const deaths = (levels: Partial<typeof neutralInputs>) => populationChange(start, { ...neutralInputs, ...levels }).deaths;
+  assert.deepEqual(deaths({ medicine: 10 }), { children: 6_250, workingAge: 9_750, elderly: 30_000 });
+  assert.deepEqual(deaths({ publicHealth: 10 }), { children: 6_250, workingAge: 19_500, elderly: 60_000 });
+  assert.deepEqual(deaths({ longevity: 10 }), { children: 12_500, workingAge: 19_500, elderly: 30_000 });
+  // 1 + (5 + 10) ÷ 10 = 2.5 for children, 1.5 for the working age, 1 + (5 + 20) ÷ 10 = 3.5 for the elderly.
+  assert.deepEqual(deaths({ medicine: 5, publicHealth: 10, longevity: 20 }), { children: 5_000, workingAge: 13_000, elderly: 17_143 });
+  assert.deepEqual(deaths({ medicine: 10, foodShortageShare: 0.5 }), { children: 12_500, workingAge: 19_500, elderly: 60_000 }); // famine × 2
+  assert.throws(() => deaths({ medicine: NaN }), /finite/);
+});
+
+test('each Longevity level is one more working year', () => {
+  const aged = (longevity: number) => populationChange({ children: 0, workingAge: 45_000_000, elderly: 0 }, { ...neutralInputs, longevity }).agedToElderly;
+  assert.deepEqual([0, 5, 20].map(aged), [1_000_000, 900_000, Math.round(45_000_000 / 65)]);
+});
+
+test('the game uses the levels of each country, in the turn they are reached', async () => {
+  const { newGame } = await import('../src/game/state.ts');
+  const { nextTurn } = await import('../src/game/turn.ts');
+  const g = newGame(1);
+  const spain = g.countries.find((c) => c.data.id === 'spain') as (typeof g.countries)[number];
+  const start = { ...spain.people };
+  spain.research.level = { medicine: 2, publicHealth: 3, longevity: 4 };
+  nextTurn(g);
+  assert.deepEqual(spain.people, populationChange(start, { ...neutralInputs, medicine: 2, publicHealth: 3, longevity: 4 }).end);
+  const log = (rule: string) => g.calcLog.entries.find((e) => e.rule === rule && e.subject === 'spain')?.inputs as Record<string, number>;
+  assert.deepEqual([log('deaths').healthChildren, log('deaths').healthWorkingAge, log('deaths').healthElderly], [1 / 1.5, 1 / 1.2, 1 / 1.6]);
+  assert.ok(Math.abs(log('ageing').shareToElderly - 1 / 49) < 1e-15);
 });
 
 test('people are rounded to the nearest whole person and nobody is lost', () => {

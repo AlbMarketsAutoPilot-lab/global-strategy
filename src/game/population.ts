@@ -1,7 +1,10 @@
 // Births, deaths and ageing (Phase 3 step 1, section 8). Every number is worked out from the start-of-turn values
 // and rounded to the nearest whole person (owner, 17 December 2026). Rates are OPEN settings (settings.ts); the
 // fixed numbers of the agreed formula (+20 and ÷200 for happiness, ÷10 for health, ×2 for famine) stay here.
+// Science (Phase 7 step 6, section 47; owner, 22 December 2026): Medicine lowers deaths at every age, Public health those of
+// children and Longevity those of the elderly; levels on the same deaths are added. Each Longevity level is one more working year.
 import { settings as defaultSettings, type Settings } from './settings.ts';
+import { levelOf } from './effects.ts';
 import type { GameState } from './state.ts';
 import { calculate } from './calclog.ts';
 import { yearGroupSets } from './education.ts';
@@ -19,14 +22,16 @@ export interface PopulationInputs {
   happiness: number;
   /** Food supply ÷ food needed last turn; the food factor uses at most 1 (food.ts). */
   foodRatio: number;
-  /** Health science level (Phase 7). */
-  healthLevel: number;
+  /** Science levels: deaths of all ages, of children, and of the elderly with the years people work. */
+  medicine: number;
+  publicHealth: number;
+  longevity: number;
   /** Share of the food needed that was missing last turn, 0 to 1 (food.ts). */
   foodShortageShare: number;
 }
 
-/** NEUTRAL: H = 0, enough food, health level 0 (until Phase 7). The game uses lastTurnInputs below. */
-export const neutralInputs: PopulationInputs = { happiness: 0, foodRatio: 1, healthLevel: 0, foodShortageShare: 0 };
+/** NEUTRAL: H = 0, enough food, no science. The game uses lastTurnInputs below. */
+export const neutralInputs: PopulationInputs = { happiness: 0, foodRatio: 1, medicine: 0, publicHealth: 0, longevity: 0, foodShortageShare: 0 };
 
 /** Happiness factor = 1 + (H − 20) ÷ 200 when H is above +20, otherwise 1. */
 export function happinessFactor(h: number): number {
@@ -38,10 +43,20 @@ export function foodFactor(foodRatio: number): number {
   return Math.min(foodRatio, 1);
 }
 
-/** Health factor = 1 ÷ (1 + health science level ÷ 10). */
+/** Health factor = 1 ÷ (1 + level ÷ 10); level = the sum of the sciences that lower these deaths. */
 export function healthFactor(level: number): number {
   return 1 / (1 + level / 10);
 }
+
+/** The health factor of each age group. */
+export const healthFactors = (i: PopulationInputs): People => ({
+  children: healthFactor(i.medicine + i.publicHealth),
+  workingAge: healthFactor(i.medicine),
+  elderly: healthFactor(i.medicine + i.longevity),
+});
+
+/** Share of the working age who become elderly in a turn: 1 ÷ (45 + Longevity level) with the setting of 1/45. */
+export const shareToElderly = (longevity: number, s: Settings): number => s.ageingShares.workingAgeToElderly / (1 + s.ageingShares.workingAgeToElderly * longevity);
 
 /** Famine factor = 1 + 2 × food shortage share. */
 export function famineFactor(shortageShare: number): number {
@@ -68,18 +83,19 @@ export function populationChange(start: People, inputs: PopulationInputs, s: Set
   for (const k of ['children', 'workingAge', 'elderly'] as const) {
     if (!Number.isSafeInteger(start[k]) || start[k] < 0) throw new Error(`People ${k} must be a whole number, 0 or more: ${start[k]}`);
   }
-  for (const k of ['happiness', 'foodRatio', 'healthLevel', 'foodShortageShare'] as const) {
+  for (const k of ['happiness', 'foodRatio', 'medicine', 'publicHealth', 'longevity', 'foodShortageShare'] as const) {
     if (typeof inputs[k] !== 'number' || !Number.isFinite(inputs[k])) throw new Error(`Input ${k} must be a finite number: ${inputs[k]}`);
   }
   const births = Math.round(start.workingAge * s.birthRate * happinessFactor(inputs.happiness) * foodFactor(inputs.foodRatio));
-  const death = healthFactor(inputs.healthLevel) * famineFactor(inputs.foodShortageShare);
+  const health = healthFactors(inputs);
+  const famine = famineFactor(inputs.foodShortageShare);
   const deaths: People = {
-    children: Math.round(start.children * s.deathRates.children * death),
-    workingAge: Math.round(start.workingAge * s.deathRates.workingAge * death),
-    elderly: Math.round(start.elderly * s.deathRates.elderly * death),
+    children: Math.round(start.children * s.deathRates.children * (health.children * famine)),
+    workingAge: Math.round(start.workingAge * s.deathRates.workingAge * (health.workingAge * famine)),
+    elderly: Math.round(start.elderly * s.deathRates.elderly * (health.elderly * famine)),
   };
   const agedToWorkingAge = Math.round(start.children * s.ageingShares.childrenToWorkingAge);
-  const agedToElderly = Math.round(start.workingAge * s.ageingShares.workingAgeToElderly);
+  const agedToElderly = Math.round(start.workingAge * shareToElderly(inputs.longevity, s));
   const end: People = {
     children: start.children + births - deaths.children - agedToWorkingAge,
     workingAge: start.workingAge - deaths.workingAge + agedToWorkingAge - agedToElderly,
@@ -95,12 +111,12 @@ export function populationChange(start: People, inputs: PopulationInputs, s: Set
 export type InputsOf = (countryId: string) => PopulationInputs;
 const neutralFor: InputsOf = () => neutralInputs;
 
-/** The inputs of the turn being played: happiness and food shortage of last turn, both 0 on turn 1, so turn 1 is neutral. The
- *  health level stays neutral until Phase 7. */
+/** The inputs of the turn being played: happiness and food shortage of last turn, both 0 on turn 1, so turn 1 is neutral; and
+ *  the science levels, with those reached earlier in this stage. */
 export function lastTurnInputs(state: GameState): InputsOf {
   const by = new Map<string, PopulationInputs>();
   for (const c of state.countries) {
-    by.set(c.data.id, { ...neutralInputs, happiness: c.happiness, foodRatio: 1 - c.food.shortage, foodShortageShare: c.food.shortage });
+    by.set(c.data.id, { medicine: levelOf(c, 'medicine'), publicHealth: levelOf(c, 'publicHealth'), longevity: levelOf(c, 'longevity'), happiness: c.happiness, foodRatio: 1 - c.food.shortage, foodShortageShare: c.food.shortage });
   }
   return (id) => by.get(id) ?? neutralInputs;
 }
@@ -140,11 +156,12 @@ export function populationStage(state: GameState, inputsOf: InputsOf = neutralFo
       result: { births: r.births },
       sets: [{ address: p(id, 'children'), value: c.people.children + r.births }],
     });
+    const health = healthFactors(inputs);
     calculate(state, {
       rule: 'deaths', section: '8', subject: id,
       inputs: { children: start.children, workingAge: start.workingAge, elderly: start.elderly,
         rateChildren: s.deathRates.children, rateWorkingAge: s.deathRates.workingAge, rateElderly: s.deathRates.elderly,
-        healthFactor: healthFactor(inputs.healthLevel), famineFactor: famineFactor(inputs.foodShortageShare) },
+        healthChildren: health.children, healthWorkingAge: health.workingAge, healthElderly: health.elderly, famineFactor: famineFactor(inputs.foodShortageShare) },
       result: { children: r.deaths.children, workingAge: r.deaths.workingAge, elderly: r.deaths.elderly },
       sets: [
         { address: p(id, 'children'), value: c.people.children - r.deaths.children },
@@ -155,7 +172,7 @@ export function populationStage(state: GameState, inputsOf: InputsOf = neutralFo
     calculate(state, {
       rule: 'ageing', section: '8', subject: id,
       inputs: { children: start.children, workingAge: start.workingAge,
-        shareToWorkingAge: s.ageingShares.childrenToWorkingAge, shareToElderly: s.ageingShares.workingAgeToElderly },
+        shareToWorkingAge: s.ageingShares.childrenToWorkingAge, shareToElderly: shareToElderly(inputs.longevity, s) },
       result: { toWorkingAge: r.agedToWorkingAge, toElderly: r.agedToElderly },
       sets: [
         { address: p(id, 'children'), value: c.people.children - r.agedToWorkingAge },

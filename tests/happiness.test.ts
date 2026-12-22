@@ -54,6 +54,40 @@ test('the total stays between −100 and +100, and wrong weights are refused', (
   assert.throws(() => weighted(all(1), 0, { ...settings, happiness: { ...settings.happiness, weights: none } } as unknown as Settings), /add up to 0/);
 });
 
+test('Public health adds 3 points per level to the services score, at most +100', () => {
+  const services = (level: number, ratio: number): number => {
+    const c = country('autocracy', { services: ratio });
+    c.research.level = { publicHealth: level };
+    return happinessScores(c, world, settings).services;
+  };
+  near(services(1, 1), 3);
+  near(services(5, 1.5), 35);
+  near(services(20, 1 / 3), 10);
+  near(services(20, 3), 100); // 50 + 60
+});
+
+test('Wellbeing adds 2 points per level to happiness, at most +100 and before the food cap', () => {
+  const after = (level: number, shortage: number): number => {
+    const g = newGame(1);
+    const c = g.countries[0];
+    c.research.level = { wellbeing: level };
+    c.food.shortage = shortage;
+    happinessStage(g);
+    return c.happiness;
+  };
+  near(after(1, 0), after(0, 0) + 2);
+  near(after(20, 0), after(0, 0) + 40);
+  assert.equal(after(20, 0.01), 0);
+  assert.ok(after(0, 1) < -2);
+  near(after(1, 1), after(0, 1) + 2); // it still helps below 0
+  const g = newGame(1, { ...settings, happiness: { ...settings.happiness, wellbeingPoints: 10 } } as unknown as Settings);
+  g.countries[0].research.level = { wellbeing: 20 };
+  happinessStage(g);
+  assert.equal(g.countries[0].happiness, 100);
+  const wrong = newGame(1, { ...settings, happiness: { ...settings.happiness, wellbeingPoints: -1 } } as unknown as Settings);
+  assert.throws(() => happinessStage(wrong), /wellbeingPoints/);
+});
+
 test('a food shortage caps happiness at 0 from 1%, not below, and never raises a negative value', () => {
   const after = (shortage: number, unemployment: number): { value: number; uncapped: number } => {
     const g = newGame(1);

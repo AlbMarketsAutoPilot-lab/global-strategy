@@ -11,7 +11,7 @@ export const settings = {
   /** OPEN — to test. Base death rate per turn of each age group, before the health and famine factors (section 8). */
   deathRates: { children: 0.005, workingAge: 0.003, elderly: 0.06 },
   /** OPEN — to test. Share of children who become working age, and of working age who become elderly, per turn
-   *  (section 8). */
+   *  (section 8); the second is 1 ÷ working years, and each Longevity level adds a year (section 47). */
   ageingShares: { childrenToWorkingAge: 1 / 15, workingAgeToElderly: 1 / 45 },
   /** OPEN — to test. Workforce = working age × this share (section 8). */
   workforceShare: 0.70,
@@ -257,10 +257,12 @@ export const settings = {
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);
    *  peace = security of every country until later phases. ★ foodCapFrom: a food shortage of at least this share keeps
-   *  happiness at 0 or below (the concept says any shortage). */
+   *  happiness at 0 or below (the concept says any shortage). Points per science level (section 47): publicHealthPoints on
+   *  the services score, wellbeingPoints on the total. */
   happiness: {
     weights: { food: 20, income: 15, jobs: 15, taxes: 10, services: 10, infrastructure: 10, security: 10, culture: 5 },
     food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, foodCapFrom: 0.01,
+    publicHealthPoints: 3, wellbeingPoints: 2,
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Revolts (revolts.ts): turns in a row below the revolt
    *  threshold before one starts; damage = this share of |H| (0.5: H = −30 closes 15% of every economic sector). ★ Turns after

@@ -6,7 +6,11 @@
 // - Food, jobs and taxes fall in a straight line (settings.happiness). Security is +20 until war, tribute and membership
 //   exist. Score and weight of freedom come from the system of government (settings.systems).
 // - A food shortage of foodCapFrom or more keeps happiness at 0 or below; it never raises a negative value.
-// Later phases add Public health (to the services score), Wellbeing, spy actions and events.
+// - Science (Phase 7 step 6): Public health adds 3 points per level to the services score, at most +100; Wellbeing adds 2 per
+//   level to the total, at most +100 and before the food cap, so a hungry country stays at 0 or below. Neither is compared
+//   with the world, so all countries can rise together.
+// Later phases add spy actions and events.
+import { servicesPoints, wellbeingPoints } from './effects.ts';
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -59,7 +63,7 @@ export function happinessScores(c: CountryState, world: WorldAverages, s: Settin
     income: ratioScore(each(c.gdp), world.income),
     jobs: limited(h.jobs.none - h.jobs.perShare * c.unemploymentRate),
     taxes: limited(h.taxes.none - h.taxes.perShare * c.taxRate),
-    services: ratioScore(c.servicesPerPerson, world.services),
+    services: limited(ratioScore(c.servicesPerPerson, world.services) + servicesPoints(c, s)),
     infrastructure: ratioScore(each(c.infrastructure), world.infrastructure),
     security: h.peace,
     culture: ratioScore(each(c.culture), world.culture),
@@ -67,7 +71,7 @@ export function happinessScores(c: CountryState, world: WorldAverages, s: Settin
   };
 }
 
-/** Weighted average of the scores, before the food cap. */
+/** Weighted average of the scores, before Wellbeing and the food cap. */
 export function weighted(scores: Scores, freedomWeight: number, s: Settings): number {
   let sum = 0;
   let weights = 0;
@@ -90,10 +94,11 @@ export function happinessStage(state: GameState): void {
     const id = c.data.id;
     const scores = happinessScores(c, world, s);
     const { freedomWeight } = systemRules(c, s);
-    const uncapped = weighted(scores, freedomWeight, s);
+    const wellbeing = wellbeingPoints(c, s);
+    const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing);
     const happiness = c.food.shortage >= s.happiness.foodCapFrom ? Math.min(0, uncapped) : uncapped;
     calculate(state, { rule: 'happiness', section: '13', subject: id,
-      inputs: { ...scores, freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
+      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
         worldIncome: world.income, worldServices: world.services, worldInfrastructure: world.infrastructure, worldCulture: world.culture },
       result: { uncapped, happiness },
       sets: happiness !== c.happiness ? [{ address: `${id}.happiness`, value: happiness }] : [] });

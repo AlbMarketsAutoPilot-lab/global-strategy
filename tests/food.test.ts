@@ -212,13 +212,13 @@ test('a shortage and happiness act on births and deaths of the next turn; turn 1
   const start = { ...get(g, 'egypt').people };
   nextTurn(g);
   const c = get(g, 'egypt');
-  const normal = { happiness: 0, foodRatio: 1, healthLevel: 0, foodShortageShare: 0 };
+  const normal = { happiness: 0, foodRatio: 1, medicine: 0, publicHealth: 0, longevity: 0, foodShortageShare: 0 };
   assert.deepEqual(c.people, populationChange(start, normal).end);
   const s = c.food.shortage;
   assert.ok(s > 0.9);
   const h = c.happiness;
   assert.ok(h < 0);
-  assert.deepEqual(lastTurnInputs(g)('egypt'), { happiness: h, foodRatio: 1 - s, healthLevel: 0, foodShortageShare: s });
+  assert.deepEqual(lastTurnInputs(g)('egypt'), { ...normal, happiness: h, foodRatio: 1 - s, foodShortageShare: s });
   const second = { ...c.people };
   nextTurn(g);
   assert.deepEqual(c.people, populationChange(second, { ...normal, happiness: h, foodRatio: 1 - s, foodShortageShare: s }).end);
