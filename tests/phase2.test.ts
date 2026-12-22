@@ -87,10 +87,16 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
       continue;
     }
     assert.equal(m.kind, 'workers');
+    if (m.reason === 'automatic placement') { // unassigned workers into farming or services (Phase 5 step 1)
+      assert.match(m.from, /\.unassigned$/);
+      assert.match(m.to, /\.(agriculture|services)$/);
+      continue;
+    }
     assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
   }
-  // Stage 4 logs extraction, births, deaths, ageing and workforce, and stage 9 the surplus not stored, for every country, every turn; stage 9 also logs the world prices once.
-  assert.equal(a.calcLog.entries.length, TURNS * (a.countries.length * 6 + 1));
+  // Stage 3 logs the automatic placement from turn 2 on (on turn 1 everyone already has a place).
+  // Stage 4 logs extraction, production, births, deaths, ageing and workforce, and stage 9 the surplus not stored, for every country, every turn; stage 9 also logs the world prices once.
+  assert.equal(a.calcLog.entries.length, TURNS * (a.countries.length * 7 + 1) + (TURNS - 1) * a.countries.length);
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {

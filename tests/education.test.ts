@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
+import { idleStart } from './idle-start.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { populationStage, neutralInputs } from '../src/game/population.ts';
 import { calculate, calcSnapshot, checkCalcLog } from '../src/game/calclog.ts';
@@ -20,7 +21,7 @@ function seedStudents(g: GameState, id: string, course: CourseKey, turnEnrolled:
 }
 
 test('turn 1: every students place is 0 and no course has year groups', () => {
-  const g = newGame(1);
+  const g = newGame(1, idleStart);
   assert.ok((placeKeys as readonly string[]).includes('students'));
   for (const c of g.countries) {
     for (const k of skillKeys) assert.equal(c.jobs[k].students, 0);
@@ -42,7 +43,7 @@ test('takeFromYearGroups: whole people in proportion, adding up exactly, never b
 });
 
 test('year groups are logged values: a set to 0 removes the group; the log and ledger checks pass', () => {
-  const g = newGame(2);
+  const g = newGame(2, idleStart);
   const c = g.countries[0];
   const id = c.data.id;
   const lb = snapshot(g), cb = calcSnapshot(g);
@@ -62,7 +63,7 @@ test('year groups are logged values: a set to 0 removes the group; the log and l
 });
 
 test('checkLedger finds year groups that do not match the students place, and expert students', () => {
-  const g = newGame(3);
+  const g = newGame(3, idleStart);
   const c = g.countries[0];
   const lb = snapshot(g);
   seedStudents(g, c.data.id, 'skilled', 1, 100);
@@ -75,7 +76,7 @@ test('checkLedger finds year groups that do not match the students place, and ex
 });
 
 test('allocation orders never move workers into or out of the students place', () => {
-  const g = newGame(4);
+  const g = newGame(4, idleStart);
   const id = g.countries[0].data.id;
   seedStudents(g, id, 'skilled', 1, 100);
   const r = allocate(g, id, [
@@ -87,7 +88,7 @@ test('allocation orders never move workers into or out of the students place', (
 });
 
 test('yearGroupSets refuses a move into the students place that is not an enrolment', () => {
-  const g = newGame(5);
+  const g = newGame(5, idleStart);
   const c = g.countries[0];
   assert.throws(() => yearGroupSets(c, [{ from: 'outside.population.workers', to: `${c.data.id}.workers.unskilled.students`, amount: 1 }]));
 });
@@ -95,7 +96,7 @@ test('yearGroupSets refuses a move into the students place that is not an enrolm
 // 4 turns (before the first graduation, turn 5) with students in several year groups and migration: students who die, retire or emigrate leave in
 // proportion (option 1a), their year groups shrink in proportion, and every check passes each turn.
 function play(seed: number, turns: number): GameState {
-  const g = newGame(seed);
+  const g = newGame(seed, idleStart);
   const n = g.countries.length;
   const h = (id: string) => { const i = g.countries.findIndex((c) => c.data.id === id); return i % 3 === 0 ? -40 : i % 3 === 1 ? 50 : 0; };
   for (const [i, c] of g.countries.entries()) {
@@ -145,7 +146,7 @@ function big(g: GameState) {
 }
 
 test('teachers limit enrolment: 100,000 skilled-course students need 5,000 skilled teachers (section 8 example)', () => {
-  const g = newGame(11);
+  const g = newGame(11, idleStart);
   const c = big(g);
   const id = c.data.id;
   assert.equal(courseCapacity(g, c, 'skilled'), 0);
@@ -169,7 +170,7 @@ test('teachers limit enrolment: 100,000 skilled-course students need 5,000 skill
 });
 
 test('expert course: skilled students, expert teachers; a teacher may not leave while students need them', () => {
-  const g = newGame(12);
+  const g = newGame(12, idleStart);
   const c = big(g);
   const id = c.data.id;
   allocate(g, id, [{ level: 'expert', from: 'unassigned', to: 'teaching', amount: 10 }]);
@@ -184,7 +185,7 @@ test('expert course: skilled students, expert teachers; a teacher may not leave 
 });
 
 test('enrolment refusals are logged with a reason and change nothing', () => {
-  const g = newGame(13);
+  const g = newGame(13, idleStart);
   const c = big(g);
   const id = c.data.id;
   allocate(g, id, [{ level: 'skilled', from: 'unassigned', to: 'teaching', amount: 100 }]);
@@ -208,7 +209,7 @@ test('enrolment refusals are logged with a reason and change nothing', () => {
 });
 
 test('the 20% move limit counts allocation and enrolment together', () => {
-  const g = newGame(14);
+  const g = newGame(14, idleStart);
   const c = big(g);
   const id = c.data.id;
   allocate(g, id, [
@@ -225,7 +226,7 @@ test('the 20% move limit counts allocation and enrolment together', () => {
 
 // Full turns: enrolment on chosen turns, graduation on the right turn, every check of nextTurn passing.
 function playEducation(seed: number, turns: number, enrolOn: (turn: number) => boolean): GameState {
-  const g = newGame(seed);
+  const g = newGame(seed, idleStart);
   const teach: WorkforceOrder[] = [
     { level: 'skilled', from: 'unassigned', to: 'teaching', amount: 0 },
     { level: 'expert', from: 'unassigned', to: 'teaching', amount: 0 },

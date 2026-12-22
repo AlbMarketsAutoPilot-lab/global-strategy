@@ -65,9 +65,10 @@ test('GDP, industry, infrastructure, science, military, culture, influence and e
   }
 });
 
-test('capital is 0 in every economic sector; mining has none of its own (its capital is the extraction capacity)', () => {
+test('output and capital are 0 in every economic sector; mining has none of its own (its capital is the extraction capacity)', () => {
   assert.deepEqual([...capitalKeys, 'mining'].sort(), [...economicSectorKeys].sort());
   for (const c of world.countries) {
+    for (const k of economicSectorKeys) assert.equal(c.output[k], 0);
     assert.deepEqual(Object.keys(c.capital), [...capitalKeys]);
     for (const k of capitalKeys) assert.equal(c.capital[k], 0);
   }

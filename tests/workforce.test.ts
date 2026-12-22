@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
+import { idleStart } from './idle-start.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { populationStage, neutralInputs, migrationAccount } from '../src/game/population.ts';
 import { calculate } from '../src/game/calclog.ts';
@@ -10,8 +11,8 @@ import {
 
 // Phase 3 step 4 part A: worker accounts by level and place (unassigned or one of the 13 workplaces).
 
-test('turn 1: every worker is unassigned (startAllocation "allUnassigned"); level totals = sum of places', () => {
-  const g = newGame(1);
+test('startAllocation "allUnassigned": every worker is unassigned; level totals = sum of places', () => {
+  const g = newGame(1, idleStart);
   assert.equal(g.settings.startAllocation, 'allUnassigned');
   for (const c of g.countries) {
     for (const k of skillKeys) {
@@ -35,7 +36,7 @@ test('takeFromPlaces: in proportion, whole people, adds up, never more than a pl
 });
 
 test('ledger: moves between places keep level totals and workforce; old level-only addresses are refused', () => {
-  const g = newGame(1);
+  const g = newGame(1, idleStart);
   const c = g.countries[0];
   const id = c.data.id;
   const before = snapshot(g);
@@ -69,7 +70,7 @@ function spread(g: GameState): void {
 const hOf = (id: string) => { let n = 0; for (const ch of id) n += ch.charCodeAt(0); return n % 3 === 0 ? -30 : n % 3 === 1 ? 50 : 0; };
 
 function play(seed: number, turns: number): GameState {
-  const g = newGame(seed);
+  const g = newGame(seed, idleStart);
   spread(g);
   const run = { ...stages, nationalDevelopment: (s: GameState) => populationStage(s, (id) => ({ ...neutralInputs, happiness: hOf(id) })) };
   for (let t = 0; t < turns; t++) {
@@ -107,7 +108,7 @@ test('20 turns with workers in sectors: leavers taken from every place, joiners 
 import { allocate, workforceStage, allowedSectors, type WorkforceOrder } from '../src/game/workforce.ts';
 
 function freshCountry(seed = 1) {
-  const g = newGame(seed);
+  const g = newGame(seed, idleStart);
   const c = g.countries[0];
   return { g, c, id: c.data.id };
 }
@@ -220,7 +221,7 @@ function ordersFor(g: GameState) {
 }
 
 function playOrders(seed: number, turns: number) {
-  const g = newGame(seed);
+  const g = newGame(seed, idleStart);
   const results: ReturnType<typeof workforceStage>['orders'][] = [];
   const run = {
     ...stages,
@@ -265,7 +266,7 @@ test('20 turns with orders: limits hold, nothing over-allocated, totals balance,
 });
 
 test('stage 3 with no orders changes nothing', () => {
-  const g = newGame(2);
+  const g = newGame(2, idleStart);
   const before = JSON.stringify(g);
   assert.deepEqual(workforceStage(g), { orders: [], enrolment: [] });
   assert.equal(JSON.stringify(g), before);

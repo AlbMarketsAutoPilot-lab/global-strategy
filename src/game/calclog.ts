@@ -6,6 +6,7 @@
 // Value addresses (plain text, saved with the game), for values that are not ledger accounts:
 //   <country>.gdp  .industry  .infrastructure  .science  .military  .culture  .diplomaticInfluence  .timberM3
 //   <country>.people.<children|workingAge|elderly>
+//   <country>.output.<sector>   (Phase 5 step 1; the 9 economic sectors)
 //   <country>.capital.<sector>   (Phase 5 step 1; every economic sector except mining)
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
@@ -15,7 +16,7 @@
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, ResourceKey } from './world-turn1.ts';
 import { capitalKeys, resourceKeys } from './world-turn1.ts';
-import { courseKeys, move, rollbackTo, type CourseKey, type Move } from './ledger.ts';
+import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
@@ -89,6 +90,10 @@ function resolveValue(state: GameState, address: string): ValueSlot {
   if (p.length === 3 && p[1] === 'people' && (peopleKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as PeopleKey;
     return { get: () => c.people[k], set: (v) => { c.people[k] = v; } };
+  }
+  if (p.length === 3 && p[1] === 'output' && (economicSectorKeys as readonly string[]).includes(p[2])) {
+    const k = p[2] as EconomicSectorKey;
+    return { get: () => c.output[k], set: (v) => { c.output[k] = v; } };
   }
   if (p.length === 3 && p[1] === 'capital' && (capitalKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as CapitalKey;
@@ -233,6 +238,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];
     for (const k of peopleKeys) v[`${id}.people.${k}`] = c.people[k];
+    for (const k of economicSectorKeys) v[`${id}.output.${k}`] = c.output[k];
     for (const k of capitalKeys) v[`${id}.capital.${k}`] = c.capital[k];
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
     for (const r of resourceKeys) for (const t of Object.keys(c.capacityBuilds[r])) v[`${id}.capacityBuilds.${r}.${t}`] = c.capacityBuilds[r][t];

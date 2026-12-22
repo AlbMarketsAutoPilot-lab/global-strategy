@@ -13,12 +13,14 @@
 // - at most settings.sectorMoveLimit (20%) of a sector's workers leave it per turn, all levels together, measured at
 //   the start of stage 3 and rounded down; unassigned workers are not limited unless
 //   settings.moveLimitAppliesToUnassigned (OPEN, false).
-// Until players and the AI exist (later phases) there are no orders and no enrolment, so stage 3 changes nothing
-// except graduation of year groups already studying.
+// Workers still unassigned after the orders are placed automatically (settings.unassignedWorkers "autoPlace", Phase 5
+// step 1): unskilled in farming up to the wanted number of farmers (farming.ts), everyone else in services.
+// Until players and the AI exist (later phases) there are no orders and no enrolment.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
+import { farmersWanted, newFarmers } from './farming.ts';
 import { enrol, graduate, teacherReason, type EnrolmentOrder, type EnrolmentResult } from './education.ts';
 
 /** The sectors each level may work in (section 8 table). */
@@ -126,6 +128,30 @@ export function moveAllowance(state: GameState, c: CountryState): Record<PlaceKe
   return left;
 }
 
+/** Places a country's unassigned workers (settings.unassignedWorkers). One logged "autoPlacement" calculation when there
+ *  is anyone to place. */
+function placeUnassigned(state: GameState, c: CountryState): void {
+  const s = state.settings;
+  if (s.unassignedWorkers === 'wait') return;
+  if (s.unassignedWorkers !== 'autoPlace') throw new Error(`Unknown unassignedWorkers: ${String(s.unassignedWorkers)}`);
+  const id = c.data.id;
+  const farmers = newFarmers(c, s);
+  const inputs: Record<string, number> = { farmersWanted: farmersWanted(c, s).wanted };
+  const moves: { from: string; to: string; amount: number; reason: string }[] = [];
+  let services = 0;
+  for (const k of skillKeys) {
+    const idle = c.jobs[k].unassigned;
+    inputs[`${k}Unassigned`] = idle;
+    const from = `${id}.workers.${k}.unassigned`;
+    const farm = k === 'unskilled' ? farmers : 0;
+    if (farm > 0) moves.push({ from, to: `${id}.workers.${k}.agriculture`, amount: farm, reason: 'automatic placement' });
+    if (idle > farm) moves.push({ from, to: `${id}.workers.${k}.services`, amount: idle - farm, reason: 'automatic placement' });
+    services += idle - farm;
+  }
+  if (moves.length === 0) return;
+  calculate(state, { rule: 'autoPlacement', section: '8', subject: id, inputs, result: { agriculture: farmers, services }, moves });
+}
+
 /** Orders for each country; none until players and the AI exist. */
 export type OrdersOf = (countryId: string) => readonly WorkforceOrder[];
 const noOrders: OrdersOf = () => [];
@@ -135,7 +161,7 @@ const noEnrolment: EnrolmentOf = () => [];
 
 /**
  * Stage 3 (section 41), country by country: graduation (Phase 3 step 5), then the allocation orders, then the
- * enrolment orders. The 20% move limit counts allocation and enrolment together, from the place sizes after
+ * enrolment orders, then the automatic placement of whoever is still unassigned. The 20% move limit counts allocation and enrolment together, from the place sizes after
  * graduation. Returns what happened to each order.
  */
 export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
@@ -145,10 +171,12 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
     graduate(state, c);
     const orders = ordersOf(c.data.id);
     const enrolment = enrolmentOf(c.data.id);
-    if (orders.length === 0 && enrolment.length === 0) continue;
-    const left = moveAllowance(state, c);
-    if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
-    if (enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
+    if (orders.length > 0 || enrolment.length > 0) {
+      const left = moveAllowance(state, c);
+      if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
+      if (enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
+    }
+    placeUnassigned(state, c);
   }
   return { orders: all, enrolment: enrolled };
 }

@@ -1,9 +1,13 @@
 // Writes docs/world-turn1.md (the owner's review page for the turn-1 world, Phase 1 step 9).
 // The world itself is not stored: src/game/world-turn1.ts builds it from the data files and src/game/settings.ts.
 import { writeFileSync } from 'node:fs';
-import { buildTurn1World, resourceKeys } from '../src/game/world-turn1.ts';
+import { newGame } from '../src/game/state.ts';
+import { capitalKeys, resourceKeys } from '../src/game/world-turn1.ts';
+import { economicSectorKeys } from '../src/game/ledger.ts';
+import { farmersWanted } from '../src/game/farming.ts';
+import { productionStage } from '../src/game/production.ts';
 
-const w = buildTurn1World();
+const w = newGame(1);
 const s = w.settings;
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
@@ -13,6 +17,7 @@ const links = sum((c) => c.landNeighbours.length + c.seaNeighbours.length) / 2;
 const allKm = w.countries.flatMap((c) => [...c.landNeighbours, ...c.seaNeighbours].map((n) => n.km));
 const zerosOk = w.countries.every((c) =>
   [c.gdp, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence].every((v) => v === 0)
+  && economicSectorKeys.every((k) => c.output[k] === 0) && capitalKeys.every((k) => c.capital[k] === 0)
   && resourceKeys.every((k) => c.extractionCapacity[k] === 0)
   && c.money === 0 && c.debt === 0 && resourceKeys.every((k) => c.stocks[k] === 0)
   && c.allianceId === null && c.relationships.length + c.loans.length === 0);
@@ -20,6 +25,15 @@ const zerosOk = w.countries.every((c) =>
 const sorted = [...w.countries].sort((a, b) => b.data.population - a.data.population);
 // Largest, second largest, middle and smallest by population.
 const samples = [sorted[0], sorted[1], sorted[Math.floor(sorted.length / 2)], sorted[sorted.length - 1]];
+
+// Start allocation and turn-1 output (Phase 5 step 1).
+const want = w.countries.map((c) => ({ c, f: farmersWanted(c, s), farmers: c.jobs.unskilled.agriculture }));
+const farmers = sum((c) => c.jobs.unskilled.agriculture);
+const fedShare = (x: (typeof want)[number]) => x.farmers / x.f.toFeed;
+const short = want.filter((x) => x.farmers < x.f.toFeed).sort((a, b) => fedShare(a) - fedShare(b));
+const byLand = short.filter((x) => x.f.landLimit <= x.f.waterLimit).length;
+const allZero = zerosOk; // checked before the output below is calculated
+productionStage(w);
 
 const out = `# Turn-1 world state (Phase 1 step 9)
 
@@ -35,6 +49,9 @@ Made by \`scripts/world-build.ts\`. Do not edit by hand. The world is built by \
 | Age split: children / working age / elderly (section 8) | ${pct(s.ageSplit.children)} / ${pct(s.ageSplit.workingAge)} / ${pct(s.ageSplit.elderly)} | OPEN — to test |
 | Workforce share of working age (section 8) | ${pct(s.workforceShare)} | OPEN — to test |
 | Workers: unskilled / skilled / expert (section 8) | ${pct(s.skillSplit.unskilled)} / ${pct(s.skillSplit.skilled)} / ${pct(s.skillSplit.expert)} | Fixed by the owner |
+| Start allocation (section 8) | ${s.startAllocation}: farmers to feed the people, up to land, water and labour; the rest in services | OPEN — not in the concept |
+| Effective workers: unskilled / skilled / expert (section 6) | ${s.skillProductivity.unskilled} / ${s.skillProductivity.skilled} / ${s.skillProductivity.expert} | OPEN — to test |
+| Food: per person / output per food unit / most per hectare / water units per 1,000 output (sections 6, 53) | ${s.food.perPerson} / ${s.food.outputPerUnit} / ${s.food.perHectare} / ${s.food.waterPer1000Output} | OPEN — to test |
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | ${fmt(s.timberM3PerKm2)} | Fixed by the owner |
 | Alliance contribution: voluntary / forced member, share of national budget (section 25) | ${pct(s.allianceContribution.voluntary)} / ${pct(s.allianceContribution.forced)} | Fixed by the owner |
 
@@ -54,8 +71,19 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Timber, m³ per year | ${fmt(sum((c) => c.timberM3))} |
 | Neighbour links (land + sea) | ${links} |
 | Shortest / longest neighbour distance, km | ${fmt(Math.round(Math.min(...allKm)))} / ${fmt(Math.round(Math.max(...allKm)))} |
-| GDP, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity, money, debt, stocks | ${zerosOk ? 'all 0' : 'NOT all 0'} |
-| Relationships, alliances, loans | ${zerosOk ? 'none' : 'SOME FOUND'} |
+| GDP, output and capital per sector, industry, infrastructure, science, military, culture, diplomatic influence, extraction capacity, money, debt, stocks | ${allZero ? 'all 0' : 'NOT all 0'} |
+| Relationships, alliances, loans | ${allZero ? 'none' : 'SOME FOUND'} |
+
+## Start allocation and turn-1 output
+
+| Item | Value |
+| --- | --- |
+| Farmers (all unskilled) | ${fmt(farmers)} (${pct(farmers / sum((c) => c.workforce))} of the workforce) |
+| Workers in services | ${fmt(sum((c) => c.workforce) - farmers)} |
+| People fed by home farming | ${pct(farmers / want.reduce((a, x) => a + x.f.toFeed, 0))} of the world (fish not counted) |
+| Countries that feed themselves / short of land / short of water | ${want.length - short.length} / ${byLand} / ${short.length - byLand} |
+| Lowest home food | ${short.slice(0, 5).map((x) => `${x.c.data.name} ${pct(fedShare(x))}`).join(', ')} |
+| Turn-1 output, all countries, from labour only | ${fmt(sum((c) => c.output.agriculture + c.output.services))} (agriculture ${fmt(sum((c) => c.output.agriculture))}, services ${fmt(sum((c) => c.output.services))}) |
 
 ## Sample countries
 

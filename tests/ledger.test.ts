@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../src/game/state.ts';
+import { idleStart } from './idle-start.ts';
 import { settings } from '../src/game/settings.ts';
 import { balance, checkLedger, move, roundDown, snapshot, splitAmount, totalsByKind, unitOf, type Accounts } from '../src/game/ledger.ts';
 
 function game(): Accounts {
-  const g = newGame(7);
+  const g = newGame(7, idleStart);
   g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0 });
   return g;
 }
@@ -101,7 +102,7 @@ test('splitAmount gives whole units that add up exactly', () => {
 });
 
 test('a new game starts with an empty ledger, and its totals are the starting workforce and zero for the rest', () => {
-  const g = newGame(7);
+  const g = newGame(7, idleStart);
   assert.deepEqual(g.ledger, { nextId: 1, moves: [], outside: {} });
   const t = totalsByKind(snapshot(g));
   let workforce = 0;

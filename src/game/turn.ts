@@ -6,6 +6,7 @@ import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
 import { carryOverStage } from './carryover.ts';
 import { extractionStage } from './extraction.ts';
+import { productionStage } from './production.ts';
 import { populationStage } from './population.ts';
 import { priceStage } from './prices.ts';
 import { tradeStage } from './trade.ts';
@@ -28,12 +29,12 @@ export type StageName = (typeof stageNames)[number];
 /** A stage changes the state only through ledger moves and logged calculations (calculate in calclog.ts). */
 export type Stage = (state: GameState) => void;
 
-/** The stages as they stand now. Stage 3 runs workforce allocation, stage 4 runs extraction (sections 7, 53), then population and workforce (section 8), stage 8 trade (sections 17, 53), stage 9 the stocks left over (section 17), then next turn's prices (section 53); the others are empty until later phases. */
+/** The stages as they stand now. Stage 3 runs workforce allocation, stage 4 runs extraction (sections 7, 53), production (sections 6, 7), then population and workforce (section 8), stage 8 trade (sections 17, 53), stage 9 the stocks left over (section 17), then next turn's prices (section 53); the others are empty until later phases. */
 export const stages: Record<StageName, Stage> = {
   nationalReport: () => {},
   taxesAndBudget: () => {},
   workforce: (state) => { workforceStage(state); },
-  nationalDevelopment: (state) => { extractionStage(state); populationStage(state); },
+  nationalDevelopment: (state) => { extractionStage(state); productionStage(state); populationStage(state); },
   loanPayments: () => {},
   internationalActions: () => {},
   aiDecisions: () => {},

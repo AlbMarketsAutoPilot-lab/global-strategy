@@ -20,9 +20,18 @@ export const settings = {
   /** OPEN — not in the concept (owner, 17 December 2026: option "stayHome" until decided). What happens to a turn's
    *  emigrants when no country has H above +20: "stayHome" = nobody leaves that turn, so nobody is created or lost. */
   emigrantsWithNoDestination: 'stayHome',
-  /** OPEN — not in the concept (section 8; owner, 17 December 2026: "allUnassigned" until decided). Where each
-   *  country's workers are on turn 1: "allUnassigned" = nobody is in a sector until a player or the AI allocates them. */
-  startAllocation: 'allUnassigned',
+  /** OPEN — not in the concept (section 8; owner, 22 December 2026, Phase 5 step 1; "allUnassigned" before). Where each
+   *  country's workers are on turn 1: "feedThenServices" = enough unskilled farmers to feed the people, up to the land,
+   *  water and labour limits, and everyone else in services; "allUnassigned" = nobody is in a sector. */
+  startAllocation: 'feedThenServices' as 'feedThenServices' | 'allUnassigned',
+  /** OPEN — not in the concept (owner, 22 December 2026, Phase 5 step 1). What happens to workers still unassigned after
+   *  the orders of stage 3: "autoPlace" = unskilled workers go to farming until the wanted number of farmers is
+   *  reached, everyone else to services; "wait" = they stay unassigned and produce nothing. The 20% move limit does
+   *  not apply to this placement. */
+  unassignedWorkers: 'autoPlace' as 'autoPlace' | 'wait',
+  /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
+   *  2026: section 6 wins over "wasted" in section 8). */
+  skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },
   /** OPEN — to test (section 8: "At most 20% of a sector's workers can move to another sector per turn"). People
    *  leaving one sector in a turn, all levels together, are at most this share of the sector's workers at the start
    *  of stage 3, rounded down to whole people. */

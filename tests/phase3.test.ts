@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
+import { idleStart } from './idle-start.ts';
 import { snapshot, totalsByKind, skillKeys, placeKeys, courseKeys, courseStudentLevel } from '../src/game/ledger.ts';
 import { calcSnapshot, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
@@ -67,7 +68,7 @@ function placeProblems(g: GameState, when: string): string[] {
 }
 
 function play(seed: number): Run {
-  const game = newGame(seed);
+  const game = newGame(seed, idleStart);
   const run: Run = { game, orders: [], enrolment: [], problems: [] };
   const index = new Map<string, number>();
   game.countries.forEach((c, i) => index.set(c.data.id, i));
@@ -182,7 +183,7 @@ test('good orders are done; bad orders are refused with a reason and change noth
 
 test('population change = births − deaths − emigrants + immigrants, every country and turn; world migration nets to 0', () => {
   // Start from the turn-1 population; each turn's end population comes from the people values its calculations set.
-  const h = newGame(SEED);
+  const h = newGame(SEED, idleStart);
   const values = new Map(h.countries.map((c) => [c.data.id, c.people.children + c.people.workingAge + c.people.elderly]));
   let migrated = 0;
   for (let turn = 1; turn <= TURNS; turn++) {
@@ -228,7 +229,7 @@ test('population change = births − deaths − emigrants + immigrants, every co
 });
 
 test('totals balance and every change is logged over all 20 turns', () => {
-  const h = newGame(SEED);
+  const h = newGame(SEED, idleStart);
   const before = snapshot(h);
   assert.deepEqual(totalsByKind(snapshot(g)), totalsByKind(before));
   assert.deepEqual(checkCalcLog(calcSnapshot(h), g), []);
