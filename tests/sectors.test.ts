@@ -65,6 +65,7 @@ function industrial(power: number): { g: GameState; c: CountryState } {
     c.extractionCapacity[r] = Math.min(yearlyLimit(c, r), 1000000);
   }
   staff(c, { mining: 5000000, energy: power, industry: 100000, manufacturing: 50000, tourism: 10000, trade: 10000, finance: 10000 });
+  c.output.agriculture = 1e12; // last year's goods output, so no demand limit is reached (demand.test.ts)
   Object.assign(c.capital, { energy: power * 1000, industry: 1e8, manufacturing: 5e7, tourism: 1e7, trade: 1e7, finance: 1e7 });
   return { g, c };
 }
@@ -145,6 +146,7 @@ test('random economies in all 140 countries: energy and materials balance, no ou
       if (k !== 'mining') c.capital[k] = rnd() < 0.15 ? 0 : Math.floor(rnd() * n * 2000);
     }
     staff(c, places);
+    c.output.agriculture = 1e14; // no demand limits here
     for (const r of resourceKeys) if (settings.extractionNeedsCapacity[r]) c.extractionCapacity[r] = Math.floor(rnd() * yearlyLimit(c, r));
   }
   economyStage(g);

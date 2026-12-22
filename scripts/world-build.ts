@@ -56,7 +56,9 @@ Made by \`scripts/world-build.ts\`. Do not edit by hand. The world is built by \
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | ${fmt(s.timberM3PerKm2)} | Fixed by the owner |
 | Tax rate, share of last turn's GDP without resource sales (sections 11, 12) | ${pct(s.taxRate)} | OPEN — to test |
 | Private investment: share of the people's after-tax money / margin that counts as full or short / spare energy (section 6) | ${pct(s.privateInvestment.share)} / ${pct(s.privateInvestment.margin)} / ${pct(s.privateInvestment.energyReserve)} | OPEN — to test |
-| Wear per turn: sector capital / extraction capacity (section 6) | ${pct(s.capitalWear)} / ${pct(s.capacityWear)} | OPEN — to test |
+| Demand limits, share of last turn's goods output: trade / finance / tourism / services made by capital (step 8) | ${pct(s.demandLimits.trade)} / ${pct(s.demandLimits.finance)} / ${pct(s.demandLimits.tourism)} / ${pct(s.demandLimits.servicesCapital)} | OPEN — not in the concept |
+| Tourism: culture factor lowest / highest; share to budget / infrastructure (section 6) | ${s.cultureFactor.lowest} / ${s.cultureFactor.highest}; ${pct(s.tourism.budgetShare)} / ${pct(s.tourism.infrastructureShare)} | OPEN — to test |
+| Wear per turn: sector capital / extraction capacity / infrastructure (sections 6, 11) | ${pct(s.capitalWear)} / ${pct(s.capacityWear)} / ${pct(s.infrastructureWear)} | OPEN — to test |
 | Alliance contribution: voluntary / forced member, share of national budget (section 25) | ${pct(s.allianceContribution.voluntary)} / ${pct(s.allianceContribution.forced)} | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with

@@ -18,6 +18,7 @@ import { calculate } from './calclog.ts';
 import { economicSectorKeys, roundDown, unitOf, type EconomicSectorKey } from './ledger.ts';
 import { extract, extractionAmount, extractionStage, minedKeys, type CapacityOrdersOf, type CapacityResult } from './extraction.ts';
 import { effective, formulaOutput, jobsFromCapital, sectorWorkers } from './formula.ts';
+import { demandLimits, isLimited, type DemandLimits } from './demand.ts';
 import { capitalSectors, countUnemployed, employedIn, type CapitalSector } from './jobs.ts';
 import { eatAtHome } from './food.ts';
 import { fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare } from './mining.ts';
@@ -52,7 +53,7 @@ function farm(state: GameState, c: CountryState, can: number): number {
 }
 
 /** Runs one country's economy for the turn. One logged "production" calculation, after those of the extraction and use it causes. */
-export function produce(state: GameState, c: CountryState, base: Prices): void {
+export function produce(state: GameState, c: CountryState, base: Prices, limits: DemandLimits = demandLimits(state, c)): void {
   const s = state.settings;
   const id = c.data.id;
   const unit = unitOf(state, 'money');
@@ -61,11 +62,16 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
   const output = Object.fromEntries(economicSectorKeys.map((k) => [k, 0])) as Record<EconomicSectorKey, number>;
 
   for (const k of ['agriculture', 'services'] as const) {
-    const w = effective(employedIn(state, c, k, base), s);
+    const w = effective(employedIn(state, c, k, base, limits), s);
     const can = formulaOutput({ effective: w, capital: c.capital[k], scienceLevel: 0, supply: 1 }, s);
     inputs[`${k}EffectiveWorkers`] = w;
     inputs[`${k}Capital`] = c.capital[k];
-    output[k] = roundDown(k === 'agriculture' ? can * farm(state, c, can) : can, unit);
+    if (k === 'agriculture') output[k] = roundDown(can * farm(state, c, can), unit);
+    else {
+      const labour = formulaOutput({ effective: w, capital: 0, scienceLevel: 0, supply: 1 }, s);
+      inputs.servicesCapitalLimit = limits.servicesCapital;
+      output[k] = roundDown(Math.min(can, labour + limits.servicesCapital), unit);
+    }
   }
 
   // What each sector could make with all its supplies.
@@ -73,12 +79,14 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
   for (const k of capitalSectors) {
     const people = sectorWorkers(c, k);
     const jobs = jobsFromCapital(c.capital[k], 0, s);
-    const w = effective(employedIn(state, c, k, base), s);
+    const w = effective(employedIn(state, c, k, base, limits), s);
     possible[k] = formulaOutput({ effective: w, capital: c.capital[k], scienceLevel: 0, supply: 1 }, s);
+    if (isLimited(k)) possible[k] = Math.min(possible[k], limits[k]);
     if (jobs === 0 && people.unskilled + people.skilled + people.expert === 0) continue;
     inputs[`${k}EffectiveWorkers`] = w;
     inputs[`${k}Capital`] = c.capital[k];
     inputs[`${k}Jobs`] = jobs;
+    if (isLimited(k)) inputs[`${k}Limit`] = limits[k];
   }
   const value = mineValue(state, c, base);
   let staffed = 0;
@@ -185,5 +193,10 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
  *  finished capacity, extraction and production, the meal at home, the count of the unemployed, capacity wear, then new capacity orders. */
 export function economyStage(state: GameState, ordersOf?: CapacityOrdersOf): CapacityResult[] {
   const base = basePrices(state); // the same for every country
-  return extractionStage(state, (c) => { produce(state, c, base); eatAtHome(state, c); countUnemployed(state, c, base); }, ordersOf);
+  return extractionStage(state, (c) => {
+    const limits = demandLimits(state, c); // from last turn's output, before produce replaces it
+    produce(state, c, base, limits);
+    eatAtHome(state, c);
+    countUnemployed(state, c, base, limits);
+  }, ordersOf);
 }

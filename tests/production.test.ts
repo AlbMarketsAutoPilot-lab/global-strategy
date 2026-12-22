@@ -107,7 +107,8 @@ test('20 turns: output is always the formula with the workers and capital of the
     for (const e of entries) {
       const i = e.inputs;
       const make = (effective: number, capital: number): number => roundDown(formulaOutput({ effective, capital, scienceLevel: 0, supply: 1 }, settings), 1);
-      assert.equal(e.result.services, make(i.servicesEffectiveWorkers, i.servicesCapital));
+      const most = Math.floor(1000 * i.servicesEffectiveWorkers + i.servicesCapitalLimit); // step 8
+      assert.equal(e.result.services, Math.min(most, make(i.servicesEffectiveWorkers, i.servicesCapital)));
       // Farmland and water are used in whole units, so farming may lose a hair.
       const farms = make(i.agricultureEffectiveWorkers, i.agricultureCapital);
       assert.ok(e.result.agriculture <= farms && e.result.agriculture >= farms - 3000, `${e.subject}: ${e.result.agriculture} of ${farms}`);
@@ -165,6 +166,7 @@ test('the stage uses the capital of agriculture and services', () => {
   const c = g.countries[0];
   const w = effectiveWorkers(c, 'services', settings);
   c.capital.services = w * 1000; // k = 1: boost ×2
+  c.output.industry = w * 2000; // last turn's goods output: half of it is the most capital may add (step 8)
   economyStage(g);
   assert.equal(c.output.services, w * 2000);
   assert.equal(c.output.agriculture, effectiveWorkers(c, 'agriculture', settings) * 1000);

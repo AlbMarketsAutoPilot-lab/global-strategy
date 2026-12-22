@@ -128,6 +128,17 @@ export const settings = {
    *  limit counts as full, one with more than this share of its goods unsold as unable to sell, and one with less than 1 −
    *  this of its supplies as short of them. energyReserve: private money builds power plants up to this much above the need. */
   privateInvestment: { share: 0.15, margin: 0.01, energyReserve: 0.1 },
+  /** OPEN — to test (★ not in the concept; owner, 22 December 2026, Phase 5 step 8). The most a country can sell in a year,
+   *  as a share of last turn's goods output (agriculture, mining, energy, industry, manufacturing). servicesCapital: only the
+   *  part of services output that capital adds. Tourism is also multiplied by the culture factor. */
+  demandLimits: { trade: 0.20, finance: 0.10, tourism: 0.10, servicesCapital: 0.50 },
+  /** OPEN — to test (section 6, agreed). Lowest and highest culture factor of tourism. */
+  cultureFactor: { lowest: 0.5, highest: 3 },
+  /** OPEN — to test (section 6, agreed). Shares of tourism output that tourists pay into the national budget and into
+   *  the infrastructure stock. */
+  tourism: { budgetShare: 0.05, infrastructureShare: 0.05 },
+  /** OPEN — to test (section 11, agreed). Share of the infrastructure stock lost each turn. */
+  infrastructureWear: 0.05,
   /** OPEN — not in the concept (owner, 22 December 2026). Whether a resource needs capacity to be extracted. Farmland
    *  and water do not: they are used up to their yearly limit from turn 1, or nobody could farm on turn 1. */
   extractionNeedsCapacity: {

@@ -12,6 +12,7 @@ import { capitalKeys, resourceKeys, type CapitalKey, type CountryState, type Res
 import type { Settings } from './settings.ts';
 import { calculate, type CalcEntry } from './calclog.ts';
 import { capacityInBuild, capacityOrderCost, capacityUnitCost } from './extraction.ts';
+import { demandLimits, isLimited, type DemandLimits } from './demand.ts';
 import { farmOutputLimits } from './farming.ts';
 import { capitalNeeded } from './formula.ts';
 import { roundDown, splitAmount, unitOf } from './ledger.ts';
@@ -120,9 +121,9 @@ function yearOf(state: GameState): Map<string, Year> {
   return out;
 }
 
-/** The most money a sector can use, on top of the capital it has: 0 if it is at a limit or short of supplies, Infinity if
+/** The most money a sector can use next turn, on top of the capital it has: 0 if it is at a limit or short of supplies, Infinity if
  *  nothing holds it back. */
-function sectorRoom(c: CountryState, k: CapitalKey, production: CalcEntry, unsold: (good: string) => boolean, s: Settings): number {
+function sectorRoom(c: CountryState, k: CapitalKey, production: CalcEntry, unsold: (good: string) => boolean, limits: DemandLimits, s: Settings): number {
   const p = production.inputs;
   const near = 1 - s.privateInvestment.margin;
   const energyShort = (p.energyShare ?? 1) < near;
@@ -134,19 +135,21 @@ function sectorRoom(c: CountryState, k: CapitalKey, production: CalcEntry, unsol
   if (k === 'agriculture') {
     const l = farmOutputLimits(c, s);
     const most = Math.min(l.land, l.water);
-    return unsold('food') || c.output.agriculture >= near * most ? 0 : upTo(most);
+    return unsold('food') ? 0 : upTo(most);
   }
-  if (k === 'services') return Infinity;
+  if (k === 'services') return upTo(s.productionConstantA * (p.servicesEffectiveWorkers ?? 0) + limits.servicesCapital);
+  /** Capital = output gives every worker needed a job, so more is never useful. */
+  const jobsFor = (target: number): number => Math.min(upTo(target), Math.max(0, Math.ceil(target) - c.capital[k]));
   if (k === 'energy') {
     const needed = (p.energyNeeded ?? 0) * 1000; // energy units → output of the energy sector
     const possible = p.energyPossible ?? 0;
     const target = needed * (1 + s.privateInvestment.energyReserve);
     if (possible >= target || c.output.energy < near * Math.min(possible, needed)) return 0; // enough plants, or no fuel
-    return Math.min(upTo(target), Math.max(0, Math.ceil(target) - c.capital.energy)); // capital = output gives every worker needed a job
+    return jobsFor(target);
   }
   if (energyShort) return 0;
   if (k === 'industry' || k === 'manufacturing') return (p[`${k}Supply`] ?? 1) < near ? 0 : Infinity;
-  return Infinity;
+  return isLimited(k) ? jobsFor(limits[k]) : Infinity;
 }
 
 /** The most money the mine of one resource can use: up to the yearly limit, 0 if it lacks buyers, miners or energy. */
@@ -200,10 +203,11 @@ export function privateInvestmentStage(state: GameState): void {
     const money = roundDown(Math.min(planned, Math.max(0, c.peopleMoney - y.food)), unit);
     const unsold = (good: string): boolean => (g.inputs[`${good}Returned`] ?? 0) > margin * (g.inputs[`${good}Made`] ?? 0);
 
+    const limits = demandLimits(state, c); // of the next turn, from this turn's output
     const items: { key: CapitalKey | ResourceKey; weight: number; room: number }[] = [];
     for (const k of capitalKeys) {
       const weight = g.result[k] ?? 0;
-      if (weight > 0) items.push({ key: k, weight, room: sectorRoom(c, k, y.production, unsold, s) });
+      if (weight > 0) items.push({ key: k, weight, room: sectorRoom(c, k, y.production, unsold, limits, s) });
     }
     for (const r of resourceKeys) {
       const used = (g.inputs[`${r}Made`] ?? 0) - (g.inputs[`${r}Returned`] ?? 0);
