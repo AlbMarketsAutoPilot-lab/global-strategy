@@ -32,10 +32,12 @@ The checks can fail: 16 rules broken on purpose in temporary copies were all cau
 
 | Game, with the plan | GDP | Reserve | Population | Happiness | Highest level |
 | --- | --- | --- | --- | --- | --- |
-| Plain | 8,940 | 265 | 8,898 million | 8.8 to 20.5 | 2 |
-| Mixed | 8,096 | 457 | 8,918 million | −9.7 to 28.1 | 4, in every sub-branch |
+| Plain | 8,940 | 265 | 8,898 million | 6.6 to 18.2 | 2 |
+| Mixed | 8,096 | 457 | 8,918 million | −10.9 to 26.2 | 4, in every sub-branch |
 
-## Trials (nothing changed)
+## Trials
+
+Run with Wellbeing at 2 and Public health at 3 points per level, the values before the change below.
 
 Each value is the mean of 4 runs with the plan: one normal, and one each with Brazil, Japan or Spain without orders. "Level 5" = every country
 starts with it. Without any change the four runs give 8,608 to 8,940, mean 8,824.
@@ -56,12 +58,13 @@ starts with it. Without any change the four runs give 8,608 to 8,940, mean 8,824
 
 | Happiness | Lowest / middle / highest | Above +20 | Below 0 |
 | --- | --- | --- | --- |
-| Now, turn 20 | 8.8 / 14.7 / 20.2 | 0 or 1 of 140 | 0 |
-| Now, turn 40 | −0.5 / 19.9 / 29.2 | 72 | 3 |
-| Level 5 everywhere, turn 20 | 16.2 / 22.5 / 34.3 | 122 | 0 |
-| Same, with Wellbeing 1 and Public health 1.5 points per level | 10.1 / 16.8 / 28.6 | 12 | 0 |
+| Before, turn 20 | 8.8 / 14.7 / 20.2 | 0 or 1 of 140 | 0 |
+| Before, turn 40 | −0.5 / 19.9 / 29.2 | 72 | 3 |
+| **With Wellbeing 1 and Public health 1.5 (now), turn 40** | −4.7 / 15.6 / 24.1 | 7 | 7 |
+| Before, level 5 everywhere, turn 20 | 16.2 / 22.5 / 34.3 | 122 | 0 |
+| Now, level 5 everywhere, turn 20 | 10.1 / 16.8 / 28.6 | 12 | 0 |
 
-Recommendations, none applied:
+Recommendations; only the last one changes a setting:
 - **Mining science: keep.** Cheaper mines are within the noise too. Its use is fewer miners; ore limits are real data.
 - **Materials science: keep.** It adds no GDP because capital is not what is short, not even after 40 turns.
 - **Biotechnology: keep.** From the start it adds 4.5% and halves the world's food imports. In the 20 countries with least farmland it cuts
@@ -70,8 +73,8 @@ Recommendations, none applied:
 - **Half of the experts: keep until the AI exists (Phase 13).** More scientists give 2% to 4%, but at 80% there are fewer experts (65 instead of
   69 million), because teachers run out.
 - **Slow start: keep the 20% rule.** The gain is real, but the rule is in the concept; the AI's economy minister must leave room for scientists.
-- **Wellbeing 2 → 1 and Public health 3 → 1.5: worth deciding before Phase 13.** The rise is not only a level-5 case: by turn 40 half of the world
-  is above +20, so fewer countries can lose people. The lower values cost no GDP, but differ from the concept (section 47).
+- **Wellbeing 2 → 1 and Public health 3 → 1.5: done** (owner, 22 December 2026; section 47 says 2 and 3). By turn 40 half of the world was
+  above +20, so few countries could lose people. Now it is 7 countries, with 7 below 0 and some migration; world GDP is the same.
 
 ## Open settings of Phase 7 (`src/game/settings.ts`, start values approved by the owner, to test)
 
@@ -83,7 +86,7 @@ Recommendations, none applied:
 | `budgetEfficiency.perAiLevel` | 5 points, at most 100% in total | 47 |
 | `wearPerMaterialsLevel` | 0.2 points | 47 |
 | `transportCost.perTransportLevel`, `perSatellitesLevel` | 5% and 3% | 2, 47 |
-| `happiness.publicHealthPoints`, `wellbeingPoints` | 3 and 2 | 47 |
+| `happiness.publicHealthPoints`, `wellbeingPoints` | 1.5 and 1 (concept: 3 and 2) | 47 |
 
 ## Known problems
 

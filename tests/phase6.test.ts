@@ -426,9 +426,9 @@ function play(kind: Kind): Run {
       const system = s.systems[c.system];
       const parts: [weight: number, score: number][] = [
         [20, clamp(20 - 500 * c.food.shortage)], [15, against(c.gdp / p, average.income)], [15, clamp(50 - 1000 * c.unemploymentRate)], [10, clamp(50 - 250 * c.taxRate)],
-        [10, clamp(against(c.servicesPerPerson, average.services) + 3 * (c.research.level.publicHealth ?? 0))], [10, against(c.infrastructure / p, average.infrastructure)], [10, 20], [5, 0], [system.freedomWeight, system.freedomScore]];
+        [10, clamp(against(c.servicesPerPerson, average.services) + 1.5 * (c.research.level.publicHealth ?? 0))], [10, against(c.infrastructure / p, average.infrastructure)], [10, 20], [5, 0], [system.freedomWeight, system.freedomScore]];
       let h = parts.reduce((a, [w, x]) => a + w * x, 0) / parts.reduce((a, [w]) => a + w, 0);
-      h = clamp(h + 2 * (c.research.level.wellbeing ?? 0));
+      h = clamp(h + (c.research.level.wellbeing ?? 0));
       if (c.food.shortage >= 0.01) {
         if (h > 0) count('foodCap');
         h = Math.min(0, h);

@@ -516,8 +516,8 @@ function play(kind: Kind): Run {
       same(`${id} infrastructure`, c.infrastructure, (infrastructure.get(id) as number) * 0.95 + 0.05 * c.output.tourism + infra, 5);
       const parts: [number, number][] = [
         [20, clamp(20 - 500 * c.food.shortage)], [15, against(c.gdp / p, average.income)], [15, clamp(50 - 1000 * c.unemploymentRate)], [10, clamp(50 - 250 * c.taxRate)],
-        [10, clamp(against(c.servicesPerPerson, average.services) + 3 * lv(id, 'publicHealth'))], [10, against(c.infrastructure / p, average.infrastructure)], [10, 20], [5, 0], [system.freedomWeight, system.freedomScore]];
-      let h = clamp(parts.reduce((a, [w, x]) => a + w * x, 0) / parts.reduce((a, [w]) => a + w, 0) + 2 * lv(id, 'wellbeing'));
+        [10, clamp(against(c.servicesPerPerson, average.services) + 1.5 * lv(id, 'publicHealth'))], [10, against(c.infrastructure / p, average.infrastructure)], [10, 20], [5, 0], [system.freedomWeight, system.freedomScore]];
+      let h = clamp(parts.reduce((a, [w, x]) => a + w * x, 0) / parts.reduce((a, [w]) => a + w, 0) + lv(id, 'wellbeing'));
       if (c.food.shortage >= 0.01) { if (h > 0) count('foodCap'); h = Math.min(0, h); }
       same(`${id} happiness`, c.happiness, h, 1e-6);
       lastGdp.set(id, c.gdp);
