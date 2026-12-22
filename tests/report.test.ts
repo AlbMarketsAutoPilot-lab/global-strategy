@@ -25,7 +25,7 @@ test('default threshold is 0 (every change shown)', () => {
 
 test('a turn with no changes gives an empty report', () => {
   const g = newGame(1);
-  const empty = Object.fromEntries(stageNames.map((n) => [n, () => {}])) as Record<StageName, Stage>;
+  const empty = Object.fromEntries(stageNames.map((n) => [n, () => {}])) as unknown as Record<StageName, Stage>;
   nextTurn(g, { stages: empty });
   const id = g.countries[0].data.id;
   const r = yearlyReport(g, 1, id);

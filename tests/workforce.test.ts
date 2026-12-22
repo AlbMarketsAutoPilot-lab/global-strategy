@@ -218,7 +218,7 @@ function ordersFor(g: GameState) {
 
 function playOrders(seed: number, turns: number) {
   const g = newGame(seed);
-  const results: ReturnType<typeof workforceStage>[] = [];
+  const results: ReturnType<typeof workforceStage>['orders'][] = [];
   const run = {
     ...stages,
     workforce: (s: GameState) => {

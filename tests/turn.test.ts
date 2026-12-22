@@ -35,7 +35,7 @@ test('a bad stage order is refused and the turn does not advance', () => {
 test('with empty stages a turn changes nothing but the turn number', () => {
   const g = newGame(3);
   const before = JSON.parse(JSON.stringify(g));
-  const empty = Object.fromEntries(stageNames.map((n) => [n, () => {}])) as Record<StageName, Stage>;
+  const empty = Object.fromEntries(stageNames.map((n) => [n, () => {}])) as unknown as Record<StageName, Stage>;
   nextTurn(g, { stages: empty });
   assert.equal(g.turn, 2);
   before.turn = 2;
