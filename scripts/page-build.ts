@@ -2,7 +2,7 @@
 // fingerprints of the first 20 turns, played here by Node, with which the page checks that it plays the same game.
 //   npm run build:page
 import { execFileSync } from 'node:child_process';
-import { rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fingerprint } from '../src/dev/fingerprint.ts';
 import { playedGame, testSeed } from '../src/dev/planned-turn.ts';
@@ -14,6 +14,8 @@ const dist = `${root}dist/`;
 
 rmSync(dist, { recursive: true, force: true });
 execFileSync(process.execPath, [`${root}node_modules/typescript/bin/tsc`, '-p', `${root}tsconfig.page.json`], { stdio: 'inherit' });
+
+copyFileSync(`${root}src/page/index.html`, `${dist}index.html`);
 
 function played(withPlan: boolean): string[] {
   const game = playedGame(testSeed, withPlan);

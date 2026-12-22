@@ -1,20 +1,10 @@
 // The game beside the test page (a web worker), so that the page does not freeze while a turn is played (Phase 8b).
 import { fingerprint } from '../dev/fingerprint.ts';
 import { playedGame, testSeed, type PlayedGame } from '../dev/planned-turn.ts';
-import type { GameState } from '../game/state.ts';
-import type { FromGame, ToGame, WorldView } from './messages.ts';
+import type { FromGame, ToGame } from './messages.ts';
+import { countryViews, worldView } from './view.ts';
 
 let game: PlayedGame | null = null;
-
-function worldView(g: GameState): WorldView {
-  const w: WorldView = { gdp: 0, population: 0, reserve: 0 };
-  for (const c of g.countries) {
-    w.gdp += c.gdp;
-    w.reserve += c.money;
-    for (const n of Object.values(c.people)) w.population += n;
-  }
-  return w;
-}
 
 const send = (m: FromGame): void => { self.postMessage(m); };
 
@@ -30,7 +20,8 @@ self.onmessage = (event: MessageEvent<ToGame>): void => {
       ms = performance.now() - before;
     }
     const { state } = game;
-    send({ type: 'position', turn: state.turn, ms, fingerprint: fingerprint(state), world: worldView(state) });
+    const countries = countryViews(state);
+    send({ type: 'position', played: state.turn - 1, ms, fingerprint: fingerprint(state), world: worldView(countries), countries, relations: state.relations });
   } catch (e) {
     game = null; // a turn that failed halfway must not go on
     send({ type: 'problem', text: e instanceof Error ? e.message : String(e) });
