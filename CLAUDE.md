@@ -203,9 +203,16 @@ Sessions: A = steps 1 (medium effort) and 2 (high); B = 3 (high); C = 4 (medium)
 
 Update this table when a step is done.
 
-## 6-next. After Phase 8: test page (approved by the owner, 22 December 2026)
+## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-Phase 8b of the roadmap (Part XIII), between Phase 8 and Phase 9, about one session: a simple page on GitHub Pages (free, public repository) with the map, a "next turn" button and each country's numbers, to see the game run and to check loading and speed in a browser early. It is not the real interface (Phase 15) and is not announced. It has no plan yet: propose one first. Known: 20 turns with the test plan take about 25 seconds in Node, and a full game has 100 turns.
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 9 (alliances); propose a plan first.
+
+What later sessions must know:
+- The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
+- `npm run build:page` builds the page into `dist/`; every push to `main` publishes it (`.github/workflows/page.yml`).
+- The page keeps only two turns of the log, so no rule in `src/game` may read older entries (`tests/planned-turn.test.ts` checks it).
+- Distances are rounded to a millionth of a km, because browsers and Node differ in the last digit of sines and cosines. A new rule that uses such functions (or `**` with fractions) must round its result too.
+- A turn with the plan takes about 0.4 seconds in Chromium, about 2 on a simulated slow phone.
 
 ## 7. Technical setup
 
