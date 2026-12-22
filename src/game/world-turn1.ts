@@ -44,6 +44,7 @@ export interface CountryState {
   military: number;
   culture: number;
   diplomaticInfluence: number;
+  /** Game units per year (settings.resourceUnits). 0 at the start (section 7). */
   extractionCapacity: Record<ResourceKey, number>;
   /** Yearly timber, m³ = forest km² × settings.timberM3PerKm2, rounded to whole m³ (section 4.2). */
   timberM3: number;
@@ -51,8 +52,8 @@ export interface CountryState {
   money: number;
   /** Money owed on loans, money units. 0 at the start (Part VIII). */
   debt: number;
-  /** Stored resources, one per resource key (forestKm2 = stored timber, m³). Units of the others are set in
-   *  Phase 4. 0 at the start. */
+  /** Stored resources, one per resource key (forestKm2 = stored timber), in whole game units
+   *  (settings.resourceUnits). 0 at the start. */
   stocks: Record<ResourceKey, number>;
   /** The alliance the country belongs to; at most one (sections 20, 25). None at the start. */
   allianceId: string | null;

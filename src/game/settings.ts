@@ -44,13 +44,33 @@ export const settings = {
   /** Fixed by the owner (section 4.2): yearly timber in m³ per km² of forest, the same for every country. World
    *  average: about 4 billion m³ of wood removed per year ÷ 40.6 million km² of forest (FAO), rounded to 100. */
   timberM3PerKm2: 100,
+  /** OPEN — to test (Phase 4 step 1; not in the concept; owner approved these as a start, 22 December 2026). Real
+   *  units per game unit; the real unit is the one in the key, except timber (forestKm2), which is in m³. Sized so
+   *  full world extraction roughly covers the section 53 needs of the world's workers; one unit of oil, gas or coal
+   *  holds about the same energy (roughly 10 tonnes of oil). Farmland and fish are still to be checked against the
+   *  food formula (Phase 5). */
+  resourceUnits: {
+    farmlandHa: 1, //         1 ha
+    waterKm3: 0.00001, //     10,000 m³
+    fishT: 1, //              1 t
+    forestKm2: 10, //         10 m³ of timber
+    oilKbd: 0.0002, //        0.2 barrels per day, for a year
+    gasBcm: 0.00001, //       10,000 m³
+    coalKt: 0.02, //          20 t
+    ironOreKt: 0.005, //      5 t
+    copperKt: 0.0001, //      100 kg
+    bauxiteKt: 0.002, //      2 t
+    rareEarthsT: 0.01, //     10 kg
+    lithiumT: 0.005, //       5 kg
+    uraniumTu: 0.01, //       10 kg
+  },
   /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
   allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start
    *  or typed in by the player. Until the owner decides, newGame(seed) needs an explicit seed. */
   startSeed: null,
   /** Fixed by the owner (section 42 rule 3, 17 December 2026): the smallest amount the accounts hold. Money and debt
-   *  move in whole money units, every resource in whole units of its own measure; workers are always whole people.
+   *  move in whole money units, every resource in whole game units (resourceUnits); workers are always whole people.
    *  Only whole numbers (1, 10, 1000 …) are accepted, so totals add up exactly. */
   roundingUnit: { money: 1, resources: 1 },
   /** OPEN — not chosen (section 41 item 9, section 42 rule 5). The yearly report explains a change as significant
