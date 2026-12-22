@@ -178,6 +178,31 @@ Sessions: A = steps 1 and 2 (medium effort); B = 3 (high); C = 4 (high); D = 5 a
 
 Update this table when a step is done.
 
+## 6h. Phase 8 — Diplomacy and trade (approved plan, 22 December 2026)
+
+Acceptance test (Part XIII): relationships come only from in-game actions. Open values become clearly marked settings, never guessed. All start values below are approved by the owner (22 December 2026) as OPEN, to test; ★ = not in the concept.
+
+Where the concept contradicts itself or gives no value, the owner approved: one relation score per pair (section 49), with its parts shown separately; both sides' diplomacy money is added, at most 40 points; "national budget" in the formula = the target's income this turn (tax + last turn's resource sales and tourist fees, without the reserve); only an alliance can sanction (section 17 wins over section 16); the automatic world market stays and deals come beside it; no food deals, because the people buy food; ★ international pressure is no tool of its own (it means sanctions, ending an agreement or refusing deals); ★ the trade agreement is the only treaty now.
+
+| Step | Task | Doc sections | Open values (settings) | Status |
+|---|---|---|---|---|
+| 1 | Diplomacy department: share, split over countries, orders, payment | 9, 11, 49 | ★ Start share 3%, from health (20% → 17%); `tests/dev-plan.ts` shares outside economy 17:20:15:5:3. Budget efficiency applies, the loss is logged. ★ Default: neighbours + partners whose trade last turn was at least 1% of the smaller GDP, in proportion to their national budgets, so each gets the same score. ★ Never more than the 40 points need; the rest is reserve. An order names countries and weights and stands until changed | |
+| 2 | Relations: score, storage, log | 16, 49 | R moves 20% a turn toward the target, at the end of stage 9. Trade that counts: resources, metals for science and food, both directions, ★ at world price, without transport. ★ GDP 0: trade score 30 if they traded, else 0. ★ Budget 0: diplomacy score 40 if money was spent, else 0. ★ Only pairs with a relation are stored and logged, one entry each with all its parts; below 0.1 it becomes 0 | |
+| 3 | Deals at an own price, one-time or standing | 17, 50 | Seller or buyer picks a country, resource, amount and price; the other must accept; the buyer pays transport. ★ Price from 0.5 to 2 × world price. ★ Order: science metals, allies, deals, world market. ★ An offer lapses after the next turn. ★ Standing deals deliver what they can when goods or money are short. ★ Without its own orders a country sells only surplus at world price or more, never buys, and refuses below R −20 | |
+| 4 | Trade agreements | 16, 17 | ★ Needs R ≥ 20 and both sides' consent. ★ Halves transport cost between the two, food included. ★ Ends below R 10 or when either side cancels. ★ Without its own orders a country accepts from R 20 | |
+| 5 | Sanctions, rule only | 17 | An alliance leader sanctions a country or an alliance: no trade at all, −50 in the relation target; the leader can lift it. ★ Deals pause and agreements end. Real games refuse it until Phase 9; tests create an alliance. Known: `equalShares` and `deliver` in `trade.ts` assume every pair may trade and fail otherwise | |
+| 6 | Acceptance check: 20 turns twice with one seed identical; a pair without money, trade or sanction stays exactly at 0; formulas written separately in the test; impossible orders refused with a reason; rules broken on purpose are caught; `docs/phase8-summary.md` | Part XIII | — | |
+
+Steps 3 and 5 change the market code in `trade.ts`: without deals or sanctions every trade must stay exactly as before, and a test must show it.
+
+Waiting: culture score (its phase); spying (Phase 11); war, capture and non-aggression treaties (Phase 12); the alliance invitation chance (Phase 9, which must also decide that R can reach at most 90, or 70 without culture, so an invitation is never certain); trade in manufactured goods; the diplomatic influence ranking. Until the AI exists relations change only trade agreements and refused deals.
+
+Trial in a throwaway copy (one seed, turn 20, test plan): 3% or 5% from health leaves world GDP (8,940), reserve (265) and happiness unchanged, services per person −9% or −14%. 949 of 9,730 pairs trade; 84% of the value is food; 52 pairs reach the full trade score. With the 3% default about 1,140 pairs have a relation, 265 are at R ≥ 20 and 29 at R ≥ 50 (all trade partners instead: 2,522, 173 and 17). A log entry for all 9,730 pairs takes about 0.06 seconds and 5 MB a turn; the game uses 256 MB after 20 turns. All transport is about 0.2% of world GDP, so agreements have a small effect.
+
+Sessions: A = steps 1 (medium effort) and 2 (high); B = 3 (high); C = 4 (medium) and 5 (high); D = 6 (medium). Only the touched test files while working, the full suite once at the end of each step.
+
+Update this table when a step is done.
+
 ## 6-next. After Phase 8: test page (approved by the owner, 22 December 2026)
 
 Phase 8b of the roadmap (Part XIII), between Phase 8 and Phase 9, about one session: a simple page on GitHub Pages (free, public repository) with the map, a "next turn" button and each country's numbers, to see the game run and to check loading and speed in a browser early. It is not the real interface (Phase 15) and is not announced. It has no plan yet: propose one first. Known: 20 turns with the test plan take about 25 seconds in Node, and a full game has 100 turns.
