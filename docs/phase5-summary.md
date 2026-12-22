@@ -62,6 +62,7 @@ World results move by about 2% when a single country acts differently, so smalle
 - **Unemployment** is always 0 without orders, because services take everyone. With the plan it peaks at 3.5% on turn 4 (Tunisia 12%),
   while machines replace farmers.
 - **Idle power plant workers.** With the plan about 86 million (2.3% of the workforce) are not needed on turn 20, but count as employed.
+  Changed in Phase 6 step 1: they now count as unemployed. With the plan, turn 20 then has 1.1% unemployment and a world GDP of 8,362 billion.
 - **Private money.** 74% is unused over 20 turns without orders, 32% with the plan.
 - **Hunger.** With the plan 23 countries miss 1 to 2% of their food on turn 20; the cause is not established.
 

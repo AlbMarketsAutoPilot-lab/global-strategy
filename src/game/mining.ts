@@ -4,7 +4,7 @@
 // base price, is the production formula of section 6, never above the capacity; the output of a mine is the units it
 // extracts × base price, so formula and extraction are the same number. All mines run at the same share.
 import type { GameState } from './state.ts';
-import type { CountryState, ResourceKey } from './world-turn1.ts';
+import type { CapitalKey, CountryState, ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import type { Prices } from './prices.ts';
 import type { FuelKey } from './use.ts';
@@ -15,6 +15,10 @@ import { capitalBoost, scienceBoost, workersNeeded } from './formula.ts';
  *  fuel only with Renewable energy (Phase 7), so its mines use energy like the others. */
 export const fuelMines = ['oilKbd', 'gasBcm', 'coalKt', 'uraniumTu'] as const satisfies readonly FuelKey[];
 export const isFuelMine = (r: ResourceKey): boolean => (fuelMines as readonly string[]).includes(r);
+
+/** The sectors whose jobs come from their capital (section 6). Mining's jobs come from its capacity. */
+export const capitalSectors = ['energy', 'industry', 'manufacturing', 'tourism', 'trade', 'finance'] as const satisfies readonly CapitalKey[];
+export type CapitalSector = (typeof capitalSectors)[number];
 
 /** Value at base price of one year's extraction with every mine running in full, money units. */
 export function mineValue(state: GameState, c: CountryState, base: Prices): number {

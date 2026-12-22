@@ -5,7 +5,7 @@ import { newGame, type GameState } from '../src/game/state.ts';
 import type { CountryState } from '../src/game/world-turn1.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { allUnassigned, skillKeys } from '../src/game/ledger.ts';
-import { effectiveWorkers } from '../src/game/formula.ts';
+import { effectiveWorkers, workersNeeded } from '../src/game/formula.ts';
 import { minersNeeded, mineValue } from '../src/game/mining.ts';
 import { economyStage } from '../src/game/production.ts';
 import { basePrices } from '../src/game/prices.ts';
@@ -73,4 +73,86 @@ test('priority list: farming, then free jobs with the highest skill first, then 
   assert.equal(c.unemployed, 0);
   const bad = { ...settings, startAllocation: 'allUnassigned', placementOrder: ['services'] } as unknown as Settings;
   assert.throws(() => workforceStage(newGame(1, bad)), /placementOrder/);
+});
+
+/** Australia with factories, plenty of plants and coal, and `power` unskilled plant workers. */
+function powered(power: number): { g: GameState; c: CountryState } {
+  const g = newGame(1);
+  const c = get(g, 'australia');
+  c.jobs = {
+    unskilled: { ...allUnassigned(0), services: 1000000, industry: 100000, energy: power },
+    skilled: { ...allUnassigned(0), finance: 10000 },
+    expert: allUnassigned(0),
+  };
+  c.workforce = 1110000 + power;
+  c.output.agriculture = 1e12; // no demand limit is reached
+  Object.assign(c.capital, { energy: 1e9, industry: 1e8, finance: 1e7 });
+  for (const r of ['coalKt', 'ironOreKt', 'copperKt', 'bauxiteKt', 'forestKm2'] as const) c.stocks[r] = 1e6;
+  return { g, c };
+}
+const entry = (g: GameState, rule: string) => g.calcLog.entries.find((e) => e.rule === rule && e.subject === 'australia');
+
+test('power plants: only the workers needed for the energy need have a job, and output stays the same', () => {
+  const { g, c } = powered(500000);
+  economyStage(g);
+  const p = entry(g, 'production')?.inputs as Record<string, number>;
+  assert.equal(p.energyShare, 1);
+  const needed = workersNeeded(p.energyNeeded * 1000, 1e9, 0, settings);
+  assert.equal(p.energyWorkersNeeded, needed);
+  assert.equal(p.energyEffectiveWorkers, 500000, 'all have a place in the plants');
+  const idle = 500000 - Math.ceil(needed);
+  assert.ok(needed > 0 && idle > 0);
+  assert.equal(c.unemployed, idle);
+  assert.deepEqual(entry(g, 'employment')?.inputs, { unassigned: 0, energyWithoutJob: idle, labourForce: c.workforce });
+  const few = powered(Math.ceil(needed));
+  economyStage(few.g);
+  assert.deepEqual(few.c.output, { ...c.output });
+  assert.equal(few.c.unemployed, 0, 'exactly enough workers: nobody idle');
+});
+
+test('power plants without fuel: the workers needed for the full need keep their job; no need, no jobs', () => {
+  const full = powered(500000);
+  economyStage(full.g);
+  const { g, c } = powered(500000);
+  c.stocks.coalKt = 0;
+  economyStage(g);
+  assert.equal(c.output.energy, 0);
+  assert.equal(c.unemployed, full.c.unemployed);
+  const none = powered(500000);
+  Object.assign(none.c.capital, { industry: 0, finance: 0 });
+  none.c.jobs.unskilled.industry = 0;
+  none.c.jobs.skilled.finance = 0;
+  economyStage(none.g);
+  assert.equal(none.c.unemployed, 500000);
+});
+
+test('too few plants: all workers with a place keep it', () => {
+  const { g, c } = powered(1000);
+  c.capital.energy = 1e6; // 1,000 places
+  economyStage(g);
+  assert.ok((entry(g, 'production')?.inputs.energyShare as number) < 1);
+  assert.equal(c.unemployed, 0);
+});
+
+test('new workers go to power plants only up to this turn’s need, counting the free jobs others fill in the same stage', () => {
+  const { g, c } = powered(0);
+  // New plants, factories and mine, all still empty; everyone waits.
+  c.jobs = { unskilled: allUnassigned(c.workers.unskilled), skilled: allUnassigned(c.workers.skilled), expert: allUnassigned(c.workers.expert) };
+  c.workforce = c.workers.unskilled + c.workers.skilled + c.workers.expert;
+  c.capacityBuilds.ironOreKt = { 1: 100000 }; // ready this turn
+  workforceStage(g);
+  const inPlants = c.jobs.unskilled.energy + c.jobs.skilled.energy + c.jobs.expert.energy;
+  assert.ok(inPlants > 0 && inPlants < 1000000);
+  economyStage(g);
+  const p = entry(g, 'production')?.inputs as Record<string, number>;
+  assert.equal(p.energyShare, 1, 'enough energy in the first year');
+  assert.ok(c.unemployed <= inPlants * 0.01, `${c.unemployed} of ${inPlants} without a job`);
+  // Nobody more next time, while the need stays the same.
+  c.jobs.unskilled.unassigned = 1000;
+  c.jobs.unskilled.services -= 1000;
+  const before = c.jobs.unskilled.energy + c.jobs.skilled.energy + c.jobs.expert.energy;
+  for (const r of ['coalKt', 'ironOreKt', 'copperKt', 'bauxiteKt', 'forestKm2'] as const) c.stocks[r] = 1e6;
+  c.output.agriculture = 1e12;
+  workforceStage(g);
+  assert.ok(c.jobs.unskilled.energy + c.jobs.skilled.energy + c.jobs.expert.energy - before <= 1);
 });

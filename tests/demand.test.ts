@@ -57,10 +57,10 @@ test('at the limit output stops, only the workers needed have a job, the rest ar
   const { g, c } = trader();
   const base = basePrices(g);
   const needed = Math.ceil(workersNeeded(2e8, 5e8, 0, settings) - 1e-9);
-  assert.equal(employedIn(g, c, 'trade', base).unskilled, needed);
-  assert.equal(fillFreeJobs(g, c, 'trade', { unskilled: 100, skilled: 0, expert: 0 }, base).unskilled, 0);
+  assert.equal(employedIn(g, c, 'trade', base, demandLimits(g, c), 0).unskilled, needed);
+  assert.equal(fillFreeJobs(g, c, 'trade', { unskilled: 100, skilled: 0, expert: 0 }, base, 0).unskilled, 0);
   c.jobs.unskilled.trade = needed - 30;
-  assert.equal(fillFreeJobs(g, c, 'trade', { unskilled: 100, skilled: 0, expert: 0 }, base).unskilled, 30);
+  assert.equal(fillFreeJobs(g, c, 'trade', { unskilled: 100, skilled: 0, expert: 0 }, base, 0).unskilled, 30);
   c.jobs.unskilled.trade = 500000;
   economyStage(g);
   assert.equal(c.output.trade, 2e8);
@@ -74,7 +74,7 @@ test('services: capital adds at most half of the goods output, and every worker 
   c.capital.services = 1e10;
   economyStage(g);
   assert.equal(c.output.services, 1e9 + 5e8);
-  assert.equal(employedIn(g, c, 'services', basePrices(g)).unskilled, 1000000);
+  assert.equal(employedIn(g, c, 'services', basePrices(g), demandLimits(g, c), 0).unskilled, 1000000);
 });
 
 test('private money: nothing for a sector at its limit, and services get only up to theirs', () => {

@@ -23,7 +23,8 @@ import { calculate } from './calclog.ts';
 import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type EconomicSectorKey, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
 import { newFarmers, type NewFarmers } from './farming.ts';
 import { sectorWorkers, type Skills } from './formula.ts';
-import { fillFreeJobs } from './jobs.ts';
+import { demandLimits } from './demand.ts';
+import { energyNeed, fillFreeJobs, type Joining } from './jobs.ts';
 import { basePrices, type Prices } from './prices.ts';
 import type { Settings } from './settings.ts';
 import { enrol, graduate, teacherReason, type EnrolmentOrder, type EnrolmentResult } from './education.ts';
@@ -142,6 +143,13 @@ function placementOrder(s: Settings): readonly EconomicSectorKey[] {
   return order;
 }
 
+/** Of these workers, those whose level may work in the sector. */
+function allowed(w: Skills, place: SectorKey): Skills {
+  const out: Skills = { ...w };
+  for (const k of skillKeys) if (!allowedSectors[k].includes(place)) out[k] = 0;
+  return out;
+}
+
 /** Places a country's unassigned workers (settings.unassignedWorkers) down the priority list. One logged
  *  "autoPlacement" calculation when there is anyone to place. `farmers` = how many of them should farm; those for
  *  export come just before services, so they never take a worker from a free job. */
@@ -163,6 +171,26 @@ function placeUnassigned(state: GameState, c: CountryState, farmers: NewFarmers,
       moves.push({ from: `${id}.workers.${k}.unassigned`, to: `${id}.workers.${k}.${place}`, amount: go[k], reason });
     }
   };
+  const joining: Joining = {};
+  /** Who joins the power plants. Their need depends on the jobs still to be filled in the sectors after them, and those get
+   *  who is left; three passes settle it, the last one on the side of enough energy. */
+  const powerWorkers = (offered: Skills): Skills => {
+    const limits = demandLimits(state, c);
+    let go: Skills = { unskilled: 0, skilled: 0, expert: 0 };
+    for (let pass = 0; pass < 3; pass++) {
+      const rest: Skills = { unskilled: left.unskilled - go.unskilled, skilled: left.skilled - go.skilled, expert: left.expert - go.expert };
+      const all: Joining = { ...joining };
+      for (const k of order.slice(order.indexOf('energy') + 1)) {
+        if (k === 'services') break;
+        if (k === 'agriculture') continue;
+        const w = fillFreeJobs(state, c, k, allowed(rest, k), base, 0);
+        all[k] = w;
+        for (const l of skillKeys) rest[l] -= w[l];
+      }
+      go = fillFreeJobs(state, c, 'energy', offered, base, energyNeed(state, c, base, limits, all));
+    }
+    return go;
+  };
   for (const place of order) {
     let go: Skills;
     if (place === 'services') {
@@ -170,9 +198,9 @@ function placeUnassigned(state: GameState, c: CountryState, farmers: NewFarmers,
       go = { ...left };
     } else if (place === 'agriculture') go = { unskilled: Math.min(left.unskilled, farmers.own), skilled: 0, expert: 0 };
     else {
-      const offered: Skills = { ...left };
-      for (const k of skillKeys) if (!allowedSectors[k].includes(place)) offered[k] = 0;
-      go = fillFreeJobs(state, c, place, offered, base);
+      const offered = allowed(left, place);
+      go = place === 'energy' ? powerWorkers(offered) : fillFreeJobs(state, c, place, offered, base, 0);
+      joining[place] = go;
     }
     put(place, go, 'automatic placement');
   }

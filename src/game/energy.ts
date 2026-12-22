@@ -1,0 +1,63 @@
+// The energy a country needs in a turn (Phase 5 step 3; its own file since Phase 6 step 1). Used by production (stage 4)
+// and by the automatic placement of new workers in power plants (stage 3), so both follow the same rule.
+import type { GameState } from './state.ts';
+import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
+import { roundDown, unitOf } from './ledger.ts';
+import { capacityThisTurn, minedKeys } from './extraction.ts';
+import { isFuelMine, type CapitalSector } from './mining.ts';
+import type { Prices } from './prices.ts';
+import type { Needs } from './use.ts';
+
+/** Needs are given per this much output (section 53), and one unit of energy or industry products is this much output. */
+export const PER = 1000;
+
+/** A sector's needs from the stocks for this much output; energy and industry products are not resources. */
+export function stockNeeds(perOutput: Readonly<Partial<Record<string, number>>>, output: number): Needs {
+  const out: Needs = {};
+  for (const r of resourceKeys) if (perOutput[r] !== undefined) out[r] = ((perOutput[r] as number) * output) / PER;
+  return out;
+}
+
+export interface EnergyPlan {
+  /** Energy units needed: mines other than fuel mines in full, and each sector as far as its materials allow. */
+  needed: number;
+  industryNeeds: Needs;
+  manufacturingNeeds: Needs;
+  /** Share of its possible output that a sector's materials allow. */
+  industryCan: number;
+  manufacturingCan: number;
+  /** Industry products manufacturing needs, units. */
+  productsNeeded: number;
+}
+
+/** `possible` = what each sector could make with all its supplies; `staffed` = share of the mines the miners can run.
+ *  Works before and after the capacity that is ready this turn is finished. */
+export function planEnergy(state: GameState, c: CountryState, base: Prices, possible: Readonly<Record<CapitalSector, number>>, staffed: number): EnergyPlan {
+  const needs = state.settings.sectorNeeds;
+  const coming = {} as Partial<Record<ResourceKey, number>>;
+  let otherWorth = 0;
+  for (const r of minedKeys(state.settings)) {
+    if (isFuelMine(r)) continue;
+    const n = roundDown(capacityThisTurn(state, c, r) * staffed, unitOf(state, r));
+    coming[r] = n;
+    if (n > 0) otherWorth += n * (base[r] as number);
+  }
+  const materialShare = (n: Needs): number => {
+    let share = 1;
+    for (const r of resourceKeys) {
+      const need = n[r] ?? 0;
+      if (need > 0) share = Math.min(share, (c.stocks[r] + (coming[r] ?? 0)) / need);
+    }
+    return share;
+  };
+  const industryNeeds = stockNeeds(needs.industry, possible.industry);
+  const manufacturingNeeds = stockNeeds(needs.manufacturing, possible.manufacturing);
+  const industryCan = materialShare(industryNeeds);
+  const productsNeeded = (needs.manufacturing.industryProducts * possible.manufacturing) / PER;
+  let manufacturingCan = materialShare(manufacturingNeeds);
+  if (productsNeeded > 0) manufacturingCan = Math.min(manufacturingCan, (possible.industry * industryCan) / PER / productsNeeded);
+  let needed = needs.mining.energy * otherWorth + needs.industry.energy * possible.industry * industryCan
+    + needs.manufacturing.energy * possible.manufacturing * manufacturingCan;
+  for (const k of ['tourism', 'trade', 'finance'] as const) needed += needs[k].energy * possible[k];
+  return { needed: needed / PER, industryNeeds, manufacturingNeeds, industryCan, manufacturingCan, productsNeeded };
+}
