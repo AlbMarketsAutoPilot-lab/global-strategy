@@ -152,6 +152,32 @@ Sessions: A = steps 1 and 2 (medium effort); B = 3 (high); C = 4, 5 and 5b (medi
 
 Update this table when a step is done.
 
+## 6g. Phase 7 — Science (approved plan, 22 December 2026)
+
+Acceptance test (Part XIII): no technology without its requirements. Open values become clearly marked settings, never guessed. All start values below are approved by the owner (22 December 2026) as OPEN, to test; ★ = not in the concept.
+
+"Requirements" without a technology tree: a level needs experts, money, metals, the minimum time and the level before it; its effect also needs the workers, capital and materials of its sector.
+
+Where the concept contradicts itself or gives no value, the owner approved: deaths and transport cost per km use the form of section 8, 1 ÷ (1 + x × level), not "−x%"; the one "health science level" of section 8 becomes Medicine (all ages), plus Public health (children) and Longevity (elderly); ★ Longevity adds one working year per level (45 → 45 + level); robotics cuts jobs only in the three sectors it helps (mining, industry, manufacturing); ★ Renewable energy: level 1 opens lithium as fuel and each level gives 10% more energy per unit, with research and factories taking lithium first; budget efficiency stays at most 100%; research speed (systems, AI) gives more points, never less than the minimum time; ★ points above a top speed go to the other open sub-branches and are wasted only when none can use them; science is open from turn 1, the unlock at 200 per person is display only (Phase 15), as with the expert course; technologies have no extra running fee.
+
+| Step | Task | Doc sections | Open values (settings) | Status |
+|---|---|---|---|---|
+| 1 | Levels and points per sub-branch, cost, minimum time, population scale, orders for the split, names of discoveries | 14, 47, 53.1 | ★ Points = scientists × funding × supply ÷ (population ÷ 500,000); the cost table of section 47 is unchanged. ★ Default split equal over the 19 non-military sub-branches; Land, Sea, Air and Space are closed to budget until the military phase. ★ One set of shares for scientists and money. ★ About 7 generic names per sub-branch, repeated as II and III, shuffled once at game start from the `discoveries` stream (first use of random numbers), in the same order for every country; they never change a result | |
+| 2 | Science department, default scientists, payment ÷ budget efficiency | 9, 11, 47 | ★ Start share 5%, from health (25% → 20%). ★ Without orders, experts move from services within the 20% move limit, only as many as money and metals allow, never more than half of a country's experts (teachers come first) | |
+| 3 | Metals: research takes them before the factories, the science department buys missing ones automatically; research starts running, with the research speed of systems and AI | 46, 47, 53 | Rare earths 0.1, lithium 0.1, copper 0.2 per 100 scientist-points (before the population scale). ★ First claim and automatic purchase. Without orders nobody mines, so there is no research and the money returns to the reserve | |
+| 4 | Effects on production: the six sectors, Semiconductors, Computing, Robotics, Biotechnology, AI on budget efficiency, lower material needs | 6, 47 | ★ Levels on the same output are added: 1 + (sector + semiconductors or computing) ÷ 10. ★ Robotics multiplies that by 1 + level ÷ 10 and cuts jobs by the same factor. ★ Industry and manufacturing science also lower materials per output | |
+| 5 | Renewable energy; Materials science (wear of capital and mines, not infrastructure); transport cost per km (Transport, Satellites; the buyer's level) | 2, 47, 53 | ★ Lithium is burned only after research and factories have theirs | |
+| 6 | Medicine, Public health, Longevity, Wellbeing | 8, 13, 47 | ★ One working year per Longevity level | |
+| 7 | Acceptance check as in `tests/phase6.test.ts`: 20 turns twice with one seed identical; no level without experts, money, metals, time and the level before; formulas written separately in the test; impossible orders refused with a reason; rules broken on purpose are caught; `docs/phase7-summary.md` | Part XIII | — | |
+
+Effects that wait: Land, Sea, Air and Space, air and space strength, new military units (military phase); spying, counter-spying and theft (Phase 11); wonders, great scientists and national heroes; alliance sharing (Phase 9: pooled research should use the largest member's population, or pooling gives no gain).
+
+Trials in a throwaway copy (one seed: differences under about 3% mean little; metals always available; Renewable energy, Longevity and transport left out): as written in section 47, 136 of 140 countries run all 23 sub-branches at top speed on turn 20; with 1 million people per unit nearly all countries have the same levels (4 to 5), with 500,000 broad research reaches level 2 to 3 and five chosen sub-branches level 5. World GDP on turn 20 with the test plan 8,129 → about 9,700, reserve 153 → about 230, median happiness about 12 → 16; science without effects costs about 4% of GDP. A 10% science share (effects off) taken from economy gives 7,901, from all departments 7,967, from health 8,196; 5% is enough until about turn 20. Without the limit of half the experts, there are 35 instead of 72 million experts on turn 20, because expert teachers run out. Services, Computing and Agriculture are the strongest (+9% to +13% GDP at level 5); values kept, check them again in step 7.
+
+Sessions: A = steps 1 and 2 (medium effort); B = 3 (high); C = 4 (high); D = 5 and 6 (medium); E = 7 (medium). Only the touched test files while working, the full suite once at the end of each step.
+
+Update this table when a step is done.
+
 ## 7. Technical setup
 
 TypeScript run directly by Node 22.18 or newer (no build step), tests with `node --test`, same style as KAJ. Downloaded source files go in `data/raw/` (not committed).
