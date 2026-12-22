@@ -51,8 +51,11 @@ export interface CountryState {
    *  text keys ("3" = enrolled on turn 3). Each course's groups add up to its students place; an empty group is
    *  removed. Value addresses <country>.education.<course>.<turn> (calclog.ts). */
   education: Record<CourseKey, Record<string, number>>;
-  /** 0 before turn 1 (section 7). */
+  /** Value added of the 9 sectors in the last turn played, money units (gdp.ts). 0 before turn 1 (section 7). */
   gdp: number;
+  /** The part of that GDP that came from selling the country's own resources to others: the budget already has it, so it is
+   *  not taxed again (Phase 5 step 5). */
+  resourceSales: number;
   industry: number;
   infrastructure: number;
   science: number;
@@ -155,7 +158,7 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, industry: 0, infrastructure: 0, science: 0, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0,
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,

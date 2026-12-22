@@ -16,7 +16,7 @@ const sum = (f: (c: (typeof w.countries)[number]) => number) => w.countries.redu
 const links = sum((c) => c.landNeighbours.length + c.seaNeighbours.length) / 2;
 const allKm = w.countries.flatMap((c) => [...c.landNeighbours, ...c.seaNeighbours].map((n) => n.km));
 const zerosOk = w.countries.every((c) =>
-  [c.gdp, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence, c.unemployed, c.unemploymentRate].every((v) => v === 0)
+  [c.gdp, c.resourceSales, c.industry, c.infrastructure, c.science, c.military, c.culture, c.diplomaticInfluence, c.unemployed, c.unemploymentRate].every((v) => v === 0)
   && economicSectorKeys.every((k) => c.output[k] === 0) && capitalKeys.every((k) => c.capital[k] === 0)
   && resourceKeys.every((k) => c.extractionCapacity[k] === 0)
   && c.money === 0 && c.debt === 0 && resourceKeys.every((k) => c.stocks[k] === 0)

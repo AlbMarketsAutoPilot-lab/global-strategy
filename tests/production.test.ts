@@ -31,7 +31,7 @@ test('section 6 turn-1 example: 5,113,815 effective workers give 5.11 billion, h
     assert.equal(c.output.agriculture, farmers * 1000);
     assert.equal(c.output.agriculture + c.output.services, 5113815000);
     assert.equal(g.calcLog.entries.find((e) => e.rule === 'production')?.result.total, 5113815000);
-    assert.equal(c.gdp, 0, 'GDP waits for step 5');
+    assert.equal(c.gdp, 0, 'GDP is counted in stage 9');
   }
 });
 

@@ -44,7 +44,7 @@ test('a calculation records rule, inputs and result, and makes its moves and set
 test('every value address can be set; alliance and world subjects are accepted', () => {
   const g = game();
   const sets = [
-    'gdp', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
+    'gdp', 'resourceSales', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
     'people.children', 'people.workingAge', 'people.elderly', 'extractionCapacity.coalKt',
   ].map((k, i) => ({ address: `france.${k}`, value: i + 1 }));
   calculate(g, { rule: 'test', section: '41', subject: 'world', inputs: {}, result: {}, sets });
