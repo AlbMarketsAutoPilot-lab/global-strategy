@@ -21,6 +21,7 @@ import { basePrices } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { settings as s } from '../src/game/settings.ts';
 import { tradeStage, type TradeOrder } from '../src/game/trade.ts';
+import { scienceStage } from '../src/game/science.ts';
 import { workforceStage, type WorkforceOrder } from '../src/game/workforce.ts';
 import { developmentPlan } from './dev-plan.ts';
 
@@ -205,6 +206,7 @@ function play(seed: number, withPlan: boolean): Run {
       if (invested > 0) count('publicInvestments');
     }
     assert.ok(g.calcLog.entries.length > firstCalc);
+    scienceStage(g);
     populationStage(g, lastTurnInputs(g));
   };
 
@@ -272,7 +274,7 @@ function play(seed: number, withPlan: boolean): Run {
 
   const trade: Stage = (g) => {
     if (!withPlan) return stages.worldSimulation(g);
-    const had = new Map(g.countries.map((c) => [`${c.data.id}.money`, c.budget.economy]));
+    const had = new Map(g.countries.map((c) => [`${c.data.id}.money`, c.budget.economy + c.budget.science]));
     const from = g.ledger.moves.length;
     const orders: TradeOrder[] = [
       { countryId: WRONG, resource: 'food' as ResourceKey, amount: 1 }, { countryId: WRONG, resource: 'farmlandHa', amount: 1 },

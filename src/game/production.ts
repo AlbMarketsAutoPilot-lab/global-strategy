@@ -10,7 +10,7 @@
 //    full; the energy need is calculated from that;
 // 3. the energy sector makes only what is needed (energy is not stored or traded);
 // 4. energy share = energy made ÷ energy needed, the same for every sector;
-// 5. other mines, industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
+// 5. other mines, the metals of research (metals.ts), industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
 // In a revolt a strike closes the same share of every sector (revolts.ts): output, energy and materials fall by it.
 // The materials a sector gets are always enough for the energy it gets, so nothing is used for goods that are not made.
 import type { GameState } from './state.ts';
@@ -24,6 +24,7 @@ import { countUnemployed, employedIn, possibleOutput, powerWorkersNeeded, withPl
 import { PER, planEnergy, stockNeeds } from './energy.ts';
 import { eatAtHome } from './food.ts';
 import { capitalSectors, fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
+import { useMetals } from './metals.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { atWork } from './revolts.ts';
 import { boostsOf } from './systems.ts';
@@ -137,6 +138,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     for (const r of otherMines) mined += (dug[r] ?? 0) * (base[r] as number);
   }
   output.mining = roundDown(mined, unit);
+  useMetals(state, c);
   if (possible.industry > 0) {
     const supply = useResources(state, id, industryNeeds, 'industry', { atMost: energyShare * industryCan }).share;
     inputs.industrySupply = supply;

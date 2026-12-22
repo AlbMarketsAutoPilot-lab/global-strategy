@@ -50,8 +50,12 @@ export const settings = {
   reserveInflation: { highest: 0.50 },
   /** OPEN — to test (section 47). Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns +
    *  ⌈n ÷ levelsPerExtraTurn⌉ turns. Not in the concept (owner, 22 December 2026, Phase 7): a country's points are divided by
-   *  its population ÷ peoplePerScale, so large and small countries need the same effort per person. */
-  research: { highestLevel: 20, firstCost: 500, costGrowth: 1.3, baseTurns: 2, levelsPerExtraTurn: 2, peoplePerScale: 500_000 },
+   *  its population ÷ peoplePerScale, so large and small countries need the same effort per person. metals = units needed per 100
+   *  scientist-points, before that scale (section 53); speedPerAiLevel = extra points per level of Artificial intelligence.
+   *  ★ metalMargin (owner, 22 December 2026, Phase 7 step 3): the science department buys this × the metals it needs now,
+   *  because the number of scientists grows. */
+  research: { highestLevel: 20, firstCost: 500, costGrowth: 1.3, baseTurns: 2, levelsPerExtraTurn: 2, peoplePerScale: 500_000,
+    metals: { rareEarthsT: 0.1, lithiumT: 0.1, copperKt: 0.2 }, metalMargin: 1.25, speedPerAiLevel: 0.05 },
   /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
    *  2026: section 6 wins over "wasted" in section 8). */
   skillProductivity: { unskilled: 1, skilled: 2, expert: 3 },
@@ -233,15 +237,15 @@ export const settings = {
   taxRate: 0.20,
   /** OPEN — to test (section 46, agreed there; owner, 22 December 2026). The premade systems of government: highest tax rate;
    *  economic productivity and public services efficiency as a change (0.10 = +10%); score and weight of freedom in
-   *  happiness (section 13; high 15, medium 10, low 5); revolt threshold (revolts.ts). Research speed, military
-   *  production, declaring war and "My own system" come with their phases. */
+   *  happiness (section 13; high 15, medium 10, low 5); revolt threshold (revolts.ts); research speed as a change
+   *  (science.ts). Military production, declaring war and "My own system" come with their phases. */
   systems: {
-    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0 },
-    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0 },
-    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20 },
-    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30 },
-    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10 },
-    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10 },
+    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05 },
+    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05 },
+    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20, researchSpeed: 0 },
+    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30, researchSpeed: 0 },
+    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10, researchSpeed: 0 },
+    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10, researchSpeed: 0.10 },
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);

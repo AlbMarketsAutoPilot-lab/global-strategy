@@ -4,6 +4,7 @@ import type { GameState } from './state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import { capacityThisTurn, minedKeys } from './extraction.ts';
+import { researchClaim } from './metals.ts';
 import { isFuelMine, type CapitalSector } from './mining.ts';
 import type { Prices } from './prices.ts';
 import type { Needs } from './use.ts';
@@ -23,7 +24,7 @@ export interface EnergyPlan {
   needed: number;
   industryNeeds: Needs;
   manufacturingNeeds: Needs;
-  /** Share of its possible output that a sector's materials allow. */
+  /** Share of its possible output that a sector's materials allow, after research has taken its metals. */
   industryCan: number;
   manufacturingCan: number;
   /** Industry products manufacturing needs, units. */
@@ -46,7 +47,7 @@ export function planEnergy(state: GameState, c: CountryState, base: Prices, poss
     let share = 1;
     for (const r of resourceKeys) {
       const need = n[r] ?? 0;
-      if (need > 0) share = Math.min(share, (c.stocks[r] + (coming[r] ?? 0)) / need);
+      if (need > 0) share = Math.min(share, Math.max(0, c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r)) / need);
     }
     return share;
   };

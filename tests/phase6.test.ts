@@ -24,6 +24,7 @@ import { settings as s } from '../src/game/settings.ts';
 import { systemStage, type RuleOrders } from '../src/game/systems.ts';
 import { tradeStage } from '../src/game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
+import { scienceStage } from '../src/game/science.ts';
 import { workforceStage } from '../src/game/workforce.ts';
 import { developmentPlan } from './dev-plan.ts';
 
@@ -39,7 +40,7 @@ const PURPOSES: Record<DepartmentKey, RegExp> = {
   health: /^(health services|lost to budget efficiency)$/,
   infrastructure: /^(infrastructure|lost to budget efficiency)$/,
   education: /^(student places|schools|lost to budget efficiency)$/,
-  science: /^(scientists|lost to budget efficiency)$/,
+  science: /^(scientists|lost to budget efficiency|(rareEarthsT|lithiumT|copperKt) bought from [\w-]+|transport of (rareEarthsT|lithiumT|copperKt) from [\w-]+)$/,
 };
 
 type Kind = 'plain' | 'mixed';
@@ -258,6 +259,7 @@ function play(kind: Kind): Run {
       }
       count('damageCompared', f.strike);
     }
+    scienceStage(state);
     publicInvestmentStage(state, (id) => investment.get(id) as InvestmentOrder[]);
     populationStage(state, lastTurnInputs(state));
   };
@@ -350,7 +352,7 @@ function play(kind: Kind): Run {
         const of = (share.get(id) as Record<DepartmentKey, number>)[k];
         const spent = byDepartment.get(`${id} ${k}`) ?? 0;
         if (spent > of + 1) bad(`${id} ${k} spent ${spent}, its share is ${of}`);
-        if (k !== 'economy') same(`${id} ${k} spent`, spent, k === 'science' ? 0 : of, 1);
+        if (k !== 'economy' && k !== 'science') same(`${id} ${k} spent`, spent, of, 1); // science waits for experts and metals
         unspent += of - spent;
       }
       // The reserve again, from the other side: what was not shared out, not spent, and what came in after the split.

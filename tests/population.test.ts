@@ -46,7 +46,7 @@ test('bad input is refused', () => {
   assert.throws(() => populationChange({ children: 0, workingAge: 0, elderly: 0 }, { ...neutralInputs, happiness: NaN }), /finite/);
 });
 
-test('one turn: the taxes and department budgets, nine logged calculations per country in stage 4, the stocks, GDP and private investment in stage 9, every change explained, same seed same result', async () => {
+test('one turn: the taxes and department budgets, eleven logged calculations per country in stage 4, the metal purchases, the stocks, GDP and private investment in stage 9, every change explained, same seed same result', async () => {
   const { newGame } = await import('../src/game/state.ts');
   const { nextTurn } = await import('../src/game/turn.ts');
   const { yearlyReport } = await import('../src/game/report.ts');
@@ -60,14 +60,14 @@ test('one turn: the taxes and department budgets, nine logged calculations per c
   const startWorkers = { ...c0.workers };
   nextTurn(g0); // nextTurn itself fails if any change is not logged or the totals do not balance
   const entries = g0.calcLog.entries.filter((e) => e.subject === c0.data.id);
-  assert.deepEqual(entries.map((e) => e.rule), ['taxes', 'departmentBudget', 'defaultEnrolment', 'extraction', 'resourceUse', 'foodGrown', 'production', 'homeFood', 'births', 'deaths', 'ageing', 'workforce', 'stockCarryOver', 'gdp', 'infrastructure', 'services', 'privateInvestment', 'happiness']);
+  assert.deepEqual(entries.map((e) => e.rule), ['taxes', 'departmentBudget', 'defaultEnrolment', 'extraction', 'resourceUse', 'foodGrown', 'resourceUse', 'researchMetals', 'production', 'homeFood', 'births', 'deaths', 'ageing', 'workforce', 'metalPurchase', 'metalPurchase', 'metalPurchase', 'stockCarryOver', 'gdp', 'infrastructure', 'services', 'privateInvestment', 'happiness']);
   const r = populationChange(start, neutralInputs);
   assert.deepEqual(c0.people, r.end);
   assert.deepEqual(c0.workers, workforceChange(startWorkers, r).end);
   const shared = g0.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver'].includes(e.rule));
-  assert.equal(shared.length, g0.countries.length * 17 + 1); // + the world prices
+  assert.equal(shared.length, g0.countries.length * 22 + 1); // + the world prices
   // Every worker move is made by the workforce calculation and goes through outside.population.workers.
-  const wf = entries[11];
+  const wf = entries[13];
   assert.ok(wf.moveIds.length > 0);
   for (const m of g0.ledger.moves) {
     if (m.kind === 'farmlandHa' || m.kind === 'waterKm3') {

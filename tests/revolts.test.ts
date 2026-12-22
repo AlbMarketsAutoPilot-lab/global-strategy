@@ -15,6 +15,7 @@ import { economyStage } from '../src/game/production.ts';
 import { revoltStage, strikeShare } from '../src/game/revolts.ts';
 import { systemStage, type RuleOrders } from '../src/game/systems.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
+import { scienceStage } from '../src/game/science.ts';
 import { workforceStage } from '../src/game/workforce.ts';
 import { developmentPlan } from './dev-plan.ts';
 
@@ -80,6 +81,7 @@ function developed(turns: number): GameState {
       nationalDevelopment: (s) => {
         const orders = new Map<string, InvestmentOrder[]>();
         economyStage(s, (id) => { const o = plan.invest(s, get(s, id)); orders.set(id, o.investment); return o.capacity; });
+        scienceStage(s);
         publicInvestmentStage(s, (id) => orders.get(id) ?? []);
         populationStage(s, lastTurnInputs(s));
       } } });

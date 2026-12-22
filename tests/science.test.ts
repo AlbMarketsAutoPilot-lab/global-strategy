@@ -199,21 +199,26 @@ function lab(scientists: number, money: number, efficiency: number): { g: GameSt
 
 test('payment: scientists × GDP per worker ÷ efficiency, the loss apart; less money means less funding; metals lower only the points', () => {
   const scale = (c: CountryState) => (c.people.children + c.people.workingAge + c.people.elderly) / 500_000;
-  for (const [money, metals, spent, funding, supply] of [[9_000_000, Infinity, 2_500_000, 1, 1], [1_250_000, Infinity, 1_250_000, 0.5, 1], [9_000_000, 250, 2_500_000, 1, 0.25], [0, 1000, 0, 0, 1]]) {
+  // With too little money, that for the metals of the 499 scientists it can pay is set aside: 1.25 × 0.499 = 1 unit of rare earths and
+  // of lithium, 1.25 × 0.998 = 2 of copper, with transport over 20,038 km to a landlocked country.
+  const p = newGame(1).prices as Record<string, number>;
+  const aside = Math.ceil((p.rareEarthsT + p.lithiumT + 2 * p.copperKt) * (1 + 0.02 + 0.00001 * 20038 + 0.05));
+  for (const [money, metals, spent, funding, supply] of [[9_000_000, Infinity, 2_500_000, 1, 1], [1_250_000, Infinity, 1_250_000 - aside, 0.5 * (1 - aside / 1_250_000), 1], [9_000_000, 250, 2_500_000, 1, 0.25], [0, 1000, 0, 0, 1]]) {
     const { g, c } = lab(1000, money, 0.8);
     assert.equal(scientistsPrice(g, c, 1000), 2_500_000); // 1,000 × 2,000 ÷ 0.8
     scienceStage(g, () => metals);
     const e = g.calcLog.entries.find((x) => x.rule === 'sciencePayment');
-    near(e?.result.funding as number, funding);
+    assert.ok(Math.abs((e?.result.funding as number) - funding) < 1e-6); // whole money
     assert.equal(e?.result.supply, supply);
-    near(e?.result.points as number, (1000 * funding * supply) / scale(c));
+    near(e?.result.points as number, (1000 * (e?.result.funding as number) * supply) / scale(c));
     assert.deepEqual([c.money, c.budget.science], [money - spent, money - spent]);
     const moves = g.ledger.moves.filter((m) => m.department === 'science');
-    assert.deepEqual(moves.map((m) => [m.reason, m.amount]), spent === 0 ? [] : [['scientists', spent * 0.8], ['lost to budget efficiency', spent * 0.2]]);
+    const arrives = Math.floor(spent * 0.8);
+    assert.deepEqual(moves.map((m) => [m.reason, m.amount]), spent === 0 ? [] : [['scientists', arrives], ['lost to budget efficiency', spent - arrives]]);
   }
 });
 
-test('without metals nobody becomes a scientist and the science money stays in the reserve', () => {
+test('without mines there are no metals, nobody becomes a scientist and the science money stays in the reserve', () => {
   const g = newGame(1);
   for (let t = 0; t < 3; t++) nextTurn(g);
   assert.ok(g.countries.every((c) => c.science === 0 && c.jobs.expert.research === 0 && c.budget.science > 0));
@@ -276,12 +281,13 @@ test('20 turns with enough metals: levels rise by the rules, experts, move limit
       const people = new Map(s.countries.map((c) => [c.data.id, c.people.children + c.people.workingAge + c.people.elderly]));
       const from = s.calcLog.entries.length;
       const had = new Map(s.countries.map((c) => [c.data.id, collected(c)]));
+      const speed = new Map(s.countries.map((c) => [c.data.id, 1 + 0.05 * levelOf(c, 'artificialIntelligence')])); // before this turn's levels
       const real = scienceStage(s, () => Infinity);
       assert.equal(new Set(real.map((d) => `${d.countryId} ${d.subBranch}`)).size, real.length);
       const wasted = new Map(s.calcLog.entries.slice(from).filter((e) => e.rule === 'research').map((e) => [e.subject, e.result.wasted]));
       for (const c of s.countries) {
         const id = c.data.id;
-        near(collected(c) - (had.get(id) as number) + (wasted.get(id) as number), c.jobs.expert.research / ((people.get(id) as number) / 500_000), id);
+        near(collected(c) - (had.get(id) as number) + (wasted.get(id) as number), (c.jobs.expert.research * (speed.get(id) as number)) / ((people.get(id) as number) / 500_000), id);
       }
       publicInvestmentStage(s);
       populationStage(s, lastTurnInputs(s));

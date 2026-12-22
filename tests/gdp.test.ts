@@ -6,10 +6,11 @@ import { calculate, type CalcEntry } from '../src/game/calclog.ts';
 import { allUnassigned, economicSectorKeys, skillKeys } from '../src/game/ledger.ts';
 import { basePrices } from '../src/game/prices.ts';
 import { carryOverStage } from '../src/game/carryover.ts';
-import { eatAtHome } from '../src/game/food.ts';
+import { countShortage, eatAtHome } from '../src/game/food.ts';
+import { tradeFood } from '../src/game/foodmarket.ts';
 import { gdpStage } from '../src/game/gdp.ts';
 import { economyStage, produce } from '../src/game/production.ts';
-import { tradeResources, type TradeOrder } from '../src/game/trade.ts';
+import { tradeResources, tradeStage, type TradeOrder } from '../src/game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { useResources } from '../src/game/use.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
@@ -136,8 +137,8 @@ test('running economies that trade and resell: every turn GDP equals a count mad
     worldSimulation: (s) => {
       const orders: TradeOrder[] = [];
       ids.forEach((id, i) => { for (const r of ['coalKt', 'ironOreKt', 'copperKt'] as const) orders.push(buy(id, r, 20000 * ((s.turn + i) % 4) + 1000)); });
-      tradeResources(s, orders);
-      stages.worldSimulation(s);
+      tradeStage(s, orders); // with the metals of the science departments
+      countShortage(s, tradeFood(s));
     },
   };
   for (let t = 1; t <= 6; t++) {

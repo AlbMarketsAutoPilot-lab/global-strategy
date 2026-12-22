@@ -21,7 +21,8 @@
 // the AI exist (later phases) there are no orders.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
-import { noMetals, placeScientists, type MetalsFor } from './science.ts';
+import { expectedMetals } from './metals.ts';
+import { placeScientists, type MetalsFor } from './science.ts';
 import { calculate } from './calclog.ts';
 import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type EconomicSectorKey, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
 import { newFarmers, type NewFarmers } from './farming.ts';
@@ -224,7 +225,7 @@ const noEnrolment: EnrolmentOf = () => null;
  * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, the default enrolment, the budget efficiency that follows from the staff, and the default scientists (Phase 7 step 2; not in a country that gave an order into or out of research). The 20% move limit counts allocation and enrolment together, from the place sizes after
  * graduation. Returns what happened to each order.
  */
-export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment, metalsFor: MetalsFor = noMetals): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
+export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment, metalsFor: MetalsFor = expectedMetals(state)): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
   const all: OrderResult[] = [];
   const enrolled: EnrolmentResult[] = [];
   const byDefault: [CountryState, Record<PlaceKey, number>][] = [];
