@@ -1,6 +1,8 @@
 // Extraction capacity (Phase 4 step 2, sections 6, 7 and 53). Capacity is the number of game units of a resource a
 // country can extract per year. It starts at 0 and is raised only by an order (player, AI or test), never above the
 // yearly limit (resources.ts). Each order is carried out in full or refused in full with a reason; both are logged.
+// How much of the capacity really runs depends on the mine workers and on energy: mining.ts and production.ts (Phase 5
+// step 3).
 import type { GameState } from './state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
@@ -38,6 +40,13 @@ export function capacityInBuild(c: CountryState, r: ResourceKey): number {
   let n = 0;
   for (const v of Object.values(c.capacityBuilds[r])) n += v;
   return n;
+}
+
+/** Capacity that works this turn once finished builds are added, at most the yearly limit. */
+export function capacityThisTurn(state: GameState, c: CountryState, r: ResourceKey): number {
+  let n = c.extractionCapacity[r];
+  for (const t of Object.keys(c.capacityBuilds[r])) if (Number(t) <= state.turn) n += c.capacityBuilds[r][t];
+  return Math.min(n, yearlyLimit(c, r, state.settings));
 }
 
 /** Money per unit of capacity, not rounded: settings.capacityCostYears × the resource's base price (not the current
@@ -153,21 +162,36 @@ export function extractionAmount(state: GameState, c: CountryState, r: ResourceK
   return roundDown(can, unitOf(state, r));
 }
 
-/** Moves this turn's extraction from nature to the country's stocks: one calculation, one move per resource. */
-function extract(state: GameState, c: CountryState): void {
+/** Moves this turn's extraction of the named resources from nature to the country's stocks: `share` (0 to 1) of
+ *  extractionAmount, rounded down. One logged calculation, one move per resource. Returns the units extracted. */
+export function extract(state: GameState, c: CountryState, keys: readonly ResourceKey[], share: number): Partial<Record<ResourceKey, number>> {
+  if (!(share >= 0 && share <= 1)) throw new Error(`Extraction share must be between 0 and 1: ${share}`);
   const id = c.data.id;
   const inputs: Record<string, number> = {};
   const result: Record<string, number> = {};
   const moves: { from: string; to: string; amount: number; reason: string }[] = [];
-  for (const r of resourceKeys) {
-    const amount = extractionAmount(state, c, r);
+  for (const r of keys) {
+    const amount = roundDown(extractionAmount(state, c, r) * share, unitOf(state, r));
     if (amount === 0) continue;
     inputs[`${r}Limit`] = yearlyLimit(c, r, state.settings);
     if (needsCapacity(state.settings, r)) inputs[`${r}Capacity`] = c.extractionCapacity[r];
     result[r] = amount;
     moves.push({ from: `outside.nature.${r}`, to: `${id}.stocks.${r}`, amount, reason: 'extraction' });
   }
-  if (moves.length > 0) calculate(state, { rule: 'extraction', section: '53', subject: id, inputs, result, moves });
+  if (moves.length > 0) {
+    if (share < 1) inputs.share = share;
+    calculate(state, { rule: 'extraction', section: '53', subject: id, inputs, result, moves });
+  }
+  return result;
+}
+
+/** The resources that are extracted without capacity or workers (settings.extractionNeedsCapacity false), and those
+ *  that need a mine. Fish and timber count as mines (owner, 22 December 2026). */
+export function freeKeys(s: Settings): ResourceKey[] {
+  return resourceKeys.filter((r) => !needsCapacity(s, r));
+}
+export function minedKeys(s: Settings): ResourceKey[] {
+  return resourceKeys.filter((r) => needsCapacity(s, r));
 }
 
 /** Working capacity loses settings.capacityWear, to the nearest whole unit (rule "capacityWear"). */
@@ -194,15 +218,18 @@ export type CapacityOrdersOf = (countryId: string) => readonly CapacityOrder[];
 const noOrders: CapacityOrdersOf = () => [];
 
 /**
- * The extraction part of stage 4 (section 41), country by country: finished capacity is added, resources are
- * extracted, capacity wears, then new orders are taken. Orders come last so a country can renew the capacity it has
- * just lost and stay at its limit. Returns what happened to each order.
+ * The extraction part of stage 4 (section 41), country by country: finished capacity is added, farmland and water are
+ * made available, `runMines` extracts the rest (and, in the game, runs the whole economy: production.ts), capacity
+ * wears, then new orders are taken. Orders come last so a country can renew the capacity it has just lost and stay at
+ * its limit. Returns what happened to each order.
  */
-export function extractionStage(state: GameState, ordersOf: CapacityOrdersOf = noOrders): CapacityResult[] {
+export function extractionStage(state: GameState, runMines: (c: CountryState) => void, ordersOf: CapacityOrdersOf = noOrders): CapacityResult[] {
   const all: CapacityResult[] = [];
+  const free = freeKeys(state.settings);
   for (const c of state.countries) {
     finishBuilds(state, c);
-    extract(state, c);
+    extract(state, c, free, 1);
+    runMines(c);
     wear(state, c);
     const orders = ordersOf(c.data.id);
     if (orders.length > 0) for (const r of orderCapacity(state, c.data.id, orders)) all.push(r);

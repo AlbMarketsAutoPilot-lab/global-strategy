@@ -6,7 +6,8 @@ import { settings, type Settings } from '../src/game/settings.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { calcSnapshot, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
-import { capacityInBuild, capacityOrderCost, extractionStage, orderCapacity, type CapacityOrder } from '../src/game/extraction.ts';
+import { capacityInBuild, capacityOrderCost, orderCapacity, type CapacityOrder } from '../src/game/extraction.ts';
+import { fullMinesStage } from './full-mines.ts';
 import { populationStage } from '../src/game/population.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 
@@ -28,7 +29,7 @@ test('an order is built, not working yet, and its cost is only logged', () => {
   assert.equal(r.done, true);
   assert.equal(c.extractionCapacity.copperKt, 0);
   assert.deepEqual(c.capacityBuilds.copperKt, { 2: 500 });
-  assert.deepEqual(g.calcLog.entries[0].result, { ordered: 500, cost: 1_566_166, paid: 0, refused: 0 });
+  assert.deepEqual(g.calcLog.entries[0].result, { ordered: 500, cost: 156_616, paid: 0, refused: 0 });
   assert.equal(g.ledger.moves.length, 0);
   assert.deepEqual([...checkLedger(l, g), ...checkCalcLog(v, g)], []);
 });
@@ -80,20 +81,20 @@ test('impossible orders are refused with a logged reason and change nothing', ()
 test('payer "country": the budget pays into outside.economy; an order it cannot pay is refused', () => {
   const g = newGame(1, withSettings({ capacityPayer: 'country' }));
   const c = get(g, 'chile');
-  c.money = 5000;
+  c.money = 500;
   const r = orderCapacity(g, 'chile', [{ resource: 'copperKt', amount: 1 }, { resource: 'copperKt', amount: 1 }]);
   assert.deepEqual(r.map((x) => x.done), [true, false]);
-  assert.match(r[1].reason, /not enough money: the order costs 3132, the country has 1868/);
-  assert.equal(c.money, 1868);
-  assert.equal(g.ledger.outside['outside.economy.money'], 3132);
+  assert.match(r[1].reason, /not enough money: the order costs 313, the country has 187/);
+  assert.equal(c.money, 187);
+  assert.equal(g.ledger.outside['outside.economy.money'], 313);
 });
 
 test('capacity costs 3 years of output at base price, whatever the current price', () => {
   const g = newGame(1);
-  assert.equal(capacityOrderCost(g, 'bauxiteKt', 10), 30_000);
-  assert.equal(capacityOrderCost(g, 'uraniumTu', 1), 98_920);
+  assert.equal(capacityOrderCost(g, 'bauxiteKt', 10), 3_000);
+  assert.equal(capacityOrderCost(g, 'uraniumTu', 1), 9_892);
   g.prices.bauxiteKt = 3000;
-  assert.equal(capacityOrderCost(g, 'bauxiteKt', 10), 30_000);
+  assert.equal(capacityOrderCost(g, 'bauxiteKt', 10), 3_000);
   for (const r of resourceKeys) if (settings.extractionNeedsCapacity[r]) assert.ok(capacityOrderCost(g, r, 1) > 0, r);
   const bad = newGame(1, withSettings({ capacityCostYears: -1 }));
   assert.throws(() => capacityOrderCost(bad, 'bauxiteKt', 1), /capacityCostYears/);
@@ -109,10 +110,10 @@ test('every resource says whether it needs capacity; bad settings stop with an e
   assert.throws(() => orderCapacity(newGame(1, withSettings({ capacityPayer: 'x' })), 'chile', []), /capacityPayer/);
 });
 
-/** The real stages, with test orders on given turns. */
+/** The real stages, with every mine running in full and test orders on given turns. */
 const play = (g: GameState, turns: number, ordersOf: (turn: number, id: string) => CapacityOrder[]): void => {
   const run = { ...stages, nationalDevelopment: (s: GameState) => {
-    extractionStage(s, (id) => ordersOf(s.turn, id));
+    fullMinesStage(s, (id) => ordersOf(s.turn, id));
     populationStage(s);
   } };
   for (let i = 0; i < turns; i++) nextTurn(g, { stages: run });
@@ -178,9 +179,9 @@ test('extraction is the smaller of capacity and limit, and finished builds stop 
   orderCapacity(g, 'chile', [{ resource: 'forestKm2', amount: limit }]);
   c.timberM3 = 1000; // limit now 100 units
   g.turn = 2;
-  extractionStage(g);
+  fullMinesStage(g);
   assert.equal(c.stocks.forestKm2, 100);
   c.timberM3 = 500; // limit now 50, capacity 95
-  extractionStage(g);
+  fullMinesStage(g);
   assert.equal(c.stocks.forestKm2, 150);
 });

@@ -10,6 +10,8 @@ import { orderCapacity } from '../src/game/extraction.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { newRandomState, nextInt } from '../src/game/random.ts';
 import { useResources, type FuelKey, type Needs, type UseOptions, type UseResult } from '../src/game/use.ts';
+import { fullMinesStage } from './full-mines.ts';
+import { populationStage } from '../src/game/population.ts';
 
 const id = 'chile';
 const get = (g: GameState): CountryState => g.countries.find((x) => x.data.id === id) as CountryState;
@@ -149,7 +151,8 @@ test('20 turns with test orders for all 140 countries: identical twice, checks p
   const run = (): GameState => {
     const g = newGame(7);
     const withUse = { ...stages, nationalDevelopment: (s: GameState) => {
-      stages.nationalDevelopment(s);
+      fullMinesStage(s);
+      populationStage(s);
       for (const c of s.countries) {
         const need = c.workforce / 1000;
         useResources(s, c.data.id, { waterKm3: need }, 'test agriculture');

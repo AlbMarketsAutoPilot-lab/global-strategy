@@ -8,7 +8,7 @@ import { checkLedger, move, snapshot } from '../src/game/ledger.ts';
 import { demandAndSupply } from '../src/game/prices.ts';
 import { distanceKm } from '../src/maps/distance.ts';
 import { nextTurn, stages, type StageName, type Stage } from '../src/game/turn.ts';
-import { extractionStage } from '../src/game/extraction.ts';
+import { fullMinesStage } from './full-mines.ts';
 import { useResources } from '../src/game/use.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
 import { calculate } from '../src/game/calclog.ts';
@@ -260,7 +260,7 @@ function withOrders(ordersOn: (g: GameState) => TradeOrder[], useOn: (g: GameSta
       }
     },
     nationalDevelopment: (g) => {
-      extractionStage(g, (id) => (id === 'chile' && g.turn % 5 === 1
+      fullMinesStage(g, (id) => (id === 'chile' && g.turn % 5 === 1
         ? [{ resource: 'copperKt', amount: 100 }] : []));
       useOn(g);
     },

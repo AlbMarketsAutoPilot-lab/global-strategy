@@ -9,7 +9,8 @@ import { resourceKeys, type CountryState, type ResourceKey } from '../src/game/w
 import { snapshot, totalsByKind, type Move } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
-import { capacityInBuild, extractionStage, type CapacityOrder } from '../src/game/extraction.ts';
+import { capacityInBuild, type CapacityOrder } from '../src/game/extraction.ts';
+import { fullMinesStage } from './full-mines.ts';
 import { populationStage } from '../src/game/population.ts';
 import { basePrices, pricedKeys, worldLimits } from '../src/game/prices.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
@@ -98,7 +99,7 @@ function play(seed: number): Run {
     }
     const from = g.ledger.moves.length;
     const expect: Expect[] = [];
-    const results = extractionStage(g, (id) => {
+    const results = fullMinesStage(g, (id) => {
       const c = g.countries.find((x) => x.data.id === id) as CountryState;
       const orders: CapacityOrder[] = [];
       const add = (resource: ResourceKey, amount: number, e: Expect): void => { orders.push({ resource, amount }); expect.push(e); };

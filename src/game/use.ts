@@ -1,7 +1,7 @@
 // Use of resources (Phase 4 step 3, sections 6 and 53). A country uses only what its stocks hold. The supply share is
 // the "Supply" part of the production formula (section 6): the share of what was needed that could be supplied, at
 // most 1. Owner, 22 December 2026: the share is the lowest of all the needs, and every need is scaled to it, so
-// nothing is used for output that is not produced. Needs come only from test orders until Phase 5.
+// nothing is used for output that is not produced. The sectors' needs come from production.ts (Phase 5 step 3).
 import type { GameState } from './state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
@@ -19,13 +19,16 @@ export interface UseOptions {
   renewableEnergy?: boolean;
   /** Fuel order for this use only; each fuel exactly once. Default settings.fuelChoiceOrder. */
   fuelOrder?: readonly FuelKey[];
+  /** The most that can be used, 0 to 1, because something outside the stocks is short (energy, industry products). The
+   *  full needs are still logged, so they count as demand. Default 1. */
+  atMost?: number;
 }
 
 export interface UseResult {
   done: boolean;
   /** Why it was refused; empty when done. */
   refusal: string;
-  /** Supply share, 0 to 1; 0 when refused, 1 when nothing was needed. */
+  /** Supply share, 0 to 1, never above options.atMost; 0 when refused, 1 when nothing was needed or short. */
   share: number;
   /** Whole units taken from stocks, direct use and fuel together. */
   used: Partial<Record<ResourceKey, number>>;
@@ -52,6 +55,7 @@ export function useRefusal(needs: Needs, reason: string, options: UseOptions = {
     if (k !== 'fuel' && !(resourceKeys as readonly string[]).includes(k)) return `unknown resource: ${k}`;
     if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return `the need for ${k} must be a number, 0 or more: ${n}`;
   }
+  if (options.atMost !== undefined && !(options.atMost >= 0 && options.atMost <= 1)) return `atMost must be between 0 and 1: ${options.atMost}`;
   return options.fuelOrder === undefined ? '' : fuelOrderProblem(options.fuelOrder);
 }
 
@@ -99,7 +103,8 @@ export function useResources(state: GameState, countryId: string, needs: Needs, 
   const inputs: Record<string, number> = {};
   const result: Record<string, number> = {};
   const short: string[] = [];
-  let share = 1;
+  let share = options.atMost ?? 1;
+  if (share < 1) inputs.atMost = share;
   /** Records one need and what is there for it, and lowers the share if it falls short. */
   const meet = (name: string, need: number, there: number): void => {
     inputs[`${name}Need`] = need;

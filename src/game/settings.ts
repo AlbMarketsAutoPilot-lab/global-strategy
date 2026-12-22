@@ -80,6 +80,20 @@ export const settings = {
     lithiumT: 0.005, //       5 kg
     uraniumTu: 0.01, //       10 kg
   },
+  /** OPEN — to test (section 53, resource use table). What each sector needs per 1,000 output, in game units. "energy" =
+   *  units of the energy sector (its output ÷ 1,000); "fuel" = energy fuel (fuelAmounts); "industryProducts" = industry
+   *  output ÷ 1,000 of the same country and turn (0.3 ★ not in the concept; owner, 22 December 2026). Mining also needs
+   *  the resource it mines, and fuel mines burn their own fuel instead of energy. Services need no energy (owner:
+   *  section 6 wins over section 53). Agriculture's water is in `food` until step 4. */
+  sectorNeeds: {
+    mining: { energy: 0.5 },
+    energy: { fuel: 1 },
+    industry: { ironOreKt: 1, copperKt: 0.3, bauxiteKt: 0.3, forestKm2: 0.3, energy: 1 },
+    manufacturing: { industryProducts: 0.3, rareEarthsT: 0.1, lithiumT: 0.1, energy: 0.5 },
+    tourism: { energy: 0.2 },
+    trade: { energy: 0.2 },
+    finance: { energy: 0.2 },
+  },
   /** OPEN — to test (section 6 and the section 53 table; perHectare ★ not in the concept, owner, 22 December 2026).
    *  perPerson: food units each person needs a turn. outputPerUnit: agriculture output, in money units, that gives 1
    *  food unit. perHectare: the most food 1 ha of farmland gives a year. waterPer1000Output: water units needed per
@@ -127,9 +141,10 @@ export const settings = {
     ironOreKt: true, copperKt: true, bauxiteKt: true, rareEarthsT: true, lithiumT: true, uraniumTu: true,
   },
   /** OPEN — to test (section 53: "a typical resource costs about A per unit"; owner, 22 December 2026: typical = the
-   *  median world yearly limit of the priced resources). Base price of the typical resource, in A; it sets K. To be
-   *  reviewed in Phase 5: at 1, the inputs of 1,000 industry output cost about 1,660. */
-  typicalPrice: 1,
+   *  median world yearly limit of the priced resources). Base price of the typical resource, in A; it sets K. 0.1 since
+   *  Phase 5 step 3 (owner; 1 before): at 1, the inputs of 1,000 industry output cost more than the output and a
+   *  uranium mine burned more than it dug. */
+  typicalPrice: 0.1,
   /** OPEN — to test (section 53). Lowest and highest price, as a multiple of the base price. */
   priceLimits: { lowest: 0.5, highest: 3 },
   /** OPEN — not in the concept (owner, 22 December 2026). Demand ÷ supply on turn 1, and for a resource with neither

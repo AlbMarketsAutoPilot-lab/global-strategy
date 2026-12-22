@@ -6,7 +6,8 @@ import { settings, type Settings } from '../src/game/settings.ts';
 import { allUnassigned, economicSectorKeys, placesTotal, skillKeys } from '../src/game/ledger.ts';
 import { farmersWanted } from '../src/game/farming.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
-import { capitalBoost, effectiveWorkers, employed, formulaOutput, jobsFromCapital, productionStage, scienceBoost } from '../src/game/production.ts';
+import { capitalBoost, effectiveWorkers, employed, formulaOutput, jobsFromCapital, scienceBoost } from '../src/game/formula.ts';
+import { economyStage } from '../src/game/production.ts';
 import { workforceStage } from '../src/game/workforce.ts';
 import { nextTurn } from '../src/game/turn.ts';
 import { idleStart } from './idle-start.ts';
@@ -26,10 +27,10 @@ test('section 6 turn-1 example: 5,113,815 effective workers give 5.11 billion, h
       expert: { ...allUnassigned(0), services: w.expert },
     };
     assert.equal(effectiveWorkers(c, 'agriculture', settings) + effectiveWorkers(c, 'services', settings), 5113815);
-    productionStage(g);
+    economyStage(g);
     assert.equal(c.output.agriculture, farmers * 1000);
     assert.equal(c.output.agriculture + c.output.services, 5113815000);
-    assert.equal(g.calcLog.entries[0].result.total, 5113815000);
+    assert.equal(g.calcLog.entries.find((e) => e.rule === 'production')?.result.total, 5113815000);
     assert.equal(c.gdp, 0, 'GDP waits for step 5');
   }
 });
@@ -55,11 +56,11 @@ test('start allocation: farmers = the smallest of food need, land and water, all
   assert.deepEqual({ fed, land, water }, { fed: 92, land: 37, water: 11 });
 });
 
-test('other sectors, public workplaces, students and unassigned workers give no output', () => {
+test('sectors without capital, public workplaces, students and unassigned workers give no output', () => {
   const g = newGame(1, idleStart);
   const c = g.countries[0];
   c.jobs.expert = { ...allUnassigned(100), industry: 100, finance: 100, research: 100, students: 100 };
-  productionStage(g);
+  economyStage(g);
   for (const k of economicSectorKeys) assert.equal(c.output[k], 0, k);
 });
 
@@ -150,15 +151,12 @@ test('jobs: capital ÷ 1,000 in whole people, fewer with robotics; the highest s
   assert.deepEqual(employed(w, 1000), w);
 });
 
-test('the stage uses the capital of agriculture and services; sectors that need supply wait for step 3', () => {
+test('the stage uses the capital of agriculture and services', () => {
   const g = newGame(1);
   const c = g.countries[0];
   const w = effectiveWorkers(c, 'services', settings);
   c.capital.services = w * 1000; // k = 1: boost ×2
-  c.capital.industry = 1000000;
-  c.jobs.expert.industry = 100;
-  productionStage(g);
+  economyStage(g);
   assert.equal(c.output.services, w * 2000);
   assert.equal(c.output.agriculture, effectiveWorkers(c, 'agriculture', settings) * 1000);
-  assert.equal(c.output.industry, 0);
 });

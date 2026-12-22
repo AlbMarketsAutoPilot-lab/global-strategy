@@ -1,0 +1,77 @@
+// The production formula (Phase 5 step 2, section 6): output = A × effective workers × capital boost × science boost ×
+// supply, and the jobs a sector's capital gives. Used by every sector (production.ts) and by the mines (mining.ts).
+import type { CountryState } from './world-turn1.ts';
+import type { Settings } from './settings.ts';
+import { roundDown, skillKeys, type SectorKey, type SkillKey } from './ledger.ts';
+
+/** People by level. */
+export type Skills = Record<SkillKey, number>;
+
+/** Workers weighted by skill: unskilled ×1, skilled ×2, expert ×3 (section 6). */
+export function effective(workers: Skills, s: Settings): number {
+  let n = 0;
+  for (const k of skillKeys) n += workers[k] * s.skillProductivity[k];
+  return n;
+}
+
+/** The people of each level in one sector. */
+export function sectorWorkers(c: CountryState, sector: SectorKey): Skills {
+  return { unskilled: c.jobs.unskilled[sector], skilled: c.jobs.skilled[sector], expert: c.jobs.expert[sector] };
+}
+
+/** Effective workers of one sector, whether or not they have a job. */
+export function effectiveWorkers(c: CountryState, sector: SectorKey, s: Settings): number {
+  return effective(sectorWorkers(c, sector), s);
+}
+
+function checkLevel(name: string, level: number, perDouble: number): void {
+  if (!Number.isFinite(level) || level < 0) throw new Error(`${name} level must be 0 or more: ${level}`);
+  if (!(perDouble > 0)) throw new Error(`Setting for ${name} levels must be above 0: ${perDouble}`);
+}
+
+/** Capital boost = 1 + 2k ÷ (k + 1), k = capital ÷ (A × effective workers): ×1 without capital, never above ×3. */
+export function capitalBoost(capital: number, effective: number, s: Settings): number {
+  if (!Number.isFinite(capital) || capital < 0) throw new Error(`Capital must be 0 or more: ${capital}`);
+  if (effective <= 0) return 1;
+  const k = capital / (s.productionConstantA * effective);
+  return 1 + (s.capitalBoostMax * k) / (k + 1);
+}
+
+/** Science boost = 1 + sector science level ÷ 10. */
+export function scienceBoost(level: number, s: Settings): number {
+  checkLevel('science', level, s.scienceLevelsToDouble);
+  return 1 + level / s.scienceLevelsToDouble;
+}
+
+/** What goes into the production formula of one sector. */
+export interface ProductionInputs {
+  /** Effective workers who have a job. */
+  effective: number;
+  capital: number;
+  scienceLevel: number;
+  /** Share of the needed resources and energy available; above 1 counts as 1. */
+  supply: number;
+}
+
+/** The production formula of section 6, before rounding to money units. */
+export function formulaOutput(i: ProductionInputs, s: Settings): number {
+  if (!Number.isFinite(i.effective) || i.effective < 0) throw new Error(`Effective workers must be 0 or more: ${i.effective}`);
+  if (!Number.isFinite(i.supply) || i.supply < 0) throw new Error(`Supply must be 0 or more: ${i.supply}`);
+  return s.productionConstantA * i.effective * capitalBoost(i.capital, i.effective, s) * scienceBoost(i.scienceLevel, s) * Math.min(1, i.supply);
+}
+
+/** Jobs in a sector that needs capital = capital ÷ (A × (1 + robotics level ÷ 10)), in whole people, rounded down. */
+export function jobsFromCapital(capital: number, roboticsLevel: number, s: Settings): number {
+  if (!Number.isFinite(capital) || capital < 0) throw new Error(`Capital must be 0 or more: ${capital}`);
+  checkLevel('robotics', roboticsLevel, s.roboticsLevelsToDouble);
+  return roundDown(capital / (s.productionConstantA * (1 + roboticsLevel / s.roboticsLevelsToDouble)), 1);
+}
+
+/** Who gets the jobs when a sector has more workers than jobs: experts first, then skilled, then unskilled (owner, 22
+ *  December 2026). Jobs count people, not effective workers. */
+export function employed(workers: Skills, jobs: number): Skills {
+  const expert = Math.min(workers.expert, jobs);
+  const skilled = Math.min(workers.skilled, jobs - expert);
+  const unskilled = Math.min(workers.unskilled, jobs - expert - skilled);
+  return { unskilled, skilled, expert };
+}

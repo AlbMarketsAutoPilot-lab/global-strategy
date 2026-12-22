@@ -5,7 +5,7 @@ import { newGame } from '../src/game/state.ts';
 import { capitalKeys, resourceKeys } from '../src/game/world-turn1.ts';
 import { economicSectorKeys } from '../src/game/ledger.ts';
 import { farmersWanted } from '../src/game/farming.ts';
-import { productionStage } from '../src/game/production.ts';
+import { economyStage } from '../src/game/production.ts';
 
 const w = newGame(1);
 const s = w.settings;
@@ -33,7 +33,7 @@ const fedShare = (x: (typeof want)[number]) => x.farmers / x.f.toFeed;
 const short = want.filter((x) => x.farmers < x.f.toFeed).sort((a, b) => fedShare(a) - fedShare(b));
 const byLand = short.filter((x) => x.f.landLimit <= x.f.waterLimit).length;
 const allZero = zerosOk; // checked before the output below is calculated
-productionStage(w);
+economyStage(w);
 
 const out = `# Turn-1 world state (Phase 1 step 9)
 

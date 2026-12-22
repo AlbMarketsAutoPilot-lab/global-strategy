@@ -8,6 +8,7 @@ import { move } from '../src/game/ledger.ts';
 import { basePrices, demandAndSupply, priceRatio, priceStage, worldLimits } from '../src/game/prices.ts';
 import { useResources } from '../src/game/use.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
+import { fullMinesStage } from './full-mines.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((x) => x.data.id === id) as CountryState;
 const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${a} is not ${b}`);
@@ -17,11 +18,11 @@ function extracted(g: GameState, id: string, r: ResourceKey, amount: number): vo
     moves: [{ from: `outside.nature.${r}`, to: `${id}.stocks.${r}`, amount }] });
 }
 
-test('turn 1 has base prices: the median resource costs A, rarer costs more, farmland and water have none', () => {
+test('turn 1 has base prices: the median resource costs 0.1 × A, rarer costs more, farmland and water have none', () => {
   const g = newGame(1);
-  assert.equal(g.prices.bauxiteKt, 1000);
-  assert.equal(g.prices.ironOreKt, 414);
-  assert.equal(g.prices.uraniumTu, 32973);
+  assert.equal(g.prices.bauxiteKt, 100);
+  assert.equal(g.prices.ironOreKt, 41);
+  assert.equal(g.prices.uraniumTu, 3297);
   assert.equal(Object.keys(g.prices).length, 11);
   assert.equal(g.prices.farmlandHa, undefined);
   assert.equal(g.prices.waterKm3, undefined);
@@ -93,13 +94,13 @@ test('nextTurn sets next turn\'s prices from this turn only; supply counts befor
   get(g, 'chile').extractionCapacity.copperKt = 1000;
   const base = basePrices(g).copperKt as number;
   nextTurn(g, { stages: { ...stages, nationalDevelopment: (st) => {
-    stages.nationalDevelopment(st);
+    fullMinesStage(st);
     useResources(st, 'chile', { copperKt: 800 }, 'test');
   } } });
   assert.equal(g.prices.copperKt, Math.round(base * 0.8)); // the 200 left over still count as supply
-  nextTurn(g); // extracted but not needed
+  nextTurn(g, { stages: { ...stages, nationalDevelopment: (st) => { fullMinesStage(st); } } }); // extracted but not needed
   assert.equal(g.prices.copperKt, Math.round(base * 0.5));
-  assert.equal(g.prices.uraniumTu, 32973); // neither needed nor extracted
+  assert.equal(g.prices.uraniumTu, 3297); // neither needed nor extracted
 });
 
 test('a price changed outside the log is found, and an unpriced resource has no address', () => {
