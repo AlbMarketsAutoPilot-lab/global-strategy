@@ -76,18 +76,24 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
   const b = play(SEED);
   assert.equal(a.turn, TURNS + 1);
   assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
-  // The only moves are workers joining or leaving through outside.population.workers (Phase 3 step 2) and farmland
-  // and water, which need no capacity, extracted from nature (Phase 4 step 2) and returned when unused (step 4).
+  // The only moves are workers joining or leaving through outside.population.workers (Phase 3 step 2), farmland and
+  // water, which need no capacity, extracted from nature (Phase 4 step 2), used by farming (Phase 5 step 4) and returned
+  // when unused (Phase 4 step 4), and food: grown, sold between countries, eaten, and lost when nobody buys it.
   assert.ok(a.ledger.moves.length > 0);
   for (const m of a.ledger.moves) {
     if (m.kind === 'farmlandHa' || m.kind === 'waterKm3') {
       const back = m.reason === 'surplus not stored'; // unused at the end of the turn (Phase 4 step 4)
-      assert.equal(back ? m.to : m.from, `outside.nature.${m.kind}`);
-      assert.match(back ? m.from : m.to, /\.stocks\./);
+      if (m.reason === 'agriculture') assert.equal(m.to, `outside.use.${m.kind}`);
+      else assert.equal(back ? m.to : m.from, `outside.nature.${m.kind}`);
+      assert.match(back || m.reason === 'agriculture' ? m.from : m.to, /\.stocks\./);
+      continue;
+    }
+    if (m.kind === 'food') {
+      assert.match(m.reason, /^(food grown|eaten|imported food eaten|surplus not stored|food sold by .* to .*)$/);
       continue;
     }
     assert.equal(m.kind, 'workers');
-    if (m.reason === 'automatic placement') { // unassigned workers into farming or services (Phase 5 step 1)
+    if (m.reason.startsWith('automatic placement')) { // unassigned workers into farming or services (Phase 5 step 1)
       assert.match(m.from, /\.unassigned$/);
       assert.match(m.to, /\.(agriculture|services)$/);
       continue;
@@ -95,8 +101,9 @@ test('real stages: 20 turns twice with one seed give identical states', () => {
     assert.ok(m.from === 'outside.population.workers' || m.to === 'outside.population.workers');
   }
   // Stage 3 logs the automatic placement from turn 2 on (on turn 1 everyone already has a place).
-  // Stage 4 logs extraction, production, births, deaths, ageing and workforce, and stage 9 the surplus not stored, for every country, every turn; stage 9 also logs the world prices once.
-  assert.equal(a.calcLog.entries.length, TURNS * (a.countries.length * 7 + 1) + (TURNS - 1) * a.countries.length);
+  // Stage 4 logs extraction, the land and water farming uses, the food grown, production, the meal at home, births, deaths, ageing and workforce, for every country, every turn. Stage 9 logs the surplus not stored, unless a country has none, and the world prices once. Stage 8 logs food trade and shortages only where there are any.
+  const perCountry = a.calcLog.entries.filter((e) => !['foodTrade', 'foodSupply', 'stockCarryOver'].includes(e.rule)).length;
+  assert.equal(perCountry, TURNS * (a.countries.length * 9 + 1) + (TURNS - 1) * a.countries.length);
 });
 
 test('sample stages: 20 turns twice with one seed give identical states; another seed differs', () => {

@@ -4,23 +4,23 @@
 // the total of each kind across all accounts never changes.
 //
 // Account addresses (plain text, saved with the game):
-//   <country>.money   <country>.debt   <country>.stocks.<resource>   <country>.workers.<skill>.<place>
+//   <country>.money   <country>.debt   <country>.stocks.<resource or food>   <country>.workers.<skill>.<place>
 //   (place = unassigned, one of the 13 workplaces, or students; Phase 3 step 4, approved by the owner on 17 December
 //   2026; 13 instead of 7 since Phase 5 step 1, owner, 22 December 2026; students added in Phase 3 step 5, owner's request: students have their own place in the account)
 //   alliance.<id>.budget
 //   outside.<name>.<kind>   e.g. outside.nature.coalKt, outside.population.workers
 import type { GameState } from './state.ts';
-import type { CountryState, ResourceKey } from './world-turn1.ts';
-import { resourceKeys } from './world-turn1.ts';
+import type { CountryState, GoodKey } from './world-turn1.ts';
+import { goodKeys } from './world-turn1.ts';
 
 /** The fixed list of outside accounts. Any other name is refused; new ones are added only with the owner's approval. */
 export const outsideNames = [
-  'nature', //     resources extracted from nature or returned to it
+  'nature', //     resources extracted from nature or returned to it; food grown, and food nobody bought
   'economy', //    money created by production or spent outside the game's accounts
   'population', // workers who join or leave the workforce (births, deaths, ageing)
   'credit', //     debt taken on or repaid
   'migration', //  workers moving between countries (emigration, immigration); nets to 0 every turn (owner, 17 December 2026)
-  'use', //        resources used up by sectors, the military, research or wonders (owner, 22 December 2026)
+  'use', //        resources used up by sectors, the military, research or wonders, and food eaten (owner, 22 December 2026)
 ] as const;
 export type OutsideName = (typeof outsideNames)[number];
 
@@ -90,7 +90,7 @@ function syncWorkers(c: CountryState): void {
 }
 
 /** What an account holds. Both sides of a move must hold the same kind. */
-export type Kind = 'money' | 'debt' | 'workers' | ResourceKey;
+export type Kind = 'money' | 'debt' | 'workers' | GoodKey;
 
 /** One recorded change. */
 export interface Move {
@@ -124,7 +124,7 @@ export function newLedger(): Ledger {
 export type Accounts = GameState;
 
 function isKind(k: string): k is Kind {
-  return k === 'money' || k === 'debt' || k === 'workers' || (resourceKeys as readonly string[]).includes(k);
+  return k === 'money' || k === 'debt' || k === 'workers' || (goodKeys as readonly string[]).includes(k);
 }
 
 interface Slot {
@@ -165,8 +165,8 @@ function resolve(state: Accounts, address: string): Slot {
   if (p.length === 2 && p[1] === 'debt') {
     return { kind: 'debt', outside: false, get: () => c.debt, set: (v) => { c.debt = v; } };
   }
-  if (p.length === 3 && p[1] === 'stocks' && (resourceKeys as readonly string[]).includes(p[2])) {
-    const r = p[2] as ResourceKey;
+  if (p.length === 3 && p[1] === 'stocks' && (goodKeys as readonly string[]).includes(p[2])) {
+    const r = p[2] as GoodKey;
     return { kind: r, outside: false, get: () => c.stocks[r], set: (v) => { c.stocks[r] = v; } };
   }
   if (p.length === 4 && p[1] === 'workers' && (skillKeys as readonly string[]).includes(p[2]) && (placeKeys as readonly string[]).includes(p[3])) {
@@ -312,7 +312,7 @@ export function snapshot(state: Accounts): Snapshot {
     const id = c.data.id;
     b[`${id}.money`] = c.money;
     b[`${id}.debt`] = c.debt;
-    for (const r of resourceKeys) b[`${id}.stocks.${r}`] = c.stocks[r];
+    for (const r of goodKeys) b[`${id}.stocks.${r}`] = c.stocks[r];
     for (const k of skillKeys) for (const pl of placeKeys) b[`${id}.workers.${k}.${pl}`] = c.jobs[k][pl];
   }
   for (const a of state.alliances) b[`alliance.${a.id}.budget`] = a.budget;

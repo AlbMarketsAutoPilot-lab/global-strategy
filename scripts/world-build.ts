@@ -29,7 +29,8 @@ const samples = [sorted[0], sorted[1], sorted[Math.floor(sorted.length / 2)], so
 // Start allocation and turn-1 output (Phase 5 step 1).
 const want = w.countries.map((c) => ({ c, f: farmersWanted(c, s), farmers: c.jobs.unskilled.agriculture }));
 const farmers = sum((c) => c.jobs.unskilled.agriculture);
-const fedShare = (x: (typeof want)[number]) => x.farmers / x.f.toFeed;
+const fedShare = (x: (typeof want)[number]) => Math.min(1, x.farmers / x.f.toFeed);
+const homeFarmers = want.reduce((a, x) => a + Math.min(x.farmers, x.f.toFeed), 0);
 const short = want.filter((x) => x.farmers < x.f.toFeed).sort((a, b) => fedShare(a) - fedShare(b));
 const byLand = short.filter((x) => x.f.landLimit <= x.f.waterLimit).length;
 const allZero = zerosOk; // checked before the output below is calculated
@@ -49,9 +50,9 @@ Made by \`scripts/world-build.ts\`. Do not edit by hand. The world is built by \
 | Age split: children / working age / elderly (section 8) | ${pct(s.ageSplit.children)} / ${pct(s.ageSplit.workingAge)} / ${pct(s.ageSplit.elderly)} | OPEN — to test |
 | Workforce share of working age (section 8) | ${pct(s.workforceShare)} | OPEN — to test |
 | Workers: unskilled / skilled / expert (section 8) | ${pct(s.skillSplit.unskilled)} / ${pct(s.skillSplit.skilled)} / ${pct(s.skillSplit.expert)} | Fixed by the owner |
-| Start allocation (section 8) | ${s.startAllocation}: farmers to feed the people, up to land, water and labour; the rest in services | OPEN — not in the concept |
+| Start allocation (section 8) | ${s.startAllocation}: farmers to feed the people, up to land, water and labour, and to grow food for export (${s.food.farmForExport ? 'yes' : 'no'}); the rest in services | OPEN — not in the concept |
 | Effective workers: unskilled / skilled / expert (section 6) | ${s.skillProductivity.unskilled} / ${s.skillProductivity.skilled} / ${s.skillProductivity.expert} | OPEN — to test |
-| Food: per person / output per food unit / most per hectare / water units per 1,000 output (sections 6, 53) | ${s.food.perPerson} / ${s.food.outputPerUnit} / ${s.food.perHectare} / ${s.food.waterPer1000Output} | OPEN — to test |
+| Food: per person / output per food unit / most per hectare / per tonne of fish / water units per 1,000 output (sections 6, 53) | ${s.food.perPerson} / ${s.food.outputPerUnit} / ${s.food.perHectare} / ${s.food.perFishTonne} / ${s.sectorNeeds.agriculture.waterKm3} | OPEN — to test |
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | ${fmt(s.timberM3PerKm2)} | Fixed by the owner |
 | Alliance contribution: voluntary / forced member, share of national budget (section 25) | ${pct(s.allianceContribution.voluntary)} / ${pct(s.allianceContribution.forced)} | Fixed by the owner |
 
@@ -80,7 +81,8 @@ the largest remainders, so the groups add up exactly to the population and to th
 | --- | --- |
 | Farmers (all unskilled) | ${fmt(farmers)} (${pct(farmers / sum((c) => c.workforce))} of the workforce) |
 | Workers in services | ${fmt(sum((c) => c.workforce) - farmers)} |
-| People fed by home farming | ${pct(farmers / want.reduce((a, x) => a + x.f.toFeed, 0))} of the world (fish not counted) |
+| People fed by home farming | ${pct(homeFarmers / want.reduce((a, x) => a + x.f.toFeed, 0))} of the world (no fish is caught on turn 1) |
+| Farmers for export | ${fmt(farmers - homeFarmers)} |
 | Countries that feed themselves / short of land / short of water | ${want.length - short.length} / ${byLand} / ${short.length - byLand} |
 | Lowest home food | ${short.slice(0, 5).map((x) => `${x.c.data.name} ${pct(fedShare(x))}`).join(', ')} |
 | Turn-1 output, all countries, from labour only | ${fmt(sum((c) => c.output.agriculture + c.output.services))} (agriculture ${fmt(sum((c) => c.output.agriculture))}, services ${fmt(sum((c) => c.output.services))}) |

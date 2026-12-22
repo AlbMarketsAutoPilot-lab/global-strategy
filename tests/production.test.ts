@@ -35,9 +35,10 @@ test('section 6 turn-1 example: 5,113,815 effective workers give 5.11 billion, h
   }
 });
 
-test('start allocation: farmers = the smallest of food need, land and water, all unskilled; the rest in services', () => {
+test('start allocation, own people only: farmers = the smallest of food need, land and water, all unskilled; the rest in services', () => {
+  const home = buildTurn1World({ ...settings, food: { ...settings.food, farmForExport: false } } as unknown as Settings);
   let fed = 0, land = 0, water = 0;
-  for (const c of world.countries) {
+  for (const c of home.countries) {
     const id = c.data.id;
     const need = Math.ceil(c.data.population / 4); // one farmer feeds 4
     const byLand = Math.floor((c.data.farmlandHa * 10) / 4); // 10 food per hectare

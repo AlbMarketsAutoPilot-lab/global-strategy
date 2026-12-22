@@ -1,6 +1,6 @@
 // Production (Phase 5, sections 6, 7 and 53): what every economic sector makes in stage 4, with the formula of
-// formula.ts. Agriculture and services always have jobs and run at supply 1 (food and water rules: step 4). The other
-// sectors need capital for jobs, resources from the country's stocks, and energy. Workers in the military,
+// formula.ts. Services always have jobs and run at supply 1. Farming needs farmland and water; its output becomes food
+// (step 4). The other sectors need capital for jobs, resources from the country's stocks, and energy. Workers in the military,
 // administration, research and teaching, students and unassigned workers produce nothing. Science and robotics levels
 // stay 0 until Phase 7. GDP stays 0 until step 5 adds the sectors up.
 //
@@ -18,7 +18,8 @@ import { calculate } from './calclog.ts';
 import { economicSectorKeys, roundDown, unitOf, type EconomicSectorKey } from './ledger.ts';
 import { extract, extractionAmount, extractionStage, minedKeys, type CapacityOrdersOf, type CapacityResult } from './extraction.ts';
 import { effective, formulaOutput, jobsFromCapital, sectorWorkers } from './formula.ts';
-import { capitalSectors, countUnemployed, employedIn, labourSectors, type CapitalSector } from './jobs.ts';
+import { capitalSectors, countUnemployed, employedIn, type CapitalSector } from './jobs.ts';
+import { eatAtHome } from './food.ts';
 import { fuelMines, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare } from './mining.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { useResources, type Needs } from './use.ts';
@@ -33,6 +34,23 @@ function stockNeeds(perOutput: Readonly<Partial<Record<string, number>>>, output
   return out;
 }
 
+/** Uses the farmland and water that this much agriculture output needs and grows its food (section 6). Returns the
+ *  share that land and water allow; farmers beyond that have no job, so it is below 1 only by rounding. */
+function farm(state: GameState, c: CountryState, can: number): number {
+  if (can === 0) return 1;
+  const s = state.settings;
+  const id = c.data.id;
+  const land = can / (s.food.outputPerUnit * s.food.perHectare * s.resourceUnits.farmlandHa);
+  const share = useResources(state, id, { ...stockNeeds(s.sectorNeeds.agriculture, can), farmlandHa: land }, 'agriculture').share;
+  const output = roundDown(can * share, unitOf(state, 'money'));
+  const food = roundDown(output / s.food.outputPerUnit, unitOf(state, 'food'));
+  if (food > 0) {
+    calculate(state, { rule: 'foodGrown', section: '6', subject: id, inputs: { agricultureOutput: output, outputPerUnit: s.food.outputPerUnit },
+      result: { food }, moves: [{ from: 'outside.nature.food', to: `${id}.stocks.food`, amount: food, reason: 'food grown' }] });
+  }
+  return share;
+}
+
 /** Runs one country's economy for the turn. One logged "production" calculation, after those of the extraction and use it causes. */
 export function produce(state: GameState, c: CountryState, base: Prices): void {
   const s = state.settings;
@@ -42,11 +60,12 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
   const inputs: Record<string, number> = { constantA: s.productionConstantA };
   const output = Object.fromEntries(economicSectorKeys.map((k) => [k, 0])) as Record<EconomicSectorKey, number>;
 
-  for (const k of labourSectors) {
-    const w = effective(sectorWorkers(c, k), s);
+  for (const k of ['agriculture', 'services'] as const) {
+    const w = effective(employedIn(state, c, k, base), s);
+    const can = formulaOutput({ effective: w, capital: c.capital[k], scienceLevel: 0, supply: 1 }, s);
     inputs[`${k}EffectiveWorkers`] = w;
     inputs[`${k}Capital`] = c.capital[k];
-    output[k] = roundDown(formulaOutput({ effective: w, capital: c.capital[k], scienceLevel: 0, supply: 1 }, s), unit);
+    output[k] = roundDown(k === 'agriculture' ? can * farm(state, c, can) : can, unit);
   }
 
   // What each sector could make with all its supplies.
@@ -162,8 +181,8 @@ export function produce(state: GameState, c: CountryState, base: Prices): void {
 }
 
 /** Stage 4 before population changes, so that the workers of the start of the turn produce: country by country,
- *  finished capacity, extraction and production, the count of the unemployed, capacity wear, then new capacity orders. */
+ *  finished capacity, extraction and production, the meal at home, the count of the unemployed, capacity wear, then new capacity orders. */
 export function economyStage(state: GameState, ordersOf?: CapacityOrdersOf): CapacityResult[] {
   const base = basePrices(state); // the same for every country
-  return extractionStage(state, (c) => { produce(state, c, base); countUnemployed(state, c, base); }, ordersOf);
+  return extractionStage(state, (c) => { produce(state, c, base); eatAtHome(state, c); countUnemployed(state, c, base); }, ordersOf);
 }

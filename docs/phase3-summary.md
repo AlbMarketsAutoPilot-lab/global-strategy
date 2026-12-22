@@ -8,7 +8,8 @@ Phase 3 fills stages 3 and 4 of the turn (section 41) with the population rules 
 - education.
 
 Inputs from later phases stay neutral until those phases are built: happiness 0 (Phase 6), food factor 1 (Phase 4) and
-health level 0 (Phase 7). Employment (Phase 5) and education costs (Phase 6) are left out. Checked by `npm test`: 159
+health level 0 (Phase 7). Since Phase 5 step 4 the game uses last turn's real food shortage; the test here keeps its own
+neutral food. Employment (Phase 5) and education costs (Phase 6) are left out. Checked by `npm test`: 159
 tests, all passing on 17 December 2026. 51 of them are Phase 3.
 
 ## Acceptance test (Part XIII)

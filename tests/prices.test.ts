@@ -23,7 +23,8 @@ test('turn 1 has base prices: the median resource costs 0.1 × A, rarer costs mo
   assert.equal(g.prices.bauxiteKt, 100);
   assert.equal(g.prices.ironOreKt, 41);
   assert.equal(g.prices.uraniumTu, 3297);
-  assert.equal(Object.keys(g.prices).length, 11);
+  assert.equal(g.prices.food, 250); // section 6: the output that gives one food unit
+  assert.equal(Object.keys(g.prices).length, 12);
   assert.equal(g.prices.farmlandHa, undefined);
   assert.equal(g.prices.waterKm3, undefined);
   const lim = worldLimits(g);

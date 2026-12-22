@@ -20,17 +20,17 @@ export const settings = {
   /** OPEN — not in the concept (owner, 17 December 2026: option "stayHome" until decided). What happens to a turn's
    *  emigrants when no country has H above +20: "stayHome" = nobody leaves that turn, so nobody is created or lost. */
   emigrantsWithNoDestination: 'stayHome',
-  /** OPEN — not in the concept (section 8; owner, 22 December 2026, Phase 5 step 1; "allUnassigned" before). Where each
-   *  country's workers are on turn 1: "feedThenServices" = enough unskilled farmers to feed the people, up to the land,
-   *  water and labour limits, and everyone else in services; "allUnassigned" = nobody is in a sector. */
+  /** OPEN — not in the concept (section 8; owner, 22 December 2026, Phase 5 steps 1 and 4; "allUnassigned" before). Where
+   *  each country's workers are on turn 1: "feedThenServices" = enough unskilled farmers to feed the people, up to the
+   *  land, water and labour limits, plus farmers for export (food.farmForExport), and everyone else in services; "allUnassigned" = nobody is in a sector. */
   startAllocation: 'feedThenServices' as 'feedThenServices' | 'allUnassigned',
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 5 steps 1 and 3). What happens to workers still unassigned
    *  after the orders of stage 3: "autoPlace" = they follow placementOrder; "wait" = they stay unassigned, produce
    *  nothing and count as unemployed. The 20% move limit does not apply to this placement. */
   unassignedWorkers: 'autoPlace' as 'autoPlace' | 'wait',
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 5 step 3). The default priority list for new workers:
-   *  farming up to the farmers wanted (unskilled only), then the free jobs of each sector (highest skill first), then
-   *  services, which take everyone left (no limit on services workers: section 6 stands). Each economic sector exactly
+   *  farming until the country feeds itself (unskilled only), then the free jobs of each sector (highest skill first), then
+   *  farming for export (step 4) and services, which take everyone left (no limit on services workers: section 6 stands). Each economic sector exactly
    *  once. The player's own list comes with player orders. */
   placementOrder: ['agriculture', 'mining', 'energy', 'industry', 'manufacturing', 'tourism', 'trade', 'finance', 'services'],
   /** OPEN — to test (section 6, agreed). Effective workers per worker of each level, in every sector (owner, 22 December
@@ -88,8 +88,9 @@ export const settings = {
    *  units of the energy sector (its output ÷ 1,000); "fuel" = energy fuel (fuelAmounts); "industryProducts" = industry
    *  output ÷ 1,000 of the same country and turn (0.3 ★ not in the concept; owner, 22 December 2026). Mining also needs
    *  the resource it mines, and fuel mines burn their own fuel instead of energy. Services need no energy (owner:
-   *  section 6 wins over section 53). Agriculture's water is in `food` until step 4. */
+   *  section 6 wins over section 53). Agriculture also needs farmland, which comes from food.perHectare. */
   sectorNeeds: {
+    agriculture: { waterKm3: 1 },
     mining: { energy: 0.5 },
     energy: { fuel: 1 },
     industry: { ironOreKt: 1, copperKt: 0.3, bauxiteKt: 0.3, forestKm2: 0.3, energy: 1 },
@@ -100,9 +101,11 @@ export const settings = {
   },
   /** OPEN — to test (section 6 and the section 53 table; perHectare ★ not in the concept, owner, 22 December 2026).
    *  perPerson: food units each person needs a turn. outputPerUnit: agriculture output, in money units, that gives 1
-   *  food unit. perHectare: the most food 1 ha of farmland gives a year. waterPer1000Output: water units needed per
-   *  1,000 agriculture output. Used by the start allocation (Phase 5 step 1); the food rules come in step 4. */
-  food: { perPerson: 1, outputPerUnit: 250, perHectare: 10, waterPer1000Output: 1 },
+   *  food unit, and so also the base price of food. perHectare: the most food 1 ha of farmland gives a year. perFishTonne:
+   *  food units in 1 tonne of fish (★ owner, 22 December 2026, Phase 5 step 4). farmForExport: countries with spare land and
+   *  water also farm the food other countries cannot grow (★ the same; false = each country farms only for its own
+   *  people). */
+  food: { perPerson: 1, outputPerUnit: 250, perHectare: 10, perFishTonne: 1, farmForExport: true },
   /** OPEN — to test (Phase 4 step 5; not in the concept; owner, 22 December 2026). One unit of yearly extraction
    *  capacity costs this many years of its output at base price. With 5% wear, 3 pays back in about 3.2 years at base
    *  price, 7 years at half price and 1 year at 3× the base price, the same for every resource. */

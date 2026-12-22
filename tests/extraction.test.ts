@@ -122,9 +122,14 @@ const play = (g: GameState, turns: number, ordersOf: (turn: number, id: string) 
 test('without orders only farmland and water are extracted, up to the limit', () => {
   const g = newGame(1, withSettings(keepAll));
   nextTurn(g);
+  const usedBy = new Map<string, number[]>();
+  for (const m of g.ledger.moves) if (m.to.startsWith('outside.use.')) usedBy.set(m.from, [...(usedBy.get(m.from) ?? []), m.amount]);
   for (const c of g.countries) for (const r of resourceKeys) {
     const free = r === 'farmlandHa' || r === 'waterKm3';
-    assert.equal(c.stocks[r], free ? yearlyLimit(c, r) : 0, `${c.data.id} ${r}`);
+    let used = 0; // farming uses part of both (Phase 5 step 4)
+    for (const m of usedBy.get(`${c.data.id}.stocks.${r}`) ?? []) used += m;
+    assert.equal(used > 0, free, `${c.data.id} ${r}`);
+    assert.equal(c.stocks[r] + used, free ? yearlyLimit(c, r) : 0, `${c.data.id} ${r}`);
     assert.equal(c.extractionCapacity[r], 0);
   }
 });

@@ -5,7 +5,7 @@ import { countries140, type Country140 } from '../data/countries140.ts';
 import { map140 } from '../maps/map140.ts';
 import { sea140 } from '../maps/sea140.ts';
 import { distanceKm } from '../maps/distance.ts';
-import { newFarmers } from './farming.ts';
+import { newFarmers, type NewFarmers } from './farming.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import type { CourseKey, EconomicSectorKey, Places, SkillKey } from './ledger.ts';
 
@@ -15,6 +15,15 @@ export const resourceKeys = [
   'ironOreKt', 'copperKt', 'bauxiteKt', 'rareEarthsT', 'lithiumT', 'uraniumTu',
 ] as const;
 export type ResourceKey = (typeof resourceKeys)[number];
+/** Everything a country can hold in stock and trade: the 13 resources and food (Phase 5 step 4; owner, 22 December 2026).
+ *  Food is made by farming, has no yearly limit of its own and is never stored from one turn to the next. */
+export const goodKeys = [...resourceKeys, 'food'] as const;
+export type GoodKey = (typeof goodKeys)[number];
+
+/** What a country ate in the last turn played, in food units (food.ts). shortage = 0 to 1; it acts on births and deaths of
+ *  the next turn. */
+export const foodRecordKeys = ['needed', 'fish', 'farmed', 'imported', 'shortage'] as const;
+export type FoodRecordKey = (typeof foodRecordKeys)[number];
 
 /** The sectors that hold capital (section 6). Mining is not one of them: its capital is the extraction capacity
  *  (Phase 5, owner, 22 December 2026), so it is not counted twice. */
@@ -71,8 +80,11 @@ export interface CountryState {
   /** Money owed on loans, money units. 0 at the start (Part VIII). */
   debt: number;
   /** Stored resources, one per resource key (forestKm2 = stored timber), in whole game units
-   *  (settings.resourceUnits). 0 at the start. */
-  stocks: Record<ResourceKey, number>;
+   *  (settings.resourceUnits), and food in food units. 0 at the start. */
+  stocks: Record<GoodKey, number>;
+  /** The food eaten and missing in the last turn played. All 0 before turn 1, so turn 1 has normal births and deaths.
+   *  Value addresses <country>.food.<key>. */
+  food: Record<FoodRecordKey, number>;
   /** The alliance the country belongs to; at most one (sections 20, 25). None at the start. */
   allianceId: string | null;
   /** None at the start (section 2). */
@@ -114,10 +126,7 @@ function unassigned(n: number): Places {
 }
 
 /** Puts a new country's workers in their turn-1 places (settings.startAllocation, Phase 5 step 1). */
-function placeAtStart(c: CountryState, s: Settings): void {
-  if (s.startAllocation === 'allUnassigned') return;
-  if (s.startAllocation !== 'feedThenServices') throw new Error(`Unknown startAllocation: ${String(s.startAllocation)}`);
-  const farmers = newFarmers(c, s);
+function placeAtStart(c: CountryState, farmers: number): void {
   c.jobs.unskilled.agriculture = farmers;
   c.jobs.unskilled.unassigned -= farmers;
   for (const p of [c.jobs.unskilled, c.jobs.skilled, c.jobs.expert]) {
@@ -153,11 +162,17 @@ export function buildTurn1World(s: Settings = defaultSettings): WorldState {
       extractionCapacity: zeros(),
       capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
-      money: 0, debt: 0, stocks: zeros(), allianceId: null,
+      money: 0, debt: 0, stocks: { ...zeros(), food: 0 }, food: { needed: 0, fish: 0, farmed: 0, imported: 0, shortage: 0 }, allianceId: null,
       relationships: [], loans: [],
     };
-    placeAtStart(country, s);
     return country;
   });
+  if (s.startAllocation === 'feedThenServices') {
+    const farmers = newFarmers(countries, s);
+    for (const c of countries) {
+      const f = farmers.get(c.data.id) as NewFarmers;
+      placeAtStart(c, f.own + f.forExport);
+    }
+  } else if (s.startAllocation !== 'allUnassigned') throw new Error(`Unknown startAllocation: ${String(s.startAllocation)}`);
   return { turn: 1, settings: s, countries };
 }

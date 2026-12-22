@@ -12,9 +12,9 @@ Made by `scripts/world-build.ts`. Do not edit by hand. The world is built by `sr
 | Age split: children / working age / elderly (section 8) | 25% / 65% / 10% | OPEN — to test |
 | Workforce share of working age (section 8) | 70% | OPEN — to test |
 | Workers: unskilled / skilled / expert (section 8) | 89% / 10% / 1% | Fixed by the owner |
-| Start allocation (section 8) | feedThenServices: farmers to feed the people, up to land, water and labour; the rest in services | OPEN — not in the concept |
+| Start allocation (section 8) | feedThenServices: farmers to feed the people, up to land, water and labour, and to grow food for export (yes); the rest in services | OPEN — not in the concept |
 | Effective workers: unskilled / skilled / expert (section 6) | 1 / 2 / 3 | OPEN — to test |
-| Food: per person / output per food unit / most per hectare / water units per 1,000 output (sections 6, 53) | 1 / 250 / 10 / 1 | OPEN — to test |
+| Food: per person / output per food unit / most per hectare / per tonne of fish / water units per 1,000 output (sections 6, 53) | 1 / 250 / 10 / 1 / 1 | OPEN — to test |
 | Timber factor: m³ of timber per km² of forest per year (section 4.2) | 100 | Fixed by the owner |
 | Alliance contribution: voluntary / forced member, share of national budget (section 25) | 25% / 50% | Fixed by the owner |
 
@@ -41,12 +41,13 @@ the largest remainders, so the groups add up exactly to the population and to th
 
 | Item | Value |
 | --- | --- |
-| Farmers (all unskilled) | 1,725,511,332 (46.8% of the workforce) |
-| Workers in services | 1,959,029,825 |
-| People fed by home farming | 85.2% of the world (fish not counted) |
+| Farmers (all unskilled) | 2,024,473,205 (54.9% of the workforce) |
+| Workers in services | 1,660,067,952 |
+| People fed by home farming | 85.2% of the world (no fish is caught on turn 1) |
+| Farmers for export | 298,961,873 |
 | Countries that feed themselves / short of land / short of water | 92 / 37 / 11 |
 | Lowest home food | Egypt 3.4%, Gulf States 4.1%, Jordan 17.4%, Oman 17.7%, Malaysia, Singapore & Brunei 20.3% |
-| Turn-1 output, all countries, from labour only | 4,126,686,108,000 (agriculture 1,725,511,332,000, services 2,401,174,776,000) |
+| Turn-1 output, all countries, from labour only | 4,126,686,108,000 (agriculture 2,024,473,205,000, services 2,102,212,903,000) |
 
 ## Sample countries
 

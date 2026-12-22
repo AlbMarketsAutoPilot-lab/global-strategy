@@ -74,7 +74,7 @@ Not in this run: "not enough money for capacity", because `capacityPayer` is `no
 - `typicalPrice`: at 1, the resources for 1,000 industry output cost about 1,660, more than the output itself.
 - Who pays for extraction capacity, without charging a mine twice (capacity cost and section 6 mining capital).
 - Early prices: a resource that is needed but not yet extracted costs 3× base until capacity exists.
-- Farmland and fish units, against the food formula.
+- Farmland and fish units, against the food formula. Done in Phase 5 step 4: 1 ha and 1 t kept; food is now a 14th good.
 - Where countries' first money comes from (section 7: taxes on turn-1 output), so that trade can start.
 - How sales count in sector output and GDP without counting anything twice.
 

@@ -75,3 +75,26 @@ export function employed(workers: Skills, jobs: number): Skills {
   const unskilled = Math.min(workers.unskilled, jobs - expert - skilled);
   return { unskilled, skilled, expert };
 }
+
+/**
+ * Effective workers needed to make this output: the production formula solved for workers. With y = A × workers, K =
+ * capital, g = science boost and m = capitalBoostMax: g × y × (1 + m × K ÷ (K + y)) = output.
+ */
+export function workersNeeded(output: number, capital: number, scienceLevel: number, s: Settings): number {
+  if (output <= 0) return 0;
+  const g = scienceBoost(scienceLevel, s);
+  const b = g * capital * (1 + s.capitalBoostMax) - output;
+  const y = (-b + Math.sqrt(b * b + 4 * g * output * capital)) / (2 * g);
+  return y / s.productionConstantA;
+}
+
+/** Who works when only so much labour can be used (`needed` in effective workers): highest skill first. */
+export function employedFor(workers: Skills, needed: number, s: Settings): Skills {
+  const out: Skills = { unskilled: 0, skilled: 0, expert: 0 };
+  let left = needed;
+  for (const k of [...skillKeys].reverse() as SkillKey[]) {
+    out[k] = Math.min(workers[k], Math.max(0, Math.ceil(left / s.skillProductivity[k] - 1e-9)));
+    left -= out[k] * s.skillProductivity[k];
+  }
+  return out;
+}

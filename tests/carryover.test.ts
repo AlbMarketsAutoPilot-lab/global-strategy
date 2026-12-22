@@ -84,7 +84,8 @@ test('20 turns: use sees this turn\'s extraction, no stock is left, farmland and
   const g = newGame(1);
   const run2 = { ...stages, nationalDevelopment: (s: GameState) => {
     stages.nationalDevelopment(s);
-    const need = yearlyLimit(get(s, 'albania'), 'farmlandHa');
+    const need = get(s, 'albania').stocks.farmlandHa; // what farming left (Phase 5 step 4)
+    assert.ok(need > 0 && need < yearlyLimit(get(s, 'albania'), 'farmlandHa'));
     assert.equal(useResources(s, 'albania', { farmlandHa: need }, 'test').share, 1);
   } };
   for (let i = 0; i < 20; i++) {

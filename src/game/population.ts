@@ -17,15 +17,16 @@ export interface People {
 export interface PopulationInputs {
   /** Happiness H, −100 to +100 (Phase 6). */
   happiness: number;
-  /** Food supply ÷ food needed; the food factor uses at most 1 (Phase 4). */
+  /** Food supply ÷ food needed last turn; the food factor uses at most 1 (food.ts). */
   foodRatio: number;
   /** Health science level (Phase 7). */
   healthLevel: number;
-  /** Share of food needed that is missing, 0 to 1 (Phase 4). */
+  /** Share of the food needed that was missing last turn, 0 to 1 (food.ts). */
   foodShortageShare: number;
 }
 
-/** NEUTRAL until their phases (CLAUDE.md 6c): H = 0 (Phase 6), enough food (Phase 4), health level 0 (Phase 7). */
+/** NEUTRAL: H = 0 (until Phase 6), enough food, health level 0 (until Phase 7). The game takes food from last turn's
+ *  shortage (foodInputs in food.ts). */
 export const neutralInputs: PopulationInputs = { happiness: 0, foodRatio: 1, healthLevel: 0, foodShortageShare: 0 };
 
 /** Happiness factor = 1 + (H − 20) ÷ 200 when H is above +20, otherwise 1. */
@@ -99,8 +100,8 @@ const neutralFor: InputsOf = () => neutralInputs;
 export const migrationAccount = 'outside.migration.workers';
 
 /**
- * Stage 4 part (section 41): population and workforce for every country, with the neutral inputs until Phases 4, 6
- * and 7 (tests can pass their own). Three rounds, all counts from the start-of-turn people:
+ * Stage 4 part (section 41): population and workforce for every country, with the neutral inputs unless others
+ * are given (the game gives last turn's food shortage: turn.ts). Three rounds, all counts from the start-of-turn people:
  * 1. each country: births, deaths and ageing (three logged calculations that set its people values);
  * 2. the world: migration (Phase 3 step 3): one "emigration" calculation per country that loses people and one
  *    "immigration" calculation per country that takes them in; workers keep their level and move through

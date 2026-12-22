@@ -1,5 +1,5 @@
 // Stocks at the end of a turn (Phase 4 step 4, section 17: "Unsold surplus is not stored: mines simply produce
-// less"). Owner, 22 December 2026: what was not used or sold goes back to outside.nature; goods bought this turn are
+// less"). Food is never stored (Phase 5 step 4). Owner, 22 December 2026: what was not used or sold goes back to outside.nature; goods bought this turn are
 // kept, because trade comes after use, so they can only be used next turn. What is still unused then is lost.
 import type { GameState } from './state.ts';
 import { resourceKeys, type ResourceKey } from './world-turn1.ts';
@@ -52,6 +52,11 @@ export function carryOverStage(state: GameState): void {
       result[`${r}Kept`] = kept;
       result[`${r}Lost`] = lost;
       moves.push({ from: address, to: `outside.nature.${r}`, amount: lost, reason: 'surplus not stored' });
+    }
+    if (c.stocks.food > 0) {
+      inputs.foodStock = c.stocks.food;
+      result.foodLost = c.stocks.food;
+      moves.push({ from: `${id}.stocks.food`, to: 'outside.nature.food', amount: c.stocks.food, reason: 'surplus not stored' });
     }
     if (moves.length > 0) calculate(state, { rule: 'stockCarryOver', section: '17', subject: id, inputs, result, note: 'surplus not stored', moves });
   }
