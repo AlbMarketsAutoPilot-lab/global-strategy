@@ -1,6 +1,6 @@
 // What spies do after a success (Phase 11 step 4, sections 13, 47 and 49; owner, 23 December 2026): steal technology and raise
 // unhappiness. Stage 6, right after the attempts (spying.ts). Paid from the part of the spying money kept for actions, only against a
-// country on which the spies succeeded this turn. No sabotage, and military science waits for the military phase.
+// country on which the spies succeeded this turn. No sabotage. Military science can be stolen like any other (Phase 12 step 2).
 // - Theft: the next level of a sub-branch in which the target is ahead; points already collected for it are lost. Price =
 //   settings.spying.theftPriceShare × points of the level × (own population ÷ peoplePerScale) × own GDP per worker. At most
 //   theftsPerTurn a turn, and once per target every turnsBetweenThefts turns.
@@ -24,7 +24,7 @@ import { gdpPerWorker } from './education.ts';
 import { levelOf } from './effects.ts';
 import { attemptIn, type SpyReport } from './knowledge.ts';
 import { roundDown, unitOf } from './ledger.ts';
-import { closedSubBranches, levelCost } from './science.ts';
+import { levelCost } from './science.ts';
 import type { Settings } from './settings.ts';
 import { roundUp } from './use.ts';
 
@@ -96,7 +96,6 @@ function theftRefusal(state: GameState, spy: Spy, from: string, k: SubBranchKey)
   const wrong = targetRefusal(state, spy, from);
   if (wrong !== '') return wrong;
   if (!(subBranchKeys as readonly string[]).includes(k)) return `unknown sub-branch: ${k}`;
-  if (closedSubBranches[k] !== undefined) return `${k} is not open until ${closedSubBranches[k]}`;
   const report = spy.reports.get(from);
   if (report === undefined) return noSuccess(from);
   if (spy.stolen >= s.spying.theftsPerTurn) return `at most ${s.spying.theftsPerTurn} stolen level(s) a turn`;

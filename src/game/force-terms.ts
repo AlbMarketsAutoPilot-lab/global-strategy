@@ -34,3 +34,6 @@ export function upkeepPlan(c: CountryState, s: Settings, money: number): { due: 
   for (const k of keys(kept)) kept[k] = Math.floor((kept[k] * money) / due);
   return { due, paid: upkeepOf(kept, s), kept };
 }
+
+/** People in the military, all skill levels. */
+export const soldiersOf = (c: CountryState): number => c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military;

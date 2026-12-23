@@ -19,8 +19,8 @@ import { departmentKeys, subBranchKeys, systemKeys, type CountryState, type SubB
 import { world } from './loans-game.ts';
 
 const TURNS = 20;
-const closed = ['land', 'sea', 'air', 'space'];
-const open = subBranchKeys.filter((k) => !closed.includes(k));
+/** The sub-branches that the thieves of this game order; the military ones are in military-science.test.ts. */
+const open = subBranchKeys.filter((k) => !['land', 'sea', 'air', 'space'].includes(k));
 const pairOf = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const near = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${what}: ${a}, expected ${b}`);
 /** Down to whole units; only the error of a decimal number itself is forgiven. */
@@ -152,7 +152,8 @@ function mixedGame(check: boolean): Run {
     before = new Map(g.countries.map((c) => [c.data.id, { money: c.money, budget: c.budget.spying, efficiency: c.budgetEfficiency, income: c.nationalIncome, people: people(c),
       perWorker: c.gdp / (c.workers.unskilled + c.workers.skilled + c.workers.expert), levels: { ...c.research.level },
       report: { nationalIncome: c.nationalIncome, money: c.money, debt: c.debt, happiness: c.happiness, departmentShares: { ...c.departmentShares },
-        levels: Object.fromEntries(subBranchKeys.map((k) => [k, c.research.level[k] ?? 0])) as Record<SubBranchKey, number> } }]));
+        levels: Object.fromEntries(subBranchKeys.map((k) => [k, c.research.level[k] ?? 0])) as Record<SubBranchKey, number>,
+        forces: { ...c.forces }, soldiers: c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military } }]));
   }
 
   /** The attempts and the actions of the whole world, worked out before the actions happen. */
@@ -214,7 +215,7 @@ function mixedGame(check: boolean): Run {
         const paid = price(effective / b.efficiency);
         const last = thefts.get(`${id}>${from}`);
         const reason = from === id ? 'a country cannot act against itself' : place(from) < 0 ? `unknown country: ${from}`
-          : !(subBranchKeys as readonly string[]).includes(k) ? `unknown sub-branch: ${k}` : closed.includes(k) ? `${k} is not open until the military phase`
+          : !(subBranchKeys as readonly string[]).includes(k) ? `unknown sub-branch: ${k}`
           : !won.has(`${id}>${from}`) ? `no successful spying on ${from} this turn` : stolen > 0 ? 'at most 1 stolen level(s) a turn'
           : last !== undefined && t < last + 5 ? `already stolen from ${from} on turn ${last}, possible again on turn ${last + 5}`
           : ((before.get(from) as Before).levels[k] ?? 0) < level ? `${from} is not ahead in ${k}`

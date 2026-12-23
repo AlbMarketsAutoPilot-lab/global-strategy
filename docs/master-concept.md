@@ -882,7 +882,7 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Computing and networks | +10% services, trade and finance output, +5% counter-spying | Helps service economies, not industry |
 | Materials science | Capital wear lowered by 0.2 points per level, wonders 3% cheaper | Slow but lasting |
 | Renewable energy | +10% energy output from lithium and capital, no oil, gas or coal needed | Frees countries without oil; needs lithium |
-| Space and satellites | +5% spying power, +5% space strength, −3% transport cost per km | Expensive early levels |
+| Space and satellites | +5% spying power, −3% transport cost per km | Expensive early levels |
 | Transport and logistics | −5% transport cost per km, +5% new military power per budget | Favours far-trading countries |
 | Medicine | −10% deaths in all age groups | Faster population growth |
 | Public health | −10% child deaths, +1.5 points to the services input of happiness | Happier, younger population |
@@ -901,6 +901,8 @@ Research takes years. Many projects can run at once if the budget allows, but no
 ```latex
 \text{Cost}_n = 500 \times 1.3^{\,n-1} \qquad \text{Minimum time}_n = 2 + \lceil n/2 \rceil \text{ turns}
 ```
+
+**Land, Sea, Air and Space** get points only when the country's own order names them: without an order the points go equally to the 19 civil sub-branches, and points that the others cannot take never go to these four. They count for the 300 levels of the Science victory, and a country without a coast may research Sea (Agreed, 23 December 2026).
 
 Points per turn can never exceed cost ÷ minimum time; anything above is wasted. This is the rule that research cannot be sped up.
 
@@ -1034,7 +1036,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 | Result | Effect |
 | --- | --- |
-| Spying power higher than counter-spying | Success: full report on the target (the five forces, war plan, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
+| Spying power higher than counter-spying | Success: full report on the target (the five forces, soldiers, war plan, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
 | Equal or lower | Caught: the relation with the target drops by 10 at once |
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
@@ -1056,7 +1058,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 - **Actions** are ordered for one turn at a time. Without an order the money stays in the reserve. Budget efficiency applies. Thefts are paid first; if the rest is too little for all the unrest ordered, all of it is cut alike.
 - "Target's budget" in the unrest formula is its national income this turn. If all spies together would take more than 10 points, all are cut alike, and the money that saves stays in the reserve.
 - **Price of a theft** = ½ × points of the level (section 47) × own population ÷ 500,000 × own GDP per worker. Research speed does not lower it. A stolen level counts at once.
-- A victim of theft learns nothing. Military science cannot be stolen before the military phase.
+- A victim of theft learns nothing. Military science can be stolen like any other, also by a country that does not research it.
 - Actions against allies are allowed, except with a No spying alliance.
 
 Countries with a No spying alliance do not spy on each other (section 22).

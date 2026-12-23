@@ -88,10 +88,10 @@ test('one stolen level a turn: the first possible one of the list, each refusal 
   const g = ready(900_000);
   get(g, 'spain').research.level.mining = 1;
   for (const id of ['peru', 'france']) get(g, id).research.level = { robotics: 3, energy: 1 };
-  const steal = [['atlantis', 'robotics'], ['spain', 'robotics'], ['peru', 'magic'], ['peru', 'land'], ['egypt', 'robotics'], ['peru', 'mining'], ['peru', 'medicine'], ['france', 'robotics'], ['peru', 'robotics']]
+  const steal = [['atlantis', 'robotics'], ['spain', 'robotics'], ['peru', 'magic'], ['peru', 'sea'], ['egypt', 'robotics'], ['peru', 'mining'], ['peru', 'medicine'], ['france', 'robotics'], ['peru', 'robotics']]
     .map(([from, k]) => ({ from, subBranch: k as SubBranchKey }));
   const out = act(g, { spain: { steal } });
-  assert.deepEqual(reasons(out), ['unknown country: atlantis', 'a country cannot act against itself', 'unknown sub-branch: magic', 'land is not open until the military phase',
+  assert.deepEqual(reasons(out), ['unknown country: atlantis', 'a country cannot act against itself', 'unknown sub-branch: magic', 'peru is not ahead in sea',
     'no successful spying on egypt this turn', 'peru is not ahead in mining', 'peru is not ahead in medicine', '', 'at most 1 stolen level(s) a turn']);
   assert.deepEqual(get(g, 'spain').thefts, { france: 6 });
   assert.equal(g.calcLog.entries.filter((e) => e.rule === 'spyTheft' && (e.note as string).startsWith('refused: ')).length, 8);

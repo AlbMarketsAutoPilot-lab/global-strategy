@@ -37,7 +37,7 @@ const MANY = 'france';
 const WRONG = 'germany';
 const LOST = 'lost to budget efficiency';
 
-/** Section 47, without the four war domains, which stay closed until the military phase. */
+/** Section 47, without the four military sub-branches, which get no points without an order (Phase 12 step 2). */
 const OPEN = ['agriculture', 'mining', 'energy', 'industry', 'manufacturing', 'services', 'robotics', 'semiconductors', 'artificialIntelligence', 'computing',
   'materials', 'renewableEnergy', 'satellites', 'transport', 'medicine', 'publicHealth', 'biotechnology', 'longevity', 'wellbeing'] as const satisfies readonly SubBranchKey[];
 const CLOSED = ['land', 'sea', 'air', 'space'] as const;
@@ -394,7 +394,7 @@ function play(kind: Kind): Run {
         if ((c.research.level[k] ?? 0) !== lv(id, k)) bad(`${id} ${k} is level ${c.research.level[k] ?? 0}, ${lv(id, k)} expected`);
         near(`${id} ${k} saved points`, c.research.points[k] ?? 0, mine.points.get(k) ?? 0);
       }
-      if (CLOSED.some((k) => (c.research.level[k] ?? 0) + (c.research.points[k] ?? 0) > 0)) bad(`${id} has points in a closed sub-branch`);
+      if (CLOSED.some((k) => (c.research.level[k] ?? 0) + (c.research.points[k] ?? 0) > 0)) bad(`${id} has points in a military sub-branch without an order`);
       if (c.science !== OPEN.reduce((a, k) => a + lv(id, k), 0)) bad(`${id} science is ${c.science}`);
     }
   }

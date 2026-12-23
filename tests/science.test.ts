@@ -13,7 +13,7 @@ import { economyStage } from '../src/game/production.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../src/game/turn.ts';
 import { workforceStage } from '../src/game/workforce.ts';
 import {
-  levelCost, minimumTurns, openSubBranches, research, researchPoints, scienceShares, scienceShareStage, scienceStage, scientistsPrice, setScienceShares, topSpeed,
+  levelCost, minimumTurns, civilSubBranches, research, researchPoints, scienceShares, scienceShareStage, scienceStage, scientistsPrice, setScienceShares, topSpeed,
 } from '../src/game/science.ts';
 import { levelOf } from '../src/game/effects.ts';
 
@@ -66,7 +66,7 @@ test('with unlimited points every open sub-branch needs exactly its minimum turn
     const found = research(g, c, 1e9);
     if (t === next) {
       level++;
-      assert.deepEqual(found.map((d) => [d.subBranch, d.level]), openSubBranches.map((k) => [k, level]));
+      assert.deepEqual(found.map((d) => [d.subBranch, d.level]), civilSubBranches.map((k) => [k, level]));
       if (level < 20) next += minimumTurns(level + 1, settings);
     } else assert.equal(found.length, 0, `turn ${t}`);
   }
@@ -109,7 +109,7 @@ test('random points and splits: nothing lost or created, no level early, unpaid 
     const since = new Map<SubBranchKey, number>();
     for (let t = 1; t <= 40; t++) {
       const x = (Math.imul(t * 7919 + c.data.population, 2654435761) >>> 0) / 2 ** 32;
-      if (t % 9 === 0) setScienceShares(g, c, { [openSubBranches[t % 19]]: 1 + x, [openSubBranches[(t * 5) % 19]]: x });
+      if (t % 9 === 0) setScienceShares(g, c, { [civilSubBranches[t % 19]]: 1 + x, [civilSubBranches[(t * 5) % 19]]: x });
       const had = collected(c);
       const levels = { ...c.research.level };
       const start = g.calcLog.entries.length;
@@ -136,7 +136,6 @@ test('orders: weights become shares, unnamed ones get nothing, bad ones are refu
   assert.equal(Object.keys(scienceShares(c)).length, 19);
   near(scienceShares(c).robotics as number, 1 / 19);
   const bad: [Record<string, number>, RegExp][] = [
-    [{ land: 1 }, /^land is not open until the military phase$/], [{ robotics: 1, space: 0 }, /^space is not open/],
     [{ magic: 1 }, /^unknown sub-branch: magic$/], [{ mining: -1 }, /0 or more/], [{ mining: NaN }, /0 or more/], [{ mining: Infinity }, /0 or more/],
     [{ mining: 1e308, energy: 1e308 }, /too large/], [{}, /no sub-branch any weight/], [{ mining: 0 }, /no sub-branch any weight/],
   ];

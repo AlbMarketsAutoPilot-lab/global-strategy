@@ -49,6 +49,8 @@ export const subBranchKeys = [
   'medicine', 'publicHealth', 'biotechnology', 'longevity', 'wellbeing',
 ] as const;
 export type SubBranchKey = (typeof subBranchKeys)[number];
+/** The sub-branches for war (section 48): points only by order (science.ts). */
+export const militarySubBranches = ['land', 'sea', 'air', 'space'] as const satisfies readonly SubBranchKey[];
 /** What a country keeps per sub-branch: its level, the points towards the next one, and its share of the points. */
 export const researchKeys = ['level', 'points', 'share'] as const;
 export type ResearchKey = (typeof researchKeys)[number];

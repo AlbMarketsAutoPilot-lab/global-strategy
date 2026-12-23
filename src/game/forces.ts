@@ -24,7 +24,7 @@ import { forceKeys, resourceKeys, type CountryState, type ForceKey, type Resourc
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
 import { capacityThisTurn } from './extraction.ts';
-import { soldiersFor, totalPower, upkeepPlan, upkeepReason, upkeepRule, type Forces } from './force-terms.ts';
+import { soldiersFor, soldiersOf, totalPower, upkeepPlan, upkeepReason, upkeepRule, type Forces } from './force-terms.ts';
 import { roundDown, skillKeys, unitOf, type PlaceKey } from './ledger.ts';
 import { dearestTransport, dugIn, researchClaim, researchStore } from './metals.ts';
 import type { Settings } from './settings.ts';
@@ -171,8 +171,6 @@ export function payablePower(state: GameState, c: CountryState): Forces {
   return powerFor(low);
 }
 
-/** People in the military, all levels. */
-export const soldiersOf = (c: CountryState): number => skillKeys.reduce((n, k) => n + c.jobs[k].military, 0);
 
 /** Of the `wanted` power, what these materials and `free` soldiers are enough for, and what was short. */
 function possiblePower(state: GameState, wanted: Forces, there: (r: ResourceKey) => number, free: number): { power: Forces; short: string[] } {

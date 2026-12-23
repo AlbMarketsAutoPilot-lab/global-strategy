@@ -328,7 +328,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | Step | Task | Doc sections | Values to test | Effort | Status |
 |---|---|---|---|---|---|
 | 1 | Defence department, the five forces, soldiers, materials, upkeep | 8, 9, 11, 46, 48, 53 | prices, upkeep, soldiers | medium | Done |
-| 2 | Land, Sea, Air and Space sciences; forces and war plan in spy reports; theft | 47, 49 | — | medium | |
+| 2 | Land, Sea, Air and Space sciences; forces in spy reports (war plan: step 3); theft | 47, 49 | — | medium | Done |
 | 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | |
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | |
@@ -364,6 +364,14 @@ Rules (the war itself is in section 48 and not repeated here):
 - Known: with the test plan, the plan's own moves use up much of the 20% limit, so new power is sometimes short of soldiers, as with scientists.
 - Tests: `tests/forces.test.ts` and `tests/forces-game.test.ts` (20 turns with random orders); 22 rules broken on purpose were all caught.
 
+**Step 2 (built):** `militarySubBranches` in `world-turn1.ts`, `civilSubBranches` in `science.ts` (replaces `openSubBranches` and `closedSubBranches`); no new setting or state field. Owner, 23 December 2026:
+- The four get points only while the country's order names them; what they cannot take still goes to the civil ones. ★ A country without a coast may research Sea. ★ The Research alliance, system and AI speed count for them too; ★ their levels count in `country.science` (Science victory).
+- A report (`SecretData` in `knowledge.ts`) also holds `forces` and ★ `soldiers`, because power without soldiers does not fight; taken in stage 6, so with this year's new power. In the log `force.<force>` and `soldiers`, only above 0. Step 3 adds the war plan there.
+- Theft: all 23 sub-branches, by the same rules. Yearly report: `army.levels`, and the forces in the line of a spy report.
+- "+5% space strength" of Space and satellites is removed from section 47: Space has no force. The levels change no battle yet; step 3 must use Land, Sea, Air, Semiconductors (+3% air strength) and the morale.
+- The four known games are exactly as after step 1, fingerprints included (nothing had to be taken out). Compare step 3 with these.
+- Tests: `tests/military-science.test.ts` (20 turns with random science, armies and thefts against a model); 14 rules broken on purpose were all caught.
+
 Known games (seed 12345, turn 20) must keep the same money and GDP without military orders: 8,916 / 313 with the plan (742b3a3885c2dd03), 5,975 / 899 without orders (b4ae696a8b95f70f), 8,888 / 306 with loans (845564d194c1ad2c), 8,728 / 317 with disasters (d3f67c9b2e1e487f). After each step compare the fingerprints with the new settings and empty new fields taken out. A game of 20 turns takes about 16 seconds; run the four at the same time.
 
 Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong, effect of plans; the mix of the five forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
@@ -378,7 +386,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 2 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 3 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

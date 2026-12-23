@@ -6,8 +6,11 @@
 // - Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns + ⌈n ÷ levelsPerExtraTurn⌉ turns, because
 //   a sub-branch never takes more than cost ÷ that time in one turn (its top speed), however fast research is.
 // Not in the concept: points above a top speed go first to the other sub-branches with a share, in proportion, then equally to
-// the open ones without a share; only what nobody can take is wasted. A sub-branch rises at most one level per turn and starts
-// the next one at 0 points. An order gives weights, which stand until changed; without one, all open sub-branches are equal.
+// the civil ones without a share; only what nobody can take is wasted. A sub-branch rises at most one level per turn and starts
+// the next one at 0 points. An order gives weights, which stand until changed; without one, all civil sub-branches are equal.
+// The four military sub-branches (Phase 12 step 2; owner, 23 December 2026) get points only when the country's order names them,
+// never by default and never from what the others cannot take. For the rest they follow the same rules; a country without a coast
+// may research Sea. Their levels change no battle until the war itself (Phase 12 step 3).
 //
 // Scientists and money (step 2, sections 9, 11 and 47; not in the concept except the formula):
 // - scientists are the experts in the workplace `research`. Each costs last turn's GDP per worker (turn 1: labour-only GDP)
@@ -20,7 +23,7 @@
 // - metals (step 3, metals.ts): the money for next turn's metals is set aside first, the scientists are paid from the rest. In a
 //   world without mines there are no metals, so no scientists, and the money goes back to the reserve.
 import type { GameState } from './state.ts';
-import { subBranchKeys, type CountryState, type SubBranchKey } from './world-turn1.ts';
+import { militarySubBranches, subBranchKeys, type CountryState, type SubBranchKey } from './world-turn1.ts';
 import { allianceResearchBonus } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { discoveryName } from './discoveries.ts';
@@ -31,11 +34,8 @@ import { metalsMoney, suppliedMetals } from './metals.ts';
 import type { Settings } from './settings.ts';
 import { systemRules } from './systems.ts';
 
-/** Sub-branches that take no points yet, and what opens them. */
-export const closedSubBranches: Readonly<Partial<Record<SubBranchKey, string>>> = {
-  land: 'the military phase', sea: 'the military phase', air: 'the military phase', space: 'the military phase',
-};
-export const openSubBranches: readonly SubBranchKey[] = subBranchKeys.filter((k) => closedSubBranches[k] === undefined);
+/** The other 19 sub-branches: the ones that get points without an order. */
+export const civilSubBranches: readonly SubBranchKey[] = subBranchKeys.filter((k) => !(militarySubBranches as readonly string[]).includes(k));
 
 /** Points that rounding of decimals may leave missing, as a share of a level's cost. */
 const tolerance = 1e-9;
@@ -71,10 +71,10 @@ export function researchPoints(c: CountryState, scientists: number, funding: num
   return people === 0 ? 0 : (scientists * funding * supply * researchSpeed(c, s, allianceBonus)) / (people / s.research.peoplePerScale);
 }
 
-/** Every open sub-branch's share of the points, adding up to 1. */
+/** The shares of the points, adding up to 1; a sub-branch that is missing has none. */
 export function scienceShares(c: CountryState): Partial<Record<SubBranchKey, number>> {
   if (Object.keys(c.research.share).length > 0) return { ...c.research.share };
-  return Object.fromEntries(openSubBranches.map((k) => [k, 1 / openSubBranches.length]));
+  return Object.fromEntries(civilSubBranches.map((k) => [k, 1 / civilSubBranches.length]));
 }
 
 /** Gives out points by weight, never more than a sub-branch's room; what one cannot take goes to the others. Lowers `room`,
@@ -114,21 +114,22 @@ export function research(state: GameState, c: CountryState, points: number): Dis
   if (points === 0) return [];
   const s = state.settings;
   const id = c.data.id;
+  const shares = scienceShares(c);
+  const open = subBranchKeys.filter((k) => civilSubBranches.includes(k) || (shares[k] ?? 0) > 0);
   const room = new Map<SubBranchKey, number>();
-  for (const k of openSubBranches) {
+  for (const k of open) {
     const next = levelOf(c, k) + 1;
     if (next <= s.research.highestLevel) room.set(k, Math.min(topSpeed(next, s), levelCost(next, s) - (c.research.points[k] ?? 0)));
   }
   const given = new Map<SubBranchKey, number>();
-  const shares = scienceShares(c);
   const above = giveOut(points, shares, room, given);
   const others: Partial<Record<SubBranchKey, number>> = {};
-  for (const k of openSubBranches) if ((shares[k] ?? 0) === 0) others[k] = 1;
+  for (const k of civilSubBranches) if ((shares[k] ?? 0) === 0) others[k] = 1;
   const wasted = giveOut(above, others, room, given);
   const result: Record<string, number> = { used: points - wasted, wasted };
   const sets: { address: string; value: number }[] = [];
   const reached: SubBranchKey[] = [];
-  for (const k of openSubBranches) {
+  for (const k of open) {
     const n = given.get(k);
     if (n === undefined) continue;
     result[k] = n;
@@ -169,8 +170,6 @@ export function scienceRefusal(order: ScienceOrder): string {
   let total = 0;
   for (const [k, v] of Object.entries(order)) {
     if (!(subBranchKeys as readonly string[]).includes(k)) return `unknown sub-branch: ${k}`;
-    const closed = closedSubBranches[k as SubBranchKey];
-    if (closed !== undefined) return `${k} is not open until ${closed}`;
     if (!(Number.isFinite(v) && v >= 0)) return `the weight of ${k} must be 0 or more: ${v}`;
     total += v;
   }
@@ -189,7 +188,7 @@ export function setScienceShares(state: GameState, c: CountryState, order: Scien
   const share = (k: SubBranchKey): number => (order[k] ?? 0) / total;
   const e = calculate(state, { rule: 'scienceShares', section: '47', subject: id, inputs, result: { refused: reason === '' ? 0 : 1 },
     note: reason === '' ? `done: ${what}` : `refused: ${what}: ${reason}`,
-    sets: reason !== '' ? [] : openSubBranches.filter((k) => share(k) !== (c.research.share[k] ?? 0)).map((k) => ({ address: `${id}.research.share.${k}`, value: share(k) })) });
+    sets: reason !== '' ? [] : subBranchKeys.filter((k) => share(k) !== (c.research.share[k] ?? 0)).map((k) => ({ address: `${id}.research.share.${k}`, value: share(k) })) });
   return { countryId: id, order, done: reason === '', reason, calcId: e.id };
 }
 
