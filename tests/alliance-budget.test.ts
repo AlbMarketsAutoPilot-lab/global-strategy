@@ -6,7 +6,7 @@ import { newGame, type AllianceState, type GameState } from '../src/game/state.t
 import type { CountryState } from '../src/game/world-turn1.ts';
 import { settings } from '../src/game/settings.ts';
 import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
-import { allianceBudgetStage, alliancePayoutStage, type AllianceShareOrder } from '../src/game/alliance-budget.ts';
+import { allianceBudgetStage, alliancePayoutStage, contributionStage, type AllianceShareOrder } from '../src/game/alliance-budget.ts';
 import { allianceStage, type AllianceOrder } from '../src/game/alliances.ts';
 import { inflationStage, taxStage } from '../src/game/budget.ts';
 import { departmentStage } from '../src/game/departments.ts';
@@ -34,7 +34,7 @@ const pay = (g: GameState, to: string, amount: number, reason = 'test'): void =>
   calculate(g, { rule: 'testPay', section: 'test', subject: 'world', inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to, amount, reason }] });
 };
 const meet = (g: GameState, orders: Record<string, AllianceOrder> = {}): void => { checked(g, () => allianceStage(g, (id) => orders[id] ?? null)); };
-const budget = (g: GameState, orders: Record<string, AllianceShareOrder> = {}) => checked(g, () => allianceBudgetStage(g, (id) => orders[id] ?? null));
+const budget = (g: GameState, orders: Record<string, AllianceShareOrder> = {}) => checked(g, () => { contributionStage(g); return allianceBudgetStage(g, (id) => orders[id] ?? null); });
 const payout = (g: GameState): void => { checked(g, () => alliancePayoutStage(g)); };
 
 /** Spain leads these countries. Turn 2, before anybody paid; each member has money and national income as given. */
@@ -62,7 +62,7 @@ test('members pay 25% or 50% of their national income before the departments spl
   assert.deepEqual(entries(g, 'allianceContribution').map((e) => [e.subject, e.inputs, e.result]), [
     ['spain', { nationalIncome: 1003, share: 0.25 }, { paid: 250 }], ['france', { nationalIncome: 2000, share: 0.25 }, { paid: 500 }], ['portugal', { nationalIncome: 400, share: 0.5 }, { paid: 200 }]]);
   assert.deepEqual(only(g).split, { diplomacy: 114, science: 0, reserve: 0 });
-  assert.match(String(stages.taxesAndBudget), /inflationStage.*systemStage.*taxStage.*allianceBudgetStage.*departmentStage/);
+  assert.match(String(stages.taxesAndBudget), /inflationStage.*systemStage.*taxStage.*contributionStage.*allianceBudgetStage.*departmentStage/);
   assert.match(String(stages.worldSimulation), /tradeFood.*alliancePayoutStage/);
   checked(g, () => departmentStage(g));
   assert.equal(get(g, 'spain').budget.economy, Math.floor((753 * 0.4) / 0.97)); // its 3% for diplomacy goes to the others (Phase 9 step 3)
@@ -258,6 +258,7 @@ test('security: +20, +30 for a voluntary member and the leader, −10 for a forc
 test('without alliances the stages log nothing and change nothing', () => {
   const g = newGame(1);
   const before = position(g);
+  contributionStage(g);
   allianceBudgetStage(g);
   alliancePayoutStage(g);
   assert.equal(position(g), before);

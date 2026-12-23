@@ -13,7 +13,7 @@
 // - Contributions that an alliance gave back last turn (Phase 9 step 2) are no income: they count as late money for inflation, but
 //   not in the national income, so they are not contributed or taxed again. A share of an alliance's income does count.
 // - The reserve of an alliance has inflation too, measured against the GDP of its members.
-// Members pay their alliance right after (alliance-budget.ts), then loans are paid (loans.ts, Phase 10 step 1), then the departments share out the money (departments.ts, Phase 6
+// Members pay their alliance right after (alliance-budget.ts), then loans are paid (loans.ts, Phase 10 steps 1 and 2) and alliances split their budgets, then the departments share out the money (departments.ts, Phase 6
 // step 3). Later phases add tribute and fixed payments.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';

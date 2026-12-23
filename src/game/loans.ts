@@ -1,31 +1,40 @@
-// Loans between two countries (Phase 10 step 1, sections 11, 30, 35 and 35.4; owner, 23 December 2026). Terms in loan-terms.ts.
-// Stage 6, last (loanStage): one country offers a loan or asks for one, the other accepts or refuses. Only the amount is chosen: at
+// Loans from countries and alliances (Phase 10 steps 1 and 2, sections 11, 24, 30, 35 and 35.4; owner, 23 December 2026). Terms in
+// loan-terms.ts. The borrower is always a country; the lender is a country in no alliance, or an alliance, written "alliance:<id>".
+// Stage 6, last (loanStage): one side offers a loan or asks for one, the other accepts or refuses. Only the amount is chosen: at
 // most settings.loans.highestShare of the borrower's latest GDP. One open loan per country.
-// Stage 2, after the contributions and before the departments (loanPaymentStage): instalments, early repayments, then the loans
+// Stage 2, after the contributions and before alliances and departments split their money (loanPaymentStage): instalments, early repayments, then the loans
 // agreed last turn are paid out. So the first instalment comes one turn after the payout. Budget efficiency takes nothing.
 // Relations, sanctions and wars do not matter (section 35.1).
+// An alliance lends to its own members and to countries in no alliance that border a member; its leader decides. Repaid money comes
+// back into its budget. The interest does too, but is not lent or split: the members share it equally at the end of stage 8
+// (alliance-budget.ts).
 // Not in the concept:
-// - lender and borrower are land or sea neighbours, and neither is in an alliance when they agree (alliances lend from step 2). A
-//   country that joins one later keeps the loans it gave; a borrower can join only its lender's alliance (alliances.ts);
+// - two countries are land or sea neighbours, and neither is in an alliance when they agree. A country that joins one later keeps the
+//   loans it gave; a borrower can join only its lender's alliance (alliances.ts);
+// - in the orders the borrower names the alliance, not its leader. What a leader offers or answers as a lender is always for its
+//   alliance, and a leader cannot borrow;
 // - a country with an open loan cannot lend. One that has lent can still borrow;
-// - a lender can promise at most its national income of this turn, open offers included. If it does not have the full amount when the
+// - a country can promise at most its national income of this turn, an alliance what its members of today would contribute from theirs,
+//   and the reserve of this turn; open offers included. If a lender does not have the full amount when the
 //   loan is paid out, the loan lapses;
 // - in stage 6 in this order: offers taken back, refusals, acceptances (the oldest offer first), new offers and requests, answers of
-//   the countries without their own orders, which refuse everything, and offers that nobody answered in settings.loans.offerTurns turns;
+//   the countries without their own orders, which refuse everything, and offers that nobody answered in settings.loans.offerTurns turns; before all this, the offers of alliances that are gone end;
 // - one open offer between two countries;
 // - an early repayment has no penalty. The instalment stays the same and the loan ends sooner;
 // - money that arrives in one of the three parts of stage 2 does not count for the payments of the same part, so the order of the
 //   countries does not matter;
 // - until step 3 a missed instalment has no consequence: nothing is paid, no interest is added and the loan runs one turn longer.
-import type { GameState, Loan } from './state.ts';
+import type { AllianceState, GameState, Loan } from './state.ts';
 import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
-import { calculate, loanRules } from './calclog.ts';
+import { allianceOf, bordersAlliance } from './alliances.ts';
+import { calculate, incomeNotShared, loanRules } from './calclog.ts';
 import { roundDown, unitOf } from './ledger.ts';
-import { instalmentOf, loanAddress, loanKey, openLoanOf, paymentOf, payoutMoves, repayMoves } from './loan-terms.ts';
+import { allianceNamed, allianceParty, instalmentOf, isAllianceParty, loanAddress, loanKey, openLoanOf, paymentOf, payoutMoves, repayMoves } from './loan-terms.ts';
 import { countryOf } from './trade.ts';
 
-/** One country's orders of a turn; other countries by id. */
+/** One country's orders of a turn; other countries by id, an alliance that lends as "alliance:<id>". A leader's offers and its answers
+ *  to requests are its alliance's. */
 export interface LoanOrder {
   /** Takes back its own offers or requests to these countries. */
   withdraw?: readonly string[];
@@ -40,7 +49,7 @@ type Answer = 'withdraw' | 'refuse' | 'accept';
 export interface LoanResult {
   countryId: string;
   what: Answer | 'offer' | 'ask' | 'repay';
-  /** The other country; empty when a refused repayment has no loan. */
+  /** The other country or alliance; empty when a refused repayment has no loan. */
   with: string;
   /** Why the order was refused; empty when it was carried out. */
   refusal: string;
@@ -59,28 +68,64 @@ function checkLoanSettings(s: Settings): void {
 const all = (state: GameState): Loan[] => Object.values(state.loans);
 const country = (state: GameState, id: string): CountryState => countryOf(state, id) as CountryState;
 
-/** The open offer or request between these two, whoever made it, or null. */
-const openOffer = (state: GameState, a: string, b: string): Loan | null =>
-  [state.loans[loanKey(a, b)], state.loans[loanKey(b, a)]].find((l) => l?.status === 1) ?? null;
+/** For whom a country lends: its alliance if it leads one, else itself. */
+export function lenderFor(state: GameState, id: string): string {
+  const a = allianceOf(state, country(state, id));
+  return a !== null && a.leaderId === id ? allianceParty(a.id) : id;
+}
+
+/** Who gives the orders of this lender or borrower: the leader of an alliance, which must exist. */
+const decides = (state: GameState, party: string): string => (isAllianceParty(party) ? (allianceNamed(state, party) as AllianceState).leaderId : party);
+
+/** The open offer or request between a country, or the alliance it leads, and this other country or alliance, whoever made it, or null. */
+function openOffer(state: GameState, id: string, other: string): Loan | null {
+  const found = [state.loans[loanKey(lenderFor(state, id), other)], state.loans[loanKey(id, other)], state.loans[loanKey(other, id)]];
+  return found.find((l) => l?.status === 1) ?? null;
+}
+
+/** Whether this country, or the alliance it leads, made the offer or request. */
+const isOwn = (state: GameState, id: string, l: Loan): boolean => l.offeredBy === id || l.offeredBy === lenderFor(state, id);
 
 /** The largest loan this country may take now. */
 export const highestLoan = (state: GameState, c: CountryState): number => roundDown(c.gdp * state.settings.loans.highestShare, unitOf(state, 'money'));
 
-/** What a lender can still promise: its national income less what it has agreed to and offered. */
-export function lendingLeft(state: GameState, c: CountryState): number {
-  let n = c.nationalIncome;
-  for (const l of all(state)) if (l.lender === c.data.id && (l.status === 2 || (l.status === 1 && l.offeredBy === c.data.id))) n -= l.amount;
+/** What a lender can count on next turn: a country its national income; an alliance the contributions of today's members, as if they
+ *  paid them now, and its reserve of this turn. */
+function lendingBase(state: GameState, lender: string): number {
+  const a = allianceNamed(state, lender);
+  if (a === null) return country(state, lender).nationalIncome;
+  let n = a.split.reserve;
+  for (const m of a.members) n += roundDown(country(state, m.countryId).nationalIncome * state.settings.allianceContribution[m.type], unitOf(state, 'money'));
+  return n;
+}
+
+/** What a lender, a country or "alliance:<id>", can still promise: the above less what it has agreed to and offered. */
+export function lendingLeft(state: GameState, lender: string): number {
+  let n = lendingBase(state, lender);
+  for (const l of all(state)) if (l.lender === lender && (l.status === 2 || (l.status === 1 && l.offeredBy === lender))) n -= l.amount;
   return Math.max(0, n);
+}
+
+/** Why these two cannot have a loan because of who they are, or ''. */
+function partiesProblem(state: GameState, lenderId: string, borrower: CountryState): string {
+  const borrowerId = borrower.data.id;
+  const own = allianceOf(state, borrower);
+  if (own !== null && own.leaderId === borrowerId) return `${borrowerId} leads an alliance and cannot borrow`;
+  const alliance = allianceNamed(state, lenderId);
+  const lender = country(state, alliance === null ? lenderId : alliance.leaderId);
+  if (alliance === null && lender.allianceId !== null) return `${lenderId} is in an alliance and does not lend by itself`;
+  if (own !== null && own !== alliance) return `${borrowerId} is in an alliance and can borrow only from it`;
+  if (openLoanOf(state, borrowerId) !== null) return `${borrowerId} already has a loan`;
+  if (alliance === null && openLoanOf(state, lenderId) !== null) return `${lenderId} has an open loan and cannot lend`;
+  if (own !== null || bordersAlliance(state, lender, borrowerId)) return '';
+  return alliance === null ? `${lenderId} and ${borrowerId} are not neighbours` : `${borrowerId} borders no member of ${lenderId}`;
 }
 
 /** Why these two cannot agree on this loan now, or ''. */
 function loanProblem(state: GameState, lenderId: string, borrowerId: string, amount: number): string {
-  const [lender, borrower] = [country(state, lenderId), country(state, borrowerId)];
-  if (lender.allianceId !== null) return `${lenderId} is in an alliance and does not lend by itself`;
-  if (borrower.allianceId !== null) return `${borrowerId} is in an alliance and can borrow only from it`;
-  if (openLoanOf(state, borrowerId) !== null) return `${borrowerId} already has a loan`;
-  if (openLoanOf(state, lenderId) !== null) return `${lenderId} has an open loan and cannot lend`;
-  if (![...lender.landNeighbours, ...lender.seaNeighbours].some((n) => n.id === borrowerId)) return `${lenderId} and ${borrowerId} are not neighbours`;
+  const borrower = country(state, borrowerId);
+  const problem = partiesProblem(state, lenderId, borrower);
+  if (problem !== '') return problem;
   const unit = unitOf(state, 'money');
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount % unit !== 0) return `the amount must be more than 0 and a whole multiple of ${unit}: ${String(amount)}`;
   const highest = highestLoan(state, borrower);
@@ -89,28 +134,29 @@ function loanProblem(state: GameState, lenderId: string, borrowerId: string, amo
 
 /** Why the lender cannot promise this amount, or ''. */
 function promiseProblem(state: GameState, lenderId: string, amount: number): string {
-  const left = lendingLeft(state, country(state, lenderId));
-  return amount > left ? `more than ${lenderId} can still promise of its national income, ${left}` : '';
+  const left = lendingLeft(state, lenderId);
+  return amount > left ? `more than ${lenderId} can still promise of ${isAllianceParty(lenderId) ? 'its contributions and reserve' : 'its national income'}, ${left}` : '';
 }
 
 /** Why an offer or a request must be refused, or ''. */
 export function offerRefusal(state: GameState, id: string, what: 'offer' | 'ask', other: string, amount: number): string {
   if (other === id) return 'a country cannot make a loan with itself';
-  if (countryOf(state, other) === null) return `unknown country: ${String(other)}`;
+  const lendingAlliance = what === 'ask' && isAllianceParty(String(other));
+  if (lendingAlliance ? allianceNamed(state, other) === null : countryOf(state, other) === null) return `unknown ${lendingAlliance ? 'alliance' : 'country'}: ${String(other)}`;
   const open = openOffer(state, id, other);
   if (open !== null) return `there is already an open offer or request between the two, by ${open.offeredBy}`;
-  const [lender, borrower] = what === 'offer' ? [id, other] : [other, id];
-  return loanProblem(state, lender, borrower, amount) || (what === 'offer' ? promiseProblem(state, id, amount) : '');
+  const [lender, borrower] = what === 'offer' ? [lenderFor(state, id), other] : [other, id];
+  return loanProblem(state, lender, borrower, amount) || (what === 'offer' ? promiseProblem(state, lender, amount) : '');
 }
 
 /** Why a country cannot take back, refuse or accept what is open with this other country, or ''. */
 export function answerRefusal(state: GameState, id: string, what: Answer, other: string): string {
   const l = openOffer(state, id, other);
   if (l === null) return `there is no open offer or request between it and ${String(other)}`;
-  if (what === 'withdraw') return l.offeredBy === id ? '' : `${other} made it: refuse it instead`;
-  if (l.offeredBy === id) return 'a country cannot answer its own offer';
+  if (what === 'withdraw') return isOwn(state, id, l) ? '' : `${other} made it: refuse it instead`;
+  if (isOwn(state, id, l)) return 'a country cannot answer its own offer';
   if (what === 'refuse') return '';
-  return loanProblem(state, l.lender, l.borrower, l.amount) || (l.lender === id ? promiseProblem(state, id, l.amount) : '');
+  return loanProblem(state, l.lender, l.borrower, l.amount) || (l.offeredBy === l.borrower ? promiseProblem(state, l.lender, l.amount) : '');
 }
 
 /** The loan in words, for the log. */
@@ -126,8 +172,8 @@ function refused(state: GameState, id: string, what: LoanResult['what'], other: 
 function propose(state: GameState, id: string, what: 'offer' | 'ask', other: string, amount: number): LoanResult {
   const refusal = offerRefusal(state, id, what, other, amount);
   if (refusal !== '') return refused(state, id, what, other, `${String(amount)}, ${String(other)}`, refusal);
-  const [lender, borrower] = what === 'offer' ? [id, other] : [other, id];
-  const l: Loan = { lender, borrower, amount, offeredBy: id, offeredTurn: state.turn, status: 0, owed: 0 }; // 0 until the calculation opens it
+  const [lender, borrower] = what === 'offer' ? [lenderFor(state, id), other] : [other, id];
+  const l: Loan = { lender, borrower, amount, offeredBy: what === 'offer' ? lender : id, offeredTurn: state.turn, status: 0, owed: 0 }; // 0 until the calculation opens it
   state.loans[loanKey(lender, borrower)] = l;
   const e = calculate(state, { rule: 'loanOffer', section: '30', subject: id, inputs: { amount, borrowerGdp: country(state, borrower).gdp },
     result: { highest: highestLoan(state, country(state, borrower)), instalment: instalmentOf(amount, state.settings) },
@@ -155,6 +201,11 @@ export type LoanOrdersOf = (countryId: string) => LoanOrder | null;
 export function loanStage(state: GameState, ordersOf: LoanOrdersOf = () => null): LoanResult[] {
   checkLoanSettings(state.settings);
   const out: LoanResult[] = [];
+  for (const l of all(state)) {
+    if (!isAllianceParty(l.lender) || l.status !== 1 || allianceNamed(state, l.lender) !== null) continue;
+    calculate(state, { rule: 'loanLapse', section: '30', subject: l.borrower, inputs: { amount: l.amount, offeredTurn: l.offeredTurn }, result: { lapsed: 1 },
+      note: `the alliance is gone: ${terms(l)}`, sets: [{ address: loanAddress(l), value: 0 }] });
+  }
   const own = new Map<string, LoanOrder>();
   for (const c of state.countries) {
     const o = ordersOf(c.data.id);
@@ -171,18 +222,20 @@ export function loanStage(state: GameState, ordersOf: LoanOrdersOf = () => null)
   }
   for (const l of all(state)) {
     if (l.status !== 1) continue;
-    const by = l.offeredBy === l.lender ? l.borrower : l.lender;
+    const by = decides(state, l.offeredBy === l.lender ? l.borrower : l.lender);
     if (!own.has(by)) out.push(answer(state, by, 'refuse', l.offeredBy, 'it neither lends nor borrows without its own orders'));
     else if (state.turn >= l.offeredTurn + state.settings.loans.offerTurns) {
-      calculate(state, { rule: 'loanLapse', section: '30', subject: l.offeredBy, inputs: { amount: l.amount, offeredTurn: l.offeredTurn }, result: { lapsed: 1 },
+      calculate(state, { rule: 'loanLapse', section: '30', subject: decides(state, l.offeredBy), inputs: { amount: l.amount, offeredTurn: l.offeredTurn }, result: { lapsed: 1 },
         note: `nobody answered: ${terms(l)}`, sets: [{ address: loanAddress(l), value: 0 }] });
     }
   }
   return out;
 }
 
-/** Every country's money now; what arrives later in the same part of the stage does not count. */
-const moneyNow = (state: GameState): Map<string, number> => new Map(state.countries.map((c) => [c.data.id, c.money]));
+/** The money of every country and alliance now; what arrives later in the same part of the stage does not count. An alliance's income
+ *  of this turn is left out: its members share it at the end of stage 8. */
+const moneyNow = (state: GameState): Map<string, number> => new Map([...state.countries.map((c): [string, number] => [c.data.id, c.money]),
+  ...state.alliances.map((a): [string, number] => [allianceParty(a.id), a.budget - incomeNotShared(state, a.id)])]);
 
 /** The instalments of this turn. Returns the countries that missed theirs. */
 function instalments(state: GameState): Set<string> {
@@ -215,7 +268,7 @@ function repayProblem(state: GameState, l: Loan | null, amount: number, money: n
 /** How much a country wants to repay early this turn, beside its instalment, or null. More than it owes = everything. */
 export type RepayOrdersOf = (countryId: string) => number | null;
 
-/** Stage 2, after the contributions and before the departments: instalments, early repayments, new loans. Nothing is logged without
+/** Stage 2, after the contributions and before alliances and departments split their money: instalments, early repayments, new loans. Nothing is logged without
  *  loans or orders. Returns what happened to the orders for early repayment. */
 export function loanPaymentStage(state: GameState, ordersOf: RepayOrdersOf = () => null): LoanResult[] {
   checkLoanSettings(state.settings);
@@ -250,7 +303,8 @@ export function loanPaymentStage(state: GameState, ordersOf: RepayOrdersOf = () 
   return out;
 }
 
-/** Checks at the end of every turn that each country's debt is exactly what it still owes on its loan, and that nobody has two.
+/** Checks at the end of every turn that each country's debt is exactly what it still owes on its loan, that nobody has two and that
+ *  every lender exists.
  *  Returns the problems found. */
 export function checkLoans(state: GameState): string[] {
   const problems: string[] = [];
@@ -259,6 +313,7 @@ export function checkLoans(state: GameState): string[] {
     if (key !== loanKey(l.lender, l.borrower)) problems.push(`The loan ${key} is between ${l.lender} and ${l.borrower}`);
     const right = l.status === 3 ? l.owed > 0 && l.owed <= l.amount : (l.status === 1 || l.status === 2) && l.owed === 0;
     if (!right) problems.push(`The loan ${key} has the status ${l.status} and ${l.owed} of ${l.amount} is owed`);
+    if (isAllianceParty(l.lender) && allianceNamed(state, l.lender) === null) problems.push(`The lender of the loan ${key} is gone`);
     if (l.status < 2) continue;
     if (owed.has(l.borrower)) problems.push(`${l.borrower} has more than one loan`);
     owed.set(l.borrower, (owed.get(l.borrower) ?? 0) + l.owed);

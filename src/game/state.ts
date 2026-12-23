@@ -94,8 +94,9 @@ export interface Sanction {
 
 /** A loan, or the offer of one (loans.ts, sections 30 and 35.4). */
 export interface Loan {
-  /** Country ids. */
+  /** A country id, or "alliance:<id>" (Phase 10 step 2). */
   lender: string;
+  /** A country id. */
   borrower: string;
   /** Money units lent; never changes. */
   amount: number;

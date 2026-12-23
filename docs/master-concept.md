@@ -344,7 +344,7 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 | 6. Unspent money | Kept as reserve for the next turn, without interest; inflation reduces it (see below) |
 
 - Last turn's GDP is used because the budget is set before this turn's production. Turn 1 uses the labour-only GDP.
-- **Loans come after the contribution and before the departments**, in this order: instalments, early repayments, then new loans are paid out. A loan and its repayment are no income: they are not in GDP, taxes, the national budget or contributions. Only the interest is income of the lender; it counts in its national budget of the next turn and is not taxed.
+- **Loans come after the contribution and before the departments**, in this order: instalments, early repayments, then new loans are paid out. Only then do alliances and departments split their money. A loan and its repayment are no income: they are not in GDP, taxes, the national budget or contributions. Only the interest is income of the lender; it counts in its national budget of the next turn and is not taxed. If the lender is an alliance, its members share the interest (section 24).
 - The contribution is calculated before loans, so borrowed money is never counted twice. It comes from the income only: this turn's tax, last turn's resource sales, tourist fees and interest received, and the income share; not from the reserve, and not from contributions that came back (section 24).
 - **A reserve is optional.** A country may spend all its available money every turn, or keep some, as its strategy decides. Any reserve kept is used first if fixed payments exceed income.
 - **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees, returned contributions) is not reduced that time. The reserve of an alliance loses in the same way, measured against the GDP of its members.
@@ -539,14 +539,16 @@ The **decisions a member gives up are diplomacy (spying included) and the milita
 
 ### 24. Alliance budget and income — Agreed
 
-Members contribute a percentage of their national budget. The leader decides how the alliance budget is spent. The alliance may keep part of its budget unspent and lend it out (Part VIII).
+Members contribute a percentage of their national budget. The leader decides how the alliance budget is spent. The alliance can lend from its whole budget, before the split below (Part VIII); it needs no reserve for that.
 
 **All alliance income** (for example interest from loans) **is split equally among member countries**, whatever their size. A member's share is paid into its national budget as normal budget money; the contribution percentage then applies to it like any other budget money. Each amount is counted once.
 
 **The budget each turn — Agreed (22 December 2026, values to test).**
 
 - Members pay after their taxes and before their departments split the money. Budget efficiency takes nothing.
-- The leader splits the whole budget, an old reserve included: diplomacy 12%, science 0% and reserve 0% until changed. The split stands until the leader changes it.
+- Then loans are repaid to the alliance and new ones are paid out (section 11). Repaid money comes back into the budget: it can be lent again in the same turn, is spent, or goes back to the members.
+- Interest is never lent or split. At the end of the turn it is shared equally (above).
+- The leader splits the whole budget, an old reserve and repaid loans included: diplomacy 12%, science 0% and reserve 0% until changed. The split stands until the leader changes it.
 - At the end of the turn, what was not spent or kept as reserve goes back to the members in proportion to their national income. It is not income: no tax and no second contribution on it.
 - Only members that paid this turn and are still members get returned money and income shares.
 - A member that leaves loses what it paid that turn. A member that is expelled gets its part of the whole budget at once.
@@ -663,6 +665,13 @@ Loans carry a **fixed interest rate** for simplicity: 7% (section 35.4).
 - Either side proposes an amount; the terms are fixed. The other can answer until the next turn, then the offer lapses. There is at most one open offer between two countries, and it can be taken back.
 - A lender can promise at most its national budget of the year, all its open offers together. The loan is paid out at the start of the next turn; if the lender no longer has the full amount, it lapses.
 
+**Rules for loans from an alliance — Agreed on 23 December 2026 (to test).** As above, except:
+
+- The leader decides alone. It offers a loan or answers a request; nobody else in the alliance can lend its money.
+- It lends to its own members, voluntary or forced, and to independent countries that border any member. The leader itself cannot borrow.
+- It can promise at most what its members of today would contribute from their national budgets of the year, plus the reserve it keeps, all its open offers together. The loan is paid out at the start of the next turn from the whole budget, without the interest of that turn; if that is not enough, it lapses.
+- An open offer ends when the alliance ends.
+
 ### 31. What a default is
 
 A default is **one missed payment**.
@@ -690,7 +699,7 @@ If the leader expels a member with an unpaid loan, the unpaid amount is written 
 
 ### 35. Accounting
 
-Loan money, interest, repayments and withheld shares are each counted once. A country's debt is always exactly what it still owes on its loan, without the interest to come. A loan and its repayment are no income; interest is (section 11). Interest received by an alliance is alliance income and is split equally among members (section 24).
+Loan money, interest, repayments and withheld shares are each counted once. A country's debt is always exactly what it still owes on its loan, without the interest to come. A loan and its repayment are no income; interest is (section 11). Interest received by an alliance is alliance income and is split equally among members, a member that borrowed included (section 24); what is repaid is not, and comes back into its budget.
 
 ### 35.1 Loans are independent of war and politics — Agreed
 
@@ -718,7 +727,7 @@ No country can leave an alliance while it has an open loan. This applies to volu
 | Payments | Every turn, equal instalments of 14.24% of the loan, rounded up (142% in total); the last one settles the rest |
 | Early repayment | At any time, a part or everything, without a penalty; the instalment stays the same and the loan ends sooner |
 | Maximum size | 30% of the borrower's latest GDP, so no loans on turn 1 |
-| Alliance lending outside | Allowed, to countries that border the alliance; a default makes the borrower a forced member of that alliance |
+| Alliance lending outside | Allowed, to independent countries that border any member; a default makes the borrower a forced member of that alliance |
 
 ## Part IX — Artificial intelligence
 

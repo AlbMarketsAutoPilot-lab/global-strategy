@@ -97,7 +97,7 @@ test('an offer is agreed next turn, paid out in stage 2 of the turn after, and r
   assert.equal(last(g, 'loanInstalment'), undefined); // not in the turn of the payout
   checked(g, () => departmentStage(g));
   assert.equal(get(g, 'spain').budget.economy, Math.floor(6 * billion * 0.4)); // the departments share it out
-  assert.match(String(stages.taxesAndBudget), /inflationStage.*systemStage.*taxStage.*allianceBudgetStage.*loanPaymentStage.*departmentStage/);
+  assert.match(String(stages.taxesAndBudget), /inflationStage.*systemStage.*taxStage.*contributionStage.*loanPaymentStage.*allianceBudgetStage.*departmentStage/);
   assert.match(String(stages.internationalActions), /allianceStage.*dealStage.*loanStage/);
   let turns = 0;
   while (g.loans['france|spain'] !== undefined) {
@@ -162,7 +162,7 @@ test('every order that is not allowed is refused with its reason and changes not
   no(small, 'france', { accept: ['spain'] }, 'more than france can still promise of its national income, 2000000000');
 
   meet(g, { france: { offer: [{ to: 'spain', amount: 2 * billion }] }, spain: {} });
-  assert.equal(lendingLeft(g, get(g, 'france')), 3 * billion);
+  assert.equal(lendingLeft(g, 'france'), 3 * billion);
   no(g, 'spain', { ask: [{ from: 'france', amount: 5 }] }, 'there is already an open offer or request between the two, by france');
   no(g, 'france', { accept: ['spain'] }, 'a country cannot answer its own offer');
   no(g, 'france', { refuse: ['spain'] }, 'a country cannot answer its own offer');
@@ -171,12 +171,12 @@ test('every order that is not allowed is refused with its reason and changes not
   assert.deepEqual(meet(g, { spain: { accept: ['france', 'portugal'] }, portugal: {}, france: {} }), ['spain accept france', 'spain accept portugal: spain already has a loan']);
   no(g, 'morocco', { offer: [{ to: 'spain', amount: 5 }] }, 'spain already has a loan');
   no(g, 'spain', { offer: [{ to: 'morocco', amount: 5 }] }, 'spain has an open loan and cannot lend');
-  assert.equal(lendingLeft(g, get(g, 'france')), 3 * billion); // what is agreed still counts
+  assert.equal(lendingLeft(g, 'france'), 3 * billion); // what is agreed still counts
   meet(g, { spain: { refuse: ['portugal'] }, portugal: {}, france: {} });
   g.turn = 3;
   pay(g);
   no(g, 'spain', { offer: [{ to: 'morocco', amount: 5 }] }, 'spain has an open loan and cannot lend');
-  assert.equal(lendingLeft(g, get(g, 'france')), 5 * billion); // what is paid out does not
+  assert.equal(lendingLeft(g, 'france'), 5 * billion); // what is paid out does not
   for (const change of [{ rate: 0 }, { turns: 0 }, { highestShare: -1 }, { offerTurns: 0.5 }]) {
     const bad = start();
     bad.settings = { ...bad.settings, loans: { ...bad.settings.loans, ...change } } as unknown as GameState['settings'];

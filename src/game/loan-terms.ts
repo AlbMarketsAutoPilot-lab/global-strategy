@@ -1,11 +1,11 @@
-// What a loan costs and how it moves (Phase 10 step 1, sections 35 and 35.4; owner, 23 December 2026). Only calculations: calclog.ts
+// What a loan costs and how it moves (Phase 10 steps 1 and 2, sections 35 and 35.4; owner, 23 December 2026). Only calculations: calclog.ts
 // uses them to check every loan payment, loans.ts to make it.
 // - Every year costs settings.loans.rate of what is still owed, rounded down.
 // - The instalment is the same every year: amount × rate × g ÷ (g − 1), with g = (1 + rate) multiplied by itself settings.loans.turns
 //   times, rounded up (exactly, unlike roundUp in use.ts, which lets go of small parts of large amounts: that would leave a rest
 //   after the last turn). Repeated multiplication and not **, so a browser and Node always agree.
 // - A payment is the instalment, or all that is still owed with this year's interest if that is less: so the last one settles the rest.
-import type { GameState, Loan } from './state.ts';
+import type { AllianceState, GameState, Loan } from './state.ts';
 import type { Settings } from './settings.ts';
 import { roundDown } from './ledger.ts';
 
@@ -13,6 +13,17 @@ import { roundDown } from './ledger.ts';
 export const loanReason = 'loan';
 export const interestReason = 'loan interest';
 export const repaidReason = 'loan repaid';
+
+const allianceMark = 'alliance:';
+/** How an alliance stands in a loan as the lender; a country stands there with its id. */
+export const allianceParty = (allianceId: string): string => `${allianceMark}${allianceId}`;
+export const isAllianceParty = (party: string): boolean => party.startsWith(allianceMark);
+/** The alliance that is this lender, or null if it is a country or an alliance that is gone. */
+export function allianceNamed(state: GameState, party: string): AllianceState | null {
+  return isAllianceParty(party) ? state.alliances.find((a) => allianceParty(a.id) === party) ?? null : null;
+}
+/** The ledger account a lender lends from and is repaid into. */
+const accountOf = (lender: string): string => (isAllianceParty(lender) ? `alliance.${lender.slice(allianceMark.length)}.budget` : `${lender}.money`);
 
 export const loanKey = (lenderId: string, borrowerId: string): string => `${lenderId}|${borrowerId}`;
 /** The value addresses of a loan: its status, and what is still owed. */
@@ -23,6 +34,9 @@ export function openLoanOf(state: GameState, borrowerId: string): Loan | null {
   for (const l of Object.values(state.loans)) if (l.borrower === borrowerId && l.status >= 2) return l;
   return null;
 }
+
+/** Whether a loan of this lender is agreed or running. */
+export const isOwed = (state: GameState, lender: string): boolean => Object.values(state.loans).some((l) => l.lender === lender && l.status >= 2);
 
 /** One year's interest on what is still owed. */
 export const interestOf = (owed: number, s: Settings): number => roundDown(owed * s.loans.rate, s.roundingUnit.money);
@@ -47,13 +61,13 @@ export interface LoanMove { from: string; to: string; amount: number; reason: st
 
 /** The moves that pay out a loan: the money, and the debt it makes. */
 export function payoutMoves(l: Loan): LoanMove[] {
-  return [{ from: `${l.lender}.money`, to: `${l.borrower}.money`, amount: l.amount, reason: loanReason },
+  return [{ from: accountOf(l.lender), to: `${l.borrower}.money`, amount: l.amount, reason: loanReason },
     { from: 'outside.credit.debt', to: `${l.borrower}.debt`, amount: l.amount, reason: loanReason }];
 }
 
 /** The moves that pay interest and repay a part of a loan. */
 export function repayMoves(l: Loan, interest: number, repaid: number): LoanMove[] {
-  return [{ from: `${l.borrower}.money`, to: `${l.lender}.money`, amount: interest, reason: interestReason },
-    { from: `${l.borrower}.money`, to: `${l.lender}.money`, amount: repaid, reason: repaidReason },
+  return [{ from: `${l.borrower}.money`, to: accountOf(l.lender), amount: interest, reason: interestReason },
+    { from: `${l.borrower}.money`, to: accountOf(l.lender), amount: repaid, reason: repaidReason },
     { from: `${l.borrower}.debt`, to: 'outside.credit.debt', amount: repaid, reason: repaidReason }].filter((m) => m.amount > 0);
 }

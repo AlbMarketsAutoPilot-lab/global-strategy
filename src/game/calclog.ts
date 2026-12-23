@@ -23,7 +23,7 @@
 //   world.sanctions.<alliance>|<country or alliance>:<id>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
 //   world.invitations.<leader>|<country>   (Phase 9 step 1; 1 = invited, 2 = asked to join; missing = 0, set to 0 removes it)
 //   world.allianceWaits.<leader>|<country>   (Phase 9 step 1; the first turn it can join again; missing = 0, set to 0 removes it)
-//   world.loans.<lender>|<borrower>  .owed   (Phase 10 step 1; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
+//   world.loans.<lender>|<borrower>  .owed   (Phase 10 steps 1 and 2; the lender is a country or alliance:<id>; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 //   <country>.membership.<alliance>   (Phase 9 step 1; 1 = voluntary, 2 = forced; missing = 0, set to 0 = no member; the alliance goes with its last member)
 //   alliance.<id>.shares.<diplomacy|science|reserve>  .split.<the same>   (Phase 9 step 2; an alliance that is gone = 0)
 //   alliance.<id>.diplomacyShares.<country>   (Phase 9 step 3; the leader's order; missing = 0, set to 0 removes it)
@@ -33,7 +33,7 @@
 import { alliancePartKeys, type AlliancePartKey, type GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
-import { payoutMoves, openLoanOf, paymentOf, repayMoves, loanAddress } from './loan-terms.ts';
+import { allianceNamed, isAllianceParty, payoutMoves, openLoanOf, paymentOf, repayMoves, loanAddress } from './loan-terms.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
@@ -187,7 +187,8 @@ function resolveValue(state: GameState, address: string): ValueSlot {
   if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && p[3] === 'owed'))) {
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
-    for (const x of parties) findCountry(state, x);
+    findCountry(state, parties[1]);
+    if (!isAllianceParty(parties[0])) findCountry(state, parties[0]);
     const what = p.length === 4 ? 'owed' : 'status';
     return { get: () => state.loans[p[2]]?.[what] ?? 0, set: (v) => {
       if (state.loans[p[2]] === undefined) throw new Error(`No loan or offer to change: ${address}`);
@@ -384,6 +385,22 @@ function checkAlliancePayments(state: GameState, calc: Calculation): { address: 
   });
 }
 
+/** Reasons of moves into an alliance's budget that are real income, shared out equally at the end of stage 8 (section 24). Phase 10
+ *  pays the interest, Phase 12 the tribute. */
+export const realIncomeReasons: readonly string[] = ['loan interest', 'tribute'];
+
+/** This turn's real income of an alliance that is not shared out yet. It is in the budget, but nobody may split, spend or lend it. */
+export function incomeNotShared(state: GameState, allianceId: string): number {
+  const account = `alliance.${allianceId}.budget`;
+  const moves = state.ledger.moves;
+  let income = 0;
+  for (let i = moves.length - 1; i >= 0 && moves[i].turn === state.turn; i--) {
+    if (moves[i].to === account && realIncomeReasons.includes(moves[i].reason)) income += moves[i].amount;
+    if (moves[i].from === account && moves[i].reason === incomeShareReason) income -= moves[i].amount;
+  }
+  return income;
+}
+
 /** Phase 10 step 1: the rules that move the money of a loan (section 11: before the departments). The subject is the borrower. */
 export const loanRules = { payout: 'loanPayout', instalment: 'loanInstalment', repayment: 'loanRepayment' } as const;
 
@@ -408,6 +425,10 @@ function loanSets(state: GameState, calc: Calculation): { address: string; value
   });
   if (!same) throw new Error(`${calc.rule} of ${calc.subject} must make exactly these moves: ${JSON.stringify(right)}`);
   const address = loanAddress(loan);
+  const alliance = allianceNamed(state, loan.lender);
+  if (calc.rule === loanRules.payout && alliance !== null && loan.amount > alliance.budget - incomeNotShared(state, alliance.id)) {
+    throw new Error(`${loan.lender} cannot lend ${loan.amount}: it has ${alliance.budget}, with income that must be shared out`);
+  }
   if (calc.rule === loanRules.payout) return [{ address, value: 3 }, { address: `${address}.owed`, value: loan.amount }];
   const owed = loan.owed - repaid;
   return [{ address: `${address}.owed`, value: owed }, ...(owed === 0 ? [{ address, value: 0 }] : [])];

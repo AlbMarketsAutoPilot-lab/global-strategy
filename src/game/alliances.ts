@@ -11,6 +11,8 @@
 // - the relation with the leader must be lowestRelation or more, when it is proposed and when it is accepted;
 // - the leader cannot leave or hand over; an alliance with only its leader left ends at the end of this stage;
 // - a country with an open loan leads no alliance and can join only the one of its lender (Phase 10 step 1, loan-terms.ts);
+// - until Phase 10 step 4 an alliance that somebody owes a loan does not end: its leader cannot dissolve it if nobody would stay, and
+//   it goes on with only its leader. Otherwise the debt would have no lender;
 // - after leaving, expulsion, a refusal or an answer that never came, a country waits waitTurns turns before it can join the same
 //   leader, whatever alliance that one leads then;
 // - in this order: waits that are over, leave, dissolve, expel, refusals, acceptances (the oldest invitation first, then the
@@ -27,7 +29,7 @@ import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { forgetWithout, independenceProblem } from './independence.ts';
 import { chance } from './random.ts';
-import { openLoanOf } from './loan-terms.ts';
+import { allianceParty, isAllianceParty, isOwed, openLoanOf } from './loan-terms.ts';
 import { relation } from './relations.ts';
 import { countryOf } from './trade.ts';
 
@@ -91,7 +93,8 @@ function joinProblem(state: GameState, leader: CountryState, joiner: CountryStat
   if (joiner.allianceId !== null) return joiner.allianceId === leader.allianceId ? `${j} is already a member` : `${j} is in another alliance and must leave it first`;
   if (openLoanOf(state, l) !== null) return `${l} has an open loan and cannot lead an alliance`;
   const lender = openLoanOf(state, j)?.lender ?? l;
-  if (lender !== l && (led === null || memberOf(led, lender) === null)) return `${j} has an open loan and can join only the alliance of its lender, ${lender}`;
+  const ownLender = lender === l || (led !== null && (isAllianceParty(lender) ? lender === allianceParty(led.id) : memberOf(led, lender) !== null));
+  if (!ownLender) return `${j} has an open loan and can join only the alliance of its lender, ${lender}`;
   if (!bordersAlliance(state, leader, j)) return `${j} borders no member`;
   const until = state.allianceWaits[joinKey(l, j)] ?? 0;
   if (until > state.turn) return `${j} can join ${l} again from turn ${until}`;
@@ -127,7 +130,9 @@ export function allianceRefusal(state: GameState, id: string, what: Action, othe
   if (what === 'dissolve') {
     if (own === null) return 'it is in no alliance';
     if (!leads) return 'only the leader can dissolve the alliance';
-    return own.members.length > 1 && goingFree(state, own).length === 0 ? 'its forced members do not meet the independence rule, so nobody would go free' : '';
+    const free = goingFree(state, own).length;
+    if (own.members.length > 1 && free === 0) return 'its forced members do not meet the independence rule, so nobody would go free';
+    return free === own.members.length && isOwed(state, allianceParty(own.id)) ? 'the alliance has lent money that is not repaid yet' : '';
   }
   if (other === id) return `a country cannot ${what} itself`;
   const partner = countryOf(state, other);
@@ -255,7 +260,7 @@ function answerAlone(state: GameState, own: ReadonlyMap<string, AllianceOrder>):
 /** Endings by rule: alliances with only a leader, invitations nobody can accept any more or nobody answered. */
 function endings(state: GameState): void {
   for (const a of [...state.alliances]) {
-    if (a.members.length > 1) continue;
+    if (a.members.length > 1 || isOwed(state, allianceParty(a.id))) continue;
     payOut(state, a, a.members.map((m) => m.countryId));
     calculate(state, { rule: 'allianceEnd', section: '21', subject: a.leaderId, inputs: { members: a.members.length }, result: { ended: 1 }, note: `only the leader was left: the alliance ${a.id} has ended`,
       sets: [...zeroParts(a), ...a.members.map((m) => ({ address: membership(m.countryId, a.id), value: 0 }))] });

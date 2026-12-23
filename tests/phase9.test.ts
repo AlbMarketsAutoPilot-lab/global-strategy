@@ -13,7 +13,7 @@ import type { CountryState, SubBranchKey } from '../src/game/world-turn1.ts';
 import { snapshot, totalsByKind } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
 import { agreementStage } from '../src/game/agreements.ts';
-import { allianceBudgetStage, alliancePayoutStage, type AllianceShareOrder } from '../src/game/alliance-budget.ts';
+import { allianceBudgetStage, alliancePayoutStage, contributionStage, type AllianceShareOrder } from '../src/game/alliance-budget.ts';
 import { allianceScienceShareStage, type AllianceScienceOrder } from '../src/game/alliance-science.ts';
 import { allianceRefusal, allianceStage, type AllianceOrder } from '../src/game/alliances.ts';
 import { inflationStage, taxStage } from '../src/game/budget.ts';
@@ -247,6 +247,7 @@ function play(kind: 'plain' | 'mixed'): Run {
       wrong.set(free, 'it is in no alliance');
     }
     const from = g.ledger.moves.length;
+    contributionStage(state);
     for (const x of allianceBudgetStage(state, (id) => shareOrders.get(id) ?? null)) {
       if (x.refusal !== '' || wrong.has(x.countryId)) refused(`shares of ${x.countryId}`, x.refusal, x.calcId, wrong.get(x.countryId) ?? '');
       else Object.assign((ofCountry(x.countryId) as Mine).shares, x.order);
@@ -978,6 +979,7 @@ test("a leader's orders change nothing in any country", () => {
     const lead = <T>(f: (x: GameState['alliances'][number]) => T) => (id: string): T | null => (given && leaders.has(id) ? f(leaders.get(id) as GameState['alliances'][number]) : null);
     inflationStage(g);
     taxStage(g);
+    contributionStage(g);
     assert.ok(allianceBudgetStage(g, lead(() => ({ diplomacy: 0.5, science: 0.1, reserve: 0.4 }))).every((x) => x.refusal === ''));
     departmentStage(g);
     assert.ok(diplomacyShareStage(g, lead(() => ({ [outsider]: 1 }))).every((x) => x.done));
@@ -999,6 +1001,7 @@ test('money from the alliance is never counted twice', () => {
     inflationStage(g);
     taxStage(g);
     const from = g.ledger.moves.length;
+    contributionStage(g);
     allianceBudgetStage(g);
     return { all: g, own: g.countries.find((c) => c.data.id === id) as CountryState, contribution: g.ledger.moves.slice(from).find((m) => m.from === `${id}.money`)?.amount ?? 0 };
   };

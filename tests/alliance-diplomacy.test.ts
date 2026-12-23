@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { newGame, type AllianceState, type GameState } from '../src/game/state.ts';
 import { departmentKeys, type CountryState } from '../src/game/world-turn1.ts';
 import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
-import { allianceBudgetStage, alliancePayoutStage } from '../src/game/alliance-budget.ts';
+import { allianceBudgetStage, alliancePayoutStage, contributionStage } from '../src/game/alliance-budget.ts';
 import { allianceStage, type AllianceOrder } from '../src/game/alliances.ts';
 import { departmentStage, setShares } from '../src/game/departments.ts';
 import { diplomacyShareStage, diplomacyStage, pairKey, type DiplomacyOrder, type DiplomacyResult } from '../src/game/diplomacy.ts';
@@ -81,7 +81,7 @@ test('the money counts for every member; what targets cannot use goes back to th
   const g = world(['spain', 'france', 'portugal']);
   order(g, { spain: { peru: 1, chile: 1 } });
   for (const id of ['spain', 'france', 'portugal']) pay(g, `${id}.money`, 1_000_000);
-  checked(g, () => allianceBudgetStage(g, (id) => (id === 'spain' ? { diplomacy: 0.5 } : null))); // 750,000 paid, 375,000 for diplomacy
+  checked(g, () => { contributionStage(g); return allianceBudgetStage(g, (id) => (id === 'spain' ? { diplomacy: 0.5 } : null)); }); // 750,000 paid, 375,000 for diplomacy
   spend(g);
   assert.deepEqual(payment(g, 'alliance.spain-1')?.result, { effective: 20_000, lost: 0, cut: 0, 'to.peru': 10_000, 'to.chile': 10_000 });
   assert.equal(only(g).split.diplomacy, 355_000);
@@ -212,7 +212,7 @@ test('the turn a country joins: its department still pays, for the whole new sid
   for (const m of ['spain', 'france', 'portugal']) near((pair(g, m, 'peru') as CalcEntry).result.diplomacy, 15.6);
   g.turn = 3;
   for (const id of ['spain', 'france', 'portugal']) pay(g, `${id}.money`, 1_000_000);
-  checked(g, () => { allianceBudgetStage(g); departmentStage(g); });
+  checked(g, () => { contributionStage(g); allianceBudgetStage(g); departmentStage(g); });
   meet(g, { portugal: { leave: true } });
   spend(g);
   assert.equal(payment(g, 'portugal'), undefined);

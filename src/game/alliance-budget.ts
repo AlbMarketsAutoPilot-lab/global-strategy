@@ -1,13 +1,14 @@
 // The money of an alliance (Phase 9 step 2, sections 11, 24 and 25; owner, 22 December 2026).
-// Stage 2, after the taxes and before the departments (allianceBudgetStage):
-// - the leader may change how the budget is split between diplomacy, science and the reserve; the shares stand until changed. A new
-//   alliance starts with settings.allianceShares;
+// Stage 2, after the taxes (contributionStage), then loans are paid and paid out (loans.ts, Phase 10 step 2), then the split, before the
+// departments (allianceBudgetStage):
 // - every member pays 25% (voluntary) or 50% (forced) of its national income (country.nationalIncome, without its reserve and without
 //   contributions that came back). Budget efficiency takes nothing. A country that joins in stage 6 pays from the next turn;
-// - the whole budget, an old reserve included, is split: alliance.split says what each part may still spend this turn. Inflation has
+// - the leader may change how the budget is split between diplomacy, science and the reserve; the shares stand until changed. A new
+//   alliance starts with settings.allianceShares;
+// - the whole budget, an old reserve and repaid loans included, but not this turn's interest, is split: alliance.split says what each part may still spend this turn. Inflation has
 //   taken its part of the old reserve before the taxes (budget.ts).
 // End of stage 8 (alliancePayoutStage; section 41 has the split of alliance income there):
-// - real income of this turn (the reasons in realIncomeReasons; none before Phase 10) is shared out equally;
+// - real income of this turn (the reasons in realIncomeReasons in calclog.ts: the interest on its loans) is shared out equally;
 // - all that is left except the reserve goes back in proportion to national income. That is no income (budget.ts).
 // Not in the concept:
 // - both go only to members that paid this turn and are still members. Who leaves loses what it paid this turn; it stays in the budget.
@@ -18,13 +19,9 @@
 // The part for science pays members' scientists in stage 4 (alliance-science.ts), the part for diplomacy is spent in stage 6 (diplomacy.ts).
 import { alliancePartKeys, type AlliancePartKey, type AllianceParts, type AllianceState, type GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
-import { calculate, contributionReason, contributionRule, incomeShareReason, incomeShareRule, returnReason, returnRule } from './calclog.ts';
+import { calculate, contributionReason, contributionRule, incomeNotShared, incomeShareReason, incomeShareRule, returnReason, returnRule } from './calclog.ts';
 import { forgetSets } from './independence.ts';
 import { roundDown, splitAmount, unitOf } from './ledger.ts';
-
-/** Reasons of moves into an alliance's budget that are real income, shared out equally (section 24). Phase 10 pays the interest,
- *  Phase 12 the tribute. */
-export const realIncomeReasons: readonly string[] = ['loan interest', 'tribute'];
 
 /** New standing shares, 0 to 1; a part that is not named keeps its share. */
 export type AllianceShareOrder = Partial<AllianceParts>;
@@ -93,17 +90,20 @@ function contribute(state: GameState, a: AllianceState): void {
 const splitSets = (a: AllianceState, to: AllianceParts): { address: string; value: number }[] =>
   alliancePartKeys.filter((k) => a.split[k] !== to[k]).map((k) => ({ address: `alliance.${a.id}.split.${k}`, value: to[k] }));
 
-/** Splits the whole budget by the standing shares. One logged "allianceBudget" calculation. */
+/** Splits the budget, except income that is shared out later, by the standing shares. One logged "allianceBudget" calculation. */
 function splitAllianceBudget(state: GameState, a: AllianceState): void {
   const problem = sharesProblem(a.shares);
   if (problem !== '') throw new Error(`alliance ${a.id}: ${problem}`);
-  if (a.budget === 0 && alliancePartKeys.every((k) => a.split[k] === 0)) return;
-  const inputs: Record<string, number> = { available: a.budget };
+  const income = incomeNotShared(state, a.id);
+  const available = a.budget - income;
+  if (available === 0 && alliancePartKeys.every((k) => a.split[k] === 0)) return;
+  const inputs: Record<string, number> = { available };
+  if (income > 0) inputs.incomeToShare = income;
   const parts = {} as AllianceParts;
-  let toReturn = a.budget;
+  let toReturn = available;
   for (const k of alliancePartKeys) {
     inputs[`${k}Share`] = a.shares[k];
-    parts[k] = Math.min(toReturn, roundDown(a.budget * a.shares[k], unitOf(state, 'money')));
+    parts[k] = Math.min(toReturn, roundDown(available * a.shares[k], unitOf(state, 'money')));
     toReturn -= parts[k];
   }
   calculate(state, { rule: 'allianceBudget', section: '24', subject: `alliance.${a.id}`, inputs, result: { ...parts, toReturn }, sets: splitSets(a, parts) });
@@ -112,17 +112,20 @@ function splitAllianceBudget(state: GameState, a: AllianceState): void {
 /** A leader's order for the split, or null; none until players and the AI exist. */
 export type AllianceShareOrdersOf = (countryId: string) => AllianceShareOrder | null;
 
-/** Stage 2, after the taxes and before the departments. Nothing is logged without alliances or orders. */
+/** Stage 2, right after the taxes: every member of every alliance pays. Nothing is logged without alliances. */
+export function contributionStage(state: GameState): void {
+  for (const a of state.alliances) contribute(state, a);
+}
+
+/** Stage 2, after the loans and before the departments: the leaders' orders and the split. Nothing is logged without alliances or
+ *  orders. */
 export function allianceBudgetStage(state: GameState, ordersOf: AllianceShareOrdersOf = () => null): AllianceShareResult[] {
   const out: AllianceShareResult[] = [];
   for (const c of state.countries) {
     const order = ordersOf(c.data.id);
     if (order !== null) out.push(setAllianceShares(state, c.data.id, order));
   }
-  for (const a of state.alliances) {
-    contribute(state, a);
-    splitAllianceBudget(state, a);
-  }
+  for (const a of state.alliances) splitAllianceBudget(state, a);
   return out;
 }
 
@@ -138,12 +141,7 @@ function contributors(state: GameState, a: AllianceState): CountryState[] {
 
 /** Shares out this turn's real income that is not shared out yet, equally to the money unit. */
 function shareIncome(state: GameState, a: AllianceState): void {
-  const moves = state.ledger.moves;
-  let income = 0;
-  for (let i = moves.length - 1; i >= 0 && moves[i].turn === state.turn; i--) {
-    if (moves[i].to === account(a) && realIncomeReasons.includes(moves[i].reason)) income += moves[i].amount;
-    if (moves[i].from === account(a) && moves[i].reason === incomeShareReason) income -= moves[i].amount;
-  }
+  const income = incomeNotShared(state, a.id);
   const to = contributors(state, a);
   if (income === 0 || to.length === 0) return;
   const parts = splitAmount(income, to.map(() => 1 / to.length), unitOf(state, 'money'));
