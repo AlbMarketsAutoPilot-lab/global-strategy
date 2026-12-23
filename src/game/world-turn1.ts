@@ -37,8 +37,11 @@ export const departmentKeys = ['economy', 'health', 'infrastructure', 'education
 export type DepartmentKey = (typeof departmentKeys)[number];
 
 /** The five forces of section 48 (forces.ts). */
-export const forceKeys = ['ground', 'bombers', 'drones', 'airDefence', 'navy'] as const;
+export const forceKeys = ['ground', 'bombers', 'drones', 'airDefence', 'destroyers', 'battleships', 'carriers'] as const;
 export type ForceKey = (typeof forceKeys)[number];
+/** The three kinds of ships (Phase 12 step 3b; owner, 23 December 2026); they replace the navy. */
+export const shipKeys = ['destroyers', 'battleships', 'carriers'] as const;
+export type ShipKey = (typeof shipKeys)[number];
 
 /** The 23 sub-branches of science (sections 14 and 47), in the concept's order. `space` is the military domain,
  *  `satellites` is "Space and satellites" (science.ts). */
@@ -244,7 +247,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, navy: 0 }, forceShares: {}, warPlan: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, forceShares: {}, warPlan: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
       departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0, defence: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},

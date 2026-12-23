@@ -155,6 +155,10 @@ const nb = new Map<string, Set<string>>(map140.map((m) => [m.id, new Set()]));
 for (const l of links) { nb.get(l.a)!.add(l.b); nb.get(l.b)!.add(l.a); }
 for (const [a, b] of added) { nb.get(a)!.add(b); nb.get(b)!.add(a); }
 
+/** Coast to coast; a link the owner added beyond the limit counts as the limit. */
+const kmOf = new Map(links.map((l) => [key(l.a, l.b), Math.round(l.km)]));
+const coastKm = (a: string, b: string): number => kmOf.get(key(a, b)) ?? LIMIT_KM;
+
 writeFileSync(new URL('../src/maps/sea140.ts', import.meta.url), [
   '// Made by scripts/sea-build.ts from Natural Earth admin-0 v5.1.1 (public domain). Do not edit by hand.',
   '// Sea neighbours: coastal countries, not land neighbours, nearest coasts within 800 km, plus the owner\'s',
@@ -164,10 +168,12 @@ writeFileSync(new URL('../src/maps/sea140.ts', import.meta.url), [
   '  id: string;',
   '  /** Coastal countries whose nearest coast is within 800 km across sea, plus the owner\'s added links. */',
   '  seaNeighbours: string[];',
+  '  /** Nearest coast to nearest coast, whole km, in the same order (Phase 12 step 3b). */',
+  '  coastKm: number[];',
   '}',
   '',
   'export const sea140: readonly SeaCountry[] = [',
-  ...map140.map((m) => `  { id: ${JSON.stringify(m.id)}, seaNeighbours: ${JSON.stringify([...nb.get(m.id)!].sort())} },`),
+  ...map140.map((m) => `  { id: ${JSON.stringify(m.id)}, seaNeighbours: ${JSON.stringify([...nb.get(m.id)!].sort())}, coastKm: ${JSON.stringify([...nb.get(m.id)!].sort().map((n) => coastKm(m.id, n)))} },`),
   '];',
   '',
 ].join('\n'));

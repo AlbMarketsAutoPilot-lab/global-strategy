@@ -39,12 +39,15 @@ const army = (g: GameState, c: CountryState, power: Partial<Record<string, numbe
 
 test('orders for the split: weights become shares that stand; impossible orders are refused with a reason and change nothing', () => {
   const { g, c } = barracks('spain', 0, 0, null);
-  assert.deepEqual(forceSplit(c), { ground: 0.2, bombers: 0.2, drones: 0.2, airDefence: 0.2, navy: 0.2 });
+  const split = forceSplit(c); // the three kinds of ships together count as one
+  for (const k of ['ground', 'bombers', 'drones', 'airDefence']) assert.ok(Math.abs((split[k as 'ground'] ?? 0) - 0.2) < 1e-12);
+  for (const k of ['destroyers', 'battleships', 'carriers']) assert.ok(Math.abs((split[k as 'ground'] ?? 0) - 0.2 / 3) < 1e-12);
+  assert.equal(Object.keys(split).length, 7);
   assert.ok(setForceShares(g, c, { ground: 3, drones: 1 }).done);
   assert.deepEqual(forceSplit(c), { ground: 0.75, drones: 0.25 });
   const bad: [Record<string, number>, RegExp][] = [
     [{ tanks: 1 }, /^unknown force: tanks/], [{ ground: -1 }, /must be 0 or more/], [{ ground: NaN }, /must be 0 or more/], [{ ground: 0 }, /no force any weight/],
-    [{}, /no force any weight/], [{ ground: 1e308, navy: 1e308 }, /too large/]];
+    [{}, /no force any weight/], [{ ground: 1e308, carriers: 1e308 }, /too large/]];
   for (const [order, why] of bad) {
     const r = setForceShares(g, c, order as ForceOrder);
     assert.ok(!r.done && why.test(r.reason), r.reason);
@@ -53,8 +56,8 @@ test('orders for the split: weights become shares that stand; impossible orders 
   assert.deepEqual(forceSplit(c), { ground: 0.75, drones: 0.25 });
   const inland = get(g, landlocked);
   assert.deepEqual(forceSplit(inland), { ground: 0.25, bombers: 0.25, drones: 0.25, airDefence: 0.25 });
-  assert.match(setForceShares(g, inland, { ground: 1, navy: 1 }).reason, /without a coast/);
-  assert.ok(setForceShares(g, inland, { ground: 1, navy: 0 }).done);
+  for (const k of ['destroyers', 'battleships', 'carriers']) assert.match(setForceShares(g, inland, { ground: 1, [k]: 1 }).reason, /without a coast/);
+  assert.ok(setForceShares(g, inland, { ground: 1, carriers: 0 }).done);
 });
 
 test('the defence department is open with a share of 0; its share needs room from the others', () => {
@@ -68,7 +71,8 @@ test('the defence department is open with a share of 0; its share needs room fro
 test('new power = money ÷ price, with the soldiers and materials of the concept', () => {
   const each: [string, number, number, Partial<Record<ResourceKey, number>>][] = [
     ['ground', 100_000, 10, { ironOreKt: 2, oilKbd: 1 }], ['bombers', 100_000, 3, { bauxiteKt: 1, oilKbd: 1 }], ['drones', 50_000, 3, { rareEarthsT: 0.5, bauxiteKt: 0.5 }],
-    ['airDefence', 100_000, 3, { bauxiteKt: 1, oilKbd: 1 }], ['navy', 100_000, 3, { ironOreKt: 2, oilKbd: 1 }]];
+    ['airDefence', 100_000, 3, { bauxiteKt: 1, oilKbd: 1 }], ['destroyers', 100_000, 3, { ironOreKt: 2, oilKbd: 1 }],
+    ['battleships', 200_000, 6, { ironOreKt: 4, oilKbd: 2 }], ['carriers', 200_000, 6, { ironOreKt: 4, oilKbd: 2 }]];
   for (const [k, price, people, materials] of each) {
     const { g, c } = barracks('spain', 1e8, 100_000, { [k]: 1 });
     fill(g, 'spain');
@@ -111,18 +115,19 @@ test('budget efficiency, the system and Transport change the price; the loss is 
 });
 
 test('a missing material cuts only the forces that need it, all alike; the money of the others is not moved to them', () => {
-  const { g, c } = barracks('spain', 1e9, 1e6, null);
+  const five = { ground: 1, bombers: 1, drones: 1, airDefence: 1, destroyers: 1 };
+  const { g, c } = barracks('spain', 1e9, 1e6, five);
   const wanted = payablePower(g, c);
-  give(g, 'spain', 'ironOreKt', 1000); // ground and navy want 2 each
+  give(g, 'spain', 'ironOreKt', 1000); // ground and destroyers want 2 each
   give(g, 'spain', 'oilKbd', 1e6);
   give(g, 'spain', 'bauxiteKt', 1e6);
   give(g, 'spain', 'rareEarthsT', 1e6);
   buildForces(g, c);
-  assert.deepEqual([c.forces.ground, c.forces.navy], [250, 250]);
+  assert.deepEqual([c.forces.ground, c.forces.destroyers], [250, 250]);
   for (const k of ['bombers', 'drones', 'airDefence'] as const) assert.equal(c.forces[k], wanted[k]);
   assert.equal(c.stocks.ironOreKt, 0);
   const use = last(g, 'resourceUse', 'spain') as CalcEntry;
-  assert.equal(use.inputs.ironOreKtNeed, 2 * (wanted.ground + wanted.navy)); // demand counts all of it
+  assert.equal(use.inputs.ironOreKtNeed, 2 * (wanted.ground + wanted.destroyers)); // demand counts all of it
   assert.equal(c.money, 1e9 - 100_000 * (500 + wanted.bombers + wanted.airDefence) - 50_000 * wanted.drones);
   const nothing = barracks('spain', 1e9, 1e6, null);
   buildForces(nothing.g, nothing.c);
@@ -134,7 +139,7 @@ test('a missing material cuts only the forces that need it, all alike; the money
 test('existing power has the first claim on the soldiers', () => {
   const { g, c } = barracks('spain', 1e8, 1000, { ground: 1 });
   fill(g, 'spain');
-  army(g, c, { ground: 60, navy: 100 }); // 600 + 300
+  army(g, c, { ground: 60, destroyers: 60, carriers: 20 }); // 600 + 180 + 120
   buildForces(g, c);
   assert.equal(c.forces.ground, 60 + 10);
   const missing = barracks('spain', 1e8, 100, { ground: 1 });
@@ -146,7 +151,7 @@ test('existing power has the first claim on the soldiers', () => {
 
 test('upkeep is 10% of the list price; with too little money all forces shrink by the same share', () => {
   const { g, c } = barracks('spain', 0, 0, null);
-  army(g, c, { ground: 1000, bombers: 500, drones: 200, navy: 7 });
+  army(g, c, { ground: 1000, bombers: 500, drones: 200, destroyers: 7 });
   c.research.level.transport = 10;
   c.budgetEfficiency = 0.8;
   const due = 0.1 * (1507 * 100_000 + 200 * 50_000);
@@ -157,10 +162,10 @@ test('upkeep is 10% of the list price; with too little money all forces shrink b
   assert.equal(c.military, 1707);
   set(due / 2 - 5);
   upkeepStage(g);
-  assert.deepEqual(c.forces, { ground: 500, bombers: 250, drones: 100, airDefence: 0, navy: 3 });
+  assert.deepEqual(c.forces, { ground: 500, bombers: 250, drones: 100, airDefence: 0, destroyers: 3, battleships: 0, carriers: 0 });
   assert.equal(c.military, 853);
   assert.equal(c.money, due / 2 - 0.1 * (753 * 100_000 + 100 * 50_000));
-  assert.equal(last(g, 'forcesUpkeep', 'spain')?.result.navyDisbanded, 4);
+  assert.equal(last(g, 'forcesUpkeep', 'spain')?.result.destroyersDisbanded, 4);
   c.forces.ground = 500;
   calculate(g, { rule: 'reserveInflation', section: '11', subject: 'spain', inputs: {}, result: {}, moves: [{ from: 'spain.money', to: 'outside.economy.money', amount: c.money, reason: 'inflation on the reserve' }] });
   upkeepStage(g);
@@ -285,7 +290,7 @@ test('stage 8: the department buys 1.25 × the materials of what its money can b
 test('three turns through the real stages: bought materials become power, the report explains it, all accounts balance', () => {
   const g = newGame(12345);
   setShares(g, get(g, 'spain'), { economy: 0.3, defence: 0.1 });
-  setForceShares(g, get(g, 'spain'), { ground: 1, navy: 1 });
+  setForceShares(g, get(g, 'spain'), { ground: 1, destroyers: 1, carriers: 1 });
   // Two countries that find iron and oil every year; nextTurn itself checks the accounts and the log.
   const run = { ...stages, nationalDevelopment: (s: GameState) => { stages.nationalDevelopment(s); give(s, 'brazil', 'ironOreKt', 1e6); give(s, 'saudi-arabia', 'oilKbd', 1e6); } };
   for (let t = 1; t <= 3; t++) nextTurn(g, { stages: run });
@@ -294,7 +299,7 @@ test('three turns through the real stages: bought materials become power, the re
   assert.ok(c.military > 0, 'some power');
   assert.deepEqual(r.army.power, Object.fromEntries(forceKeys.filter((k) => c.forces[k] > 0).map((k) => [k, c.forces[k]])));
   assert.equal(r.army.soldiers, c.jobs.unskilled.military);
-  assert.equal(r.army.soldiersNeeded, 10 * c.forces.ground + 3 * c.forces.navy);
+  assert.equal(r.army.soldiersNeeded, 10 * c.forces.ground + 3 * c.forces.destroyers + 6 * c.forces.carriers);
   assert.ok(r.army.upkeepDue > 0 && r.army.upkeepPaid === r.army.upkeepDue && r.army.paid >= r.army.lost);
   assert.ok((r.army.bought.ironOreKt ?? 0) > 0 && r.army.materialsCost > 0 && r.army.used.ironOreKt > 0);
   const text = reportText(r).join('\n');

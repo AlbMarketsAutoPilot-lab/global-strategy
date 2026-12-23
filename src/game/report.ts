@@ -68,7 +68,9 @@ export interface WarReport {
   declaredBy: string;
   sinceTurn: number;
   /** null when no battle was fought this year. */
-  battle: { ownPlan: WarPlan; enemyPlan: WarPlan; fought: Record<string, number>; lost: Record<string, number>; dead: number; won: boolean | null } | null;
+  battle: { ownPlan: WarPlan; enemyPlan: WarPlan; fought: Record<string, number>; lost: Record<string, number>; dead: number; won: boolean | null;
+    /** Who crossed the sea to the enemy; null on land and at home. */
+    crossed: { ground: number; planes: number } | null } | null;
   /** The share of the own and of the enemy's country that is lost at the end of the year, and the waves (0 to 4). */
   ownLost: number;
   enemyLost: number;
@@ -262,7 +264,8 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     let battle: WarReport['battle'] = null;
     if (public_ !== undefined && own !== undefined) {
       const plans = [planOf(public_.inputs.attackerPlan), planOf(public_.inputs.defenderPlan)] as WarPlan[];
-      battle = { ownPlan: plans[attacks ? 0 : 1], enemyPlan: plans[attacks ? 1 : 0], fought: {}, lost: {}, dead: own.result.dead, won: public_.result.winner === 0 ? null : (public_.result.winner === 1) === attacks };
+      battle = { ownPlan: plans[attacks ? 0 : 1], enemyPlan: plans[attacks ? 1 : 0], fought: {}, lost: {}, dead: own.result.dead, won: public_.result.winner === 0 ? null : (public_.result.winner === 1) === attacks,
+        crossed: public_.inputs.abroad === (attacks ? 1 : 2) ? { ground: own.result.landed, planes: own.result.planes } : null };
       for (const k of forceKeys) {
         if (own.inputs[k] > 0) battle.fought[k] = own.inputs[k];
         if (own.result[`${k}Lost`] > 0) battle.lost[k] = own.result[`${k}Lost`];
@@ -344,7 +347,7 @@ export function reportText(r: YearlyReport): string[] {
   for (const w of r.wars) {
     lines.push(`war with ${w.enemy}, declared by ${w.declaredBy} in year ${w.sinceTurn}: ${w.ownWaves} of our waves and ${w.enemyWaves} of theirs are lost (${Math.round(w.ownLost * 100)}% and ${Math.round(w.enemyLost * 100)}% of the country)`);
     const b = w.battle;
-    if (b !== null) lines.push(`  battle ${b.won === null ? 'without a winner' : b.won ? 'won' : 'lost'}: our plan ${b.ownPlan}, theirs ${b.enemyPlan}; fought with ${namedNumbers(b.fought)}; lost ${namedNumbers(b.lost)} and ${num(b.dead)} soldiers`);
+    if (b !== null) lines.push(`  battle ${b.won === null ? 'without a winner' : b.won ? 'won' : 'lost'}: our plan ${b.ownPlan}, theirs ${b.enemyPlan}; fought with ${namedNumbers(b.fought)}${b.crossed === null ? '' : `; across the sea came ${num(b.crossed.ground)} ground forces and ${num(b.crossed.planes)} bombers and drones`}; lost ${namedNumbers(b.lost)} and ${num(b.dead)} soldiers`);
     if (w.ownLost === 1) lines.push('  our capital is lost');
     if (w.enemyLost === 1) lines.push('  the enemy\'s capital is lost');
   }

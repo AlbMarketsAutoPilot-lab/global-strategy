@@ -10,9 +10,11 @@ import type { ForceOrder } from '../src/game/forces.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 
-const PRICE: Record<ForceKey, number> = { ground: 100_000, bombers: 100_000, drones: 50_000, airDefence: 100_000, navy: 100_000 };
-const PEOPLE: Record<ForceKey, number> = { ground: 10, bombers: 3, drones: 3, airDefence: 3, navy: 3 };
-const GOODS: Record<ForceKey, Partial<Record<ResourceKey, number>>> = { ground: { ironOreKt: 2, oilKbd: 1 }, navy: { ironOreKt: 2, oilKbd: 1 },
+const PRICE: Record<ForceKey, number> = { ground: 100_000, bombers: 100_000, drones: 50_000, airDefence: 100_000, destroyers: 100_000, battleships: 200_000, carriers: 200_000 };
+const SHIPS: readonly ForceKey[] = ['destroyers', 'battleships', 'carriers'];
+const PEOPLE: Record<ForceKey, number> = { ground: 10, bombers: 3, drones: 3, airDefence: 3, destroyers: 3, battleships: 6, carriers: 6 };
+const GOODS: Record<ForceKey, Partial<Record<ResourceKey, number>>> = { ground: { ironOreKt: 2, oilKbd: 1 }, destroyers: { ironOreKt: 2, oilKbd: 1 },
+  battleships: { ironOreKt: 4, oilKbd: 2 }, carriers: { ironOreKt: 4, oilKbd: 2 },
   bombers: { bauxiteKt: 1, oilKbd: 1 }, airDefence: { bauxiteKt: 1, oilKbd: 1 }, drones: { rareEarthsT: 0.5, bauxiteKt: 0.5 } };
 const SYSTEM = { marketDemocracy: 0, socialDemocracy: -0.05, singlePartyState: 0.05, militaryRule: 0.15, autocracy: 0.05, aiTechnocracy: 0 };
 const sum = (f: (k: ForceKey) => number): number => forceKeys.reduce((n, k) => n + f(k), 0);
@@ -44,7 +46,7 @@ test('20 turns with random army orders follow formulas written here', () => {
       const order: ForceOrder = {};
       forceKeys.forEach((k, n) => { if (pick(g.turn, i, 5 + n) > 0.4) order[k] = 1 + Math.floor(5 * pick(g.turn, i, 11 + n)); });
       const total = sum((k) => order[k] ?? 0);
-      if (total > 0 && !((order.navy ?? 0) > 0 && !g.countries[i].data.coastal)) wantedSplit.set(id, Object.fromEntries(Object.entries(order).map(([k, n]) => [k, n / total])));
+      if (total > 0 && !(SHIPS.some((k) => (order[k] ?? 0) > 0) && !g.countries[i].data.coastal)) wantedSplit.set(id, Object.fromEntries(Object.entries(order).map(([k, n]) => [k, n / total])));
       return order;
     },
     afterForces: (g, results) => {
@@ -98,7 +100,7 @@ test('20 turns with random army orders follow formulas written here', () => {
       const s = share.get(id) ?? 0;
       const budget = available * s;
       const built = Object.fromEntries(forceKeys.map((k) => [k, c.forces[k] - kept[k]])) as Record<ForceKey, number>;
-      const split = wantedSplit.get(id) ?? Object.fromEntries(forceKeys.filter((k) => k !== 'navy' || c.data.coastal).map((k) => [k, 1 / (c.data.coastal ? 5 : 4)]));
+      const split = wantedSplit.get(id) ?? Object.fromEntries(forceKeys.filter((k) => !SHIPS.includes(k) || c.data.coastal).map((k) => [k, !c.data.coastal ? 0.25 : SHIPS.includes(k) ? 0.2 / 3 : 0.2]));
       const production = 1 + SYSTEM[c.system] + 0.05 * (c.research.level.transport ?? 0);
       const log = g.calcLog.entries.find((e) => e.turn === turn && e.rule === 'forcesBuilt' && e.subject === id);
       const spentOnPower = defence.filter((m) => m.reason === 'new power of the forces' || m.reason === 'lost to budget efficiency');

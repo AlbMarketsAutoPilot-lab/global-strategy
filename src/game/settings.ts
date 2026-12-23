@@ -44,7 +44,7 @@ export const settings = {
   /** OPEN — to test (not in the concept; owner, 22 December 2026, Phase 6 step 3). Share of the available money (tax +
    *  reserve) each department gets at the start (science since Phase 7 step 2 and diplomacy since Phase 8 step 1 and spying since Phase 11 step 1, all taken from health; defence starts at 0, Phase 12 step 1); a country may change its own shares. Together at most 1. */
   departmentShares: { economy: 0.40, health: 0.16, infrastructure: 0.20, education: 0.15, science: 0.05, diplomacy: 0.03, spying: 0.01, defence: 0 },
-  /** OPEN — to test (sections 11, 46, 48 and 53, agreed). The five forces (forces.ts), per unit of power: list price in money,
+  /** OPEN — to test (sections 11, 46, 48 and 53, agreed). The seven forces (forces.ts), per unit of power: list price in money,
    *  soldiers and materials. upkeepShare: a year's upkeep as a share of the price; perTransportLevel: more new power for the same
    *  money per level of Transport, added to the system's militaryProduction. Not in the concept (owner, 23 December 2026, Phase 12
    *  step 1): the department buys materialMargin × the materials it could use next turn. */
@@ -54,7 +54,9 @@ export const settings = {
       bombers: { price: 100_000, soldiers: 3, materials: { bauxiteKt: 1, oilKbd: 1 } },
       drones: { price: 50_000, soldiers: 3, materials: { rareEarthsT: 0.5, bauxiteKt: 0.5 } },
       airDefence: { price: 100_000, soldiers: 3, materials: { bauxiteKt: 1, oilKbd: 1 } },
-      navy: { price: 100_000, soldiers: 3, materials: { ironOreKt: 2, oilKbd: 1 } },
+      destroyers: { price: 100_000, soldiers: 3, materials: { ironOreKt: 2, oilKbd: 1 } },
+      battleships: { price: 200_000, soldiers: 6, materials: { ironOreKt: 4, oilKbd: 2 } },
+      carriers: { price: 200_000, soldiers: 6, materials: { ironOreKt: 4, oilKbd: 2 } },
     },
     upkeepShare: 0.10, perTransportLevel: 0.05, materialMargin: 1.25,
   },
@@ -64,14 +66,16 @@ export const settings = {
    *  by frontSpeed × (share of the strength − 0.5) of the country; peoplePerGround people need 1 unit of ground forces to be held.
    *  Not in the concept (owner, 23 December 2026, Phase 12 step 3): the largest shares lost in a battle, each × the enemy's share
    *  of the two strengths that meet: airDefenceLoss of the bombers and drones, bombingLoss and groundLoss of the ground forces,
-   *  navalLoss of the navy; dronesUsed of the drones are gone after an attack; landingPerNavy ground units per unit of navy strength more
-   *  than the enemy's; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
+   *  navalLoss of the ships; dronesUsed of the drones are gone after an attack; ships (step 3b): the strength of each kind at sea; a carrier
+   *  without a destroyer loses loneCarrier × as much; perCarrier units of ground forces or planes on a carrier; from land planes reach
+   *  coasts up to planeRangeKm away; guns = what a battleship is worth against ground forces until the first wave has fallen; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
    *  bombers and drones; missiles: money per bomber and year, more bomber damage, and the Space level they need. */
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10 },
     plans: { better: 0.25, worse: 0.20, fastFront: 1.25, fastLoss: 1.5, bombingFront: 0.5, bombingDamage: 1.5, defenceLoss: 0.5 },
-    bombingNeeds: 0.10, airDefenceLoss: 0.60, bombingLoss: 0.50, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50, landingPerNavy: 2,
+    bombingNeeds: 0.10, airDefenceLoss: 0.60, bombingLoss: 0.50, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
+    ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
   },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at

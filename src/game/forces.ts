@@ -1,4 +1,4 @@
-// The defence department and the five forces (Phase 12 step 1, sections 8, 9, 11, 46, 48 and 53; owner, 23 December 2026).
+// The defence department and the seven forces (Phase 12 step 1, sections 8, 9, 11, 46, 48 and 53; owner, 23 December 2026).
 // A force is a number, its power in whole units; nobody has any at the start, and the defence share starts at 0%.
 // New power = money × budget efficiency × (1 + the system's military production + perTransportLevel × Transport level) ÷ price,
 // if the soldiers and materials are there. In a turn:
@@ -11,7 +11,8 @@
 // - stage 8: right after the science metals the department buys the materials for next turn (materialOrders, trade.ts); the money for
 //   them is set aside before anything is built.
 // Not in the concept:
-// - without a split order the money goes equally to all forces the country can use; a country without a coast cannot use a navy;
+// - without a split order the money goes equally to all forces the country can use, the three kinds of ships together
+//   counting as one (step 3b); a country without a coast cannot use ships;
 // - only whole units are built; the money of what cannot be built stays in the reserve and does not go to the other forces;
 // - a missing material cuts only the forces that need it, all alike; too few soldiers cut all new power alike;
 // - the soldiers of existing power come first. Power whose soldiers are missing stays and costs upkeep, but does not fight;
@@ -20,11 +21,11 @@
 // - upkeep follows the list price, and new power pays it from the next turn. Not in GDP;
 // - demand counts the materials of all the power the money could buy.
 import type { GameState } from './state.ts';
-import { forceKeys, resourceKeys, type CountryState, type ForceKey, type ResourceKey } from './world-turn1.ts';
+import { forceKeys, shipKeys, resourceKeys, type CountryState, type ForceKey, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
 import { capacityThisTurn } from './extraction.ts';
-import { soldiersFor, soldiersOf, totalPower, upkeepPlan, upkeepReason, upkeepRule, type Forces } from './force-terms.ts';
+import { noForces, soldiersFor, soldiersOf, totalPower, upkeepPlan, upkeepReason, upkeepRule, type Forces } from './force-terms.ts';
 import { roundDown, skillKeys, unitOf, type PlaceKey } from './ledger.ts';
 import { dearestTransport, dugIn, researchClaim, researchStore } from './metals.ts';
 import type { Settings } from './settings.ts';
@@ -32,10 +33,10 @@ import { systemRules } from './systems.ts';
 import type { TradeOrder } from './trade.ts';
 import { roundUp, useResources, type Needs } from './use.ts';
 
-const none = (): Forces => ({ ground: 0, bombers: 0, drones: 0, airDefence: 0, navy: 0 });
+const none = noForces;
 
 /** Why a country cannot use a force, or ''. */
-export const forceProblem = (c: CountryState, k: ForceKey): string => (k === 'navy' && !c.data.coastal ? 'a country without a coast cannot use a navy' : '');
+export const forceProblem = (c: CountryState, k: ForceKey): string => ((shipKeys as readonly string[]).includes(k) && !c.data.coastal ? 'a country without a coast cannot use ships' : '');
 
 /** The new split as weights, for example { ground: 2, drones: 1 }; a force that is not named gets nothing. */
 export type ForceOrder = Partial<Record<ForceKey, number>>;
@@ -95,8 +96,10 @@ export function forceShareStage(state: GameState, ordersOf: ForceOrdersOf = () =
 /** Every force's share of the money, adding up to 1. */
 export function forceSplit(c: CountryState): Partial<Record<ForceKey, number>> {
   if (Object.keys(c.forceShares).length > 0) return c.forceShares;
+  const onLand = forceKeys.length - shipKeys.length;
   const usable = forceKeys.filter((k) => forceProblem(c, k) === '');
-  return Object.fromEntries(usable.map((k) => [k, 1 / usable.length]));
+  if (usable.length === onLand) return Object.fromEntries(usable.map((k) => [k, 1 / onLand]));
+  return Object.fromEntries(usable.map((k) => [k, (shipKeys as readonly string[]).includes(k) ? 1 / (onLand + 1) / shipKeys.length : 1 / (onLand + 1)]));
 }
 
 /** Stage 2, after the loans and before the departments: every army's upkeep, from all the money there is. One logged "forcesUpkeep"

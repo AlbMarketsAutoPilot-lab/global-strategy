@@ -70,7 +70,7 @@ test('section 47 example: Land from level 5 to 6 takes 8 turns with 240 points a
 test('a spy report shows the five forces and the soldiers, the yearly report too; others see nothing', () => {
   const g = newGame(1);
   const [spain, peru] = [get(g, 'spain'), get(g, 'peru')];
-  peru.forces = { ground: 40, bombers: 0, drones: 7, airDefence: 3, navy: 2 };
+  peru.forces = { ground: 40, bombers: 0, drones: 7, airDefence: 3, destroyers: 2, battleships: 0, carriers: 0 };
   peru.jobs.unskilled.military = 400; peru.jobs.skilled.military = 30; peru.jobs.expert.military = 5;
   peru.research.level = { land: 4 };
   assert.equal(knownAbout(g, 'spain', 'peru').report, null);
@@ -78,8 +78,8 @@ test('a spy report shows the five forces and the soldiers, the yearly report too
   assert.ok(setSpyingShares(g, spain, { peru: 1 }).done);
   spyingStage(g);
   const r = reportOn(g, 'spain', 'peru');
-  assert.deepEqual([r?.forces, r?.soldiers, r?.levels.land, r?.levels.sea], [{ ground: 40, bombers: 0, drones: 7, airDefence: 3, navy: 2 }, 435, 4, 0]);
-  assert.ok(reportText(yearlyReport(g, 1, 'spain')).some((l) => l.startsWith('spy report on peru') && l.endsWith('science levels: land 4; forces: ground 40, drones 7, airDefence 3, navy 2; soldiers 435')));
+  assert.deepEqual([r?.forces, r?.soldiers, r?.levels.land, r?.levels.sea], [{ ground: 40, bombers: 0, drones: 7, airDefence: 3, destroyers: 2, battleships: 0, carriers: 0 }, 435, 4, 0]);
+  assert.ok(reportText(yearlyReport(g, 1, 'spain')).some((l) => l.startsWith('spy report on peru') && l.endsWith('science levels: land 4; forces: ground 40, drones 7, airDefence 3, destroyers 2; soldiers 435')));
   assert.ok(!reportText(yearlyReport(g, 1, 'chile')).join().includes('435'));
   assert.deepEqual([knownAbout(g, 'peru', 'peru').report?.soldiers, knownAbout(g, 'chile', 'peru').report], [435, null]);
   assert.ok(!('forces' in knownAbout(g, 'chile', 'peru').public || 'soldiers' in knownAbout(g, 'chile', 'peru').public));

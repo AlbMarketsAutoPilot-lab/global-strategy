@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
+import { coastKm } from '../src/maps/coasts.ts';
 import type { CountryState } from '../src/game/world-turn1.ts';
 import { calcSnapshot, calculate, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
@@ -20,15 +21,15 @@ const only = (orders: Record<string, WarOrder>) => (id: string): WarOrder | null
 
 /** A side of 1.0 strength per unit. */
 const side = (units: Partial<Side['units']>, plan: WarPlan = 'fastAttack', more: Partial<Side> = {}): Side =>
-  ({ units: { ground: 0, bombers: 0, drones: 0, airDefence: 0, navy: 0, ...units }, strength: { ground: 1, air: 1, navy: 1 }, plan, missiles: 0, ...more });
+  ({ units: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0, ...units }, strength: { ground: 1, air: 1, sea: 1 }, plan, missiles: 0, ...more });
 const easy = { attacker: 1, defender: 1 };
 
 /** Gives a country forces with their soldiers, taken from services. */
 function arm(c: CountryState, f: Partial<CountryState['forces']>, soldiers?: number): void {
   Object.assign(c.forces, f);
   const x = c.forces;
-  c.military = x.ground + x.bombers + x.drones + x.airDefence + x.navy;
-  const n = soldiers ?? 10 * x.ground + 3 * (x.bombers + x.drones + x.airDefence + x.navy);
+  c.military = Object.values(x).reduce((n, k) => n + k, 0);
+  const n = soldiers ?? 10 * x.ground + 3 * (x.bombers + x.drones + x.airDefence + x.destroyers) + 6 * (x.battleships + x.carriers);
   c.jobs.unskilled.services -= n; c.jobs.unskilled.military += n;
   assert.ok(c.jobs.unskilled.services >= 0, 'enough people in services');
 }
@@ -125,8 +126,8 @@ test('air defence, bombers, drones and missiles', () => {
   const a = side({ bombers: 100, drones: 100 }, 'strongDefence');
   const d = side({ ground: 140, airDefence: 200 }, 'bombing');
   const r = fight(a, d, 0, null, easy, settings);
-  assert.deepEqual(r.attacker.lost, { ground: 0, bombers: 30, drones: 30 + 35, airDefence: 0, navy: 0 });
-  assert.deepEqual(r.defender.lost, { ground: 35, bombers: 0, drones: 0, airDefence: 0, navy: 0 });
+  assert.deepEqual(r.attacker.lost, { ground: 0, bombers: 30, drones: 30 + 35, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
+  assert.deepEqual(r.defender.lost, { ground: 35, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
   // Missiles on all bombers: 1.25 × for half bombers, half drones. A bombing campaign: 1.5 ×. Against a strong defence half.
   assert.equal(fight({ ...a, missiles: 1 }, d, 0, null, easy, settings).defender.lost.ground, 44);
   assert.equal(fight({ ...a, missiles: 0.5 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(140 * 0.25 * 1.125));
@@ -134,36 +135,89 @@ test('air defence, bombers, drones and missiles', () => {
   assert.equal(fight(a, { ...d, plan: 'strongDefence' }, 0, null, easy, settings).defender.lost.ground, Math.round(140 * 0.125));
   assert.equal(fight(a, side({ airDefence: 200 }), 0, null, easy, settings).attacker.lost.drones, 30, 'without a target no drone is used');
   // Stronger air forces lose less and hit more.
-  const strong = fight({ ...a, strength: { ground: 1, air: 3, navy: 1 } }, d, 0, null, easy, settings);
+  const strong = fight({ ...a, strength: { ground: 1, air: 3, sea: 1 } }, d, 0, null, easy, settings);
   assert.deepEqual([strong.attacker.lost.bombers, strong.defender.lost.ground], [15, Math.round(140 * 0.5 * ((170 * 3) / (170 * 3 + 140)))]);
 });
 
-test('across the sea only the side with the stronger navy lands, 2 ground forces per unit; on land navies do nothing', () => {
-  const d = side({ ground: 100, navy: 100 });
-  assert.equal(fight(side({ ground: 1000 }), d, 0, 'attacker', easy, settings).front, 0, 'no navy');
-  assert.equal(fight(side({ ground: 1000, navy: 100 }), d, 0, 'attacker', easy, settings).attacker.landed, 0, 'equal navies');
-  // 400 against 100: losses 30% × 0.2 and 30% × 0.8; 376 − 76 = 300 more, 600 land.
-  const r = fight(side({ ground: 1000, navy: 400 }), side({ ground: 200, navy: 100 }), 0, 'attacker', { attacker: 1, defender: 750 }, settings);
-  assert.deepEqual([r.attacker.lost.navy, r.defender.lost.navy, r.attacker.landed], [24, 24, 600]);
-  near(r.share, 0.75);
-  assert.equal(r.attacker.lost.ground, Math.round(600 * 0.3 * 0.25 * 1.5));
-  near(r.front, 600 / 750, 'only those who landed can hold');
-  // The defender at home wins everything back, but without the stronger navy it cannot cross.
-  assert.equal(fight(side({ ground: 10, navy: 300 }), side({ ground: 5000, navy: 1 }), 0.2, 'attacker', easy, settings).front, 0);
-  assert.equal(fight(side({ ground: 10 }), side({ ground: 5000, navy: 100 }), 0.2, 'attacker', easy, settings).front, 0, 'the front stops at the coast');
-  near(fight(side({ ground: 10 }), side({ ground: 5000, navy: 100 }), 0, 'defender', { attacker: 1000, defender: 1 }, settings).front, -0.2, 'the year after it lands 200');
-  const land = fight(side({ ground: 300, navy: 300 }), side({ ground: 200, navy: 900 }), 0, null, easy, settings);
-  assert.deepEqual([land.attacker.lost.navy, land.defender.lost.navy, land.attacker.landed], [0, 0, 300]);
+const over = (abroad: 'attacker' | 'defender' = 'attacker', km = 100): { abroad: 'attacker' | 'defender'; km: number } => ({ abroad, km });
+
+test('the fleets: destroyers and battleships count 1, carriers a quarter; a carrier without a destroyer loses twice as much', () => {
+  // 100 + 50 + 200 ÷ 4 = 200 against 200: everybody loses 15%, the 100 carriers without a destroyer 30%.
+  const r = fight(side({ destroyers: 100, battleships: 50, carriers: 200 }), side({ destroyers: 200 }), 0, over(), easy, settings);
+  assert.deepEqual([r.attacker.lost.destroyers, r.attacker.lost.battleships, r.attacker.lost.carriers, r.defender.lost.destroyers], [15, 8, 45, 30]);
+  const alone = fight(side({ carriers: 100 }), side({ destroyers: 75 }), 0, over(), easy, settings); // 25 against 75: 22.5% × 2
+  assert.equal(alone.attacker.lost.carriers, 45);
+  const strong = fight(side({ destroyers: 200 }, 'fastAttack', { strength: { ground: 1, air: 1, sea: 3 } }), side({ destroyers: 200 }), 0, over(), easy, settings);
+  assert.deepEqual([strong.attacker.lost.destroyers, strong.defender.lost.destroyers], [15, 45]);
+  const land = fight(side({ ground: 300, carriers: 300 }), side({ ground: 200, destroyers: 900 }), 0, null, easy, settings);
+  assert.deepEqual([land.attacker.lost.carriers, land.defender.lost.destroyers, land.attacker.landed], [0, 0, 300], 'on land ships do nothing');
+});
+
+test('only the stronger fleet crosses, and only its carriers carry: 8 each × its lead', () => {
+  const d = side({ ground: 100, destroyers: 100 });
+  assert.equal(fight(side({ ground: 1000 }), d, 0, over(), easy, settings).front, 0, 'no ships');
+  assert.equal(fight(side({ ground: 1000, destroyers: 900 }), d, 0, over(), easy, settings).attacker.landed, 0, 'no carriers');
+  assert.equal(fight(side({ ground: 1000, carriers: 400 }), d, 0, over(), easy, settings).attacker.landed, 0, 'an equal fleet');
+  assert.equal(fight(side({ ground: 1000, carriers: 50 }), side({ ground: 1 }), 0, over(), easy, settings).attacker.landed, 400, 'no enemy fleet: all get through');
+  // 300 + 100 ÷ 4 = 325 against 100: losses 30% × 100 ÷ 425 and 30% × 325 ÷ 425; then 279 + 93 ÷ 4 = 302.25 against 77.
+  const r = fight(side({ ground: 2000, destroyers: 300, carriers: 100 }), side({ ground: 200, destroyers: 100 }), 0, over(), { attacker: 1, defender: 750 }, settings);
+  assert.deepEqual([r.attacker.lost.destroyers, r.attacker.lost.carriers, r.defender.lost.destroyers], [21, 7, 23]);
+  const landed = Math.floor(8 * 93 * ((302.25 - 77) / 302.25));
+  assert.equal(r.attacker.landed, landed);
+  near(r.share, landed / (landed + 200));
+  assert.equal(r.attacker.lost.ground, Math.round(landed * 0.3 * (200 / (landed + 200)) * 1.5));
+  near(r.front, landed / 750, 'only those who landed can hold');
+  // The defender at home wins everything back, but it does not cross in the same year.
+  assert.equal(fight(side({ ground: 10 }), side({ ground: 5000, destroyers: 100, carriers: 100 }), 0.2, over(), easy, settings).front, 0, 'the front stops at the coast');
+  near(fight(side({ ground: 10 }), side({ ground: 5000, carriers: 25 }), 0, over('defender'), { attacker: 1000, defender: 1 }, settings).front, -0.2, 'the year after it lands 200');
+});
+
+test('planes: from land up to 400 km from coast to coast, farther only from carriers, which they share with the ground forces', () => {
+  const a = side({ ground: 600, bombers: 200, drones: 200, carriers: 100 });
+  const d = side({ ground: 1000, bombers: 50 });
+  const took = (km: number, x = a, y = d): number[] => { const r = fight(x, y, 0, over('attacker', km), easy, settings); return [r.attacker.landed, r.attacker.planes]; };
+  assert.deepEqual(took(400), [600, 400], 'near: the carriers are for the ground forces');
+  assert.deepEqual(took(401), [480, 320], 'far: 800 places for 1,000');
+  assert.deepEqual(took(401, side({ ground: 600, bombers: 200, carriers: 500 })), [600, 200], 'enough places');
+  assert.deepEqual(took(400, side({ bombers: 200 })), [0, 200]);
+  assert.deepEqual(took(401, side({ bombers: 200, destroyers: 50 })), [0, 0], 'far without carriers');
+  assert.deepEqual(took(401, side({ bombers: 200, carriers: 100 }), side({ destroyers: 500 })), [0, 0], 'the enemy rules the sea');
+  // Planes that stay at home hit nothing, are not shot down, and no drone is used.
+  const far = fight(side({ bombers: 100, drones: 100 }), side({ ground: 100, airDefence: 100 }), 0, over('attacker', 700), easy, settings);
+  assert.deepEqual([far.attacker.lost.bombers, far.attacker.lost.drones, far.defender.lost.ground], [0, 0, 0]);
+  const close_ = fight(side({ bombers: 100, drones: 100 }), side({ ground: 100, airDefence: 100 }), 0, over('attacker', 300), easy, settings);
+  assert.ok(close_.attacker.lost.bombers > 0 && close_.attacker.lost.drones > 50 && close_.defender.lost.ground > 0);
+  assert.equal(fight(side({ ground: 100, carriers: 50 }), side({ ground: 1, bombers: 70 }), 0, over('attacker', 800), easy, settings).defender.planes, 70, 'the defender fights at home');
+});
+
+test('battleships bombard the ground forces like bombers, across the sea and until the first wave has fallen', () => {
+  const a = side({ battleships: 100 }, 'strongDefence');
+  const d = side({ ground: 100 }, 'bombing');
+  const hit = (x: Side, y: Side, front: number, sea: Parameters<typeof fight>[3]): number => fight(x, y, front, sea, easy, settings).defender.lost.ground;
+  assert.equal(hit(a, d, 0, over()), 25); // 50% × ½
+  assert.equal(hit(a, d, 0.24, over()), 25);
+  assert.equal(hit(a, d, 0.25, over()), 0, 'the first wave has fallen');
+  assert.equal(hit(a, d, 0, null), 0, 'not on land');
+  assert.equal(hit({ ...a, plan: 'bombing', missiles: 1 }, d, 0, over()), 25, 'plan and missiles are for planes');
+  assert.equal(hit({ ...a, strength: { ground: 1, air: 1, sea: 3 } }, d, 0, over()), Math.round(100 * 0.5 * 0.75));
+  // 100 against 50: 95 against 40 are left, 55 of them get through.
+  const r = fight(a, side({ ground: 100, destroyers: 50 }, 'bombing'), 0, over(), easy, settings);
+  near(r.attacker.guns, (90 * (90 - 40)) / 90);
+  assert.equal(r.defender.lost.ground, Math.round(100 * 0.5 * (50 / 150)));
+  // Together with bombers under a bombing plan with missiles on all: only the planes' part grows.
+  const both = fight(side({ battleships: 100, bombers: 100 }, 'bombing', { missiles: 1 }), d, 0, over(), easy, settings);
+  assert.equal(both.defender.lost.ground, Math.round(100 * 0.5 * (200 / 300) * ((100 * 1.5 * 1.5 + 100) / 200)));
+  assert.equal(fight(side({ ground: 100 }), side({ ground: 1, battleships: 100 }), 0, over(), easy, settings).attacker.lost.ground, 0, 'the defender at home has none');
 });
 
 test('with twice the strength an attacker wins in about 2 years, with equal strength not in 5', () => {
   const years = (times: number, plans: [WarPlan, WarPlan]): number => {
-    const mix = (n: number): Side['units'] => ({ ground: 6000 * n, bombers: 1000 * n, drones: 2000 * n, airDefence: 2000 * n, navy: 0 });
+    const mix = (n: number): Side['units'] => ({ ground: 6000 * n, bombers: 1000 * n, drones: 2000 * n, airDefence: 2000 * n, destroyers: 0, battleships: 0, carriers: 0 });
     const [a, d] = [side(mix(times), plans[0]), side(mix(1), plans[1])];
     let front = 0;
     for (let y = 1; y <= 5; y++) {
       const good = beats(plans[0], plans[1]) ? [1.25, 0.8] : [1, 1];
-      a.strength = { ground: good[0], air: good[0], navy: 1 }; d.strength = { ground: 1.2 * good[1], air: 1.2 * good[1], navy: 1 };
+      a.strength = { ground: good[0], air: good[0], sea: 1 }; d.strength = { ground: 1.2 * good[1], air: 1.2 * good[1], sea: 1 };
       const r = fight(a, d, front, null, { attacker: 2000, defender: 2000 }, settings);
       for (const [x, z] of [[a, r.attacker], [d, r.defender]] as const) for (const k of ['ground', 'bombers', 'drones'] as const) x.units[k] -= z.lost[k];
       front = r.front;
@@ -260,12 +314,13 @@ test('without enough soldiers less power fights; what was built this year waits;
 test('air strength: Air 10% and Semiconductors 3% a level; Land and Sea for theirs', () => {
   const g = atWarGame();
   const a = get(g, 'peru');
-  arm(a, { ground: 10 });
+  arm(a, { ground: 10, destroyers: 4 });
   a.research.level = { land: 1, sea: 2, air: 3, semiconductors: 4 };
   warOrderStage(g); battleStage(g);
   const e = g.calcLog.entries.find((x) => x.rule === 'battleLosses' && x.subject === 'peru');
   const m = 1 + 0.18 + 0.002 * a.happiness;
-  for (const [k, v] of [['groundStrength', 1.1], ['navyStrength', 1.2], ['airStrength', 1.42]] as const) near(e?.inputs[k] as number, v * m, k);
+  for (const [k, v] of [['groundStrength', 1.1], ['seaStrength', 1.2], ['airStrength', 1.42]] as const) near(e?.inputs[k] as number, v * m, k);
+  assert.ok(e !== undefined && !('destroyers' in e.inputs) && e.inputs.ground === 10, 'ships are not named in a war on land');
 });
 
 test('spies see this year\'s plan before the battle; "adapt" answers it, but only after a success and if the forces allow it', () => {
@@ -313,13 +368,25 @@ test('sea neighbours fight across the sea', () => {
   const war = Object.values(g.wars)[0];
   assert.equal(war.front, 0);
   g.turn = 13;
-  arm(a, { navy: 5000 }, 15_000);
+  arm(a, { destroyers: 1000, carriers: 3000 }, 21_000);
   warOrderStage(g, only({ [a.data.id]: { plan: 'fastAttack' } })); battleStage(g);
   assert.ok(war.front > 0);
+  // The report of the side that crossed says so, that of the other one does not; the battle holds the distance of the map.
+  const [mine, theirs] = [a, d].map((c) => yearlyReport(g, 13, c.data.id));
+  assert.deepEqual([mine.wars[0].battle?.crossed, theirs.wars[0].battle?.crossed], [{ ground: 20_000, planes: 0 }, null]);
+  assert.ok(reportText(mine).some((l) => l.includes('across the sea came 20')));
+  const b = g.calcLog.entries.find((e) => e.rule === 'battle' && e.turn === 13);
+  assert.deepEqual([b?.inputs.abroad, b?.inputs.coastKm], [1, coastKm(a.data.id, d.data.id)]);
 });
 
-test('at the coast the stronger navy lands, unless it chose a strong defence', () => {
-  for (const [navyA, navyD, planA, planD, sign] of [[100, 5000, 'fastAttack', 'fastAttack', -1], [100, 5000, 'fastAttack', 'strongDefence', 0], [5000, 100, 'fastAttack', 'fastAttack', 1], [5000, 100, 'strongDefence', 'fastAttack', 0], [0, 0, 'fastAttack', 'fastAttack', 0]] as const) {
+test('coast distances: Spain and Algeria 22 km, the same both ways, 0 for other pairs', () => {
+  assert.deepEqual([coastKm('spain', 'algeria'), coastKm('algeria', 'spain'), coastKm('spain', 'uk'), coastKm('spain', 'peru')], [22, 22, 639, 0]);
+});
+
+test('at the coast the stronger fleet lands, if it has carriers and did not choose a strong defence', () => {
+  for (const [navyA, navyD, planA, planD, sign] of [[100, 5000, 'fastAttack', 'fastAttack', -1], [100, 5000, 'fastAttack', 'strongDefence', 0], [5000, 100, 'fastAttack', 'fastAttack', 1], [5000, 100, 'strongDefence', 'fastAttack', 0], [0, 0, 'fastAttack', 'fastAttack', 0],
+    [100, -5000, 'fastAttack', 'fastAttack', 0], [100, 50, 'strongDefence', 'fastAttack', 0], [-1000, 2000, 'fastAttack', 'fastAttack', 0]] as const) {
+    const ships = (n: number): Partial<CountryState['forces']> => (n < 0 ? { destroyers: -n } : { destroyers: n / 5, carriers: n }); // below 0: no carriers
     const g = newGame(1);
     const big = (c: CountryState): boolean => c.jobs.unskilled.services > 600_000;
     const a = g.countries.find((c) => big(c) && c.seaNeighbours.some((n) => big(get(g, n.id)))) as CountryState;
@@ -327,11 +394,11 @@ test('at the coast the stronger navy lands, unless it chose a strong defence', (
     g.turn = 11;
     declareStage(g, (id) => (id === a.data.id ? d.data.id : null));
     g.turn = 12;
-    arm(a, { ground: navyA > navyD ? 9000 : 3000, navy: navyA }); arm(d, { ground: navyD > navyA ? 9000 : 3000, navy: navyD });
+    arm(a, { ground: navyA > navyD ? 9000 : 3000, ...ships(navyA) }); arm(d, { ground: navyD > navyA ? 9000 : 3000, ...ships(navyD) });
     warOrderStage(g, only({ [a.data.id]: { plan: planA }, [d.data.id]: { plan: planD } })); battleStage(g);
     const home = g.calcLog.entries.filter((e) => e.rule === 'battleLosses').map((e) => e.inputs.homeBonus);
     assert.equal(Math.sign(Object.values(g.wars)[0].front) + 0, sign, `${navyA} ${navyD} ${planA} ${planD}`);
-    assert.deepEqual(home, sign < 0 || planA === 'strongDefence' ? [1.2, 1] : [1, 1.2]);
+    assert.deepEqual(home, sign < 0 || (planA === 'strongDefence' && navyD > 0) ? [1.2, 1] : [1, 1.2]);
   }
 });
 

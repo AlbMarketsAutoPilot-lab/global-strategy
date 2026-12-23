@@ -1,10 +1,10 @@
 // The fixed terms of a war (Phase 12 step 3, section 48; owner, 23 December 2026): plans, morale and the sums of one year's battle.
-// Nothing here changes the game (wars.ts does). Only type imports, so that every file can use it.
+// Nothing here changes the game (wars.ts does). Its only import with code is force-terms.ts, so that every file can use it.
 // The front is the share of a country that is lost: above 0 the defender's (1 = its capital has fallen), below 0 the attacker's.
-import type { Forces } from './force-terms.ts';
+import { totalPower, type Forces } from './force-terms.ts';
 import type { Settings } from './settings.ts';
 import type { GameState, War } from './state.ts';
-import type { CountryState } from './world-turn1.ts';
+import type { CountryState, ShipKey } from './world-turn1.ts';
 
 /** The plans by number from 1, as in country.warPlan (0 = no war). Each beats the next, and the last beats the first. */
 export const warPlans = ['fastAttack', 'bombing', 'strongDefence'] as const;
@@ -30,7 +30,7 @@ export const wavesLost = (front: number): number => Math.floor(4 * Math.abs(fron
 
 /** Whether a country may choose this plan: a bombing campaign needs enough bombers and drones. Returns why not, or ''. */
 export function planProblem(p: WarPlan, f: Forces, s: Settings): string {
-  const total = f.ground + f.bombers + f.drones + f.airDefence + f.navy;
+  const total = totalPower(f);
   const { bombingNeeds } = s.war;
   return p !== 'bombing' || (total > 0 && f.bombers + f.drones >= bombingNeeds * total) ? '' : `a bombing campaign needs at least ${bombingNeeds * 100}% of the power in bombers and drones`;
 }
@@ -46,15 +46,18 @@ export function morale(c: CountryState, wonLastYear: boolean, s: Settings): numb
 /** One side of a battle: the units that fight, what one unit is worth, its plan, and the share of its bombers with missiles. */
 export interface Side {
   units: Forces;
-  strength: { ground: number; air: number; navy: number };
+  strength: { ground: number; air: number; sea: number };
   plan: WarPlan;
   missiles: number;
 }
 
-/** What a year's battle did to one side: `landed` = ground forces that could fight on the other side of the sea. */
+/** What a year's battle did to one side: `landed` and `planes` = ground forces, and bombers and drones, that took part; `guns` =
+ *  battleships that bombarded the coast. */
 export interface SideResult {
   lost: Forces;
   landed: number;
+  planes: number;
+  guns: number;
 }
 
 export interface BattleResult {
@@ -73,45 +76,77 @@ export function planEffects(a: WarPlan, d: WarPlan, s: Settings): [attacker: num
   return beats(a, d) ? [1 + better, 1 - worse] : beats(d, a) ? [1 - worse, 1 + better] : [1, 1];
 }
 
+const ships: readonly ShipKey[] = ['destroyers', 'battleships', 'carriers'];
+
+/** What a fleet is worth in a sea battle, before the strength of one unit. */
+export const fleetOf = (f: Forces, s: Settings): number => ships.reduce((n, k) => n + f[k] * s.war.ships.strength[k], 0);
+
+/** Who crosses the sea, and how far it is from coast to coast. */
+export interface Crossing {
+  abroad: 'attacker' | 'defender';
+  km: number;
+}
+
 const part = (own: number, other: number): number => (own > 0 ? own / (own + other) : 0);
 const loss = (units: number, share: number): number => Math.min(units, Math.round(units * share));
 
-/** One year of war: navies (only across the sea), air defence, bombers and drones, ground forces, front. Losses are whole units.
- *  `sea`: null on land, else whose ground forces cross it. `needed`: ground forces that hold the whole defender and the whole attacker. */
-export function fight(a: Side, d: Side, front: number, sea: 'attacker' | 'defender' | null, needed: { attacker: number; defender: number }, s: Settings): BattleResult {
+/** One year of war: ships (only across the sea), air defence, bombers and drones, ground forces, front. Losses are whole units.
+ *  `sea`: null on land. `needed`: ground forces that hold the whole defender and the whole attacker. */
+export function fight(a: Side, d: Side, front: number, sea: Crossing | null, needed: { attacker: number; defender: number }, s: Settings): BattleResult {
   const w = s.war;
   const left = [{ ...a.units }, { ...d.units }];
   const sides = [a, d];
-  const foreign = sea === null ? -1 : sea === 'attacker' ? 0 : 1; // on land everybody can fight
-  // Navies fight only when the sea lies between the two.
+  const foreign = sea === null ? -1 : sea.abroad === 'attacker' ? 0 : 1; // on land everybody can fight
+  // Ground forces that can be abroad, those that take part this year, bombers and drones that fly, and battleships that bombard.
   const landing = [Infinity, Infinity];
+  const ground = left.map((x) => x.ground);
+  const fly = left.map((x) => ({ bombers: x.bombers, drones: x.drones }));
+  const guns = [0, 0];
   if (sea !== null) {
-    const power = sides.map((x, i) => left[i].navy * x.strength.navy);
-    for (const i of [0, 1]) left[i].navy -= loss(left[i].navy, w.navalLoss * part(power[1 - i], power[i]));
-    const now = sides.map((x, i) => left[i].navy * x.strength.navy);
-    for (const i of [0, 1]) landing[i] = Math.max(0, Math.floor(w.landingPerNavy * (now[i] - now[1 - i])));
+    // The fleets fight; a carrier without a destroyer beside it loses more.
+    const power = sides.map((x, i) => fleetOf(left[i], s) * x.strength.sea);
+    for (const i of [0, 1]) {
+      const sunk = w.navalLoss * part(power[1 - i], power[i]);
+      const alone = left[i].carriers > 0 ? Math.max(0, left[i].carriers - left[i].destroyers) / left[i].carriers : 0;
+      left[i].carriers -= loss(left[i].carriers, Math.min(1, sunk * (1 + (w.ships.loneCarrier - 1) * alone)));
+      for (const k of ['destroyers', 'battleships'] as const) left[i][k] -= loss(left[i][k], sunk);
+    }
+    // Only the stronger fleet crosses: the greater its lead, the more of its carriers and battleships get through.
+    const now = sides.map((x, i) => fleetOf(left[i], s) * x.strength.sea);
+    const lead = now[foreign] > now[1 - foreign] ? (now[foreign] - now[1 - foreign]) / now[foreign] : 0;
+    const places = Math.floor(w.ships.perCarrier * left[foreign].carriers * lead);
+    const planes = fly[foreign].bombers + fly[foreign].drones;
+    landing[foreign] = places;
+    if (sea.km > w.ships.planeRangeKm && planes > 0) {
+      // Too far for planes from land: they share the places with the ground forces.
+      const share = Math.min(1, places / (ground[foreign] + planes));
+      landing[foreign] = Math.floor(ground[foreign] * share);
+      fly[foreign] = { bombers: Math.floor(fly[foreign].bombers * share), drones: Math.floor(fly[foreign].drones * share) };
+    }
+    ground[foreign] = Math.min(ground[foreign], landing[foreign]);
+    if (wavesLost(front) === 0) guns[foreign] = left[foreign].battleships * lead;
   }
+  const took = [0, 1].map((i) => ({ landed: ground[i], planes: fly[i].bombers + fly[i].drones, guns: guns[i] }));
+  const down = (i: number, k: 'bombers' | 'drones', n: number): void => { left[i][k] -= n; fly[i][k] -= n; };
   // Air defence hits the bombers and drones, both alike.
   for (const i of [0, 1]) {
     const e = sides[1 - i];
-    const planes = (left[i].bombers + left[i].drones) * sides[i].strength.air;
+    const planes = (fly[i].bombers + fly[i].drones) * sides[i].strength.air;
     if (planes === 0) continue;
     const shot = w.airDefenceLoss * part(left[1 - i].airDefence * e.strength.air, planes);
-    left[i].bombers -= loss(left[i].bombers, shot);
-    left[i].drones -= loss(left[i].drones, shot);
+    for (const k of ['bombers', 'drones'] as const) down(i, k, loss(fly[i][k], shot));
   }
-  // The survivors hit the ground forces that take part.
-  const ground = [0, 1].map((i) => (i === foreign ? Math.min(left[i].ground, landing[i]) : left[i].ground));
-  const landed = [...ground];
+  // The survivors and the battleships hit the ground forces that take part.
   const ownLoss = sides.map((x) => (x.plan === 'fastAttack' ? w.plans.fastLoss : x.plan === 'strongDefence' ? w.plans.defenceLoss : 1));
   const hits = [0, 1].map((i) => {
-    const [o, e] = [left[1 - i], sides[1 - i]];
-    const count = o.bombers + o.drones;
-    if (count === 0 || ground[i] === 0) return 0;
-    const damage = ((o.bombers * (1 + w.missiles.damage * e.missiles) + o.drones) / count) * (e.plan === 'bombing' ? w.plans.bombingDamage : 1);
-    return loss(ground[i], Math.min(1, w.bombingLoss * part(count * e.strength.air, ground[i] * sides[i].strength.ground) * damage * ownLoss[i]));
+    const [o, e] = [fly[1 - i], sides[1 - i]];
+    const shells = guns[1 - i] * w.ships.guns * e.strength.sea;
+    const power = (o.bombers + o.drones) * e.strength.air + shells;
+    if (power === 0 || ground[i] === 0) return 0;
+    const bombs = (o.bombers * (1 + w.missiles.damage * e.missiles) + o.drones) * e.strength.air * (e.plan === 'bombing' ? w.plans.bombingDamage : 1);
+    return loss(ground[i], Math.min(1, w.bombingLoss * part(power, ground[i] * sides[i].strength.ground) * ((bombs + shells) / power) * ownLoss[i]));
   });
-  for (const i of [0, 1]) if (ground[1 - i] > 0) left[i].drones -= loss(left[i].drones, w.dronesUsed);
+  for (const i of [0, 1]) if (ground[1 - i] > 0) down(i, 'drones', loss(fly[i].drones, w.dronesUsed));
   for (const i of [0, 1]) { ground[i] -= hits[i]; left[i].ground -= hits[i]; }
   // The ground forces push the front.
   const power = sides.map((x, i) => ground[i] * x.strength.ground);
@@ -126,13 +161,13 @@ export function fight(a: Side, d: Side, front: number, sea: 'attacker' | 'defend
     if (plan === 'strongDefence') to = winner === 1 ? Math.min(to, Math.max(front, 0)) : Math.max(to, Math.min(front, 0));
   }
   // Across the sea the front stops at the coast: those who stayed at home have not fought yet.
-  if (sea === 'attacker') to = Math.max(to, 0);
-  if (sea === 'defender') to = Math.min(to, 0);
+  if (foreign === 0) to = Math.max(to, 0);
+  if (foreign === 1) to = Math.min(to, 0);
   // Never further than the ground forces abroad can hold.
   const holds = (i: number, need: number): number => Math.min(1, need > 0 ? Math.min(left[i].ground, landing[i]) / need : 1);
   if (to > 0) to = Math.min(to, holds(0, needed.defender));
   if (to < 0) to = -Math.min(-to, holds(1, needed.attacker));
   const lost = (i: number): Forces => ({ ground: sides[i].units.ground - left[i].ground, bombers: sides[i].units.bombers - left[i].bombers, drones: sides[i].units.drones - left[i].drones,
-    airDefence: 0, navy: sides[i].units.navy - left[i].navy });
-  return { attacker: { lost: lost(0), landed: landed[0] }, defender: { lost: lost(1), landed: landed[1] }, share, winner, front: to === 0 ? 0 : to };
+    airDefence: 0, destroyers: sides[i].units.destroyers - left[i].destroyers, battleships: sides[i].units.battleships - left[i].battleships, carriers: sides[i].units.carriers - left[i].carriers });
+  return { attacker: { lost: lost(0), ...took[0] }, defender: { lost: lost(1), ...took[1] }, share, winner, front: to === 0 ? 0 : to };
 }

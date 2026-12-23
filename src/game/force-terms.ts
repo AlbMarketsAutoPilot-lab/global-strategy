@@ -1,9 +1,11 @@
-// The fixed terms of the five forces (Phase 12 step 1, sections 11 and 48; owner, 23 December 2026): price, soldiers, upkeep and
+// The fixed terms of the seven forces (Phase 12 step 1, sections 11 and 48; owner, 23 December 2026): price, soldiers, upkeep and
 // who may use which force. Only type imports, so that calclog.ts can check an upkeep payment against them.
 import type { Settings } from './settings.ts';
 import type { CountryState, ForceKey } from './world-turn1.ts';
 
 export type Forces = Record<ForceKey, number>;
+
+export const noForces = (): Forces => ({ ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
 
 /** The rule, the reason and the only shape of the one payment for the army that no department makes. */
 export const upkeepRule = 'forcesUpkeep';

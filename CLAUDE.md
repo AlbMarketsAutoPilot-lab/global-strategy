@@ -323,13 +323,14 @@ Update this table when a step is done.
 
 ## 6l. Phase 12 — Military, vassals, conquest (approved plan, 23 December 2026)
 
-Acceptance test (Part XIII): no starting military; every action has a measurable cost. All rules are approved by the owner as to test; ★ = not in the first concept. The owner replaced "power units per domain" with five forces, war plans and a front in waves (section 48, already rewritten).
+Acceptance test (Part XIII): no starting military; every action has a measurable cost. All rules are approved by the owner as to test; ★ = not in the first concept. The owner replaced "power units per domain" with five forces (seven since step 3b), war plans and a front in waves (section 48, already rewritten).
 
 | Step | Task | Doc sections | Values to test | Effort | Status |
 |---|---|---|---|---|---|
 | 1 | Defence department, the five forces, soldiers, materials, upkeep | 8, 9, 11, 46, 48, 53 | prices, upkeep, soldiers | medium | Done |
 | 2 | Land, Sea, Air and Space sciences; forces in spy reports (war plan: step 3); theft | 47, 49 | — | medium | Done |
 | 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | Done |
+| 3b | Three kinds of ships instead of the navy (added by the owner, 23 December 2026) | 48 | prices, sea strength, places, 400 km | high | Done |
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
@@ -380,12 +381,23 @@ Rules (the war itself is in section 48 and not repeated here):
 - Log: `warDeclared`, `warPlan`, `missiles`, one `battleLosses` per side with only its own numbers and one public `battle` (plans, front, winner), so that a report never shows the enemy's forces. Yearly report: `wars`, `warOrder`; public data: `wars`; spy report: `warPlan`.
 - Nothing ends a war yet. A fallen capital is only logged (`capitalLost`); the front stays at ±1 and can be pushed back. Step 4 must set `country.warPlan` to 0 when a war ends, let `yearlyReport` show wars that are over, and add: −50 in the relation target, trade stop (`blocked`), happiness, lost output, the bombers' damage to the economy.
 - Checked: with twice the strength an attacker wins in 2 years, with 1.5 in 2 or 3, with equal strength not in 5. A fast attack every year against a strong defence gets nowhere even with twice the strength.
-- The four known games are exactly as after step 2 with `settings.war`, `warNeedsHappiness`, `state.wars` and `country.warPlan` taken out; with them the fingerprints are 4fde08b087b880a3 with the plan, eb552bb9c0459510 without orders, 2d36e7339b1b12e9 with loans, 8fbf54989135aa7a with disasters. Compare step 4 with these.
+- The four known games are exactly as after step 2 with `settings.war`, `warNeedsHappiness`, `state.wars` and `country.warPlan` taken out; with them the fingerprints are 4fde08b087b880a3 with the plan, eb552bb9c0459510 without orders, 2d36e7339b1b12e9 with loans, 8fbf54989135aa7a with disasters. Step 3b was compared with these.
 - Tests: `tests/wars.test.ts` and `tests/wars-game.test.ts` (14 turns, 541 battles against a separate model); 32 rules broken on purpose were all caught.
+
+**Step 3b (built):** ships in `fight` (`war-terms.ts`; `Crossing`, `fleetOf`); `shipKeys` in `world-turn1.ts`; setting `war.ships`; coast distances `coastKm` in `src/maps/sea140.ts` (made by `scripts/sea-build.ts`), read by `coastKm(a, b)` in `src/maps/coasts.ts`. Rules in section 48. `navy` is gone; above, read "navy" as ships. Owner, 23 December 2026:
+- `destroyers` 100,000, 3 soldiers, iron 2, oil 1; `battleships` and `carriers` twice all of that. Strength at sea 1, 1 and 0.25. ★ Without a split order the three share the fifth of the old navy. An inland country may not order any.
+- ★ One carrier type for ground forces and planes; places = 8 × carriers × lead (own strength at sea − the enemy's) ÷ own, after the sea battle. ★ Planes reach 400 km from land (about half of the 217 sea pairs), even without a fleet.
+- ★ Added while building: at the coast the defender lands only if it has carriers; otherwise a fleet of destroyers would lose its bonus at home for nothing.
+- What holds land abroad is at most the places of this year, also after losses, if more ground forces wait at home.
+- Known: air defence of the side abroad shoots although it needs no place on a carrier, as in step 3.
+- Log: `battleLosses` has `landed`, `planes`, `guns` and names ships only in sea wars; `battle` has `coastKm` and `abroad`. The own report says what crossed.
+- Checked with yearly refill of 10%: with 2 × the money a mixed attacker wins in 3 years against no fleet, 3 to 5 or never against a quarter in destroyers, not in 5 years against half; at 150,000 the battleship was too strong. An attacker without carriers never lands.
+- The four known games are exactly as after step 3 with the ships mapped back to `navy` and `war.ships` to `landingPerNavy`; now the fingerprints are 2c75b3b3a4f7429c with the plan, 470f0403b93734b0 without orders, 0a7035c10392462c with loans, 4de04637c4cd9375 with disasters. Compare step 4 with these.
+- Tests: `tests/wars.test.ts` and `tests/wars-game.test.ts` (the model now has ships); 28 rules broken on purpose were all caught.
 
 Known games (seed 12345, turn 20) must keep the same money and GDP without military orders: 8,916 / 313 with the plan (742b3a3885c2dd03), 5,975 / 899 without orders (b4ae696a8b95f70f), 8,888 / 306 with loans (845564d194c1ad2c), 8,728 / 317 with disasters (d3f67c9b2e1e487f). After each step compare the fingerprints with the new settings and empty new fields taken out. A game of 20 turns takes about 16 seconds; run the four at the same time.
 
-Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong, effect of plans; the mix of the five forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
+Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong (all seven, on land and across the sea), effect of plans; the mix of the forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
 
 Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the income on one side; pairs with a relation of 50: 0 on turn 5, 16 on turn 10, 31 on turn 20. With 5% of all budgets the forces need about 0.4% of the world's iron limit. The front formula, one power number per side and no single forces, attacker 1.5, 2 or 3 times stronger: wins in 4, 2 and 2 years.
 

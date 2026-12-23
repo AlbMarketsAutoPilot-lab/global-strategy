@@ -365,7 +365,7 @@ Needed = 1 skilled administration worker per 100 people.
 | Science | Funding per sub-branch (section 47) |
 | Infrastructure | Infrastructure value, used by happiness |
 | Health and social services | Services per person, used by happiness |
-| Defense | New power of the five forces = money ÷ price (section 48) |
+| Defense | New power of the seven forces = money ÷ price (section 48) |
 | Culture | Culture points, wonders |
 | Diplomacy, Spying | Money spent per chosen country (section 49) |
 
@@ -922,9 +922,9 @@ Example: Land from level 5 to 6 (cost 1,857, minimum 5 turns, cap 371 points per
 
 ### 48. Military power and war
 
-Changed by the owner on 23 December 2026: five forces, war plans and a front in waves replace the war of units per domain. All values are to be tested.
+Changed by the owner on 23 December 2026: seven forces (three of them ships), war plans and a front in waves replace the war of units per domain. All values are to be tested.
 
-**Forces — Agreed.** The defence budget is split between five forces. They are power numbers, not units that are built or moved one by one. Every country has the same kinds of forces; only the investment differs.
+**Forces — Agreed.** The defence budget is split between seven forces. They are power numbers, not units that are built or moved one by one. Every country has the same kinds of forces; only the investment differs.
 
 | Force | Good against | Weak against | Science | Price of one unit of power |
 | --- | --- | --- | --- | --- |
@@ -932,9 +932,13 @@ Changed by the owner on 23 December 2026: five forces, war plans and a front in 
 | Bombers | Ground forces, economy | Air defence | Air | 100,000 |
 | Drones | Ground forces | Air defence | Air | 50,000 |
 | Air defence (jets, anti-aircraft, anti-drone) | Bombers, drones | Does nothing on the ground | Air | 100,000 |
-| Navy | Coasts; ground forces can cross the sea only with a navy | Useless without a coast | Sea | 100,000 |
+| Destroyers | Strongest at sea for their price; protect carriers | Do nothing on land | Sea | 100,000 |
+| Battleships | Fight at sea and bombard ground forces near the coast | Expensive; destroyers | Sea | 200,000 |
+| Carriers | Carry ground forces, bombers and drones across the sea | Weak at sea; need a destroyer each | Sea | 200,000 |
 
-Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, one of the others 3. Space level 3 opens missiles: bombers do 50% more damage for one year, for 20,000 per bomber.
+Ships need a coast.
+
+Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, a battleship or carrier 6, one of the others 3. Space level 3 opens missiles: bombers do 50% more damage for one year, for 20,000 per bomber.
 
 **Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home.
 
@@ -955,7 +959,15 @@ An order is for one year. It may say "adapt to my spies": if the country's spies
 - Air defence shoots down 60% × its share of the bombers and drones.
 - The survivors destroy 50% × their share of the ground forces, and half of the drones used are gone.
 - Ground forces lose 30% × the enemy's share.
-- Across the sea the navies fight first and lose 30% × the enemy's share. Then the stronger navy lands 2 units of ground forces per unit of strength it has more. The front stops at the coast for that year; the next year the side with the stronger navy lands. In a war on land navies do nothing.
+
+Across the sea (ships do nothing in a war on land):
+
+- The fleets fight first. At sea a destroyer and a battleship count 1, a carrier 0.25. Each fleet loses 30% × the enemy's share; a carrier without a destroyer beside it loses twice as much.
+- Only the stronger fleet crosses. The part of its carriers and battleships that gets through is its lead: all against no fleet, half against a fleet half as strong.
+- A carrier carries 8 units of ground forces, bombers or drones. Up to 400 km from coast to coast planes fly from land and the carriers take only ground forces; farther away planes need places on the carriers too, and all share them in proportion.
+- Battleships that get through hit the ground forces like bombers, but only until the first wave has fallen.
+- The defender's planes always fly, because they fight at home.
+- The front stops at the coast for that year; the next year the side with the stronger fleet can land, if it has carriers.
 
 **The front and the waves — Agreed.** Every country is divided into four waves. The first three go from the attacker's border across the country; the fourth is always the area around the capital. A lost wave turns red on the map, and green again when it is won back.
 
@@ -1045,7 +1057,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 | Result | Effect |
 | --- | --- |
-| Spying power higher than counter-spying | Success: full report on the target (the five forces, soldiers, war plan, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
+| Spying power higher than counter-spying | Success: full report on the target (the seven forces, soldiers, war plan, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
 | Equal or lower | Caught: the relation with the target drops by 10 at once |
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
@@ -1194,7 +1206,8 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 
 | Other use | Needs |
 | --- | --- |
-| Unit of ground forces or navy | Iron 2, oil 1 |
+| Unit of ground forces or destroyers | Iron 2, oil 1 |
+| Battleship or carrier | Iron 4, oil 2 |
 | Unit of bombers or air defence | Bauxite 1, oil 1 |
 | Unit of drones | Rare earths 0.5, bauxite 0.5 |
 | Research, per 100 points | Rare earths 0.1, lithium 0.1, copper 0.2 |

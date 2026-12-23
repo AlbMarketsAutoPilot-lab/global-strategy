@@ -8,6 +8,7 @@ import { forceKeys, systemKeys, type CountryState, type ForceKey } from '../src/
 import { calculate } from '../src/game/calclog.ts';
 import { reportOn } from '../src/game/knowledge.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
+import { sea140 } from '../src/maps/sea140.ts';
 import type { WarOrder } from '../src/game/wars.ts';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 
@@ -18,8 +19,9 @@ interface War { a: string; d: string; since: number; front: number; won: string 
 const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 104729 + k * 1299709) % 10007) / 10007;
 const military = (c: CountryState): number => c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military;
 const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
-const heads = (f: Units): number => 10 * f.ground + 3 * (f.bombers + f.drones + f.airDefence + f.navy);
-const all = (f: Units): number => f.ground + f.bombers + f.drones + f.airDefence + f.navy;
+const heads = (f: Units): number => 10 * f.ground + 3 * (f.bombers + f.drones + f.airDefence + f.destroyers) + 6 * (f.battleships + f.carriers);
+const all = (f: Units): number => f.ground + f.bombers + f.drones + f.airDefence + f.destroyers + f.battleships + f.carriers;
+const fleet = (f: Units): number => f.destroyers + f.battleships + f.carriers / 4;
 const PLANS = ['fastAttack', 'bombing', 'strongDefence'] as const;
 const WINS: Record<string, string> = { fastAttack: 'bombing', bombing: 'strongDefence', strongDefence: 'fastAttack' };
 const near = (x: number, y: number, what: string): void => assert.ok(Math.abs(x - y) <= 1e-9, `${what}: ${x}, expected ${y}`);
@@ -45,7 +47,7 @@ test('14 turns of random wars follow a model written here', () => {
       const i = index.get(id) as number;
       if (g.turn !== 1) return null;
       const w = { ground: 5, bombers: 3 * pick(1, i, 3), drones: 3 * pick(1, i, 4), airDefence: 3 * pick(1, i, 5) };
-      return g.countries[i].data.coastal ? { ...w, navy: 4 * pick(1, i, 6) } : w;
+      return g.countries[i].data.coastal ? { ...w, destroyers: 3 * pick(1, i, 6), battleships: 2 * pick(1, i, 15), carriers: 3 * pick(1, i, 16) } : w;
     },
     spying: (g) => (id) => { const w = at(id); return w !== undefined && pick(g.turn, index.get(id) as number, 7) < 0.5 ? { [w.a === id ? w.d : w.a]: 1 } : null; },
     afterForces: (g) => {
@@ -152,37 +154,61 @@ test('14 turns of random wars follow a model written here', () => {
       const over = !get(w.a).landNeighbours.some((n) => n.id === w.d);
       let guest = w.front < 0 ? 1 : 0;
       const sea = [0, 1].map((i) => (1 + 0.1 * (b[i].level.sea ?? 0)) * spirit[i] * effect[i]);
-      if (over && w.front === 0 && plan[1] !== 'strongDefence' && u[1].navy > 0 && (u[1].navy * sea[1] > u[0].navy * sea[0] || plan[0] === 'strongDefence')) { guest = 1; count('the defender lands'); }
+      if (over && w.front === 0 && plan[1] !== 'strongDefence' && u[1].carriers > 0 && (fleet(u[1]) * sea[1] > fleet(u[0]) * sea[0] || plan[0] === 'strongDefence')) { guest = 1; count('the defender lands'); }
       const home = [0, 1].map((i) => (i === guest ? 1 : 1.2));
       const land = [0, 1].map((i) => (1 + 0.1 * (b[i].level.land ?? 0)) * spirit[i] * effect[i] * home[i]);
       const air = [0, 1].map((i) => (1 + 0.1 * (b[i].level.air ?? 0) + 0.03 * (b[i].level.semiconductors ?? 0)) * spirit[i] * effect[i] * home[i]);
       let crossing = Infinity;
+      let shells = 0; // battleships of the guest that bombard the coast
+      let stay = { bombers: 0, drones: 0 }; // planes of the guest that find no place on a carrier
       if (over) {
         count('sea battle');
-        const s = [0, 1].map((i) => u[i].navy * sea[i] * home[i]);
-        if (s[0] + s[1] > 0) [0, 1].forEach((i) => { u[i].navy -= Math.round((u[i].navy * 0.3 * s[1 - i]) / (s[0] + s[1])); });
-        const t = [0, 1].map((i) => u[i].navy * sea[i] * home[i]);
-        crossing = Math.max(0, Math.floor(2 * (t[guest] - t[1 - guest])));
+        const s = [0, 1].map((i) => fleet(u[i]) * sea[i] * home[i]);
+        if (s[0] + s[1] > 0) [0, 1].forEach((i) => {
+          const sunk = (0.3 * s[1 - i]) / (s[0] + s[1]);
+          const guarded = Math.min(u[i].carriers, u[i].destroyers);
+          count('carrier alone', sunk > 0 && u[i].carriers > guarded);
+          u[i].carriers -= Math.round(guarded * sunk + (u[i].carriers - guarded) * 2 * sunk);
+          u[i].destroyers -= Math.round(u[i].destroyers * sunk); u[i].battleships -= Math.round(u[i].battleships * sunk);
+        });
+        const t = [0, 1].map((i) => fleet(u[i]) * sea[i] * home[i]);
+        const through = t[guest] > t[1 - guest] ? 1 - t[1 - guest] / t[guest] : 0;
+        const ours = u[guest];
+        const seats = Math.floor(Number((8 * ours.carriers * through).toFixed(6)));
+        crossing = Math.min(seats, ours.ground);
+        const km = sea140.find((c) => c.id === w.a)?.coastKm[sea140.find((c) => c.id === w.a)?.seaNeighbours.indexOf(w.d) as number] as number;
+        const planes = ours.bombers + ours.drones;
+        if (km > 400 && planes > 0) {
+          const fit = Math.min(1, seats / (ours.ground + planes));
+          crossing = Math.floor(ours.ground * fit);
+          stay = { bombers: ours.bombers - Math.floor(ours.bombers * fit), drones: ours.drones - Math.floor(ours.drones * fit) };
+          count('planes on carriers', fit > 0); count('planes stay', fit < 1);
+        }
+        if (Math.abs(w.front) < 0.25) shells = ours.battleships * through;
+        count('shells', shells > 0); count('coast lost', through > 0 && Math.abs(w.front) >= 0.25);
         count('landing', crossing > 0);
       }
       [0, 1].forEach((i) => {
-        const [fly, shoot] = [(u[i].bombers + u[i].drones) * air[i], u[1 - i].airDefence * air[1 - i]];
+        const home_ = i === guest ? stay : { bombers: 0, drones: 0 };
+        const [fly, shoot] = [(u[i].bombers + u[i].drones - home_.bombers - home_.drones) * air[i], u[1 - i].airDefence * air[1 - i]];
         if (fly === 0 || shoot === 0) return;
-        for (const k of ['bombers', 'drones'] as const) u[i][k] -= Math.round(u[i][k] * 0.6 * (shoot / (shoot + fly)));
+        for (const k of ['bombers', 'drones'] as const) u[i][k] -= Math.round((u[i][k] - home_[k]) * 0.6 * (shoot / (shoot + fly)));
         count('shot down');
       });
       const front = [0, 1].map((i) => (over && i === guest ? Math.min(crossing, u[i].ground) : u[i].ground));
       const care = plan.map((p) => (p === 'fastAttack' ? 1.5 : p === 'strongDefence' ? 0.5 : 1));
       const bombed = [0, 1].map((i) => {
-        const e = u[1 - i];
-        if (front[i] === 0 || e.bombers + e.drones === 0) return 0;
+        const at_ = 1 - i === guest ? stay : { bombers: 0, drones: 0 };
+        const e = { bombers: u[1 - i].bombers - at_.bombers, drones: u[1 - i].drones - at_.drones };
+        const guns = 1 - i === guest ? shells * sea[1 - i] * home[1 - i] : 0;
+        if (front[i] === 0 || e.bombers + e.drones + guns === 0) return 0;
         const withRockets = start[1 - i].bombers > 0 ? Math.min(1, (rockets.get(ids[1 - i]) ?? 0) / start[1 - i].bombers) : 0;
         count('missiles hit', withRockets > 0 && e.bombers > 0);
-        const punch = (e.bombers + e.drones) * air[1 - i];
-        const more = (e.bombers * (1 + withRockets / 2) + e.drones) / (e.bombers + e.drones);
-        return Math.min(front[i], Math.round(front[i] * Math.min(1, 0.5 * (punch / (punch + front[i] * land[i])) * more * (plan[1 - i] === 'bombing' ? 1.5 : 1) * care[i])));
+        const punch = (e.bombers + e.drones) * air[1 - i] + guns;
+        const force = (e.bombers * (1 + withRockets / 2) + e.drones) * air[1 - i] * (plan[1 - i] === 'bombing' ? 1.5 : 1) + guns;
+        return Math.min(front[i], Math.round(front[i] * Math.min(1, 0.5 * (force / (punch + front[i] * land[i])) * care[i])));
       });
-      [0, 1].forEach((i) => { if (front[1 - i] > 0) u[i].drones -= Math.round(u[i].drones / 2); });
+      [0, 1].forEach((i) => { if (front[1 - i] > 0) u[i].drones -= Math.round((u[i].drones - (i === guest ? stay.drones : 0)) / 2); });
       [0, 1].forEach((i) => { front[i] -= bombed[i]; u[i].ground -= bombed[i]; });
       const push = [front[0] * land[0], front[1] * land[1]];
       const total = push[0] + push[1];
@@ -256,6 +282,6 @@ test('14 turns of random wars follow a model written here', () => {
       assert.ok(reportText(r).some((l) => l.startsWith(`war with ${w.d}`)));
     }
   }
-  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'shot down', 'adapted', 'held', 'front moved', 'over the border', 'capital', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
+  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'shot down', 'adapted', 'held', 'front moved', 'over the border', 'capital', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands', 'carrier alone', 'planes on carriers', 'planes stay', 'shells', 'coast lost']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
   if (process.env.SHOW) console.log(JSON.stringify(seen));
 });
