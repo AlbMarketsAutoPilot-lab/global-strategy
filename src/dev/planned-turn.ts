@@ -1,12 +1,12 @@
 // Plays a game turn by turn for the test page and its tests (Phase 8b; owner, 22 December 2026). It is not a game rule: the
 // files in src/game never import it. With the plan every country follows dev-plan.ts; without it nobody gives orders. With
 // loans the countries also follow loan-plan.ts (Phase 10), off unless asked for.
-import { agreementStage } from '../game/agreements.ts';
-import { allianceStage, type AllianceOrdersOf } from '../game/alliances.ts';
+import { agreementStage, type AgreementOrdersOf } from '../game/agreements.ts';
+import { allianceStage, type AllianceOrdersOf, type AllianceResult } from '../game/alliances.ts';
 import { inflationStage, taxStage } from '../game/budget.ts';
-import { dealStage } from '../game/deals.ts';
+import { dealStage, type DealOrdersOf } from '../game/deals.ts';
 import { departmentStage } from '../game/departments.ts';
-import { diplomacyShareStage, diplomacyStage } from '../game/diplomacy.ts';
+import { diplomacyShareStage, diplomacyStage, type DiplomacyOrdersOf } from '../game/diplomacy.ts';
 import { countShortage } from '../game/food.ts';
 import { tradeFood } from '../game/foodmarket.ts';
 import { loanPaymentStage, loanStage, type LoanOrdersOf, type LoanResult, type RepayOrdersOf } from '../game/loans.ts';
@@ -14,10 +14,10 @@ import { publicInvestmentStage, type InvestmentOrder } from '../game/investment.
 import { lastTurnInputs, populationStage } from '../game/population.ts';
 import { economyStage } from '../game/production.ts';
 import { sanctionStage, type SanctionOrdersOf } from '../game/sanctions.ts';
-import { scienceShareStage, scienceStage } from '../game/science.ts';
+import { scienceShareStage, scienceStage, type ScienceOrdersOf } from '../game/science.ts';
 import { newGame, type GameState } from '../game/state.ts';
 import { systemStage, type RuleOrders } from '../game/systems.ts';
-import { tradeStage } from '../game/trade.ts';
+import { tradeStage, type TradeOrder } from '../game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../game/turn.ts';
 import { workforceStage } from '../game/workforce.ts';
 import type { CountryState } from '../game/world-turn1.ts';
@@ -38,13 +38,20 @@ export interface PlayedGame {
 /** No loans, random loans, or random loans and borrowers that lose their money, so that they miss instalments. */
 export type LoanChoice = boolean | 'disasters';
 
-/** A test's own orders beside the plan (Phase 10 step 3, Phase 9 step 1); the after... functions get what happened to them. */
+/** A test's own orders beside the plan (Phase 10 step 3, Phase 9 steps 1 and 3); the after... functions get what happened to them. */
 export interface TestOrders {
   rules?(state: GameState): (countryId: string) => RuleOrders;
   repay(state: GameState): RepayOrdersOf;
   afterPayments?(state: GameState, results: LoanResult[]): void;
   sanctions?(state: GameState): SanctionOrdersOf;
+  science?(state: GameState): ScienceOrdersOf;
+  diplomacy?(state: GameState): DiplomacyOrdersOf;
   alliances?(state: GameState): AllianceOrdersOf;
+  afterAlliances?(state: GameState, results: AllianceResult[]): void;
+  agreements?(state: GameState): AgreementOrdersOf;
+  deals?(state: GameState): DealOrdersOf;
+  /** Stage 8: gets the plan's purchases and returns those to make. */
+  purchases?(state: GameState, planned: TradeOrder[]): TradeOrder[];
   orders(state: GameState): LoanOrdersOf;
   afterLoans?(state: GameState, results: LoanResult[]): void;
 }
@@ -66,7 +73,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       const paid = loanPaymentStage(s, loans?.repay(s));
       own?.afterPayments?.(s, paid);
       departmentStage(s, (id) => plan.shares(s, country(id)));
-      scienceShareStage(s); diplomacyShareStage(s);
+      scienceShareStage(s, own?.science?.(s)); diplomacyShareStage(s, own?.diplomacy?.(s));
     },
     workforce: (s) => { plan.startTurn(s); workforceStage(s, (id) => plan.workforce(s, country(id))); },
     nationalDevelopment: (s) => {
@@ -76,11 +83,18 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       populationStage(s, lastTurnInputs(s));
     },
     internationalActions: (s) => {
-      sanctionStage(s, own?.sanctions?.(s)); diplomacyStage(s); allianceStage(s, own?.alliances?.(s)); agreementStage(s); dealStage(s);
+      sanctionStage(s, own?.sanctions?.(s)); diplomacyStage(s);
+      const allied = allianceStage(s, own?.alliances?.(s));
+      own?.afterAlliances?.(s, allied);
+      agreementStage(s, own?.agreements?.(s)); dealStage(s, own?.deals?.(s));
       const done = loanStage(s, loans?.orders(s));
       own?.afterLoans?.(s, done);
     },
-    worldSimulation: (s) => { plan.afterTrade(tradeStage(s, plan.purchases(s)).orders); countShortage(s, tradeFood(s)); },
+    worldSimulation: (s) => {
+      const planned = plan.purchases(s);
+      plan.afterTrade(tradeStage(s, own?.purchases?.(s, planned) ?? planned).orders);
+      countShortage(s, tradeFood(s));
+    },
     annualResults: (s) => { stages.annualResults(s); plan.afterYear(s); },
   };
 }
