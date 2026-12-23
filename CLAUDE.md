@@ -229,9 +229,42 @@ Sessions: A = steps 1 (medium effort) and 2 (high); B = 3 (high); C = 4 (high); 
 
 Update this table when a step is done.
 
+## 6j. Phase 10 — Loans and debt (approved plan, 23 December 2026)
+
+Acceptance test (Part XIII): every loan, payment and default resolves consistently. Open values become clearly marked settings, never guessed. All rules below are approved by the owner (23 December 2026), to test; ★ = not in the concept. Without loans the game must stay exactly as it is (seed 12345, turn 20: 8,916 / 313; with the test alliances 9,282 / 452, 12 alliances, 29 members); every step tests this.
+
+Where the concept contradicts itself, the owner approved: instalments are paid in stage 2 before the departments split the money, stage 5 only applies the default (section 11 wins over 41); a loan is agreed in stage 6 and paid out in the next stage 2; interest is 7% (35.4 wins over 30); voluntary members with an open loan cannot leave (35.2 wins over 25); the returned contribution repays a defaulter's debt too, because the income share alone cannot (33); a lending country that is a member itself does not lead, its alliance's leader does (32); neighbours only, for countries too (35.4 and 44 win over 30); an expelled member's part of the budget first pays its debt, then the rest is written off (24 and 34); only interest is shared equally, not repayments (24). Each step also corrects the sections of the concept it builds.
+
+| Step | Task | Doc sections | Open values and rules | Status |
+|---|---|---|---|---|
+| 1 | Loans between countries: offer, answer, payout, instalments, early repayment, yearly report; `src/dev/loan-plan.ts` with random test orders | 11, 30, 35, 35.4 | 7%, 10 turns, 30% of GDP (agreed); ★ offers stay open one more turn | |
+| 2 | Loans from an alliance to members and bordering countries; interest shared equally | 24, 30, 35 | — | |
+| 3 | Default, forced membership, withheld money | 31, 32, 33 | ★ withheld: the income share and the whole returned contribution | |
+| 4 | Leaving, expelling, dissolving and alliances that end, with open loans | 27, 34, 35.2 | — | |
+| 5 | Acceptance check as in `tests/phase9.test.ts`; trials; `docs/phase10-summary.md` | Part XIII | — | |
+
+Rules:
+
+- **Who:** free countries and alliances (the leader decides) lend; ★ a member country does not lend by itself, but keeps the loans it gave before it joined. A member borrows only from its own alliance; one open loan per country. ★ A leader cannot borrow, and a country with an open loan cannot lend. ★ Lender and borrower are land or sea neighbours (for an alliance: of any member). ★ Relations and sanctions do not matter (35.1). Open from turn 2, because GDP is 0 on turn 1; the unlock at 200 per person is display only (Phase 15).
+- **Offer and answer (stage 6):** ★ either side proposes an amount, the terms are fixed; the other answers in the same turn or the next, then the offer lapses. ★ Countries without their own orders never propose and refuse everything; their instalments are paid automatically. The 30% limit uses the latest GDP when the loan is accepted.
+- **Interest:** 7% a year on what is still owed, 10 equal instalments (14.24% of the loan, 142% in total). ★ Instalment rounded up, interest rounded down, the last payment settles the rest; the power is calculated by repeated multiplication, not with `**`. ★ Early repayment at any time, without a penalty.
+- **Stage 2 order:** inflation, system, taxes, contribution, instalments, new loans paid out, then the alliance's split and the departments. Efficiency takes nothing. ★ If the lender no longer has the full amount, the loan lapses. A payment is missed when the money after the contribution is below the instalment; ★ then nothing is taken.
+- **What an alliance lends:** ★ from its whole budget, before the split into diplomacy, science and reserve, so it needs no reserve. Repaid money comes back into that budget: it is lent again or goes back to the members as a returned contribution.
+- **Income:** a loan and its repayment are no income: not in GDP, taxes, national income (`lateMoney` in `budget.ts`) or contributions. Only interest is real income: an alliance shares it equally, ★ and keeps it out of its split and of new loans; ★ for a lending country it counts in next turn's national income.
+- **Default (stage 5):** a free borrower becomes a forced member of the lender's alliance, founded if there is none; ★ if the lender has joined an alliance since, of that one. ★ A member that defaults becomes forced in the alliance where it is. ★ A country with an open loan can join only its lender's alliance and cannot found one, so a borrower never leads. ★ The debt is then fixed: what is still owed + that year's interest, no more compulsory instalments. ★ The income share and all the returned contribution repay it, interest first; extra payments are allowed; if the alliance is the lender, the withheld money goes to the other members in the same turn, otherwise to the lending country.
+- **Leaving and endings:** no member with an open loan can leave. ★ Expelling: its part of the budget pays its debt to the alliance, the rest is written off; a debt to a country goes on. ★ Dissolving: members with an open loan stay, like forced members; refused while an outsider owes the alliance. ★ When only the leader is left, open loans pass to the leader's country.
+
+Waiting: capture with debt (35.3), a captor or leader that defaults, the order of tribute, upkeep and instalments (Phase 12); when the AI lends, borrows, repays early or writes off (Phase 13; its limit of 10% of the budget means loans of about 14% of GDP); the dark age after a default (section 52) and the financial crisis without new loans (53.2).
+
+Trial in a throwaway copy (3 seeds, test plan): with the income share alone a full loan (30% of GDP) is repaid in about 200 years or never, with the returned contribution in about 5.5 (at most 7). Before the split a country has at least 3.6 times its largest instalment, so defaults hardly happen before Phase 12, only with a tax rate of about 5% or less: tests must force them. A loan does not raise GDP with the test plan (about 0% after 5 to 14 years, because materials are the limit); keep 7% and look again when armies and the AI exist. A year's contributions are about 5% of the members' GDP, about one full loan to a typical member.
+
+Sessions: A = step 1 (high effort); B = 2 (high); C = 3 (high); D = 4 (medium); E = 5 (medium). Only the touched test files while working, the full suite once at the end of each step.
+
+Update this table when a step is done.
+
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Phase 9 (section 6i) is done; next: the plan of Phase 10 (loans and debt), see the end of `docs/phase9-summary.md`.
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Phase 9 (section 6i) is done; next: Phase 10 step 1 (section 6j).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
