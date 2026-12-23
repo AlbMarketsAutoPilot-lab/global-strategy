@@ -333,6 +333,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 3b | Three kinds of ships instead of the navy (added by the owner, 23 December 2026) | 48 | prices, sea strength, places, 400 km | high | Done |
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | Done |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | |
+| 5b | Armies on the big map (added by the owner, 23 December 2026); starts with a test picture | 44, 48 | look of the icons, stars, numbers | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
 | 8 | Atomic bombs | 47 to 49 | all | high | |
@@ -422,6 +423,15 @@ Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4
 Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the income on one side; pairs with a relation of 50: 0 on turn 5, 16 on turn 10, 31 on turn 20. With 5% of all budgets the forces need about 0.4% of the world's iron limit. The front formula, one power number per side and no single forces, attacker 1.5, 2 or 3 times stronger: wins in 4, 2 and 2 years.
 
 For step 5 (tried in a scratch copy): capitals come from Natural Earth `ne_10m_populated_places_simple` v5.1.1 (public domain; class "Admin-0 capital"), of the member with most people; all 140 lie inside their shapes. Four countries have several: take Pretoria, Sucre, Naypyidaw, Yamoussoukro. Three names differ there: Guinea Bissau, Congo (Brazzaville), Congo (Kinshasa). Waves: the 20% of the area nearest to the capital is the fourth; the rest is cut into three equal parts by distance to the attacker's border. Not tried: attacks across the sea, two attackers. World view: only a war sign.
+
+For step 5b (direction agreed by the owner, 23 December 2026; everything is decided in the step, no code before the owner has approved the test picture):
+- First a picture of a real war on our map, on a computer and a phone size, to judge whether it is too busy.
+- One army marker per side at the front line, only on the big map and only for countries at war; the world map keeps its war sign.
+- At most three icons with a short number ("12k"): land, air, sea (only in sea wars). 0 to 5 stars from the military science levels. A click shows all seven forces, soldiers and morale.
+- Own icons drawn in code in the style of popular emojis, at no cost; no emoji characters, because they look different on every device.
+- The enemy's marker shows "?" without a valid spy report (`knowledge.ts`).
+- When the turn ends, a scene of about 2 seconds: the armies move to the new front line, planes fly in a bombing campaign, ships carry the troops across the sea.
+- No war rule changes; the map only shows what the battle calculated. Main risk: small countries and phones, where the marker may shrink to one icon and a number.
 
 Waiting: when the AI makes war (Phase 13); the full game screen and the design of the capital, which the owner decides in a design step before Phase 15 (section 44); elections, dark ages, national heroes, culture.
 

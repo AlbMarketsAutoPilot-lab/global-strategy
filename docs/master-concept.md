@@ -788,7 +788,7 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 
 | Part | Shows | Allows |
 | --- | --- | --- |
-| Left, the big map (as in KAJ) | Own country and neighbours, with their capitals. Changes as borders change. In a war: the waves (section 48). | Click a neighbour: alliance, trade, loan, spying, war. Click the enemy: this year's war plan. Only neighbours can be attacked. |
+| Left, the big map (as in KAJ) | Own country and neighbours, with their capitals. Changes as borders change. In a war: the waves (section 48) and one army marker per side at the front line, which moves when the turn ends; the enemy's numbers only with a spy report (look: to be decided in Phase 12, step 5b). | Click a neighbour: alliance, trade, loan, spying, war. Click the enemy: this year's war plan. Only neighbours can be attacked. |
 | Top right, the world map | Whole world, without capitals; can go full screen | Contact and trade with any country, from stage 3 |
 | Bottom right, the capital | A view of the capital with the palace and a building for each ministry | Click a building: its data and decisions. Palace: budget, taxes, system of government; Defence: the five forces; the others: their departments |
 
