@@ -338,7 +338,7 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 | --- | --- |
 | 1. Income | National budget = tax rate × last turn's GDP + interest received on loans + vassal fees received + tribute received |
 | 2. Loan instalment, automatic | Always first, before everything else |
-| 3. Other fixed payments, automatic | Vassal fee (25% of the national budget, section 26), tribute paid, military upkeep |
+| 3. Other fixed payments, automatic, in this order | Tribute paid, vassal fee (25% of the national budget, section 26), military upkeep |
 | 4. Available money | National budget − fixed payments + reserve + any new loan received |
 | 5. Allocation | The player splits available money between departments, then branches |
 | 6. Unspent money | Kept as reserve for the next turn, without interest; inflation reduces it (see below) |
@@ -529,10 +529,12 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 ### 21. Alliances: the rules — Agreed
 
 - An alliance is an agreement between **two** countries, as in Civilization 6. Both must agree.
+- Only with a land or sea **neighbour**. A country that grows by conquest gets new neighbours, and so new possible allies.
 - The relation between them must be at least 50.
 - It lasts 10 turns and can be renewed. Either side can end it earlier.
 - Two countries have one alliance with each other at a time. A country has at most one alliance of each type.
 - Allies cannot attack or sanction each other; they must end the alliance first.
+- Proposal: when a country is conquered, all its alliances, vassal agreements, trade agreements, deals and sanctions end, and a vassal it protected is free.
 
 ### 22. Alliance types — Agreed
 
@@ -547,7 +549,9 @@ Transport is only about 0.2% of world GDP. If a trade alliance is not worth havi
 
 ### 23. The duty to defend — Agreed
 
-It holds for military allies and for the protector of a vassal. It counts only when the ally or vassal **is attacked**, never when it attacks. It does not pass on: the allies of the country that helps do not have to join.
+It holds for military allies and for the protector of a vassal. It counts only when the ally or vassal **is attacked**, never when it attacks. It does not pass on: the allies of the country that helps do not have to join. Joining because of this duty is not a declaration of war, so the limits of a system of government (section 46) do not stop it.
+
+Proposal: if your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once, and you defend the country that was attacked.
 
 ### 24. Resources — Agreed
 
@@ -556,7 +560,9 @@ A country never gives its resources away; export always means a sale. Every coun
 ### 25. Vassals: how it starts and ends — Agreed (built in the military phase)
 
 - Only by agreement of both. The protector must be a neighbour of the vassal, so that it can really help, and stronger.
+- The relation between the two must be at least 50 first, as for an alliance. **As long as the vassalage lasts it never falls below 50**; it can still rise. When it ends, the relation moves by the normal rules again. So protection has to be prepared in time; it cannot be bought in the middle of a war.
 - A vassal has one protector and cannot have vassals itself.
+- Proposal: a vassal can have Research, Trade and No spying alliances, but no Military alliance, because it could be drawn into a war with its protector.
 - War between the two is forbidden while it lasts. Either side can end it; then one full turn must pass before one can attack the other.
 - It suits small countries that have no money for an army.
 
@@ -567,9 +573,9 @@ A country never gives its resources away; export always means a sale. Every coun
 | Pays or gets | Pays 25% of its national budget every turn, whatever the relation is | Gets it as income |
 | War | Can never declare war | Must join the war when the vassal is attacked |
 | Resources | Covers its own needs first | Has the first right to the vassal's surplus, at half the world price and without transport cost |
-| Victory | — | Protected vassals count for the Diplomacy victory (section 54) |
+| Victory | — | Its vassals count for the Domination and the Diplomacy victory (section 54) |
 
-The loan comes before the fee. If the rest of a vassal's budget is not enough for the full 25%, the protection ends. A vassal sets its own taxes, like every country.
+The loan and then a tribute come before the fee. If the rest of a vassal's budget is not enough for the full 25%, the protection ends. A vassal sets its own taxes, like every country.
 
 ### 27. Ways to conquer a country — Agreed (built in the military phase)
 
@@ -712,7 +718,7 @@ The AI weighs available money, workforce, resources, existing capabilities, cost
 | Research | Split by the model's priorities; never assign scientists beyond the speed cap; prefer sub-branches that fix its own shortages |
 | Trade | Sell surplus at world price; buy a shortage if cheaper than the output it would lose |
 | Loans | Only if the expected yearly return is above 7% and the instalment stays under 10% of the budget |
-| Alliance, any type | Propose or accept if the relation is ≥ 50 and the calculated advantage is positive; end it when it costs more than it gives |
+| Alliance with a neighbour, any type | Propose or accept if the relation is ≥ 50 and the calculated advantage is positive; end it when it costs more than it gives |
 | Become a vassal (proposal) | If it is likely to be attacked and an army of its own would cost more than 25% of its budget |
 | Protect a vassal (proposal) | If the fee, the first right to its surplus and its value for the Diplomacy victory outweigh the risk of war |
 | Diplomacy money | To neighbours and trade partners, by their trade value and the chance of an alliance |
@@ -781,7 +787,7 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 | Left (as in KAJ) | Own country and neighbours. Changes as borders change. | Military actions. Only neighbours can be attacked. |
 | Right (as in KAJ) | Whole world | Contact and trade with any country |
 
-**Neighbour rules.** A country can attack only a neighbour, and a vassal's protector must be its neighbour. Alliances are possible with any country it can contact (proposal; the old alliances were for neighbours only). Eight areas have no land neighbours (Iceland, Sri Lanka, Japan, Philippines, Madagascar, Caribbean, Australia, New Zealand), so coastal areas get **sea neighbours** whose nearest coasts are within 800 km across sea (section 2). The Americas connect with the rest of the world from the start through Russia–United States (Bering Strait) and Canada–Denmark & Greenland. A country can borrow only from a neighbour.
+**Neighbour rules.** A country can attack only a neighbour, and can have alliances only with neighbours, and a vassal's protector must be its neighbour. Conquest changes who the neighbours are. Eight areas have no land neighbours (Iceland, Sri Lanka, Japan, Philippines, Madagascar, Caribbean, Australia, New Zealand), so coastal areas get **sea neighbours** whose nearest coasts are within 800 km across sea (section 2). The Americas connect with the rest of the world from the start through Russia–United States (Bering Strait) and Canada–Denmark & Greenland. A country can borrow only from a neighbour.
 
 **Turns.** Each turn shows tasks (set taxes, spread the budget and others). As in Civilization 6, a turn cannot end until every task is done. Each task opens a popup with a guide and the actions it allows. Budget, culture, science and the other areas can be opened at any time. Taxes and budget change once per turn.
 
@@ -901,7 +907,7 @@ The military builds no units. Each year's military budget, with military science
 - War is declared through diplomacy ("Declare war"). An attack happens in one domain: land needs a land border, sea needs both sides to have a coast, air and space work for any neighbour. The defender fights in the same domain.
 - **Each turn, each side loses units in proportion to the enemy's strength.** Example: 10 land units against 8 with more advanced land science can give losses of 2 to 1, so 8 against 7 the next turn. Each turn's military budget adds new units. If one side is much stronger, the war can end in a single turn.
 - **A side at 0 units loses** and is conquered (section 29). If both reach 0 in the same turn, the defender wins.
-- **Peace:** a side can ask for peace at any time, which admits defeat. The winner can accept or refuse and keep fighting. If accepted, the loser pays **tribute of 10% of its budget each turn for 10 turns**. What a missed tribute payment causes is open; it is decided in the military phase. Tribute is not a loan and does not count toward the one-loan limit.
+- **Peace:** a side can ask for peace at any time, which admits defeat. The winner can accept or refuse and keep fighting. If accepted, the loser pays **tribute of 10% of its budget each turn for 10 turns**. The loan is paid first, then the tribute. A country that cannot pay the full tribute pays what it has left, and that turn does not count towards the 10. After 3 such turns in a row the peace ends, and the winner may attack again at once. A missed tribute alone never conquers a country. Tribute is not a loan and does not count toward the one-loan limit.
 - Every country fights with its own units. Military allies and the protector of a vassal must join when the ally or vassal is attacked (section 23). If it loses, only it is conquered.
 - No dice: uncertainty comes from not knowing the enemy's strength, which only spying reveals.
 
@@ -981,7 +987,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 | Culture score | 20 × (own culture ÷ the world's highest culture) | 20 |
 | Penalties | War −50 while it lasts; spying caught −10, fading over 10 turns; sanction −50 while it lasts; conquest penalty −5 | — |
 
-Money is measured against the target's budget, so the same effort works on big and small countries. Relations decide whether an alliance is possible (R of 50 or more), whether a trade agreement is (20 or more), and AI decisions on trade, loans and war.
+Money is measured against the target's budget, so the same effort works on big and small countries. While one country is the vassal of the other, R between them never falls below 50 (section 25). Relations decide whether an alliance or a vassalage is possible (R of 50 or more), whether a trade agreement is (20 or more), and AI decisions on trade, loans and war.
 
 **Spying.**
 
@@ -1172,13 +1178,14 @@ The game is open-ended with five victory targets. The first country to reach one
 
 | Victory | Condition | Winner |
 | --- | --- | --- |
-| Domination | The country and the countries it has conquered are 90% of the 140 countries; vassals do not count | Country |
-| Diplomacy | A relation of 50 or more with 94 countries (two thirds), and no conquered country; protected vassals count too | Country |
+| Domination | The country, the countries it has conquered and its vassals are 90% of the 140 countries (126) | Country |
+| Diplomacy | A relation of 50 or more with 94 countries (two thirds), and no conquered country; its vassals always count, because their relation never falls below 50 | Country |
 | Economy | The player's own country holds 30% of world GDP | Country |
 | Science | Finish the ultimate project "Discovery of eternal life" | Country |
 | Culture | Finish the World Wonder | Country |
 | Score (fallback) | No target reached by the turn limit | Highest final score |
 
+- **Domination:** vassals count, so nobody has to start a war only to win. A vassal counts together with the countries it has conquered itself.
 - **Diplomacy:** the number of 94 countries is to be tested, because a high relation costs diplomacy money for every single country.
 - **Science:** The project can start only after reaching level 20 in all 5 health sub-branches and 300 total levels across all sub-branches (of 460 possible). It needs 300,000 research points and at least 20 turns. It is very expensive in money, scientists and rare resources, takes many turns and cannot be sped up. "Colonize space" is one of the normal discoveries, not a victory.
 - **Culture:** one World Wonder, open to every country, built by a country (culture is a country responsibility). It can start only when the country's culture is above a high threshold; if culture falls below it, building pauses. Very expensive, many turns, cannot be sped up.
@@ -1229,7 +1236,7 @@ These must be decided before the system they belong to is built. Most urgent fir
 | 10 | Loans | Decided (section 35.4) |
 | 11 | Debt and conquest | Decided (sections 31 and 35.3); built in the military phase |
 | 12 | Research | Decided (section 47); values to set by testing |
-| 13 | Military | Decided (sections 11 and 48); a conquered country becomes part of the winner (section 29). Open: how much poor and unhappy new regions slow the winner down, and what a missed tribute payment causes |
+| 13 | Military | Decided (sections 11 and 48); a conquered country becomes part of the winner (section 29). Open: how much poor and unhappy new regions slow the winner down |
 | 14 | AI algorithm | Decided (Part IX); values to set by testing |
 | 15 | Alliances | Decided (Part VII); length, bonus and the relation needed to set by testing |
 | 16 | Vassals | Decided (sections 25 and 26); values to set by testing |
@@ -1262,9 +1269,9 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Revolts | Possible below zero happiness; damage the economy in every direction |
 | Science | Unlocks real capabilities |
 | Military, intelligence, culture | Start at 0 |
-| Alliances | Agreements between two independent countries: Research, Trade, Military, No spying; no leader, no common budget (23 December 2026) |
+| Alliances | Agreements between two independent neighbours: Research, Trade, Military, No spying; no leader, no common budget (23 December 2026) |
 | Decisions | Sanctions, war, spying, diplomacy and trade stay with each single country |
-| Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war |
+| Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war; the relation must be 50 first and never falls below 50 while it lasts |
 | Duty to defend | Only when the ally or vassal is attacked; it does not pass on |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
 | Independence | Only by an uprising, only for countries run by the computer |
@@ -1282,7 +1289,7 @@ Also agreed: one turn = one year; a vassal pays 25% of its national budget.
 
 Also agreed: AI uses seven development models (A to G) combined with a random system of government; the economy is tested for at least 20 simulated years before warfare is added.
 
-Also agreed: victory model of section 54 (domination 90% with conquered countries, diplomacy a relation of 50 with two thirds of the countries, economy 30% of world GDP by own country, science "Discovery of eternal life", culture World Wonder, score at the turn limit); the winner is always a country; generic wonders only, no KAJ wonders.
+Also agreed: victory model of section 54 (domination 90% with conquered countries and vassals, diplomacy a relation of 50 with two thirds of the countries, economy 30% of world GDP by own country, science "Discovery of eternal life", culture World Wonder, score at the turn limit); the winner is always a country; generic wonders only, no KAJ wonders.
 
 Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP); resources never given free; war by turn-by-turn attrition of power units, peace with 10-turn tribute; premade system rules; 13 resources; randomness rules.
 

@@ -209,15 +209,16 @@ On 23 December 2026 the owner removed the old alliances (many countries as one p
 
 The new idea is in the concept, Part VII (sections 20 to 29). In short:
 - **No link ever joins countries in their decisions.** Sanctions, war, spying, diplomacy, trade, taxes and budget stay with each single country.
-- **Alliance** = an agreement between two independent countries, as in Civilization 6: Research, Trade, Military or No spying. R ≥ 50, both agree, 10 turns, renewable, one per pair, one of each type per country; no attack and no sanction between allies.
-- **Vassal** = pays 25% of its budget to a stronger neighbour for protection and cannot declare war; the protector may buy its surplus first at half price.
+- **Alliance** = an agreement between two independent neighbours (land or sea), as in Civilization 6: Research, Trade, Military or No spying. R ≥ 50, both agree, 10 turns, renewable, one per pair, one of each type per country; no attack and no sanction between allies.
+- **Vassal** = pays 25% of its budget to a stronger neighbour for protection and cannot declare war; the protector may buy its surplus first at half price. R must be ≥ 50 first and never falls below 50 while it lasts. Vassals count for the Domination and the Diplomacy victory.
 - **Conquest** = by war or after 3 missed loan instalments in a row; the country becomes part of the winner; a human player has lost.
+- **Missed tribute** after a lost war conquers nobody: after 3 in a row the peace ends.
 
 | Step | Task | Doc sections | Status |
 |---|---|---|---|
 | 1 | Research and Trade alliances: **plan to be proposed and approved first** | 20 to 24, 50 | |
 
-Useful for the plan: Research = +10% points in `src/game/science.ts`. Trade = no transport and first right to surplus; the old market code for buying first without transport is in `src/game/trade.ts` at commit `f887395` (`allied`, `firstSales`). Transport is only about 0.2% of world GDP and buying first changed nothing visible in trials, so check whether a trade alliance is worth having. With the test plan R ≥ 50 first appears on turn 8, and 48 pairs have it on turn 20. To decide: neighbours only or any country; how trade alliances and trade agreements fit together; whether metals for science and food are included.
+Useful for the plan: Research = +10% points in `src/game/science.ts`. Trade = no transport and first right to surplus; the old market code for buying first without transport is in `src/game/trade.ts` at commit `f887395` (`allied`, `firstSales`). Transport is only about 0.2% of world GDP and buying first changed nothing visible in trials, so check whether a trade alliance is worth having. With the test plan R ≥ 50 first appears on turn 8, and on turn 20 48 pairs have it, 31 of them neighbours (49 countries); the best country has 14, and the Diplomacy victory needs 94 (check in Phase 14). Every country has at least one neighbour, the typical one 7. To decide: how trade alliances and trade agreements fit together; whether metals for science and food are included.
 
 Waiting: No spying (Phase 11); Military alliances, vassals, conquest and uprisings (Phase 12); the AI's own choices (Phase 13).
 
@@ -245,13 +246,13 @@ Code: terms and moves in `src/game/loan-terms.ts` (`paymentOf`, `earlyPayment`, 
 
 Tests: `src/dev/loan-plan.ts` gives random orders; `playedGame(seed, true, keep, true)` plays with them (turn 20: 8,888 / 306, nothing missed), `playedGame(seed, true, keep, 'disasters')` also takes most of the money of random borrowers (8,728 / 317; 67 loans, 113 missed instalments, up to 9 in a row). `tests/loans-game.ts` checks both with formulas written separately.
 
-Waiting (Phase 12): absorption, the winner taking over a debt, ★ what a missed tribute payment causes, the order of tribute, vassal fee and upkeep after the loan. Phase 13: when the AI lends, borrows and repays early (its limit of 10% of the budget means loans of about 14% of GDP). Also the dark age after a missed instalment (section 52) and the financial crisis without new loans (53.2). A loan does not raise GDP with the test plan; keep 7% and look again when armies and the AI exist.
+Waiting (Phase 12): absorption, the winner taking over a debt; after the loan come tribute, vassal fee and upkeep, in this order. Phase 13: when the AI lends, borrows and repays early (its limit of 10% of the budget means loans of about 14% of GDP). Also the dark age after a missed instalment (section 52) and the financial crisis without new loans (53.2). A loan does not raise GDP with the test plan; keep 7% and look again when armies and the AI exist.
 
 Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: the plan for Research and Trade alliances (section 6i), then the acceptance check of Phase 10 (section 6j).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 10 step 3, the acceptance check (section 6j), then the plan for Research and Trade alliances (section 6i).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
