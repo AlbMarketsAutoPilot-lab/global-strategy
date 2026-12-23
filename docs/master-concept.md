@@ -1031,6 +1031,10 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 - Tourism lowers counter-spying (section 6). There is no spying staff and no luck.
 - A successful attempt stays secret. A victim of unrest sees "unrest from foreign agents", but not who sent them.
 - A report is exact. It is valid in the turn it is made and the next one.
+- "Budget" in a report means this year's national income, the money in the treasury, the debt and the department shares. Science levels include this year's discoveries; happiness is last year's.
+- If both countries catch each other's spies in the same turn, the relation drops by 20.
+- A caught spy and its victim both learn of the attempt and each other's name, but not each other's power.
+- Without a report, loans, deals and open proposals stay hidden too.
 - Money for actions does not count as spying power and is spent only after a success.
 
 Countries with a No spying alliance do not spy on each other (section 22).

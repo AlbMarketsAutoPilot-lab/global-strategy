@@ -1,0 +1,120 @@
+// What a country knows about another (Phase 11 step 2, sections 41 and 49; owner, 23 December 2026). It only reads, nothing here is a
+// rule that changes the game; hiding the rest from the player and the AI comes with Phases 13 and 15.
+// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force.
+// - Only with a spy report: science levels, happiness and the budget. A report is exact, shows the moment of stage 6 in which it was
+//   made (so this year's discoveries, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
+// Not in the concept: "budget" = this turn's national income, the money in the treasury, the debt and the department shares; a newer
+// report replaces the old one, a caught attempt does not end it; open proposals, loans and deals are not public.
+// A report is kept only in the log, in the "spyingAttempt" calculation that made it (spying.ts): the log always keeps two turns.
+import type { AllianceType } from './alliance-terms.ts';
+import type { CalcEntry } from './calclog.ts';
+import type { GameState } from './state.ts';
+import { departmentKeys, subBranchKeys, type CountryState, type DepartmentKey, type SubBranchKey, type SystemKey } from './world-turn1.ts';
+
+export interface PublicData {
+  population: number;
+  gdp: number;
+  system: SystemKey;
+  taxRate: number;
+  /** By the other country; missing = 0. */
+  relations: Record<string, number>;
+  alliances: { with: string; type: AllianceType }[];
+  /** Countries it sanctions, and countries that sanction it. */
+  sanctions: string[];
+  sanctionedBy: string[];
+  tradeAgreements: string[];
+}
+
+/** What only a spy report shows. */
+export interface SecretData {
+  nationalIncome: number;
+  money: number;
+  debt: number;
+  happiness: number;
+  departmentShares: Record<DepartmentKey, number>;
+  levels: Record<SubBranchKey, number>;
+}
+
+export interface SpyReport extends SecretData {
+  target: string;
+  /** The turn (year) in which it was made. */
+  turn: number;
+}
+
+/** The secret data as named numbers for the log; a level of 0 is left out. */
+export function secretNumbers(c: CountryState): Record<string, number> {
+  const out: Record<string, number> = { nationalIncome: c.nationalIncome, money: c.money, debt: c.debt, happiness: c.happiness };
+  for (const k of departmentKeys) out[`share.${k}`] = c.departmentShares[k];
+  for (const k of subBranchKeys) if ((c.research.level[k] ?? 0) > 0) out[`level.${k}`] = c.research.level[k] as number;
+  return out;
+}
+
+function secretData(n: Record<string, number>): SecretData {
+  const departmentShares = {} as Record<DepartmentKey, number>;
+  const levels = {} as Record<SubBranchKey, number>;
+  for (const k of departmentKeys) departmentShares[k] = n[`share.${k}`];
+  for (const k of subBranchKeys) levels[k] = n[`level.${k}`] ?? 0;
+  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels };
+}
+
+/** One attempt to spy, from its log entry; null for any other entry. */
+export function attemptIn(e: CalcEntry): { spy: string; target: string; success: boolean; report: SpyReport | null } | null {
+  if (e.rule !== 'spyingAttempt') return null;
+  const key = Object.keys(e.result).find((k) => k.startsWith('success.')) as string;
+  const target = key.slice('success.'.length);
+  const success = e.result[key] === 1;
+  return { spy: e.subject, target, success, report: success ? { target, turn: e.turn, ...secretData(e.result) } : null };
+}
+
+/** All reports of a country that are valid now, by target; only the newest on each. */
+export function reportsOf(state: GameState, spy: string): Map<string, SpyReport> {
+  const out = new Map<string, SpyReport>();
+  const { entries } = state.calcLog;
+  const oldest = state.turn - state.settings.spying.reportTurns;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn >= oldest; i--) {
+    if (entries[i].subject !== spy) continue;
+    const report = attemptIn(entries[i])?.report;
+    if (report && !out.has(report.target)) out.set(report.target, report);
+  }
+  return out;
+}
+
+/** The valid report of one country on another, or null. */
+export const reportOn = (state: GameState, spy: string, target: string): SpyReport | null => reportsOf(state, spy).get(target) ?? null;
+
+function countryWith(state: GameState, id: string): CountryState {
+  const c = state.countries.find((x) => x.data.id === id);
+  if (c === undefined) throw new Error(`Unknown country: ${id}`);
+  return c;
+}
+
+/** The other country of every pair with this one, with what belongs to the pair. */
+function partners<T>(pairs: Record<string, T>, id: string): [string, T][] {
+  const out: [string, T][] = [];
+  for (const [pair, what] of Object.entries(pairs)) {
+    const [a, b] = pair.split('|');
+    if (a === id || b === id) out.push([a === id ? b : a, what]);
+  }
+  return out;
+}
+
+/** What everyone knows about a country. */
+export function publicData(state: GameState, id: string): PublicData {
+  const c = countryWith(state, id);
+  const sanctions = Object.values(state.sanctions);
+  return {
+    population: c.people.children + c.people.workingAge + c.people.elderly, gdp: c.gdp, system: c.system, taxRate: c.taxRate,
+    relations: Object.fromEntries(partners(state.relations, id)),
+    alliances: partners(state.alliances, id).filter(([, a]) => a.status === 2).map(([other, a]) => ({ with: other, type: a.type })),
+    sanctions: sanctions.filter((x) => x.by === id).map((x) => x.target),
+    sanctionedBy: sanctions.filter((x) => x.target === id).map((x) => x.by),
+    tradeAgreements: partners(state.agreements, id).filter(([, a]) => a.status === 2).map(([other]) => other),
+  };
+}
+
+/** All that `viewer` knows about `target` now: the public data and its valid report, or null. A country knows itself in full. */
+export function knownAbout(state: GameState, viewer: string, target: string): { public: PublicData; report: SpyReport | null } {
+  const [me, other] = [countryWith(state, viewer), countryWith(state, target)];
+  return { public: publicData(state, target),
+    report: me === other ? { target, turn: state.turn, ...secretData(secretNumbers(me)) } : reportOn(state, viewer, target) };
+}

@@ -49,8 +49,10 @@ export const settings = {
    *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */
   diplomacy: { scorePerBudget: 4000, highestScore: 40, partnerTradeShare: 0.01 },
   /** OPEN — to test (sections 6, 47 and 49, agreed). Spying power grows by perSatellitesLevel per level of Space and satellites,
-   *  counter-spying by perComputingLevel per level of Computing; counter-spying × (1 − tourism share of GDP × tourismLoss). */
-  spying: { perSatellitesLevel: 0.05, perComputingLevel: 0.05, tourismLoss: 0.5 },
+   *  counter-spying by perComputingLevel per level of Computing; counter-spying × (1 − tourism share of GDP × tourismLoss). A caught spy
+   *  takes caughtPenalty from the relation at once; a report is valid in its turn and reportTurns more (0 or 1; owner, 23 December
+   *  2026, Phase 11 step 2). */
+  spying: { perSatellitesLevel: 0.05, perComputingLevel: 0.05, tourismLoss: 0.5, caughtPenalty: 10, reportTurns: 1 },
   /** OPEN — to test (section 49, agreed). Each turn a relation moves by `move` of the way to its target; trade score = tradePerGdp ×
    *  trade between the two ÷ the smaller GDP, at most highestTradeScore. Not in the concept (owner, 22 December 2026, Phase 8
    *  step 2): a relation closer to 0 than smallest becomes 0. */

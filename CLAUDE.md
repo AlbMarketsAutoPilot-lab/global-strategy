@@ -264,7 +264,7 @@ Acceptance test (Part XIII): effectiveness depends only on developed capability.
 | Step | Task | Doc sections | Status |
 |---|---|---|---|
 | 1 | Spying department, the split (counter-spying, target countries, the rest for actions), payment, spying power and counter-spying | 6, 9, 11, 49 | Done |
-| 2 | Attempts: success or caught, relation penalty, report and how long it lasts, public and hidden data, yearly report | 41, 49, 53.1 | |
+| 2 | Attempts: success or caught, relation penalty, report and how long it lasts, public and hidden data, yearly report | 41, 49, 53.1 | Done |
 | 3 | No spying alliance | 21, 22 | |
 | 4 | Actions after a success: raise unhappiness, steal technology | 13, 47, 49 | |
 | 5 | Acceptance check in `tests/phase11.test.ts`, `docs/phase11-summary.md` | Part XIII | |
@@ -284,10 +284,17 @@ Rules:
 **Step 1 (built):** `src/game/spying.ts`; setting `spying` (`perSatellitesLevel` 5%, `perComputingLevel` 5%, `tourismLoss` 0.5). `spyingShareStage` in stage 2 after the diplomacy split, `spyingStage` in stage 6 after alliances and before trade agreements; orders of a test game: `spying` in `TestOrders`. Value `country.spyingShares.<counterSpying|actions|country>`, together 1, empty = all to counter-spying; an order with only counter-spying is the default again. Owner, 23 December 2026:
 - ★ The tourism share is last turn's (from the `gdp` log entry; 0 on turn 1). ★ Power counts the money after budget efficiency. ★ No upper limit on counter-spying, so without orders the whole 1% is spent every turn. ★ Any country can be a target, sanctioned ones and (until step 3) allies too. ★ A target whose money rounds down to 0 is not spied on and not logged.
 - Log: `spyingShares` (done or refused) and one `spyingPayment` per paying country: `counterMoney`, `counterSpying` (the power), `to.<country>` (effective money), `power.<country>`, `kept` (for actions), `lost`. Powers are only in the log; step 2 reads them there. No entry if nothing is spent. Moves: "counter-spying", "spying" (all targets together), "lost to budget efficiency".
-- Money on targets is already paid, without any result until step 2; money for actions is not spent and is reserve until step 4.
+- Money for actions is not spent and is reserve until step 4.
 - Refused: unknown country, itself, weights below 0, not a number or too large, no weight above 0.
 
 Known games (seed 12345, turn 20): with a share of 0 all four are exactly as before; with 1% GDP, reserve, population and happiness stay the same at this rounding (8,916 / 313 with the plan, 5,975 / 899 without orders, 8,888 / 306 and 8,728 / 317 with loans), only services per person fall 3% (105.2 → 101.9 with the plan, 68.8 → 66.7 without orders), and all fingerprints change.
+
+**Step 2 (built):** attempts at the end of `spyingStage`, after all payments; `src/game/knowledge.ts` (`reportOn`, `reportsOf`, `publicData`, `knownAbout`: what a country knows; Phases 13 and 15 must read other countries only through it); settings `spying.caughtPenalty` 10 and `reportTurns` 1 (0 or 1, because the log keeps two turns). No state value: a report lives only in its log entry `spyingAttempt` (one per spy and target: `success.<target>` 1 or 0, both powers, the report; `attemptIn` reads it). Step 4 must keep the 5 turns between thefts in the state, because the log is too short. Owner, 23 December 2026:
+- ★ Without counter-spying any power succeeds. ★ The drop is part of the `relation` entry (`caught`, `caughtSpy.<country>`), 20 when both catch each other, never below −100; it counts for pairs without a relation too.
+- ★ Budget in a report = national income, treasury, debt and department shares, taken in stage 6; happiness is last turn's. ★ A newer report replaces the old one; a caught attempt does not end it.
+- ★ The yearly report (`spying`) shows a country its reports, who caught its spies and whose spies it caught; never a success against it or the other's power. ★ Loans, deals and open proposals are not public.
+- Fingerprints include the settings, so new settings change them; compare with the new settings taken out. Known games: exactly as after step 1 that way; now 94ac364e8d8df7b2 with the plan, 79f04f1a2668d5af without orders, a0ab73382a34d683 with loans, b10ad3fe2da30f2e with disasters.
+- Tests: `tests/spying-attempts.test.ts`; 15 rules broken on purpose were all caught.
 
 Trials (6 runs, start taxes 18.75% to 21.25%, turn 20): department share 1, 2 or 3%: no measurable change of world GDP or reserve. 14 countries with 4 more points of budget share for theft: +2.6% ± 0.8 GDP with 1 level a turn, +7.3% with 3, +8.8% without a limit; the same money for science +0.1%. Ten points of unhappiness every turn change nothing in normal play; 30 points give revolts and −6.6%.
 

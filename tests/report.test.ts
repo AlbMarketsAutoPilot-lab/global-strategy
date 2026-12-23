@@ -33,7 +33,7 @@ test('a turn with no changes gives an empty report', () => {
   nextTurn(g, { stages: empty });
   const id = g.countries[0].data.id;
   const r = yearlyReport(g, 1, id);
-  assert.deepEqual(r, { turn: 1, countryId: id, threshold: 0, significant: [], smallerChanges: 0 });
+  assert.deepEqual(r, { turn: 1, countryId: id, threshold: 0, significant: [], smallerChanges: 0, spying: { reports: [], caughtBy: [], caught: [] } });
   assert.deepEqual(yearlyReport(g, 2, id).significant, []); // the current turn, not played yet
 });
 

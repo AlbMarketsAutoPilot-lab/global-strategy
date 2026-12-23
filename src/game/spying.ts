@@ -1,22 +1,28 @@
-// Spying money (Phase 11 step 1, sections 6, 11 and 49; owner, 23 December 2026). Every country splits the money of its
+// Spying (Phase 11 steps 1 and 2, sections 6, 11 and 49; owner, 23 December 2026). Every country splits the money of its
 // spying department between counter-spying, the countries it spies on and money kept for actions.
 // - Spying power on a target = effective money spent on it × (1 + perSatellitesLevel × Space and satellites level).
 // - Counter-spying = effective money × (1 + perComputingLevel × Computing level) × (1 − tourism share of GDP × tourismLoss).
 //   It protects against every spy in full. No luck and no staff.
+// - Attempts: power above the target's counter-spying is a success, which stays secret and gives a full report (knowledge.ts); equal
+//   or lower is caught: the relation of the two drops by caughtPenalty in stage 9 (relations.ts).
 // Not in the concept:
 // - without an order everything goes to counter-spying and nobody is spied on; an order gives weights, which stand until
 //   changed (stage 2, after the diplomacy split);
 // - the tourism share is last turn's, from the "gdp" calculation, because this turn's GDP is only known in stage 9; 0 on turn 1;
 // - any country can be a target, sanctioned ones too; a target whose money rounds down to 0 is not spied on;
+// - attempts come after all payments of the turn; without counter-spying any power succeeds;
 // - no upper limit: there is no money that counter-spying cannot use;
 // - the budget pays the effective money ÷ budget efficiency and the difference is logged as lost. Not in GDP. Money kept for
 //   actions is not spent here and is no power; what stays unspent at the end of the turn is reserve.
 // Paid in stage 6, after the alliances. One logged "spyingPayment" per country holds its counter-spying ("counterSpying") and,
-// for every target, the effective money ("to.<country>") and the power ("power.<country>"). Attempts come in step 2.
+// for every target, the effective money ("to.<country>") and the power ("power.<country>"). Then one logged "spyingAttempt" per
+// spy and target: both powers, "success.<target>" 1 or 0 and, after a success, the report. The powers are for the log only: neither
+// side learns the other's.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
+import { secretNumbers } from './knowledge.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import type { Settings } from './settings.ts';
 
@@ -105,20 +111,25 @@ export function tourismShares(state: GameState): Map<string, number> {
 }
 
 function checkSpyingSettings(s: Settings): void {
-  const { perSatellitesLevel, perComputingLevel, tourismLoss } = s.spying;
+  const { perSatellitesLevel, perComputingLevel, tourismLoss, caughtPenalty } = s.spying;
+  const reportTurns: number = s.spying.reportTurns;
   for (const [k, v] of Object.entries({ perSatellitesLevel, perComputingLevel })) {
     if (!(Number.isFinite(v) && v >= 0)) throw new Error(`spying.${k} must be 0 or more: ${v}`);
   }
   if (!(tourismLoss >= 0 && tourismLoss <= 1)) throw new Error(`spying.tourismLoss must be from 0 to 1: ${tourismLoss}`);
+  if (!(caughtPenalty >= 0 && caughtPenalty <= 100)) throw new Error(`spying.caughtPenalty must be from 0 to 100: ${caughtPenalty}`);
+  if (reportTurns !== 0 && reportTurns !== 1) throw new Error(`spying.reportTurns must be 0 or 1, because the log keeps two turns: ${reportTurns}`);
 }
 
-/** Stage 6, after the alliances: every country pays its counter-spying and its spies. One logged "spyingPayment" calculation
- *  per country that spends something. */
+/** Stage 6, after the alliances: every country pays its counter-spying and its spies (one logged "spyingPayment" calculation
+ *  per country that spends something), then every spy succeeds or is caught. */
 export function spyingStage(state: GameState): void {
   const s = state.settings;
   checkSpyingSettings(s);
   const unit = unitOf(state, 'money');
   const tourism = tourismShares(state);
+  const counterOf = new Map<string, number>();
+  const attempts: { spy: string; target: string; power: number }[] = [];
   for (const c of state.countries) {
     const id = c.data.id;
     const budget = c.budget.spying;
@@ -136,7 +147,9 @@ export function spyingStage(state: GameState): void {
       const money = effectiveOf(k);
       if (money === 0) continue;
       onTargets[`to.${k}`] = money;
-      onTargets[`power.${k}`] = spyingPower(c, money, s);
+      const power = spyingPower(c, money, s);
+      onTargets[`power.${k}`] = power;
+      attempts.push({ spy: id, target: k, power });
       spies += money;
     }
     const effective = counter + spies;
@@ -146,9 +159,19 @@ export function spyingStage(state: GameState): void {
     const from = { from: `${id}.money`, to: 'outside.economy.money', department: 'spying' as const };
     const moves = [{ ...from, amount: counter, reason: 'counter-spying' }, { ...from, amount: spies, reason: 'spying' },
       { ...from, amount: lost, reason: 'lost to budget efficiency' }].filter((m) => m.amount > 0);
+    const counterSpying = counterSpyingPower(c, counter, tourismShare, s);
+    counterOf.set(id, counterSpying);
     calculate(state, { rule: 'spyingPayment', section: '49', subject: id,
       inputs: { spyingBudget: budget, efficiency: c.budgetEfficiency, ownOrder: ownOrder ? 1 : 0, tourismShare,
         computing: levelOf(c, 'computing'), satellites: levelOf(c, 'satellites') },
-      result: { effective, lost, kept, counterMoney: counter, counterSpying: counterSpyingPower(c, counter, tourismShare, s), ...onTargets }, moves });
+      result: { effective, lost, kept, counterMoney: counter, counterSpying, ...onTargets }, moves });
+  }
+  for (const { spy, target, power } of attempts) {
+    const counterSpying = counterOf.get(target) ?? 0;
+    const success = power > counterSpying;
+    calculate(state, { rule: 'spyingAttempt', section: '49', subject: spy,
+      inputs: { [`power.${target}`]: power, [`counterSpying.${target}`]: counterSpying },
+      result: { [`success.${target}`]: success ? 1 : 0, ...(success ? secretNumbers(state.countries.find((x) => x.data.id === target) as CountryState) : {}) },
+      note: `${success ? 'success' : 'caught'}: ${target}` });
   }
 }

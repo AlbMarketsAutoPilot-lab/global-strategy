@@ -10,12 +10,14 @@
 // R is kept once per pair (state.relations). Only pairs with a relation are logged: one "relation" calculation a turn with all its
 // parts, which are the separate dimensions of section 16.
 // A pair that a sanction hits (Phase 8 step 5, sanctions.ts) gets settings.sanctions.relationPenalty less, once, also without any
-// relation before. Culture and the penalties for war and spying come with their phases.
+// relation before. For every spy caught this turn (Phase 11 step 2, spying.ts) R itself drops by settings.spying.caughtPenalty after its
+// normal step, twice if both caught the other's spies, never below −100. Culture and the penalty for war come with their phases.
 import type { GameState } from './state.ts';
 import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { pairKey, tradeInTurn } from './diplomacy.ts';
+import { attemptIn } from './knowledge.ts';
 import { blockedPairs } from './sanctions.ts';
 
 /** The relation of two countries now, −100 to +100. */
@@ -65,6 +67,25 @@ function moneySpent(state: GameState): Map<string, Map<string, number>> {
   return out;
 }
 
+/** The countries whose spies were caught this turn, by the pair of spy and target. */
+function caughtSpies(state: GameState): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const { entries } = state.calcLog;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
+    const attempt = attemptIn(entries[i]);
+    if (attempt === null || attempt.success) continue;
+    const pair = pairKey(attempt.spy, attempt.target);
+    out.set(pair, [...(out.get(pair) ?? []), attempt.spy].sort());
+  }
+  return out;
+}
+
+/** R after the drop for caught spies. */
+export function afterCaught(r: number, spies: number, s: Settings): number {
+  const after = Math.max(-100, r - spies * s.spying.caughtPenalty);
+  return Math.abs(after) < s.relations.smallest ? 0 : after;
+}
+
 /** Stage 9, last: every relation takes one step to its target. */
 export function relationsStage(state: GameState): void {
   const s = state.settings;
@@ -73,7 +94,8 @@ export function relationsStage(state: GameState): void {
   const trade = tradeInTurn(state, state.turn);
   const countries = new Map(state.countries.map((c) => [c.data.id, c]));
   const sanctioned = blockedPairs(state);
-  const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned]);
+  const caught = caughtSpies(state);
+  const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned, ...caught.keys()]);
   for (const [from, by] of spent) for (const to of by.keys()) pairs.add(pairKey(from, to));
   for (const pair of [...pairs].sort()) { // sorted, so a game replays the same whatever was found first
     const [a, b] = pair.split('|').map((id) => countries.get(id) as CountryState);
@@ -94,9 +116,11 @@ export function relationsStage(state: GameState): void {
     const tradePart = tradeScore(traded, smallerGdp, s);
     const penalty = sanctioned.has(pair) ? s.sanctions.relationPenalty : 0;
     const target = diplomacy + tradePart - penalty;
-    const after = nextRelation(before, target, s);
+    const spies = caught.get(pair) ?? [];
+    for (const spy of spies) inputs[`caughtSpy.${spy}`] = 1;
+    const after = afterCaught(nextRelation(before, target, s), spies.length, s);
     if (before === 0 && after === 0) continue;
-    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(penalty > 0 ? { sanction: -penalty } : {}), target, relation: after },
+    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(penalty > 0 ? { sanction: -penalty } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
       note: `${a.data.id} and ${b.data.id}`, sets: [{ address: `world.relations.${pair}`, value: after }] });
   }
 }

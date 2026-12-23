@@ -8,6 +8,7 @@ import { countries140 } from '../data/countries140.ts';
 import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
+import { attemptIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
 /** One calculation's part in a change. */
@@ -45,6 +46,8 @@ export interface YearlyReport {
   significant: ReportLine[];
   /** How many other values changed by less than the threshold. */
   smallerChanges: number;
+  /** Spying of the year (section 49): its reports, who caught its spies and whose spies it caught. A victim is not told of a success. */
+  spying: { reports: SpyReport[]; caughtBy: string[]; caught: string[] };
 }
 
 /** Every value and account address of one country, in a fixed order: accounts first, then the other values. */
@@ -169,7 +172,15 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     }
     significant.push({ address: a, start: start[a], end: end[a], change, share: start[a] === 0 ? null : change / start[a], reasons });
   }
-  return { turn, countryId, threshold, significant, smallerChanges };
+  const spying: YearlyReport['spying'] = { reports: [], caughtBy: [], caught: [] };
+  for (const e of entryById.values()) {
+    const attempt = attemptIn(e);
+    if (attempt === null) continue;
+    if (attempt.spy === countryId && attempt.report !== null) spying.reports.push(attempt.report);
+    if (attempt.spy === countryId && !attempt.success) spying.caughtBy.push(attempt.target);
+    if (attempt.target === countryId && !attempt.success) spying.caught.push(attempt.spy);
+  }
+  return { turn, countryId, threshold, significant, smallerChanges, spying };
 }
 
 function num(n: number): string {
@@ -213,6 +224,12 @@ export function reportText(r: YearlyReport): string[] {
       lines.push(`  why: ${x.rule} (${where}) ${signed(x.amount)}; inputs: ${namedNumbers(x.inputs)}; result: ${namedNumbers(x.result)}`);
     }
   }
+  for (const x of r.spying.reports) {
+    const levels = Object.fromEntries(Object.entries(x.levels).filter(([, n]) => n > 0));
+    lines.push(`spy report on ${x.target}, year ${x.turn}: national income ${num(x.nationalIncome)}, money ${num(x.money)}, debt ${num(x.debt)}, happiness ${num(x.happiness)}; department shares: ${namedNumbers(x.departmentShares)}; science levels: ${namedNumbers(levels)}`);
+  }
+  for (const id of r.spying.caughtBy) lines.push(`our spies were caught by ${id}`);
+  for (const id of r.spying.caught) lines.push(`we caught spies of ${id}`);
   if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
   return lines;
 }
