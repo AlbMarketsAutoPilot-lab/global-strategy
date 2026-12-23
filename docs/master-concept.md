@@ -510,7 +510,7 @@ Culture starts at 0 and grows from cultural production, education and internatio
 
 ### 19. Intelligence and espionage
 
-Starts at 0. Covers information gathering, discovering other countries' capabilities, technology theft, sabotage and covert operations. Effectiveness depends on developed capability; every operation has a cost, a risk of detection and consequences.
+Starts at 0. Covers information gathering, discovering other countries' capabilities, technology theft and covert operations (no sabotage: 23 December 2026). Effectiveness depends on developed capability; every operation has a cost, a risk of detection (a failed attempt is always caught, a successful one never) and consequences. Rules and values: section 49.
 
 ## Part VII — Alliances, vassals and conquest
 
@@ -544,7 +544,7 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | --- | --- | --- |
 | Research | +10% research points | Phase 9 |
 | Trade | No transport cost between the two; each can buy the other's surplus, food included, after agreed deals and before the world market; +10% output of the trade sector and its demand limit (to test) | Phase 9 |
-| No spying | Neither spies on the other | Phase 11 |
+| No spying | Neither spies on the other; missions already running stop at once; +10% counter-spying, each on its own money (to test) | Phase 11 |
 | Military | Exchange of military science, and each defends the other when it is attacked | Phase 12 |
 
 Research: the 10% is added to the research speed of the system and of artificial intelligence; the top speed stays and no more metals are needed. Trade: neighbours pay only 2% transport, so without the sector bonus the alliance would hardly be worth having (23 December 2026).
@@ -998,7 +998,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 | Diplomacy score | 4,000 × (diplomacy money spent on that country ÷ its national budget) | 40 |
 | Trade score | 300 × (trade between the two ÷ the smaller GDP of the two) | 30 |
 | Culture score | 20 × (own culture ÷ the world's highest culture) | 20 |
-| Penalties | War −50 while it lasts; spying caught −10, fading over 10 turns; sanction −50 while it lasts; conquest penalty −5 | — |
+| Penalties | War −50 while it lasts; spying caught: R itself drops by 10 at once and recovers by the normal 20% a turn (about 1 point is left after 10 turns); sanction −50 while it lasts; conquest penalty −5 | — |
 
 Money is measured against the target's budget, so the same effort works on big and small countries. While one country is the vassal of the other, R between them never falls below 50 (section 25). Relations decide whether an alliance or a vassalage is possible (R of 50 or more), whether a trade agreement is (20 or more), and AI decisions on trade, loans and war.
 
@@ -1017,11 +1017,20 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 | Result | Effect |
 | --- | --- |
 | Spying power higher than counter-spying | Success: full report on the target (military units per domain, science levels, budget, happiness), and actions can be bought that turn |
-| Equal or lower | Caught: −10 relation with the target |
+| Equal or lower | Caught: the relation with the target drops by 10 at once |
 
-- **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points, at most 10 per turn.
-- **Steal technology:** +1 level in a sub-branch where the target is ahead, for half the research price in money, at most once per target every 5 turns.
-- Without a success only public data is visible: population, GDP, alliances and relations. Military strength stays hidden.
+- **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
+- **Steal technology:** +1 level in a sub-branch where the target is ahead, for half the research price in money, at most once per target every 5 turns and at most one stolen level a turn per country. It is always the next level; points already collected for it are lost.
+- Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions and trade agreements. Military strength stays hidden.
+
+**Agreed on 23 December 2026 (values to test):**
+
+- The spying department starts with 1% of the budget, taken from health. Budget efficiency applies.
+- Each country splits it between counter-spying, target countries and money kept for actions. Without orders everything goes to counter-spying.
+- Tourism lowers counter-spying (section 6). There is no spying staff and no luck.
+- A successful attempt stays secret. A victim of unrest sees "unrest from foreign agents", but not who sent them.
+- A report is exact. It is valid in the turn it is made and the next one.
+- Money for actions does not count as spying power and is spent only after a success.
 
 Countries with a No spying alliance do not spy on each other (section 22).
 

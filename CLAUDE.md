@@ -257,9 +257,41 @@ Waiting (Phase 12): absorption, the winner taking over a debt; after the loan co
 
 Update this table when a step is done.
 
+## 6k. Phase 11 — Intelligence (approved plan, 23 December 2026)
+
+Acceptance test (Part XIII): effectiveness depends only on developed capability. All rules are approved by the owner as to test; ★ = not in the first concept. Without spying money and orders the game must stay exactly as it is.
+
+| Step | Task | Doc sections | Status |
+|---|---|---|---|
+| 1 | Spying department, the split (counter-spying, target countries, the rest for actions), payment, spying power and counter-spying | 6, 9, 11, 49 | |
+| 2 | Attempts: success or caught, relation penalty, report and how long it lasts, public and hidden data, yearly report | 41, 49, 53.1 | |
+| 3 | No spying alliance | 21, 22 | |
+| 4 | Actions after a success: raise unhappiness, steal technology | 13, 47, 49 | |
+| 5 | Acceptance check in `tests/phase11.test.ts`, `docs/phase11-summary.md` | Part XIII | |
+
+Sessions: A = step 1 (medium effort); B = 2 (high) and 3 (medium); C = 4 (high); D = 5 (medium).
+
+Rules:
+- **Stage 6 order:** sanctions, diplomacy, alliances, spying, trade agreements, deals, loans. Orders for the split are given in stage 2, after the diplomacy split.
+- **Department:** ★ share 1%, from health (17% → 16%; `src/dev/dev-plan.ts` outside economy 16:20:15:5:3:1). Budget efficiency applies, the loss is logged. ★ Without orders everything goes to counter-spying and nobody is spied on; an order stands until changed.
+- **Power:** money spent on the target × (1 + 5% per Space and satellites level). Counter-spying: money × (1 + 5% per Computing level) × (1 − tourism share of GDP ÷ 2); it protects against every spy in full. No luck, ★ no staff, no bonus by size.
+- **Attempt:** power above counter-spying = success, secret and without a penalty; equal or lower = caught: ★ R drops by 10 at once (in stage 9, after its normal step) and recovers by the normal 20% a turn; nothing extra is stored. Both directions count.
+- **Report:** exact science levels, budget and happiness. ★ Valid in the turn it is made and the next, marked with its year. Public: population, GDP, alliances, relations, ★ system, tax rate, sanctions, trade agreements. The engine only supplies what a country knows; hiding is for Phases 13 and 15.
+- **Actions:** ★ paid from the part of the department's money kept for them, only after a success that turn; they do not count as power. Unhappiness: 1,000 × money ÷ the target's budget, for one turn, at most 10 points per victim, ★ all spies together (above that all are cut alike); the victim's report shows "unrest from foreign agents" without the name. Theft: +1 level where the target is ahead, once per target every 5 turns, ★ at most 1 stolen level a turn per country, ★ always the next level, points collected for it are lost; price = half of the pay research would cost with the thief's own population and GDP per worker. No sabotage.
+- **No spying alliance:** orders to spy on the ally are refused; running missions stop at once and their money goes to the reserve; counter-spying stays allowed; ★ +10% counter-spying for both, each on its own money. Other allies may be spied on; below R 40 the alliance ends by the normal rule.
+- Each country decides alone (section 20): no shared reports, money or counter-spying.
+
+Known games (seed 12345, turn 20): with the 1% share the plan game stays at 8,916 / 313 in a trial, but its fingerprint changes; check the games without orders (5,975 / 899) and with loans (8,888 / 306 and 8,728 / 317) in step 1.
+
+Trials (6 runs, start taxes 18.75% to 21.25%, turn 20): department share 1, 2 or 3%: no measurable change of world GDP or reserve. 14 countries with 4 more points of budget share for theft: +2.6% ± 0.8 GDP with 1 level a turn, +7.3% with 3, +8.8% without a limit; the same money for science +0.1%. Ten points of unhappiness every turn change nothing in normal play; 30 points give revolts and −6.6%.
+
+Waiting: military units in reports, theft of military science, spying in war, vassals, reports of a conquered country (Phase 12); when the AI spies, its counter-spying and its estimates without a report (Phase 13); closing the borders to tourism (culture phase).
+
+Update this table when a step is done.
+
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 11 (spying).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 11 (section 6k).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
