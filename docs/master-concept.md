@@ -948,16 +948,16 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 
 | Plan | What it does | Beats |
 | --- | --- | --- |
-| Fast attack | The front moves 1.25 times as far, own ground losses × 1.5 | Bombing campaign |
-| Bombing campaign | Bombers and drones do 1.5 times the damage, the front moves half as far; needs 10% of the power in bombers and drones | Strong defence |
+| Fast attack | The front moves 1.25 times as far, own ground losses × 1.25 | Bombing campaign |
+| Bombing campaign | Bombers also destroy the enemy's economy, the front moves half as far; needs 10% of the power in bombers and drones | Strong defence |
 | Strong defence | Own ground losses × 0.5; wins back lost ground but never crosses the border | Fast attack |
 
 An order is for one year. It may say "adapt to my spies": if the country's spies succeed that year, its army uses the plan that beats the enemy's.
 
 **The battle — Agreed (23 December 2026, values to test).** Only power with soldiers fights. "Share" is a side's part of the two strengths that meet.
 
-- Air defence shoots down 60% × its share of the bombers and drones.
-- The survivors destroy 50% × their share of the ground forces, and half of the drones used are gone.
+- Air defence shoots down 80% × its share of the bombers and drones.
+- The survivors destroy 70% × their share of the ground forces, and half of the drones used are gone.
 - Ground forces lose 30% × the enemy's share.
 - **Economy (value to test):** only a bombing campaign hits it. Every bomber that survives the air defence destroys 100,000 (its own price) × its air strength of machines, mines and infrastructure, missiles add 50%; at most 10% of the enemy's a year.
 

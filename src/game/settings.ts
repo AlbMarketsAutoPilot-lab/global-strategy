@@ -78,8 +78,8 @@ export const settings = {
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10 },
-    plans: { better: 0.25, worse: 0.20, fastFront: 1.25, fastLoss: 1.5, bombingFront: 0.5, bombingDamage: 1.5, defenceLoss: 0.5 },
-    bombingNeeds: 0.10, airDefenceLoss: 0.60, bombingLoss: 0.50, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
+    plans: { better: 0.25, worse: 0.20, fastFront: 1.25, fastLoss: 1.25, bombingFront: 0.5, bombingDamage: 1, defenceLoss: 0.5 },
+    bombingNeeds: 0.10, airDefenceLoss: 0.80, bombingLoss: 0.70, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
     ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     longestYears: 5, tributeFromWaves: 2, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },

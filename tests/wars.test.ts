@@ -96,7 +96,7 @@ test('plans: each beats one, loses to one; the answer beats it', () => {
 test('ground forces: the front moves by 4 × (share − 50%), losses by the enemy\'s share, the plan changes both', () => {
   // 300 against 200: share 0.6; losses 30% × 0.4 and 30% × 0.6.
   const run = (a: WarPlan, d: WarPlan, front = 0): ReturnType<typeof fight> => fight(side({ ground: 300 }, a), side({ ground: 200 }, d), front, null, easy, settings);
-  for (const [a, d, move, lostA, lostD] of [['fastAttack', 'fastAttack', 0.5, 54, 54], ['bombing', 'bombing', 0.2, 36, 36], ['strongDefence', 'strongDefence', 0, 18, 18], ['bombing', 'strongDefence', 0.2, 36, 18]] as const) {
+  for (const [a, d, move, lostA, lostD] of [['fastAttack', 'fastAttack', 0.5, 45, 45], ['bombing', 'bombing', 0.2, 36, 36], ['strongDefence', 'strongDefence', 0, 18, 18], ['bombing', 'strongDefence', 0.2, 36, 18]] as const) {
     const r = run(a, d);
     near(r.share, 0.6); near(r.front, move, `${a} ${d}`);
     assert.deepEqual([r.attacker.lost.ground, r.defender.lost.ground, r.winner], [lostA, lostD, 1], `${a} ${d}`);
@@ -122,21 +122,21 @@ test('the front never goes further than the ground forces can hold, and falls ba
 });
 
 test('air defence, bombers, drones and missiles', () => {
-  // 100 bombers and 100 drones against 200 air defence: 60% × ½ = 30% shot down. 140 left against 140 ground forces: 50% × ½.
+  // 100 bombers and 100 drones against 200 air defence: 80% × ½ = 40% shot down. 120 left against 120 ground forces: 70% × ½.
   const a = side({ bombers: 100, drones: 100 }, 'strongDefence');
-  const d = side({ ground: 140, airDefence: 200 }, 'bombing');
+  const d = side({ ground: 120, airDefence: 200 }, 'bombing');
   const r = fight(a, d, 0, null, easy, settings);
-  assert.deepEqual(r.attacker.lost, { ground: 0, bombers: 30, drones: 30 + 35, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
-  assert.deepEqual(r.defender.lost, { ground: 35, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
-  // Missiles on all bombers: 1.25 × for half bombers, half drones. A bombing campaign: 1.5 ×. Against a strong defence half.
-  assert.equal(fight({ ...a, missiles: 1 }, d, 0, null, easy, settings).defender.lost.ground, 44);
-  assert.equal(fight({ ...a, missiles: 0.5 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(140 * 0.25 * 1.125));
-  assert.equal(fight({ ...a, plan: 'bombing' }, d, 0, null, easy, settings).defender.lost.ground, Math.round(140 * 0.375));
-  assert.equal(fight(a, { ...d, plan: 'strongDefence' }, 0, null, easy, settings).defender.lost.ground, Math.round(140 * 0.125));
-  assert.equal(fight(a, side({ airDefence: 200 }), 0, null, easy, settings).attacker.lost.drones, 30, 'without a target no drone is used');
+  assert.deepEqual(r.attacker.lost, { ground: 0, bombers: 40, drones: 40 + 30, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
+  assert.deepEqual(r.defender.lost, { ground: 42, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
+  // Missiles on all bombers: 1.25 × for half bombers, half drones. A bombing campaign does no more than another plan. Against a strong defence half.
+  assert.equal(fight({ ...a, missiles: 1 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(120 * 0.35 * 1.25));
+  assert.equal(fight({ ...a, missiles: 0.5 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(120 * 0.35 * 1.125));
+  assert.equal(fight({ ...a, plan: 'bombing' }, d, 0, null, easy, settings).defender.lost.ground, 42);
+  assert.equal(fight(a, { ...d, plan: 'strongDefence' }, 0, null, easy, settings).defender.lost.ground, 21);
+  assert.equal(fight(a, side({ airDefence: 200 }), 0, null, easy, settings).attacker.lost.drones, 40, 'without a target no drone is used');
   // Stronger air forces lose less and hit more.
   const strong = fight({ ...a, strength: { ground: 1, air: 3, sea: 1 } }, d, 0, null, easy, settings);
-  assert.deepEqual([strong.attacker.lost.bombers, strong.defender.lost.ground], [15, Math.round(140 * 0.5 * ((170 * 3) / (170 * 3 + 140)))]);
+  assert.deepEqual([strong.attacker.lost.bombers, strong.defender.lost.ground], [20, Math.round(120 * 0.7 * ((160 * 3) / (160 * 3 + 120)))]);
 });
 
 const over = (abroad: 'attacker' | 'defender' = 'attacker', km = 100): { abroad: 'attacker' | 'defender'; km: number } => ({ abroad, km });
@@ -165,7 +165,7 @@ test('only the stronger fleet crosses, and only its carriers carry: 8 each × it
   const landed = Math.floor(8 * 93 * ((302.25 - 77) / 302.25));
   assert.equal(r.attacker.landed, landed);
   near(r.share, landed / (landed + 200));
-  assert.equal(r.attacker.lost.ground, Math.round(landed * 0.3 * (200 / (landed + 200)) * 1.5));
+  assert.equal(r.attacker.lost.ground, Math.round(landed * 0.3 * (200 / (landed + 200)) * 1.25));
   near(r.front, landed / 750, 'only those who landed can hold');
   // The defender at home wins everything back, but it does not cross in the same year.
   assert.equal(fight(side({ ground: 10 }), side({ ground: 5000, destroyers: 100, carriers: 100 }), 0.2, over(), easy, settings).front, 0, 'the front stops at the coast');
@@ -194,19 +194,19 @@ test('battleships bombard the ground forces like bombers, across the sea and unt
   const a = side({ battleships: 100 }, 'strongDefence');
   const d = side({ ground: 100 }, 'bombing');
   const hit = (x: Side, y: Side, front: number, sea: Parameters<typeof fight>[3]): number => fight(x, y, front, sea, easy, settings).defender.lost.ground;
-  assert.equal(hit(a, d, 0, over()), 25); // 50% × ½
-  assert.equal(hit(a, d, 0.24, over()), 25);
+  assert.equal(hit(a, d, 0, over()), 35); // 70% × ½
+  assert.equal(hit(a, d, 0.24, over()), 35);
   assert.equal(hit(a, d, 0.25, over()), 0, 'the first wave has fallen');
   assert.equal(hit(a, d, 0, null), 0, 'not on land');
-  assert.equal(hit({ ...a, plan: 'bombing', missiles: 1 }, d, 0, over()), 25, 'plan and missiles are for planes');
-  assert.equal(hit({ ...a, strength: { ground: 1, air: 1, sea: 3 } }, d, 0, over()), Math.round(100 * 0.5 * 0.75));
+  assert.equal(hit({ ...a, plan: 'bombing', missiles: 1 }, d, 0, over()), 35, 'plan and missiles are for planes');
+  assert.equal(hit({ ...a, strength: { ground: 1, air: 1, sea: 4 } }, d, 0, over()), Math.round(100 * 0.7 * 0.8));
   // 100 against 50: 95 against 40 are left, 55 of them get through.
   const r = fight(a, side({ ground: 100, destroyers: 50 }, 'bombing'), 0, over(), easy, settings);
   near(r.attacker.guns, (90 * (90 - 40)) / 90);
-  assert.equal(r.defender.lost.ground, Math.round(100 * 0.5 * (50 / 150)));
-  // Together with bombers under a bombing plan with missiles on all: only the planes' part grows.
+  assert.equal(r.defender.lost.ground, Math.round(100 * 0.7 * (50 / 150)));
+  // Together with bombers with missiles on all: only the planes' part grows.
   const both = fight(side({ battleships: 100, bombers: 100 }, 'bombing', { missiles: 1 }), d, 0, over(), easy, settings);
-  assert.equal(both.defender.lost.ground, Math.round(100 * 0.5 * (200 / 300) * ((100 * 1.5 * 1.5 + 100) / 200)));
+  assert.equal(both.defender.lost.ground, Math.round(100 * 0.7 * (200 / 300) * ((100 * 1.5 + 100) / 200)));
   assert.equal(fight(side({ ground: 100 }), side({ ground: 1, battleships: 100 }), 0, over(), easy, settings).attacker.lost.ground, 0, 'the defender at home has none');
 });
 
@@ -281,7 +281,7 @@ test('a battle in the game: strength, losses, dead soldiers, front, winner, log 
   // Peru: 9,000 × 1.2 × (1 + 0.06 + 0.02) × 0.8; Chile at home: 5,000 × 0.96 × 1.25 × 1.2.
   const [sa, sd] = [9000 * 1.2 * 1.08 * 0.8, 5000 * 0.96 * 1.25 * 1.2];
   const share = sa / (sa + sd);
-  const lost = [Math.round(9000 * 0.3 * (1 - share) * 1.5), Math.round(5000 * 0.3 * share * 0.5)];
+  const lost = [Math.round(9000 * 0.3 * (1 - share) * 1.25), Math.round(5000 * 0.3 * share * 0.5)];
   assert.deepEqual([a.forces.ground, d.forces.ground, a.military, d.military], [9000 - lost[0], 5000 - lost[1], 9000 - lost[0], 5000 - lost[1]]);
   assert.deepEqual([old.a - people(a), old.d - people(d)], [10 * lost[0], 10 * lost[1]]);
   assert.deepEqual([old.work[0] - a.workforce, old.work[1] - d.workforce, a.jobs.unskilled.military], [10 * lost[0], 10 * lost[1], 10 * a.forces.ground]);

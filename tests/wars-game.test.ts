@@ -274,7 +274,7 @@ test('14 turns of random wars follow a model written here', () => {
         const home_ = i === guest ? stay : { bombers: 0, drones: 0 };
         const [fly, shoot] = [(u[i].bombers + u[i].drones - home_.bombers - home_.drones) * air[i], u[1 - i].airDefence * air[1 - i]];
         if (fly === 0 || shoot === 0) return;
-        for (const k of ['bombers', 'drones'] as const) u[i][k] -= Math.round((u[i][k] - home_[k]) * 0.6 * (shoot / (shoot + fly)));
+        for (const k of ['bombers', 'drones'] as const) u[i][k] -= Math.round((u[i][k] - home_[k]) * 0.8 * (shoot / (shoot + fly)));
         count('shot down');
       });
       const front = [0, 1].map((i) => (over && i === guest ? Math.min(crossing, u[i].ground) : u[i].ground));
@@ -288,7 +288,7 @@ test('14 turns of random wars follow a model written here', () => {
         if (mine > 0) raids.set(ids[1 - i], Math.min(0.1, share));
         count('economy bombed', mine > 0); count('bombed to the limit', share > 0.1);
       });
-      const care = plan.map((p) => (p === 'fastAttack' ? 1.5 : p === 'strongDefence' ? 0.5 : 1));
+      const care = plan.map((p) => (p === 'fastAttack' ? 1.25 : p === 'strongDefence' ? 0.5 : 1));
       const bombed = [0, 1].map((i) => {
         const at_ = 1 - i === guest ? stay : { bombers: 0, drones: 0 };
         const e = { bombers: u[1 - i].bombers - at_.bombers, drones: u[1 - i].drones - at_.drones };
@@ -297,8 +297,8 @@ test('14 turns of random wars follow a model written here', () => {
         const withRockets = start[1 - i].bombers > 0 ? Math.min(1, (rockets.get(ids[1 - i]) ?? 0) / start[1 - i].bombers) : 0;
         count('missiles hit', withRockets > 0 && e.bombers > 0);
         const punch = (e.bombers + e.drones) * air[1 - i] + guns;
-        const force = (e.bombers * (1 + withRockets / 2) + e.drones) * air[1 - i] * (plan[1 - i] === 'bombing' ? 1.5 : 1) + guns;
-        return Math.min(front[i], Math.round(front[i] * Math.min(1, 0.5 * (force / (punch + front[i] * land[i])) * care[i])));
+        const force = (e.bombers * (1 + withRockets / 2) + e.drones) * air[1 - i] + guns;
+        return Math.min(front[i], Math.round(front[i] * Math.min(1, 0.7 * (force / (punch + front[i] * land[i])) * care[i])));
       });
       [0, 1].forEach((i) => { if (front[1 - i] > 0) u[i].drones -= Math.round((u[i].drones - (i === guest ? stay.drones : 0)) / 2); });
       [0, 1].forEach((i) => { front[i] -= bombed[i]; u[i].ground -= bombed[i]; });

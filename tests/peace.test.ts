@@ -353,7 +353,7 @@ test('only a bombing campaign hits the economy, with the bombers left after the 
   const raid = (a: Side, d: Side): number[] => { const r = fight(a, d, 0, null, { attacker: 1, defender: 1 }, settings); return [r.attacker.raiders, r.defender.raiders]; };
   const shield = side({ airDefence: 100 }, 'strongDefence');
   assert.deepEqual(raid(side({ bombers: 100, drones: 50 }, 'bombing'), side({}, 'fastAttack')), [100, 0], 'drones do not count');
-  assert.deepEqual(raid(side({ bombers: 100 }, 'bombing'), shield), [70, 0]);
+  assert.deepEqual(raid(side({ bombers: 100 }, 'bombing'), shield), [60, 0]);
   assert.deepEqual(raid(side({ bombers: 100 }, 'fastAttack'), shield), [0, 0]);
   assert.deepEqual(raid(side({ bombers: 100 }, 'strongDefence'), shield), [0, 0]);
   assert.deepEqual(raid(side({ bombers: 100 }, 'bombing', { missiles: 0.5, strength: { ground: 1, air: 2, sea: 1 } }), side({ bombers: 10 }, 'bombing')), [250, 10]);
