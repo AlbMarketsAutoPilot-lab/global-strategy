@@ -227,7 +227,7 @@ Rules approved by the owner (23 December 2026) as to test; ★ = not in the firs
 
 Useful: the old market code for buying first is in `src/game/trade.ts` at commit `f887395` (`firstSales`); bring nothing else back. Measured with the test plan on turn 20: 31 neighbour pairs with R ≥ 50, about 19 alliances of one type possible, 94% of their trade is food; 71% of iron and 65% of lithium orders are filled; 20 of 138 countries already waste research points at the top speed. +10% research for all from turn 9: world GDP +1.8% on turn 20, 0% on turn 30, +5.5% on turn 40 (noisy). The Diplomacy victory needs 94 countries (check in Phase 14).
 
-Waiting: No spying (Phase 11); Military alliances, vassals (they respect their protector's sanctions, section 26), conquest and uprisings (Phase 12); the AI's own choices (Phase 13). Without a phase yet: culture; elections in the democracies (section 46), which need culture and the military; contact and trade by stage (section 44: neighbours, continent, world), which needs a trial first, because most trade is food.
+Waiting: Military alliances, vassals (they respect their protector's sanctions, section 26), conquest and uprisings (Phase 12); the AI's own choices (Phase 13). Without a phase yet: culture; elections in the democracies (section 46), which need culture and the military; contact and trade by stage (section 44: neighbours, continent, world), which needs a trial first, because most trade is food.
 
 ## 6j. Phase 10 — Loans and debt (changed on 23 December 2026)
 
@@ -265,7 +265,7 @@ Acceptance test (Part XIII): effectiveness depends only on developed capability.
 |---|---|---|---|
 | 1 | Spying department, the split (counter-spying, target countries, the rest for actions), payment, spying power and counter-spying | 6, 9, 11, 49 | Done |
 | 2 | Attempts: success or caught, relation penalty, report and how long it lasts, public and hidden data, yearly report | 41, 49, 53.1 | Done |
-| 3 | No spying alliance | 21, 22 | |
+| 3 | No spying alliance | 21, 22 | Done |
 | 4 | Actions after a success: raise unhappiness, steal technology | 13, 47, 49 | |
 | 5 | Acceptance check in `tests/phase11.test.ts`, `docs/phase11-summary.md` | Part XIII | |
 
@@ -293,8 +293,14 @@ Known games (seed 12345, turn 20): with a share of 0 all four are exactly as bef
 - ★ Without counter-spying any power succeeds. ★ The drop is part of the `relation` entry (`caught`, `caughtSpy.<country>`), 20 when both catch each other, never below −100; it counts for pairs without a relation too.
 - ★ Budget in a report = national income, treasury, debt and department shares, taken in stage 6; happiness is last turn's. ★ A newer report replaces the old one; a caught attempt does not end it.
 - ★ The yearly report (`spying`) shows a country its reports, who caught its spies and whose spies it caught; never a success against it or the other's power. ★ Loans, deals and open proposals are not public.
-- Fingerprints include the settings, so new settings change them; compare with the new settings taken out. Known games: exactly as after step 1 that way; now 94ac364e8d8df7b2 with the plan, 79f04f1a2668d5af without orders, a0ab73382a34d683 with loans, b10ad3fe2da30f2e with disasters.
+- Fingerprints include the settings, so new settings change them; compare with the new settings taken out. That way the known games are exactly as after step 1. After step 3: 171fb4ff42cf268a with the plan, c702722ca5621732 without orders, 286d0adbbc89de59 with loans, 83e67fafc067bb51 with disasters.
 - Tests: `tests/spying-attempts.test.ts`; 15 rules broken on purpose were all caught.
+
+**Step 3 (built):** alliance type `noSpying` in `alliance-terms.ts` (`allianceCounterSpyingBonus`); setting `alliances.counterSpyingBonus` 0.10. All normal alliance rules apply. Owner, 23 December 2026:
+- When it is agreed (stage 6, before the spies are paid) both sides' missions on each other stop, in the same `allianceAnswer` entry. ★ Their share moves to `spyingShares.actions`, so the money stays in the reserve and nothing goes to counter-spying by default. ★ They do not restart when it ends; a new order is possible from the next turn.
+- An order that names the ally is refused in full. Other allies may be spied on.
+- ★ The whole counter-spying × 1.10, on the 10 turns T to T + 9 (`allianceBonus` in `spyingPayment`). ★ An older report stays valid for its normal time. ★ A country without its own orders accepts from R 50.
+- Tests: `tests/no-spying.test.ts`; 9 rules broken on purpose were all caught.
 
 Trials (6 runs, start taxes 18.75% to 21.25%, turn 20): department share 1, 2 or 3%: no measurable change of world GDP or reserve. 14 countries with 4 more points of budget share for theft: +2.6% ± 0.8 GDP with 1 level a turn, +7.3% with 3, +8.8% without a limit; the same money for science +0.1%. Ten points of unhappiness every turn change nothing in normal play; 30 points give revolts and −6.6%.
 

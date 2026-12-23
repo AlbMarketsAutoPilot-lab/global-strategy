@@ -1,10 +1,12 @@
-// Spying (Phase 11 steps 1 and 2, sections 6, 11 and 49; owner, 23 December 2026). Every country splits the money of its
+// Spying (Phase 11 steps 1 to 3, sections 6, 11 and 49; owner, 23 December 2026). Every country splits the money of its
 // spying department between counter-spying, the countries it spies on and money kept for actions.
 // - Spying power on a target = effective money spent on it × (1 + perSatellitesLevel × Space and satellites level).
 // - Counter-spying = effective money × (1 + perComputingLevel × Computing level) × (1 − tourism share of GDP × tourismLoss).
 //   It protects against every spy in full. No luck and no staff.
 // - Attempts: power above the target's counter-spying is a success, which stays secret and gives a full report (knowledge.ts); equal
 //   or lower is caught: the relation of the two drops by caughtPenalty in stage 9 (relations.ts).
+// - A No spying alliance (step 3, alliances.ts): no order may name the ally, running missions stop when it starts, and the
+//   counter-spying of both is × (1 + settings.alliances.counterSpyingBonus). Other allies may be spied on.
 // Not in the concept:
 // - without an order everything goes to counter-spying and nobody is spied on; an order gives weights, which stand until
 //   changed (stage 2, after the diplomacy split);
@@ -20,6 +22,7 @@
 // side learns the other's.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
+import { allianceBetween, allianceCounterSpyingBonus } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
 import { secretNumbers } from './knowledge.ts';
@@ -51,6 +54,7 @@ export function spyingRefusal(state: GameState, c: CountryState, order: SpyingOr
   for (const [k, v] of Object.entries(order)) {
     if (k === c.data.id) return 'a country cannot spy on itself';
     if (!isUse(k) && !state.countries.some((x) => x.data.id === k)) return `unknown country: ${k}`;
+    if (!isUse(k) && allianceBetween(state, c.data.id, k)?.type === 'noSpying') return `they have a No spying alliance: ${k}`;
     if (!(Number.isFinite(v) && v >= 0)) return `the weight of ${k} must be 0 or more: ${v}`;
     total += v;
   }
@@ -159,11 +163,12 @@ export function spyingStage(state: GameState): void {
     const from = { from: `${id}.money`, to: 'outside.economy.money', department: 'spying' as const };
     const moves = [{ ...from, amount: counter, reason: 'counter-spying' }, { ...from, amount: spies, reason: 'spying' },
       { ...from, amount: lost, reason: 'lost to budget efficiency' }].filter((m) => m.amount > 0);
-    const counterSpying = counterSpyingPower(c, counter, tourismShare, s);
+    const allianceBonus = allianceCounterSpyingBonus(state, id);
+    const counterSpying = counterSpyingPower(c, counter, tourismShare, s) * (1 + allianceBonus);
     counterOf.set(id, counterSpying);
     calculate(state, { rule: 'spyingPayment', section: '49', subject: id,
       inputs: { spyingBudget: budget, efficiency: c.budgetEfficiency, ownOrder: ownOrder ? 1 : 0, tourismShare,
-        computing: levelOf(c, 'computing'), satellites: levelOf(c, 'satellites') },
+        computing: levelOf(c, 'computing'), satellites: levelOf(c, 'satellites'), ...(allianceBonus > 0 ? { allianceBonus } : {}) },
       result: { effective, lost, kept, counterMoney: counter, counterSpying, ...onTargets }, moves });
   }
   for (const { spy, target, power } of attempts) {

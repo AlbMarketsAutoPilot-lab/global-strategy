@@ -2,8 +2,8 @@
 // trade and sanctions need it too. It imports only types.
 import type { Alliance, GameState } from './state.ts';
 
-/** Types built so far. No spying comes in Phase 11, Military in Phase 12. */
-export const allianceTypes = ['research', 'trade'] as const;
+/** Types built so far. Military comes in Phase 12. */
+export const allianceTypes = ['research', 'trade', 'noSpying'] as const;
 export type AllianceType = (typeof allianceTypes)[number];
 
 /** The alliance in force between two countries, or null; an open proposal is none. */
@@ -36,6 +36,14 @@ export function allianceTradeBonus(state: GameState, id: string): number {
   if (allyOf(state, id, 'trade') === null) return 0;
   const bonus: number = state.settings.alliances.tradeBonus;
   if (!(Number.isFinite(bonus) && bonus >= 0)) throw new Error(`alliances.tradeBonus must be 0 or more: ${bonus}`);
+  return bonus;
+}
+
+/** What a No spying alliance adds to the country's counter-spying; 0 without one. */
+export function allianceCounterSpyingBonus(state: GameState, id: string): number {
+  if (allyOf(state, id, 'noSpying') === null) return 0;
+  const bonus: number = state.settings.alliances.counterSpyingBonus;
+  if (!(Number.isFinite(bonus) && bonus >= 0)) throw new Error(`alliances.counterSpyingBonus must be 0 or more: ${bonus}`);
   return bonus;
 }
 

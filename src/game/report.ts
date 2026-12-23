@@ -81,7 +81,7 @@ function sanctionAddresses(state: GameState, id: string): string[] {
 /** Every alliance and proposal of this country, those that are over too. */
 function allianceAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.alliances));
-  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance')) for (const ch of e.changes) keys.add(ch.address.split('.')[2]);
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance')) for (const ch of e.changes) if (ch.address.startsWith('world.alliances.')) keys.add(ch.address.split('.')[2]);
   return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.alliances.${k}`, `world.alliances.${k}.ends`, `world.alliances.${k}.renewal`]);
 }
 

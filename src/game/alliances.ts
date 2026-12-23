@@ -1,7 +1,8 @@
 // Alliances between two countries (Phase 9 step 1, sections 20 to 22; owner, 23 December 2026). Both stay fully independent; an alliance
 // gives only its bonus: Research adds settings.alliances.researchBonus to the research speed of both (science.ts); Trade (step 2) means
 // no transport cost between the two and first right to the other's surplus (trade.ts, foodmarket.ts), and settings.alliances.tradeBonus
-// more output of the trade sector and its demand limit (effects.ts, demand.ts).
+// more output of the trade sector and its demand limit (effects.ts, demand.ts); No spying (Phase 11 step 3) means that neither spies
+// on the other, and settings.alliances.counterSpyingBonus more counter-spying for both (spying.ts).
 // Both must agree; only land or sea neighbours with a relation of startRelation or more; one alliance per pair and one of each type
 // per country; `turns` turns, renewable; either side can end it earlier; allies cannot sanction each other (sanctions.ts).
 // Here, in stage 6 after the sanctions and diplomacy, so after cancelling a country can sanction its ally from the next turn on.
@@ -15,6 +16,8 @@
 // - a proposal to a country that has itself proposed the same accepts its proposal;
 // - a country without its own orders (null) accepts from startRelation, highest relation first, then by name; it never proposes,
 //   renews or cancels;
+// - a No spying alliance stops the missions between the two at once: their share moves to the money kept for actions, which stays in
+//   the reserve; they do not start again when it ends;
 // - no cost, no penalty for ending one, and no direct effect on relations.
 import type { Alliance, GameState } from './state.ts';
 import type { Settings } from './settings.ts';
@@ -112,6 +115,13 @@ function end(state: GameState, pair: string, why: string, onlyRenewal = false): 
     sets: onlyRenewal ? [{ address: `world.alliances.${pair}.renewal`, value: 0 }] : removal(state, pair) });
 }
 
+/** The changes that stop the spying of one country on another; its share is kept, so the money stays in the reserve. */
+function stopSpying(state: GameState, id: string, target: string): { address: string; value: number }[] {
+  const shares = (countryOf(state, id) as CountryState).spyingShares;
+  const share = shares[target] ?? 0;
+  return share === 0 ? [] : [{ address: `${id}.spyingShares.${target}`, value: 0 }, { address: `${id}.spyingShares.actions`, value: (shares.actions ?? 0) + share }];
+}
+
 /** Carries out or refuses one part of an order: one logged calculation, and one for each proposal that an acceptance ends. */
 function act(state: GameState, id: string, asked: Action, withId: string, type?: AllianceType, why = ''): AllianceResult {
   const refusal = allianceRefusal(state, id, asked, withId, type);
@@ -137,6 +147,7 @@ function act(state: GameState, id: string, asked: Action, withId: string, type?:
   else if (status === 0) sets.push(...removal(state, pair));
   else sets.push({ address, value: status });
   if (what === 'accept') sets.push({ address: `${address}.ends`, value: ends });
+  if (what === 'accept' && !renewal && a.type === 'noSpying') sets.push(...stopSpying(state, id, withId), ...stopSpying(state, withId, id));
   const e = calculate(state, { rule: rules[what], section: '21', subject: id, inputs: { relation: relation(state, id, withId) },
     result: { [a.type]: status, ...(status === 2 ? { ends } : {}), refused: 0 },
     note: `${words[what]}: ${renewal ? 'renewal of the ' : ''}${a.type} alliance with ${withId}${why === '' ? '' : `: ${why}`}`, sets });

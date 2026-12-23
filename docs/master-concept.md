@@ -544,7 +544,7 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | --- | --- | --- |
 | Research | +10% research points | Phase 9 |
 | Trade | No transport cost between the two; each can buy the other's surplus, food included, after agreed deals and before the world market; +10% output of the trade sector and its demand limit (to test) | Phase 9 |
-| No spying | Neither spies on the other; missions already running stop at once; +10% counter-spying, each on its own money (to test) | Phase 11 |
+| No spying | Neither spies on the other; missions already running stop at once, their money stays in the reserve, and they do not start again when the alliance ends; +10% counter-spying, each on its own money (to test) | Phase 11 |
 | Military | Exchange of military science, and each defends the other when it is attacked | Phase 12 |
 
 Research: the 10% is added to the research speed of the system and of artificial intelligence; the top speed stays and no more metals are needed. Trade: neighbours pay only 2% transport, so without the sector bonus the alliance would hardly be worth having (23 December 2026).

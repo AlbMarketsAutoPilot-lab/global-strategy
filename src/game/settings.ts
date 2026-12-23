@@ -69,8 +69,9 @@ export const settings = {
    *  lasts `turns` turns. ★ It ends below endRelation; it can be renewed in its last renewalTurns turns; offerTurns = turns after a
    *  proposal in which it can still be answered. A Research alliance adds researchBonus to both sides' research speed. A Trade
    *  alliance (step 2) leaves tradeTransportShare of the transport cost between the two and raises the output of both sides' trade
-   *  sector and its demand limit by tradeBonus. */
-  alliances: { startRelation: 50, endRelation: 40, turns: 10, renewalTurns: 2, offerTurns: 1, researchBonus: 0.10, tradeTransportShare: 0, tradeBonus: 0.10 },
+   *  sector and its demand limit by tradeBonus. A No spying alliance (Phase 11 step 3) raises the counter-spying of both by
+   *  counterSpyingBonus. */
+  alliances: { startRelation: 50, endRelation: 40, turns: 10, renewalTurns: 2, offerTurns: 1, researchBonus: 0.10, tradeTransportShare: 0, tradeBonus: 0.10, counterSpyingBonus: 0.10 },
   /** OPEN — to test (sections 17 and 49, agreed: the same as war). What a sanction takes from the relation target of every pair it
    *  hits, once whatever the number of sanctions. */
   sanctions: { relationPenalty: 50 },
