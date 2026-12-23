@@ -69,7 +69,11 @@ export const settings = {
    *  navalLoss of the ships; dronesUsed of the drones are gone after an attack; ships (step 3b): the strength of each kind at sea; a carrier
    *  without a destroyer loses loneCarrier × as much; perCarrier units of ground forces or planes on a carrier; from land planes reach
    *  coasts up to planeRangeKm away; guns = what a battleship is worth against ground forces until the first wave has fallen; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
-   *  bombers and drones; missiles: money per bomber and year, more bomber damage, and the Space level they need. */
+   *  bombers and drones; missiles: money per bomber and year, more bomber damage, and the Space level they need.
+   *  Step 4 (agreed): a war ends after longestYears battles; a side that then has lost tributeFromWaves waves or more pays tribute;
+   *  relationPenalty is taken from the relation target of the two, not added to that of a sanction. peace: tributeShare of the payer's
+   *  national income for `turns` turns, over after breaksAfter missed ones in a row. Not in the concept (owner, 23 December 2026): after
+   *  a peace without tribute neither attacks the other for `turns` turns. */
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10 },
@@ -77,6 +81,7 @@ export const settings = {
     bombingNeeds: 0.10, airDefenceLoss: 0.60, bombingLoss: 0.50, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
     ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
+    longestYears: 5, tributeFromWaves: 2, relationPenalty: 50, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
   },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours

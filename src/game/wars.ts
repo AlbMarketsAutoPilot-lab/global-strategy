@@ -12,7 +12,8 @@
 // - one war per country at a time until step 9; no alliance between countries at war; an ally cannot be attacked;
 // - only power with soldiers fights, all forces cut alike; what was built this year does not fight;
 // - missiles cost settings.war.missiles.price per bomber and year ÷ budget efficiency; too little money = fewer bombers with missiles.
-// A war has no end yet (peace: step 4). When the capital falls the front stays at the end and the war goes on (conquest: step 6).
+// A war ends by an offer of peace (peace.ts) or after its settings.war.longestYears-th battle: then a side that has lost tributeFromWaves waves or
+// more pays tribute, otherwise nobody. When the capital falls the front stays at the end and the war goes on (conquest: step 6).
 // Countries without their own orders never declare war, so real games have none until players and the AI exist.
 // What a country may not see of the other is never in the "battle" entry, only in the other's own "battleLosses".
 import type { GameState, War } from './state.ts';
@@ -24,10 +25,12 @@ import { levelOf } from './effects.ts';
 import { soldiersFor, soldiersOf, totalPower, type Forces } from './force-terms.ts';
 import { attemptIn } from './knowledge.ts';
 import { roundDown, skillKeys, splitAmount, unitOf } from './ledger.ts';
+import { makePeace } from './peace.ts';
+import { peaceBetween } from './peace-terms.ts';
 import { systemRules } from './systems.ts';
 import { areNeighbours, countryOf } from './trade.ts';
 import { roundUp } from './use.ts';
-import { answerTo, fight, fleetOf, morale, planEffects, planNumber, planOf, planProblem, warOf, warPlans, type Side, type SideResult, type WarPlan } from './war-terms.ts';
+import { answerTo, fight, fleetOf, morale, planEffects, planNumber, planOf, planProblem, warOf, warPlans, wavesLost, type Side, type SideResult, type WarPlan } from './war-terms.ts';
 
 /** Why a country cannot declare war on another now, or ''. */
 export function declareRefusal(state: GameState, id: string, target: string): string {
@@ -40,6 +43,8 @@ export function declareRefusal(state: GameState, id: string, target: string): st
   if (allianceBetween(state, id, target) !== null) return 'they are allies: the alliance must end first';
   if (systemRules(me, state.settings).warNeedsHappiness && !(me.happiness > 0)) return `a democracy needs happiness above 0 to declare war: ${me.happiness}`;
   for (const x of [id, target]) if (warOf(state, x) !== null) return `${x} is already at war`;
+  const peace = peaceBetween(state, id, target);
+  if (peace !== null) return `there is peace between the two: ${peace.left} more turns${peace.tribute === 1 ? ' of tribute' : ''}`;
   return '';
 }
 
@@ -69,7 +74,7 @@ export function declareStage(state: GameState, ordersOf: DeclareOrdersOf = () =>
       continue;
     }
     const key = `${id}|${target}`;
-    state.wars[key] = { attacker: id, defender: target, sinceTurn: state.turn, status: 0, front: 0, winner: 0 }; // 0 until the calculation starts it
+    state.wars[key] = { attacker: id, defender: target, sinceTurn: state.turn, status: 0, front: 0, winner: 0, offer: 0 }; // 0 until the calculation starts it
     const e = calculate(state, { rule: 'warDeclared', section: '48', subject: id, inputs, result: { firstBattle: state.turn + 1, refused: 0 },
       note: `${id} declared war on ${target}`, sets: [{ address: `world.wars.${key}`, value: 1 }] });
     out.push({ countryId: id, target, refusal, calcId: e.id });
@@ -245,10 +250,16 @@ function battle(state: GameState, war: War, log: TurnLog): void {
     sets: [...(done.front !== war.front ? [{ address: `${address}.front`, value: done.front }] : []), ...(done.winner !== war.winner ? [{ address: `${address}.winner`, value: done.winner }] : [])] });
 }
 
-/** Stage 6, after the spies: one battle in every war that was declared before this turn. */
+/** Stage 6, after the spies: one battle in every war that was declared before this turn; the last one ends the war. */
 export function battleStage(state: GameState): void {
   const wars = Object.values(state.wars).filter((w) => w.sinceTurn < state.turn);
   if (wars.length === 0) return;
   const log = readTurn(state);
-  for (const w of wars) battle(state, w, log);
+  for (const w of wars) {
+    battle(state, w, log);
+    const { longestYears, tributeFromWaves } = state.settings.war;
+    if (state.turn < w.sinceTurn + longestYears) continue;
+    const loser = wavesLost(w.front) < tributeFromWaves ? null : w.front > 0 ? w.defender : w.attacker;
+    makePeace(state, w, loser, 'world', `the war is over after ${longestYears} years`);
+  }
 }

@@ -68,8 +68,8 @@ const isOpen = (a: Alliance | undefined): a is Alliance => a !== undefined && (a
 function conditionRefusal(state: GameState, id: string, withId: string, type: AllianceType, renewal: boolean): string {
   const [me, other] = [countryOf(state, id) as CountryState, countryOf(state, withId) as CountryState];
   if (!areNeighbours(me, other)) return 'only neighbours can be allies';
-  if (blocked(state, me, other)) return 'there is a sanction between the two';
   if (atWar(state, id, withId)) return 'the two are at war';
+  if (blocked(state, me, other)) return 'there is a sanction between the two';
   if (!renewal) for (const x of [id, withId]) if (allyOf(state, x, type) !== null) return `${x} already has a ${type} alliance`;
   const { startRelation } = state.settings.alliances;
   const r = relation(state, id, withId);
@@ -179,8 +179,8 @@ export function allianceStage(state: GameState, ordersOf: AllianceOrdersOf = () 
   }
   for (const [pair, a] of Object.entries(state.alliances)) {
     const [x, y] = pair.split('|');
-    if (blocked(state, countryOf(state, x) as CountryState, countryOf(state, y) as CountryState)) end(state, pair, 'there is a sanction between the two');
-    else if (atWar(state, x, y)) end(state, pair, 'the two are at war');
+    if (atWar(state, x, y)) end(state, pair, 'the two are at war');
+    else if (blocked(state, countryOf(state, x) as CountryState, countryOf(state, y) as CountryState)) end(state, pair, 'there is a sanction between the two');
     else if (a.status !== 2) continue;
     else if (relation(state, x, y) < endRelation) end(state, pair, `the relation is below ${endRelation}`);
     else if (state.turn >= a.ends && a.renewal === 0) end(state, pair, 'its turns are over');

@@ -15,6 +15,7 @@ import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { countryOf } from './trade.ts';
+import { atWar } from './war-terms.ts';
 
 /** One country's orders of a turn; other countries by id. */
 export interface SanctionOrder {
@@ -35,15 +36,25 @@ export interface SanctionResult {
 
 const keyOf = (by: string, target: string): string => `${by}|${target}`;
 
-/** Whether a sanction stops all trade between these two countries now. */
+/** Why nothing is traded between these two countries now: a sanction, or their war (Phase 12 step 4); '' if they can trade. */
+export function blockReason(state: GameState, a: CountryState, b: CountryState): string {
+  if (atWar(state, a.data.id, b.data.id)) return 'their war stops all trade between the two';
+  return blocked(state, a, b) ? 'a sanction stops all trade between the two' : '';
+}
+
+/** Whether a sanction or a war stops all trade between these two countries now. */
 export function blocked(state: GameState, a: CountryState, b: CountryState): boolean {
-  return state.sanctions[keyOf(a.data.id, b.data.id)] !== undefined || state.sanctions[keyOf(b.data.id, a.data.id)] !== undefined;
+  return state.sanctions[keyOf(a.data.id, b.data.id)] !== undefined || state.sanctions[keyOf(b.data.id, a.data.id)] !== undefined || atWar(state, a.data.id, b.data.id);
 }
 
 /** The pairs of countries that a sanction hits now, by pairKey. */
-export function blockedPairs(state: GameState): Set<string> {
-  return new Set(Object.values(state.sanctions).map((x: Sanction) => pairKey(x.by, x.target)));
-}
+export const sanctionedPairs = (state: GameState): Set<string> => new Set(Object.values(state.sanctions).map((x: Sanction) => pairKey(x.by, x.target)));
+
+/** The pairs at war with each other now, by pairKey. */
+export const warPairs = (state: GameState): Set<string> => new Set(Object.values(state.wars).map((w) => pairKey(w.attacker, w.defender)));
+
+/** The pairs that cannot trade now, by pairKey. */
+export const blockedPairs = (state: GameState): Set<string> => new Set([...sanctionedPairs(state), ...warPairs(state)]);
 
 /** Why this part of an order must be refused, or ''. */
 export function sanctionRefusal(state: GameState, id: string, what: 'lift' | 'impose', target: string): string {

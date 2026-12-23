@@ -14,13 +14,15 @@
 //   country when their relation falls below −20.
 // - while a sanction hits the two (Phase 8 step 5, sanctions.ts), an agreed deal pauses: it delivers nothing and ties up no
 //   surplus. It goes on when the sanction is lifted, if neither side has cancelled it. Open offers end, and new ones are refused.
+//   A war (Phase 12 step 4) ends agreed deals too, for good;
 import type { Deal, GameState } from './state.ts';
 import type { Settings } from './settings.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { unitOf } from './ledger.ts';
 import { relation } from './relations.ts';
-import { blocked } from './sanctions.ts';
+import { blocked, blockReason } from './sanctions.ts';
+import { atWar } from './war-terms.ts';
 import { countryOf } from './trade.ts';
 
 export interface DealOffer {
@@ -70,7 +72,7 @@ function checkDealSettings(s: Settings): void {
 const all = (state: GameState): Deal[] => Object.values(state.deals);
 const other = (d: Deal, id: string): string => (d.seller === id ? d.buyer : d.seller);
 
-/** Whether a sanction stops this deal now. */
+/** Whether a sanction or a war stops this deal now. */
 export const paused = (state: GameState, d: Deal): boolean =>
   blocked(state, countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState);
 
@@ -109,7 +111,8 @@ export function offerRefusal(state: GameState, id: string, o: DealOffer): string
   if (o.with === id) return 'a country cannot make a deal with itself';
   const partner = countryOf(state, o.with);
   if (partner === null) return `unknown country: ${String(o.with)}`;
-  if (blocked(state, c, partner)) return 'a sanction stops all trade between the two';
+  const why = blockReason(state, c, partner);
+  if (why !== '') return why;
   if ((o.resource as string) === 'food') return 'food is bought by the people, not by deal';
   if (!(resourceKeys as readonly string[]).includes(o.resource)) return `unknown resource: ${String(o.resource)}`;
   if (state.prices[o.resource] === undefined) return `${o.resource} has no world price and is not traded`;
@@ -203,7 +206,7 @@ export function dealStage(state: GameState, ordersOf: DealOrdersOf = () => null)
     if (o !== null) own.set(c.data.id, o);
   }
   for (const d of all(state)) {
-    if (d.status === 1 && paused(state, d)) end(state, d, 'a sanction stops all trade between the two');
+    if (atWar(state, d.seller, d.buyer) || (d.status === 1 && paused(state, d))) end(state, d, blockReason(state, countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState));
   }
   for (const [id, o] of own) {
     for (const n of o.cancel ?? []) out.push(answer(state, id, 'cancel', n));

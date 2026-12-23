@@ -11,14 +11,16 @@
 // parts, which are the separate dimensions of section 16.
 // A pair that a sanction hits (Phase 8 step 5, sanctions.ts) gets settings.sanctions.relationPenalty less, once, also without any
 // relation before. For every spy caught this turn (Phase 11 step 2, spying.ts) R itself drops by settings.spying.caughtPenalty after its
-// normal step, twice if both caught the other's spies, never below −100. Culture and the penalty for war come with their phases.
+// normal step, twice if both caught the other's spies, never below −100. 
+// A war (Phase 12 step 4) takes settings.war.relationPenalty the same way; with a sanction only the larger of the two counts. Culture comes
+// with its phase.
 import type { GameState } from './state.ts';
 import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { pairKey, tradeInTurn } from './diplomacy.ts';
 import { attemptIn } from './knowledge.ts';
-import { blockedPairs } from './sanctions.ts';
+import { sanctionedPairs, warPairs } from './sanctions.ts';
 
 /** The relation of two countries now, −100 to +100. */
 export const relation = (state: GameState, a: string, b: string): number => state.relations[pairKey(a, b)] ?? 0;
@@ -30,6 +32,7 @@ function checkRelationSettings(s: Settings): void {
   if (!(highestTradeScore >= 0 && highestTradeScore <= 100)) throw new Error(`relations.highestTradeScore must be from 0 to 100: ${highestTradeScore}`);
   const { relationPenalty } = s.sanctions;
   if (!(relationPenalty >= 0 && relationPenalty <= 100)) throw new Error(`sanctions.relationPenalty must be from 0 to 100: ${relationPenalty}`);
+  if (!(s.war.relationPenalty >= 0 && s.war.relationPenalty <= 100)) throw new Error(`war.relationPenalty must be from 0 to 100: ${s.war.relationPenalty}`);
   if (!(smallest >= 0 && smallest <= 100)) throw new Error(`relations.smallest must be from 0 to 100: ${smallest}`);
 }
 
@@ -93,9 +96,10 @@ export function relationsStage(state: GameState): void {
   const spent = moneySpent(state);
   const trade = tradeInTurn(state, state.turn);
   const countries = new Map(state.countries.map((c) => [c.data.id, c]));
-  const sanctioned = blockedPairs(state);
+  const sanctioned = sanctionedPairs(state);
+  const warring = warPairs(state);
   const caught = caughtSpies(state);
-  const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned, ...caught.keys()]);
+  const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned, ...warring, ...caught.keys()]);
   for (const [from, by] of spent) for (const to of by.keys()) pairs.add(pairKey(from, to));
   for (const pair of [...pairs].sort()) { // sorted, so a game replays the same whatever was found first
     const [a, b] = pair.split('|').map((id) => countries.get(id) as CountryState);
@@ -114,13 +118,14 @@ export function relationsStage(state: GameState): void {
     const smallerGdp = Math.min(a.gdp, b.gdp);
     if (traded > 0) Object.assign(inputs, { traded, smallerGdp });
     const tradePart = tradeScore(traded, smallerGdp, s);
-    const penalty = sanctioned.has(pair) ? s.sanctions.relationPenalty : 0;
+    const [sanction, war] = [sanctioned.has(pair) ? s.sanctions.relationPenalty : 0, warring.has(pair) ? s.war.relationPenalty : 0];
+    const penalty = Math.max(sanction, war);
     const target = diplomacy + tradePart - penalty;
     const spies = caught.get(pair) ?? [];
     for (const spy of spies) inputs[`caughtSpy.${spy}`] = 1;
     const after = afterCaught(nextRelation(before, target, s), spies.length, s);
     if (before === 0 && after === 0) continue;
-    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(penalty > 0 ? { sanction: -penalty } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
+    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(penalty > 0 ? { [war >= sanction ? 'war' : 'sanction']: -penalty } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
       note: `${a.data.id} and ${b.data.id}`, sets: [{ address: `world.relations.${pair}`, value: after }] });
   }
 }

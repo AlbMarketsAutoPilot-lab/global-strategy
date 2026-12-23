@@ -13,6 +13,7 @@ import { diplomacyShareStage, diplomacyStage, type DiplomacyOrdersOf } from '../
 import { countShortage } from '../game/food.ts';
 import { tradeFood } from '../game/foodmarket.ts';
 import { loanPaymentStage, loanStage, type LoanOrdersOf, type LoanResult, type RepayOrdersOf } from '../game/loans.ts';
+import { peaceStage, tributeStage, type PeaceOrdersOf, type PeaceResult } from '../game/peace.ts';
 import { publicInvestmentStage, type InvestmentOrder } from '../game/investment.ts';
 import { lastTurnInputs, populationStage } from '../game/population.ts';
 import { economyStage } from '../game/production.ts';
@@ -53,6 +54,8 @@ export interface TestOrders {
   afterForces?(state: GameState, results: ForceResult[]): void;
   war?(state: GameState): WarOrdersOf;
   afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
+  peace?(state: GameState): PeaceOrdersOf;
+  afterPeace?(state: GameState, results: PeaceResult[]): void;
   declare?(state: GameState): DeclareOrdersOf;
   afterDeclare?(state: GameState, results: DeclareResult[]): void;
   sanctions?(state: GameState): SanctionOrdersOf;
@@ -97,6 +100,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       if (withLoans === 'disasters') random?.disasters(s);
       const paid = loanPaymentStage(s, loans?.repay(s));
       own?.afterPayments?.(s, paid);
+      tributeStage(s);
       upkeepStage(s);
       const defence = own?.defence?.(s);
       departmentStage(s, (id) => withDefence(plan.shares(s, country(id)), country(id), defence?.(id) ?? null));
@@ -115,6 +119,8 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
     },
     internationalActions: (s) => {
       sanctionStage(s, own?.sanctions?.(s));
+      const agreed = peaceStage(s, own?.peace?.(s));
+      own?.afterPeace?.(s, agreed);
       const declared = declareStage(s, own?.declare?.(s));
       own?.afterDeclare?.(s, declared);
       diplomacyStage(s);

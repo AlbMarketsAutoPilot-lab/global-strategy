@@ -1,0 +1,289 @@
+// Peace, tribute and what a war stops (Phase 12 step 4, sections 11, 17, 48 and 49).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame, type GameState } from '../src/game/state.ts';
+import type { CountryState } from '../src/game/world-turn1.ts';
+import { agreementRefusal, agreementStage } from '../src/game/agreements.ts';
+import { inflationStage, taxStage } from '../src/game/budget.ts';
+import { calcSnapshot, calculate, checkCalcLog } from '../src/game/calclog.ts';
+import { dealStage, offerRefusal } from '../src/game/deals.ts';
+import { upkeepStage } from '../src/game/forces.ts';
+import { publicData } from '../src/game/knowledge.ts';
+import { checkLedger, snapshot } from '../src/game/ledger.ts';
+import { loanPaymentStage } from '../src/game/loans.ts';
+import { peaceStage, tributeStage, type PeaceOrder } from '../src/game/peace.ts';
+import { relationsStage } from '../src/game/relations.ts';
+import { reportText, yearlyReport } from '../src/game/report.ts';
+import { blocked } from '../src/game/sanctions.ts';
+import { tradeStage } from '../src/game/trade.ts';
+import { battleStage, declareRefusal, declareStage, warOrderStage } from '../src/game/wars.ts';
+
+const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
+const only = (o: Record<string, PeaceOrder>) => (id: string): PeaceOrder | null => o[id] ?? null;
+const KEY = 'peru|chile';
+const last = (g: GameState, rule: string) => g.calcLog.entries.filter((e) => e.rule === rule).at(-1);
+
+/** Peru at war with Chile since turn 11, both with a plan; now turn 13. */
+function war(front = 0): GameState {
+  const g = newGame(1);
+  g.turn = 11;
+  assert.equal(declareStage(g, (id) => (id === 'peru' ? 'chile' : null))[0].refusal, '');
+  g.turn = 13;
+  warOrderStage(g);
+  Object.assign(g.wars[KEY], { front, winner: 1 });
+  return g;
+}
+function give(g: GameState, id: string, amount: number): void {
+  calculate(g, { rule: 'test', section: '11', subject: id, inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount, reason: 'taxes' }] });
+}
+const empty = (g: GameState, id: string, keep = 0): void => {
+  const c = get(g, id);
+  c.budget.economy = c.money;
+  if (c.money > keep) calculate(g, { rule: 'test', section: '11', subject: id, inputs: {}, result: {}, moves: [{ from: `${id}.money`, to: 'outside.economy.money', amount: c.money - keep, department: 'economy' }] });
+};
+
+test('peace: a country without orders accepts at once, all waves go back, and the plans end', () => {
+  for (const [by, pays, payer] of [['peru', true, 'peru'], ['peru', false, null], ['chile', true, 'chile'], ['chile', false, null]] as const) {
+    const g = war(0.6);
+    const other = by === 'peru' ? 'chile' : 'peru';
+    const before = calcSnapshot(g);
+    const r = peaceStage(g, only({ [by]: { offer: [{ to: other, pays }] } }));
+    assert.deepEqual(r.map((x) => [x.countryId, x.what, x.with, x.refusal]), [[by, 'offer', other, ''], [other, 'accept', by, '']]);
+    assert.deepEqual(g.wars, {});
+    assert.deepEqual([get(g, 'peru').warPlan, get(g, 'chile').warPlan], [0, 0]);
+    const [first, second] = payer === 'chile' ? ['chile', 'peru'] : ['peru', 'chile'];
+    assert.deepEqual(g.peaces, { [`${first}|${second}`]: { first, second, tribute: payer === null ? 0 : 1, sinceTurn: 13, left: 10, missed: 0 } });
+    assert.deepEqual(checkCalcLog(before, g), []);
+    battleStage(g);
+    assert.equal(last(g, 'battle'), undefined, 'no battle after the peace');
+    assert.deepEqual(publicData(g, 'chile').peaces, [{ with: 'peru', payer, left: 10 }]);
+  }
+});
+
+test('peace: with own orders the other answers this turn or the next, then the offer lapses', () => {
+  const offer: PeaceOrder = { offer: [{ to: 'chile', pays: true }] };
+  const open = (): GameState => {
+    const g = war(-0.3);
+    assert.deepEqual(peaceStage(g, only({ peru: offer, chile: {} })).map((r) => r.what), ['offer']);
+    assert.equal(g.wars[KEY].offer, 1);
+    assert.match(reportText(yearlyReport(g, 13, 'chile')).join('\n'), /peru offers peace: peru pays tribute/);
+    g.turn = 14;
+    return g;
+  };
+  let g = open();
+  peaceStage(g, only({ peru: {}, chile: {} }));
+  assert.equal(g.wars[KEY].offer, 0); assert.equal(last(g, 'peaceLapse')?.subject, 'peru');
+  g = open();
+  assert.equal(peaceStage(g, only({ peru: {}, chile: { refuse: ['peru'] } }))[0].refusal, '');
+  assert.equal(g.wars[KEY].offer, 0); assert.equal(g.wars[KEY].front, -0.3);
+  g = open();
+  assert.equal(peaceStage(g, only({ peru: {}, chile: { accept: ['peru'] } }))[0].refusal, '');
+  assert.equal(g.peaces[KEY].tribute, 1);
+  g = open(); // offered again: stays open for another turn
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] }, chile: {} }));
+  assert.equal(g.wars[KEY].offer, 3);
+  g = open(); // both offer: nobody pays, whatever they said
+  assert.deepEqual(peaceStage(g, only({ peru: {}, chile: { offer: [{ to: 'peru', pays: true }] } })).map((r) => r.what), ['accept']);
+  assert.equal(g.peaces[KEY].tribute, 0);
+  g = war(); // in the same turn too
+  peaceStage(g, only({ peru: offer, chile: { offer: [{ to: 'peru', pays: true }] } }));
+  assert.equal(g.peaces[KEY].tribute, 0);
+});
+
+test('peace: impossible orders are refused with a reason and change nothing', () => {
+  const g = war();
+  const r = peaceStage(g, only({ peru: { accept: ['chile', 'atlantis', 'brazil'], refuse: ['chile'] }, brazil: { offer: [{ to: 'peru', pays: false }] }, chile: {} }));
+  assert.deepEqual(r.map((x) => x.refusal), ['chile has not offered peace', 'chile has not offered peace', 'unknown country: atlantis', 'there is no war with brazil', 'there is no war with peru']);
+  assert.deepEqual([g.wars[KEY].offer, g.peaces], [0, {}]);
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: true }] }, chile: {} }));
+  assert.equal(peaceStage(g, only({ peru: { accept: ['chile'] }, chile: {} }))[0].refusal, 'chile has not offered peace', 'nobody answers its own offer');
+});
+
+test('a war ends with its fifth battle; who has then lost two waves pays', () => {
+  const g = newGame(1);
+  g.turn = 11;
+  declareStage(g, (id) => (id === 'peru' ? 'chile' : null));
+  for (let t = 12; t <= 15; t++) { g.turn = t; battleStage(g); assert.ok(g.wars[KEY], `turn ${t}`); }
+  for (const [front, payer] of [[0.49, null], [0.5, 'chile'], [1, 'chile'], [-0.5, 'peru'], [-0.49, null], [0, null]] as const) {
+    const h = structuredClone(g);
+    h.turn = 16;
+    h.wars[KEY].front = front;
+    if (front !== 0) { // nobody else has soldiers, so the front stays where it is only while it can be held
+      const holder = get(h, front > 0 ? 'peru' : 'chile');
+      holder.forces.ground = holder.military = 100_000;
+      holder.jobs.unskilled.military = 1_000_000;
+      const s = structuredClone(h.settings) as { war: { frontSpeed: number } };
+      s.war.frontSpeed = 0;
+      h.settings = s as typeof h.settings;
+    }
+    battleStage(h);
+    assert.deepEqual(h.wars, {});
+    const p = Object.values(h.peaces)[0];
+    assert.deepEqual([p.tribute, p.first], payer === null ? [0, 'peru'] : [1, payer], `front ${front}`);
+    const text = reportText(yearlyReport(h, 16, 'chile')).join('\n');
+    assert.match(text, /peace: the war is over after 5 years: /);
+    assert.match(text, /peace with peru: /);
+  }
+});
+
+test('after a peace neither attacks the other until its turns are over; others may', () => {
+  const g = war();
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] } }));
+  assert.match(declareRefusal(g, 'chile', 'peru'), /peace between the two: 10 more turns/);
+  assert.match(declareRefusal(g, 'peru', 'chile'), /peace/);
+  assert.equal(declareRefusal(g, 'bolivia', 'peru'), '');
+  for (let t = 14; t <= 22; t++) { g.turn = t; tributeStage(g); assert.notEqual(declareRefusal(g, 'peru', 'chile'), '', `turn ${t}`); }
+  g.turn = 23;
+  tributeStage(g);
+  assert.deepEqual(g.peaces, {});
+  assert.equal(declareRefusal(g, 'peru', 'chile'), '');
+});
+
+/** Chile pays tribute to Peru; turn 14. */
+function defeated(): GameState {
+  const g = war(0.6);
+  peaceStage(g, only({ chile: { offer: [{ to: 'peru', pays: true }] } }));
+  g.turn = 14;
+  for (const id of ['peru', 'chile']) empty(g, id);
+  return g;
+}
+
+test('tribute: 10% of the national income for 10 full years; the receiver can spend it at once and counts it next year', () => {
+  const g = defeated();
+  const [chile, peru] = [get(g, 'chile'), get(g, 'peru')];
+  const start = [snapshot(g), calcSnapshot(g)] as const;
+  for (let n = 1; n <= 10; n++) {
+    chile.nationalIncome = start[1].values['chile.nationalIncome'] = 1_000_009;
+    give(g, 'chile', 1_000_009);
+    const had = [chile.money, peru.money];
+    tributeStage(g);
+    assert.deepEqual([had[0] - chile.money, peru.money - had[1]], [100_000, 100_000], 'rounded down');
+    assert.equal(g.peaces['chile|peru']?.left ?? 0, 10 - n);
+    if (n === 1) {
+      const [mine, theirs] = ['chile', 'peru'].map((id) => reportText(yearlyReport(g, 14, id)).join('\n'));
+      assert.match(mine, /peace with peru: we paid .* of .* tribute, 9 turns left/); assert.match(theirs, /peace with chile: they paid /);
+    }
+    g.turn++;
+  }
+  assert.deepEqual(g.peaces, {});
+  assert.deepEqual([...checkLedger(start[0], g), ...checkCalcLog(start[1], g)], []);
+  // Turn 24: the last tribute was received on turn 23.
+  empty(g, 'peru', 100_000);
+  const gdp = 5_000_000_000;
+  Object.assign(peru, { gdp, resourceSales: 0 });
+  inflationStage(g);
+  assert.ok(peru.money < 100_000, 'what is left of it is a normal reserve');
+  taxStage(g);
+  assert.equal(peru.nationalIncome, gdp * 0.2 + 100_000);
+  assert.equal(last(g, 'taxes') !== undefined && g.calcLog.entries.some((e) => e.rule === 'taxes' && e.subject === 'peru' && e.inputs.tributeReceived === 100_000), true);
+});
+
+test('tribute: too little money pays what there is and does not count; three in a row end the peace', () => {
+  const g = defeated();
+  const chile = get(g, 'chile');
+  const year = (money: number): [number, number] => {
+    empty(g, 'chile');
+    chile.nationalIncome = 1000;
+    if (money > 0) give(g, 'chile', money);
+    const had = get(g, 'peru').money;
+    tributeStage(g);
+    const p = g.peaces['chile|peru'];
+    const out: [number, number] = [get(g, 'peru').money - had, p === undefined ? -1 : p.left * 10 + p.missed];
+    g.turn++;
+    return out;
+  };
+  assert.deepEqual(year(99), [99, 101]);
+  assert.match(last(g, 'tribute')?.note as string, /warning 1 of 3/);
+  assert.deepEqual(year(0), [0, 102]);
+  assert.deepEqual(year(100), [100, 90], 'one full payment sets the count back');
+  assert.deepEqual([year(50), year(50)], [[50, 91], [50, 92]]);
+  assert.match(declareRefusal(g, 'peru', 'chile'), /peace/);
+  assert.deepEqual(year(50), [50, -1]);
+  g.turn--;
+  assert.match(reportText(yearlyReport(g, g.turn, 'chile')).join('\n'), /peace with peru: we paid 50 of 100 tribute, broken/);
+  assert.equal(declareRefusal(g, 'peru', 'chile'), '', 'the winner may attack again at once');
+  const h = defeated(); // no income at all is a missed year too
+  get(h, 'chile').nationalIncome = 0;
+  give(h, 'chile', 500);
+  tributeStage(h);
+  assert.deepEqual([h.peaces['chile|peru'].left, h.peaces['chile|peru'].missed, get(h, 'chile').money], [10, 1, 500]);
+});
+
+test('tribute: after the loan, before the upkeep; the oldest first; received money does not count for the own tribute', () => {
+  const g = defeated();
+  const [chile, peru] = [get(g, 'chile'), get(g, 'peru')];
+  g.peaces['chile|bolivia'] = { first: 'chile', second: 'bolivia', tribute: 1, sinceTurn: 13, left: 4, missed: 1 };
+  g.peaces['peru|bolivia'] = { first: 'peru', second: 'bolivia', tribute: 1, sinceTurn: 13, left: 3, missed: 0 };
+  g.loans['argentina|chile'] = { lender: 'argentina', borrower: 'chile', amount: 1000, offeredBy: 'chile', offeredTurn: 5, status: 3, owed: 1000, interest: 0, missed: 0 };
+  chile.debt = 1000;
+  chile.nationalIncome = peru.nationalIncome = 1000;
+  chile.forces.ground = chile.military = 1;
+  give(g, 'chile', 143 + 100 + 30);
+  loanPaymentStage(g); tributeStage(g); upkeepStage(g);
+  assert.equal(g.loans['argentina|chile'].missed, 0);
+  assert.deepEqual([g.peaces['chile|peru'].left, g.peaces['chile|bolivia'].left, g.peaces['chile|bolivia'].missed], [9, 4, 2]);
+  assert.equal(chile.money, 0); assert.equal(chile.forces.ground, 0, 'nothing is left for the upkeep');
+  assert.deepEqual([g.peaces['peru|bolivia'].missed, peru.money, get(g, 'bolivia').money], [1, 100, 30]);
+});
+
+test('calculate accepts tribute only with exactly the moves of the terms', () => {
+  const g = defeated();
+  get(g, 'chile').nationalIncome = 1000;
+  give(g, 'chile', 500);
+  const pay = (amount: number, more: object = {}, to = 'peru'): void => { calculate(g, { rule: 'tribute', section: '48', subject: 'chile', inputs: { money: 500 }, result: {}, moves: [{ from: 'chile.money', to: `${to}.money`, amount, reason: 'tribute', ...more }] }); };
+  assert.throws(() => pay(99), /exactly these moves/);
+  assert.throws(() => pay(100, { reason: 'gift' }), /exactly these moves/);
+  assert.throws(() => pay(100, { department: 'economy' }), /exactly these moves/);
+  assert.throws(() => pay(100, {}, 'bolivia'), /exactly these moves/);
+  assert.throws(() => calculate(g, { rule: 'tribute', section: '48', subject: 'chile', inputs: { money: 501 }, result: {}, moves: [] }), /needs the money it had/);
+  assert.throws(() => calculate(g, { rule: 'tribute', section: '48', subject: 'peru', inputs: { money: 0 }, result: {}, moves: [] }), /exactly these moves/);
+  pay(100);
+  assert.equal(g.peaces['chile|peru'].left, 9);
+});
+
+test('war stops all trade between the two; the agreement and deals end for good, loans go on', () => {
+  const g = newGame(1);
+  g.turn = 11;
+  g.relations['chile|peru'] = 60;
+  g.agreements['chile|peru'] = { proposedBy: 'chile', proposedTurn: 5, status: 2 };
+  g.deals['7'] = { id: 7, seller: 'chile', buyer: 'peru', resource: 'copperKt', amount: 1, percent: 100, standing: true, offeredBy: 'chile', offeredTurn: 5, status: 2 };
+  g.deals['8'] = { id: 8, seller: 'chile', buyer: 'bolivia', resource: 'copperKt', amount: 1, percent: 100, standing: true, offeredBy: 'chile', offeredTurn: 5, status: 2 };
+  g.loans['peru|chile'] = { lender: 'peru', borrower: 'chile', amount: 10, offeredBy: 'chile', offeredTurn: 5, status: 3, owed: 10, interest: 0, missed: 0 };
+  const [peru, chile] = [get(g, 'peru'), get(g, 'chile')];
+  assert.equal(blocked(g, peru, chile), false);
+  declareStage(g, (id) => (id === 'peru' ? 'chile' : null));
+  assert.equal(blocked(g, peru, chile), true); assert.equal(blocked(g, chile, peru), true); assert.equal(blocked(g, chile, get(g, 'bolivia')), false);
+  agreementStage(g); dealStage(g);
+  assert.deepEqual([Object.keys(g.agreements), Object.keys(g.deals), Object.keys(g.loans)], [[], ['8'], ['peru|chile']]);
+  assert.match(last(g, 'dealEnd')?.note as string, /^their war stops all trade between the two/);
+  assert.equal(agreementRefusal(g, 'peru', 'propose', 'chile'), 'their war stops all trade between the two');
+  assert.equal(offerRefusal(g, 'chile', { side: 'sell', with: 'peru', resource: 'copperKt', amount: 1 }), 'their war stops all trade between the two');
+  // Only Chile has copper: Peru gets none, Bolivia does. After the peace Peru buys again.
+  const buy = (h: GameState): number[] => {
+    get(h, 'chile').stocks.copperKt = 100;
+    for (const id of ['peru', 'bolivia']) { give(h, id, 1e12); get(h, id).budget.economy = 1e12; }
+    return tradeStage(h, ['peru', 'bolivia'].map((countryId) => ({ countryId, resource: 'copperKt', amount: 10 }))).orders.map((o) => o.bought);
+  };
+  delete g.deals['8'];
+  assert.deepEqual(buy(structuredClone(g)), [0, 10]);
+  g.turn = 12;
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] } }));
+  assert.deepEqual(buy(g), [10, 10]);
+});
+
+test('relations: −50 for a war, once, also beside a sanction, and only while it lasts', () => {
+  const run = (atWar: boolean, sanction: boolean): number => {
+    const g = newGame(1);
+    g.turn = 11;
+    if (atWar) declareStage(g, (id) => (id === 'peru' ? 'chile' : null));
+    if (sanction) g.sanctions['chile|peru'] = { by: 'chile', target: 'peru', sinceTurn: 11, status: 1 };
+    relationsStage(g);
+    if (atWar) assert.equal(last(g, 'relation')?.result.war, -50);
+    return g.relations['chile|peru'] ?? 0;
+  };
+  assert.deepEqual([run(false, false), run(true, false), run(true, true), run(false, true)], [0, -10, -10, -10]);
+  const g = war();
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: true }] } }));
+  relationsStage(g);
+  assert.equal(g.relations['chile|peru'], undefined);
+});

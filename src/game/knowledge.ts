@@ -1,6 +1,6 @@
 // What a country knows about another (Phase 11 step 2, sections 41 and 49; owner, 23 December 2026). It only reads, nothing here is a
 // rule that changes the game; hiding the rest from the player and the AI comes with Phases 13 and 15.
-// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force, wars with their front.
+// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force, wars with their front, peace after them with its tribute; not an offer of peace.
 // - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2), this year's war plan (step 3), science
 //   levels, happiness and the budget. A report is exact, shows the moment of stage 6 in which it was
 //   made (so this year's discoveries and new forces, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
@@ -28,6 +28,8 @@ export interface PublicData {
   tradeAgreements: string[];
   /** Its wars: the share of itself and of the enemy that is lost now (1 = the capital). */
   wars: { with: string; declaredBy: string; sinceTurn: number; ownLost: number; enemyLost: number }[];
+  /** Peace after its wars: who pays tribute, null = nobody, and the turns left. */
+  peaces: { with: string; payer: string | null; left: number }[];
 }
 
 /** What only a spy report shows. */
@@ -149,6 +151,7 @@ export function publicData(state: GameState, id: string): PublicData {
     tradeAgreements: partners(state.agreements, id).filter(([, a]) => a.status === 2).map(([other]) => other),
     wars: Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => ({ with: w.attacker === id ? w.defender : w.attacker, declaredBy: w.attacker, sinceTurn: w.sinceTurn,
       ownLost: Math.max(0, w.attacker === id ? -w.front : w.front), enemyLost: Math.max(0, w.attacker === id ? w.front : -w.front) })),
+    peaces: partners(state.peaces, id).map(([other, p]) => ({ with: other, payer: p.tribute === 1 ? p.first : null, left: p.left })),
   };
 }
 

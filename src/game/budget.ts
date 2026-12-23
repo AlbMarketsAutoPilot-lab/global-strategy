@@ -9,9 +9,9 @@
 // - Before the taxes, inflation reduces the reserve (Phase 6 step 5b): it loses reserve ÷ last turn's GDP, at most half. Only
 //   money that could have been spent last turn counts; what arrived after the split (resource sales, tourist fees) does not.
 // - The national budget that diplomacy is measured against (section 49, Phase 8 step 1) is this turn's tax + last turn's
-//   resource sales, tourist fees and interest on loans it gave, before inflation and without the reserve (nationalIncome).
+//   resource sales, tourist fees, interest on loans it gave and tribute it received, before inflation and without the reserve (nationalIncome).
 // Loans are paid right after (loans.ts, Phase 10 step 1), then the departments share out the money (departments.ts, Phase 6
-// step 3). Later phases add tribute, the fee of a vassal and fixed payments.
+// step 3). Tribute comes between the loans and the upkeep (peace.ts, Phase 12 step 4). Later steps add the fee of a vassal.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -19,6 +19,7 @@ import { calculate, inflationReason, inflationRule } from './calclog.ts';
 import { effective } from './formula.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import { interestReason, loanReason, repaidReason } from './loan-terms.ts';
+import { tributeReason } from './peace-terms.ts';
 import { productivity, rateRefusal } from './systems.ts';
 
 /** What the workforce makes from labour alone, whatever sector it works in (section 7), money units. */
@@ -27,17 +28,17 @@ export function labourOnlyGdp(c: CountryState, s: Settings): number {
 }
 
 /** What each money account got last turn after its money was split: resource sales and tourist fees. Loans (Phase 10 step 1) come
- *  before the split; interest is apart, because it is income all the same. A loan and what is repaid of it are no income (section 11). */
-function lateMoney(state: GameState): { income: Map<string, number>; interest: Map<string, number> } {
-  const [income, interest] = [new Map<string, number>(), new Map<string, number>()];
+ *  before the split; interest and tribute are apart, because they are income all the same. A loan and what is repaid of it are no income (section 11). */
+function lateMoney(state: GameState): { income: Map<string, number>; interest: Map<string, number>; tribute: Map<string, number> } {
+  const [income, interest, tribute] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()];
   for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
     const m = state.ledger.moves[i];
     if (m.turn !== state.turn - 1 || m.kind !== 'money' || m.reason === 'taxes') continue;
     if (m.reason === loanReason || m.reason === repaidReason) continue;
-    const late = m.reason === interestReason ? interest : income;
+    const late = m.reason === interestReason ? interest : m.reason === tributeReason ? tribute : income;
     late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
   }
-  return { income, interest };
+  return { income, interest, tribute };
 }
 
 /** Stage 2, before the taxes: inflation on every country's reserve. It is a loss, not a payment, so no department pays it.
@@ -63,7 +64,7 @@ export function inflationStage(state: GameState): void {
 export function taxStage(state: GameState): void {
   const s = state.settings;
   const unit = unitOf(state, 'money');
-  const { income: late, interest } = lateMoney(state);
+  const { income: late, interest, tribute } = lateMoney(state);
   for (const c of state.countries) {
     const id = c.data.id;
     const rate = c.taxRate;
@@ -83,10 +84,12 @@ export function taxStage(state: GameState): void {
     inputs.lateIncome = lateIncome;
     const loanInterest = interest.get(`${id}.money`) ?? 0;
     if (loanInterest > 0) inputs.loanInterest = loanInterest;
-    if (taxed === 0 && c.peopleMoney === 0 && lateIncome === 0 && loanInterest === 0 && c.nationalIncome === 0) continue;
+    const tributeReceived = tribute.get(`${id}.money`) ?? 0;
+    if (tributeReceived > 0) inputs.tributeReceived = tributeReceived;
+    if (taxed === 0 && c.peopleMoney === 0 && lateIncome === 0 && loanInterest === 0 && tributeReceived === 0 && c.nationalIncome === 0) continue;
     const tax = roundDown(taxed * rate, unit);
     const peopleMoney = taxed - tax;
-    const nationalIncome = tax + lateIncome + loanInterest;
+    const nationalIncome = tax + lateIncome + loanInterest + tributeReceived;
     const sets = [];
     if (peopleMoney !== c.peopleMoney) sets.push({ address: `${id}.peopleMoney`, value: peopleMoney });
     if (nationalIncome !== c.nationalIncome) sets.push({ address: `${id}.nationalIncome`, value: nationalIncome });

@@ -9,7 +9,8 @@ import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
 import { upkeepRule } from './force-terms.ts';
-import { planOf, wavesLost, type WarPlan } from './war-terms.ts';
+import { offerIn, planOf, wavesLost, type WarPlan } from './war-terms.ts';
+import { tributeRule } from './peace-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
@@ -58,6 +59,8 @@ export interface YearlyReport {
     soldiers: number; soldiersNeeded: number; used: Record<string, number>; bought: Record<string, number>; missing: Record<string, number>; materialsCost: number; shortOf: string };
   /** The wars of the year (wars.ts, section 48), with those declared in it; plan and missiles are in warOrder. */
   wars: WarReport[];
+  /** The peaces of the year after a war (peace.ts, section 48), with those that ended in it. */
+  peaces: PeaceReport[];
   /** The own plan ordered for the year, null at peace, why the order was refused, and what was paid for missiles. */
   warOrder: { plan: WarPlan | null; refused: string; bombersWithMissiles: number; missilesCost: number };
 }
@@ -76,6 +79,22 @@ export interface WarReport {
   enemyLost: number;
   ownWaves: number;
   enemyWaves: number;
+  /** The offer of peace that waits for an answer next year. */
+  offer: { by: string; to: string; pays: boolean } | null;
+  /** How the war ended this year; empty when it goes on. After a peace all waves go back; the numbers above are those before it. */
+  end: string;
+}
+
+/** One peace after a war: tribute due and paid this year, how many turns are left, how many tributes in a row were missed. */
+export interface PeaceReport {
+  with: string;
+  tribute: 'we pay' | 'they pay' | null;
+  left: number;
+  missed: number;
+  due: number;
+  paid: number;
+  /** It ended because too many tributes were missed. */
+  broken: boolean;
 }
 
 /** Every value and account address of one country, in a fixed order: accounts first, then the other values. */
@@ -121,9 +140,26 @@ function loanAddresses(state: GameState, id: string): string[] {
   return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.loans.${k}`, ...['owed', 'interest', 'missed'].map((what) => `world.loans.${k}.${what}`)]);
 }
 
-/** The front of every war of this country; a report reads the wars that go on now, because a war has no end yet (step 4). */
+interface PastWar { attacker: string; defender: string; sinceTurn: number; endTurn: number; front: number; end: string }
+
+/** This country's wars, those of the log that are over too: endTurn 0 = it goes on; front = the last one before the peace; end = the peace. */
+function warsOf(state: GameState, id: string): PastWar[] {
+  const out: PastWar[] = [];
+  for (const e of state.calcLog.entries) {
+    if (e.rule !== 'peace') continue;
+    const [attacker, defender] = (e.changes.find((x) => /^world\.wars\.[^.]+$/.test(x.address)) as { address: string }).address.slice('world.wars.'.length).split('|');
+    out.push({ attacker, defender, sinceTurn: e.inputs.sinceTurn, endTurn: e.turn, front: e.inputs.front, end: (e.note as string).split(': ').slice(1).join(': ') });
+  }
+  for (const w of Object.values(state.wars)) out.push({ attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, endTurn: 0, front: w.front, end: '' });
+  return out.filter((w) => w.attacker === id || w.defender === id);
+}
+
+/** The values of every war of this country, and of every peace, those that are over too. */
 function warAddresses(state: GameState, id: string): string[] {
-  return Object.keys(state.wars).filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.wars.${k}`, `world.wars.${k}.front`, `world.wars.${k}.winner`]);
+  const peaces = new Set(Object.keys(state.peaces));
+  for (const e of state.calcLog.entries) if (e.rule === 'peace' || e.rule === tributeRule || e.rule === 'truce') for (const ch of e.changes) if (ch.address.startsWith('world.peaces.')) peaces.add(ch.address.split('.')[2]);
+  return [...[...new Set(warsOf(state, id).map((w) => `${w.attacker}|${w.defender}`))].sort().flatMap((k) => [`world.wars.${k}`, `world.wars.${k}.front`, `world.wars.${k}.winner`, `world.wars.${k}.offer`]),
+    ...[...peaces].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.peaces.${k}`, `world.peaces.${k}.missed`])];
 }
 
 function isAccount(address: string): boolean {
@@ -253,11 +289,14 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   }
   for (const m of state.ledger.moves) if (m.turn === turn && m.department === 'defence' && m.from === `${countryId}.money` && entryById.get(m.calcId ?? 0)?.rule === 'trade') army.materialsCost += m.amount;
   const wars: WarReport[] = [];
-  for (const [key, w] of Object.entries(state.wars)) {
-    if (w.sinceTurn > turn || (w.attacker !== countryId && w.defender !== countryId)) continue;
+  for (const w of warsOf(state, countryId)) {
+    if (w.sinceTurn > turn || (w.endTurn > 0 && w.endTurn < turn)) continue;
+    const key = `${w.attacker}|${w.defender}`;
+    const over = w.endTurn === turn;
+    const last = over ? w.front : end[`world.wars.${key}.front`];
     const attacks = w.attacker === countryId;
     const enemy = attacks ? w.defender : w.attacker;
-    const front = attacks ? -end[`world.wars.${key}.front`] : end[`world.wars.${key}.front`]; // above 0: own land lost
+    const front = attacks ? -last : last; // above 0: own land lost
     const all = [...entryById.values()];
     const public_ = all.find((e) => e.rule === 'battle' && (e.note ?? '').split(':')[0] === `${w.attacker} and ${w.defender}`);
     const own = all.find((e) => e.rule === 'battleLosses' && e.subject === countryId && e.note === `against ${enemy}`);
@@ -271,18 +310,31 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
         if (own.result[`${k}Lost`] > 0) battle.lost[k] = own.result[`${k}Lost`];
       }
     }
-    wars.push({ enemy, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0 });
+    wars.push({ enemy, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0,
+      offer: offerIn({ attacker: w.attacker, defender: w.defender, offer: end[`world.wars.${key}.offer`] }), end: over ? w.end : '' });
   }
-  const warOrder: YearlyReport['warOrder'] = { plan: planOf(end[`${countryId}.warPlan`]), refused: '', bombersWithMissiles: 0, missilesCost: 0 };
+  const peaces: PeaceReport[] = [];
+  for (const a of addresses) {
+    if (!a.startsWith('world.peaces.') || a.endsWith('.missed')) continue;
+    const key = a.slice('world.peaces.'.length);
+    const [first, second] = key.split('|');
+    const paid = [...entryById.values()].find((e) => e.rule === tributeRule && e.subject === first && e.result[`paid.${second}`] !== undefined);
+    if (end[a] === 0 && start[a] === 0) continue;
+    const tribute = paid !== undefined || [...entryById.values()].some((e) => e.rule === 'peace' && e.result.tribute === 1 && e.changes.some((x) => x.address === a)) || state.peaces[key]?.tribute === 1;
+    peaces.push({ with: first === countryId ? second : first, tribute: !tribute ? null : first === countryId ? 'we pay' : 'they pay', left: end[a], missed: end[`${a}.missed`],
+      due: paid?.result.due ?? 0, paid: paid?.result[`paid.${second}`] ?? 0, broken: end[a] === 0 && paid !== undefined && paid.result[`full.${second}`] === 0 });
+  }
+  const warOrder: YearlyReport['warOrder'] = { plan: null, refused: '', bombersWithMissiles: 0, missilesCost: 0 };
   for (const e of entryById.values()) {
     if (e.subject !== countryId) continue;
+    if (e.rule === 'warPlan') warOrder.plan = planOf(e.result.plan ?? 0);
     if (e.rule === 'warPlan' && e.result.refused === 1) warOrder.refused = (e.note ?? '').replace('refused: ', '');
     if (e.rule === 'missiles') {
       warOrder.bombersWithMissiles = e.result.bombersWithMissiles;
       for (const m of state.ledger.moves) if (m.calcId === e.id) warOrder.missilesCost += m.amount;
     }
   }
-  return { turn, countryId, threshold, significant, smallerChanges, spying, army, wars, warOrder };
+  return { turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
 }
 
 function num(n: number): string {
@@ -348,8 +400,14 @@ export function reportText(r: YearlyReport): string[] {
     lines.push(`war with ${w.enemy}, declared by ${w.declaredBy} in year ${w.sinceTurn}: ${w.ownWaves} of our waves and ${w.enemyWaves} of theirs are lost (${Math.round(w.ownLost * 100)}% and ${Math.round(w.enemyLost * 100)}% of the country)`);
     const b = w.battle;
     if (b !== null) lines.push(`  battle ${b.won === null ? 'without a winner' : b.won ? 'won' : 'lost'}: our plan ${b.ownPlan}, theirs ${b.enemyPlan}; fought with ${namedNumbers(b.fought)}${b.crossed === null ? '' : `; across the sea came ${num(b.crossed.ground)} ground forces and ${num(b.crossed.planes)} bombers and drones`}; lost ${namedNumbers(b.lost)} and ${num(b.dead)} soldiers`);
+    if (w.offer !== null) lines.push(`  ${w.offer.by} offers peace: ${w.offer.pays ? `${w.offer.by} pays tribute` : 'nobody pays'}`);
+    if (w.end !== '') lines.push(`  peace: ${w.end}; all waves go back`);
     if (w.ownLost === 1) lines.push('  our capital is lost');
     if (w.enemyLost === 1) lines.push('  the enemy\'s capital is lost');
+  }
+  for (const p of r.peaces) {
+    const money = p.tribute === null ? 'no tribute' : `${p.tribute === 'we pay' ? 'we paid' : 'they paid'} ${num(p.paid)} of ${num(p.due)} tribute`;
+    lines.push(`peace with ${p.with}: ${money}, ${p.broken ? 'broken: too many tributes were missed' : `${p.left} turns left`}${p.missed > 0 ? `, ${p.missed} missed in a row` : ''}`);
   }
   if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
   return lines;

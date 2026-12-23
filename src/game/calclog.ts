@@ -25,13 +25,15 @@
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.alliances.<country>|<country>  .ends  .renewal   (Phase 9; 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
-//   <country>.warPlan   world.wars.<attacker>|<defender>  .front  .winner   (Phase 12 step 3; front from −1 to 1; missing = 0, set to 0 removes the war)
+//   <country>.warPlan   world.wars.<attacker>|<defender>  .front  .winner  .offer   (Phase 12 steps 3 and 4; front from −1 to 1; missing = 0, set to 0 removes the war)
+//   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, ForceKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
 import { earlyPayment, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
+import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
 import { totalPower, upkeepPlan, upkeepReason, upkeepRule } from './force-terms.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
@@ -137,15 +139,26 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       state.sanctions[p[2]].status = v;
     } };
   }
-  if (p[0] === 'world' && p[1] === 'wars' && (p.length === 3 || (p.length === 4 && (p[3] === 'front' || p[3] === 'winner')))) {
+  if (p[0] === 'world' && p[1] === 'wars' && (p.length === 3 || (p.length === 4 && (p[3] === 'front' || p[3] === 'winner' || p[3] === 'offer')))) {
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
     for (const x of parties) findCountry(state, x);
-    const what = (p[3] ?? 'status') as 'status' | 'front' | 'winner';
+    const what = (p[3] ?? 'status') as 'status' | 'front' | 'winner' | 'offer';
     return { get: () => state.wars[p[2]]?.[what] ?? 0, set: (v) => {
       if (what === 'status' && v === 0) { delete state.wars[p[2]]; return; }
       if (state.wars[p[2]] === undefined) throw new Error(`No war to change: ${address}`);
       state.wars[p[2]][what] = v;
+    } };
+  }
+  if (p[0] === 'world' && p[1] === 'peaces' && (p.length === 3 || (p.length === 4 && p[3] === 'missed'))) {
+    const parties = p[2].split('|');
+    if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
+    for (const x of parties) findCountry(state, x);
+    const what = p.length === 4 ? 'missed' : 'left';
+    return { get: () => state.peaces[p[2]]?.[what] ?? 0, set: (v) => {
+      if (state.peaces[p[2]] === undefined) throw new Error(`No peace to change: ${address}`);
+      state.peaces[p[2]][what] = v;
+      if (what === 'left' && v === 0) delete state.peaces[p[2]];
     } };
   }
   if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest' || p[3] === 'missed')))) {
@@ -267,7 +280,7 @@ export interface Calculation {
   inputs: Record<string, number>;
   result: Record<string, number>;
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
-   *  department that pays (except inflation on the reserve, payments of loans and the upkeep of the forces); what that department may still spend goes down by the same amount. */
+   *  department that pays (except inflation on the reserve, payments of loans, tribute and the upkeep of the forces); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100, the front of a war from −1 to 1. */
   sets?: { address: string; value: number }[];
@@ -276,7 +289,7 @@ export interface Calculation {
 }
 
 /** Only these calculations may take money from a country without a department: inflation on the reserve, which is a loss and not a
- *  payment (Phase 6 step 5b, budget.ts), loans and the upkeep of the forces (below). */
+ *  payment (Phase 6 step 5b, budget.ts), loans, tribute and the upkeep of the forces (below). */
 export const inflationRule = 'reserveInflation';
 export const inflationReason = 'inflation on the reserve';
 
@@ -339,6 +352,27 @@ function upkeepSets(state: GameState, calc: Calculation): { address: string; val
   return less.length === 0 ? [] : [...less, { address: `${calc.subject}.military`, value: totalPower(kept) }];
 }
 
+/** Is this the yearly tribute (section 11: automatic, after the loan and before the upkeep)? Then its moves must be exactly those of the
+ *  terms (peace-terms.ts) for the money it had (inputs.money). Returns the years of peace left and missed as values to set, else null. */
+function tributeSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
+  if (calc.rule !== tributeRule) return null;
+  const c = findCountry(state, calc.subject);
+  const { money } = calc.inputs;
+  if (!(money >= 0 && money <= c.money)) throw new Error(`${tributeRule} of ${calc.subject} needs the money it had: ${String(money)}`);
+  const plan = tributePlan(state, c, money);
+  const right = tributeMoves(plan);
+  const given = calc.moves ?? [];
+  const same = given.length === right.length && right.every((r, i) => {
+    const m = given[i];
+    return m.from === r.from && m.to === r.to && m.amount === r.amount && m.reason === r.reason && m.department === undefined;
+  });
+  if (plan.length === 0 || !same) throw new Error(`${tributeRule} of ${calc.subject} must make exactly these moves: ${JSON.stringify(right)}`);
+  return plan.flatMap(({ peace, left, missed }) => {
+    const address = `world.peaces.${peace.first}|${peace.second}`;
+    return [...(missed !== peace.missed ? [{ address: `${address}.missed`, value: missed }] : []), ...(left !== peace.left ? [{ address, value: left }] : [])];
+  });
+}
+
 /** What the departments have left after these payments, as values to set. Fails if a payment names no department, or more
  *  than its department has left. */
 function departmentSets(state: GameState, moves: NonNullable<Calculation['moves']>): { address: string; value: number }[] {
@@ -374,7 +408,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
   const inflation = isInflation(calc);
-  const loan = inflation ? null : loanSets(state, calc) ?? upkeepSets(state, calc);
+  const loan = inflation ? null : loanSets(state, calc) ?? tributeSets(state, calc) ?? upkeepSets(state, calc);
   const sets = [...(calc.sets ?? []), ...(loan ?? []), ...(inflation || loan !== null ? [] : departmentSets(state, calc.moves ?? []))];
   const slots: ValueSlot[] = [];
   for (const s of sets) {
@@ -457,7 +491,11 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
   for (const [k, w] of Object.entries(state.wars)) {
     v[`world.wars.${k}`] = w.status;
-    for (const what of ['front', 'winner'] as const) v[`world.wars.${k}.${what}`] = w[what];
+    for (const what of ['front', 'winner', 'offer'] as const) v[`world.wars.${k}.${what}`] = w[what];
+  }
+  for (const [k, p] of Object.entries(state.peaces)) {
+    v[`world.peaces.${k}`] = p.left;
+    v[`world.peaces.${k}.missed`] = p.missed;
   }
   for (const [k, l] of Object.entries(state.loans)) {
     v[`world.loans.${k}`] = l.status;

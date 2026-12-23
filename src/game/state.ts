@@ -74,6 +74,22 @@ export interface War {
   front: number;
   /** Who won the last battle: 1 = the attacker, 2 = the defender, 0 = nobody. */
   winner: number;
+  /** The open offer of peace (peace.ts): 0 = none; 1 = the attacker, 2 = the defender, who pays tribute; 3 and 4 = the same two, nobody pays. */
+  offer: number;
+}
+
+/** The years after a war in which the two cannot attack each other (peace.ts, section 48). */
+export interface Peace {
+  /** Country ids: who pays tribute and who gets it; without tribute who had declared the war, and on whom. */
+  first: string;
+  second: string;
+  /** 1 = the first pays tribute; never changes. */
+  tribute: number;
+  sinceTurn: number;
+  /** Turns still to come, with tribute the full payments; a peace that is over is removed. */
+  left: number;
+  /** Tributes in a row that could not be paid in full. */
+  missed: number;
 }
 
 /** A loan, or the offer of one (loans.ts, sections 30 and 35.4). */
@@ -119,8 +135,11 @@ export interface GameState extends WorldState {
    *  Value addresses world.sanctions.<key> = the status. */
   sanctions: Record<string, Sanction>;
   /** Wars by "<attacker>|<defender>", country ids (wars.ts). Empty at the start. Value addresses world.wars.<key> = the status, and
-   *  .front and .winner. */
+   *  .front, .winner and .offer. */
   wars: Record<string, War>;
+  /** Peace after a war by "<first>|<second>", the oldest first (peace.ts). Empty at the start. Value addresses world.peaces.<key> = the turns
+   *  left, and .missed. */
+  peaces: Record<string, Peace>;
   /** Loans and open offers of loans by "<lender>|<borrower>" (loans.ts). Empty at the start. Value addresses world.loans.<key> = the
    *  status and world.loans.<key>.owed, .interest and .missed. */
   loans: Record<string, Loan>;
@@ -138,5 +157,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, sanctions: {}, wars: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, sanctions: {}, wars: {}, peaces: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

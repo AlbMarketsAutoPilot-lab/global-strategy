@@ -25,6 +25,14 @@ export function warOf(state: GameState, id: string): War | null {
 /** Whether these two are at war with each other. */
 export const atWar = (state: GameState, a: string, b: string): boolean => state.wars[`${a}|${b}`] !== undefined || state.wars[`${b}|${a}`] !== undefined;
 
+/** war.offer, an open offer of peace, as a number: who offers, and whether that side pays tribute. */
+export const offerNumber = (byAttacker: boolean, pays: boolean): number => (byAttacker ? 1 : 2) + (pays ? 0 : 2);
+export function offerIn(w: Pick<War, 'attacker' | 'defender' | 'offer'>): { by: string; to: string; pays: boolean } | null {
+  if (w.offer === 0) return null;
+  const byAttacker = w.offer % 2 === 1;
+  return { by: byAttacker ? w.attacker : w.defender, to: byAttacker ? w.defender : w.attacker, pays: w.offer <= 2 };
+}
+
 /** How many of the four waves are lost at this front: the defender's, or the attacker's when it is below 0. */
 export const wavesLost = (front: number): number => Math.floor(4 * Math.abs(front) + 1e-9);
 

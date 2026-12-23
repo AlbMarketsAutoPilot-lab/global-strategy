@@ -118,7 +118,7 @@ test('a small market: other buyers give way, and a chain of swaps delivers what 
   const res = checked(g, () => tradeResources(g, orders));
   assert.deepEqual(res.trades.map((t) => [t.buyer, t.seller, t.amount]).sort(), [['chile', 'argentina', 40], ['peru', 'spain', 50]]);
   assert.deepEqual(res.orders.map((o) => o.notAvailable), [0, 10]);
-  assert.equal(g.calcLog.entries[res.orders[1].calcId - 1].note, 'not enough for sale in countries open to it under sanctions');
+  assert.equal(g.calcLog.entries[res.orders[1].calcId - 1].note, 'not enough for sale in countries open to it under sanctions or in a war');
 });
 
 test('60 made-up markets with sanctions: no sanctioned pair trades, and nobody misses goods that an open seller still has', () => {

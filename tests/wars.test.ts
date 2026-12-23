@@ -69,7 +69,7 @@ test('war: only from turn 11, only a neighbour, not an ally, a democracy needs h
   g.countries.sort((x, y) => (x.data.id < y.data.id ? -1 : 1)); // the first in the list declares first
   const done = declareStage(g, (id) => ({ chile: 'peru', bolivia: 'peru', peru: 'chile' })[id] ?? null);
   assert.deepEqual(done.map((r) => [r.countryId, r.refusal]), [['bolivia', ''], ['chile', 'peru is already at war'], ['peru', 'peru is already at war']]);
-  assert.deepEqual(g.wars, { 'bolivia|peru': { attacker: 'bolivia', defender: 'peru', sinceTurn: 11, status: 1, front: 0, winner: 0 } });
+  assert.deepEqual(g.wars, { 'bolivia|peru': { attacker: 'bolivia', defender: 'peru', sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0 } });
   battleStage(g);
   assert.equal(g.calcLog.entries.filter((e) => e.rule === 'battle').length, 0, 'the first battle is a turn later');
   assert.deepEqual(checkCalcLog(before, g), []);

@@ -593,7 +593,7 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
     const notAvailable = line.asked - line.bought - line.cutForMoney;
     const why: string[] = [];
     if (line.cutForMoney > 0) why.push('not enough money');
-    if (notAvailable > 0) why.push(sanctioned.has(o.countryId) ? 'not enough for sale in countries open to it under sanctions' : 'not enough for sale');
+    if (notAvailable > 0) why.push(sanctioned.has(o.countryId) ? 'not enough for sale in countries open to it under sanctions or in a war' : 'not enough for sale');
     const e = calculate(state, { rule: 'tradeOrder', section: '53', subject: o.countryId,
       inputs: { [`${o.resource}Asked`]: line.asked, price: state.prices[o.resource] as number, economyBudget: state.countries[line.buyer].budget.economy, ...(dealMoney[line.buyer] > 0 ? { paidForDeals: dealMoney[line.buyer] } : {}) },
       result: { [`${o.resource}Bought`]: line.bought, cutForMoney: line.cutForMoney, notAvailable, refused: 0 },

@@ -4,7 +4,7 @@
 // turn's trade. Not in the concept:
 // - both must agree, at a relation of startRelation or more, when it is proposed and when it is accepted;
 // - it ends when the relation is below endRelation, when either side cancels or when
-//   a sanction hits the two (Phase 8 step 5), open proposals too;
+//   a sanction hits the two (Phase 8 step 5) or they are at war (Phase 12 step 4), open proposals too;
 // - in this order: endings by rule, cancellations and refusals, acceptances, proposals, the answers of the countries without their
 //   own orders, and proposals that lapse offerTurns turns after they were made;
 // - a proposal to a country that has itself proposed accepts its proposal;
@@ -16,7 +16,7 @@ import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { relation } from './relations.ts';
-import { blocked } from './sanctions.ts';
+import { blockReason } from './sanctions.ts';
 import { countryOf } from './trade.ts';
 
 type Action = 'cancel' | 'refuse' | 'accept' | 'propose';
@@ -57,7 +57,8 @@ export function agreementRefusal(state: GameState, id: string, what: Action, wit
     return a.status === 2 || a.proposedBy === id ? '' : 'a proposal from another country is refused, not cancelled';
   }
   if (what === 'propose') {
-    if (blocked(state, countryOf(state, id) as CountryState, partner)) return 'a sanction stops all trade between the two';
+    const why = blockReason(state, countryOf(state, id) as CountryState, partner);
+    if (why !== '') return why;
     if (a?.status === 2) return 'there is already an agreement';
     if (a?.proposedBy === id) return 'its proposal is still open';
   } else if (a === undefined || a.status !== 1 || a.proposedBy === id) return 'there is no open proposal from this country';
@@ -108,7 +109,8 @@ export function agreementStage(state: GameState, ordersOf: AgreementOrdersOf = (
   for (const [pair, a] of Object.entries(state.agreements)) {
     const [x, y] = pair.split('|');
     const [cx, cy] = [countryOf(state, x) as CountryState, countryOf(state, y) as CountryState];
-    if (blocked(state, cx, cy)) end(state, pair, 'a sanction stops all trade between the two');
+    const why = blockReason(state, cx, cy);
+    if (why !== '') end(state, pair, why);
     else if (a.status === 2 && relation(state, x, y) < endRelation) end(state, pair, `the relation is below ${endRelation}`);
   }
   for (const [id, o] of own) {
