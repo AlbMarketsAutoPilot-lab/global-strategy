@@ -5,11 +5,13 @@
 // Not in the concept:
 // - lifted sanctions first, then new ones;
 // - when two countries sanction each other the penalty counts once, and trade starts again when both have lifted theirs;
+// - an ally cannot be sanctioned (section 21, agreed); the alliance is cancelled later in stage 6, so the sanction can come a turn later;
 // - no cost, no shortest length, no wait before the next one;
-// - agreed deals pause and tie up no surplus; open offers, trade agreements and proposals end; default diplomacy money goes elsewhere.
+// - agreed deals pause and tie up no surplus; open offers, trade agreements and proposals (of alliances too) end; default diplomacy money goes elsewhere.
 // Countries without their own orders never sanction, so real games have none until players and the AI exist.
 import type { GameState, Sanction } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
+import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { countryOf } from './trade.ts';
@@ -49,7 +51,8 @@ export function sanctionRefusal(state: GameState, id: string, what: 'lift' | 'im
   if (countryOf(state, target) === null) return `unknown country: ${String(target)}`;
   const there = state.sanctions[keyOf(id, target)] !== undefined;
   if (what === 'lift') return there ? '' : 'there is no such sanction to lift';
-  return there ? 'it is already under this sanction' : '';
+  if (there) return 'it is already under this sanction';
+  return allianceBetween(state, id, target) === null ? '' : 'they are allies: the alliance must end first';
 }
 
 /** Carries out or refuses one part of an order: one logged "sanction" calculation. */

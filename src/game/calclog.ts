@@ -20,6 +20,7 @@
 //   world.relations.<country>|<country>   (Phase 8 step 2; −100 to 100; in alphabetical order; missing = 0, set to 0 removes it)
 //   world.deals.<number>   (Phase 8 step 3; 1 = open offer, 2 = agreed; set to 0 removes the deal)
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
+//   world.alliances.<country>|<country>  .ends  .renewal   (Phase 9; 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
@@ -106,6 +107,18 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       if (v === 0) { delete state.agreements[p[2]]; return; }
       if (state.agreements[p[2]] === undefined) throw new Error(`No trade agreement or proposal to change: ${address}`);
       state.agreements[p[2]].status = v;
+    } };
+  }
+  if (p[0] === 'world' && p[1] === 'alliances' && (p.length === 3 || (p.length === 4 && (p[3] === 'ends' || p[3] === 'renewal')))) {
+    const [a, b, more] = p[2].split('|');
+    if (b === undefined || more !== undefined || a >= b) throw new Error(`Unknown value address: ${address}`);
+    findCountry(state, a);
+    findCountry(state, b);
+    const what = (p[3] ?? 'status') as 'status' | 'ends' | 'renewal';
+    return { get: () => state.alliances[p[2]]?.[what] ?? 0, set: (v) => {
+      if (what === 'status' && v === 0) { delete state.alliances[p[2]]; return; }
+      if (state.alliances[p[2]] === undefined) throw new Error(`No alliance or proposal to change: ${address}`);
+      state.alliances[p[2]][what] = v;
     } };
   }
   if (p[0] === 'world' && p[1] === 'sanctions' && p.length === 3) {
@@ -388,6 +401,11 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   for (const [k, n] of Object.entries(state.relations)) v[`world.relations.${k}`] = n;
   for (const [k, d] of Object.entries(state.deals)) v[`world.deals.${k}`] = d.status;
   for (const [k, a] of Object.entries(state.agreements)) v[`world.agreements.${k}`] = a.status;
+  for (const [k, a] of Object.entries(state.alliances)) {
+    v[`world.alliances.${k}`] = a.status;
+    v[`world.alliances.${k}.ends`] = a.ends;
+    v[`world.alliances.${k}.renewal`] = a.renewal;
+  }
   for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
   for (const [k, l] of Object.entries(state.loans)) {
     v[`world.loans.${k}`] = l.status;

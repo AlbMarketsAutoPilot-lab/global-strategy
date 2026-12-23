@@ -530,10 +530,11 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 
 - An alliance is an agreement between **two** countries, as in Civilization 6. Both must agree.
 - Only with a land or sea **neighbour**. A country that grows by conquest gets new neighbours, and so new possible allies.
-- The relation between them must be at least 50.
-- It lasts 10 turns and can be renewed. Either side can end it earlier.
+- The relation between them must be at least 50, to start and to renew. The alliance ends when it falls below 40 (to test).
+- It lasts 10 turns and can be renewed in its last 2 turns, without a gap, if both agree. Either side can end it earlier, without a cost or penalty.
+- A proposal can be answered in the same turn or the next. A country may propose to several others; the first acceptance ends its other proposals of that type.
 - Two countries have one alliance with each other at a time. A country has at most one alliance of each type.
-- Allies cannot attack or sanction each other; they must end the alliance first.
+- Allies cannot attack or sanction each other; they must end the alliance first, and can sanction from the next turn.
 - Proposal: when a country is conquered, all its alliances, vassal agreements, trade agreements, deals and sanctions end, and a vassal it protected is free.
 
 ### 22. Alliance types — Agreed
@@ -541,11 +542,11 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | Type | What both get | Built in |
 | --- | --- | --- |
 | Research | +10% research points | Phase 9 |
-| Trade | No transport cost between the two, and each can buy the other's surplus before the world market | Phase 9 |
+| Trade | No transport cost between the two; each can buy the other's surplus, food included, after agreed deals and before the world market; +10% output of the trade sector and its demand limit (to test) | Phase 9 |
 | No spying | Neither spies on the other | Phase 11 |
 | Military | Exchange of military science, and each defends the other when it is attacked | Phase 12 |
 
-Transport is only about 0.2% of world GDP. If a trade alliance is not worth having in the tests, a stronger bonus is proposed to the owner.
+Research: the 10% is added to the research speed of the system and of artificial intelligence; the top speed stays and no more metals are needed. Trade: neighbours pay only 2% transport, so without the sector bonus the alliance would hardly be worth having (23 December 2026).
 
 ### 23. The duty to defend — Agreed
 

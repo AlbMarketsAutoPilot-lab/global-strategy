@@ -73,6 +73,13 @@ function sanctionAddresses(state: GameState, id: string): string[] {
   return [...keys].filter((k) => k.split('|').includes(id)).sort().map((k) => `world.sanctions.${k}`);
 }
 
+/** Every alliance and proposal of this country, those that are over too. */
+function allianceAddresses(state: GameState, id: string): string[] {
+  const keys = new Set(Object.keys(state.alliances));
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance')) for (const ch of e.changes) keys.add(ch.address.split('.')[2]);
+  return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.alliances.${k}`, `world.alliances.${k}.ends`, `world.alliances.${k}.renewal`]);
+}
+
 /** Every loan and offer that concerns this country as lender or borrower, those that are over too. */
 function loanAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.loans));
@@ -116,7 +123,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId)];
+  const addresses = [...countryAddresses(countryId), ...allianceAddresses(state, countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 

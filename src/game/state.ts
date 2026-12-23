@@ -1,6 +1,7 @@
 // The game state (Phase 2 step 1, sections 2, 20, 24, 25 and 41): the turn-1 world plus the game record (seed,
 // turn). Every country starts with no money, debt or stocks; its
 // first money is the tax of turn 1 (budget.ts).
+import type { AllianceType } from './alliance-terms.ts';
 import { buildTurn1World, type ResourceKey, type StartSystems, type WorldState } from './world-turn1.ts';
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { newRandomState, type RandomState } from './random.ts';
@@ -35,6 +36,20 @@ export interface Agreement {
   proposedTurn: number;
   /** 1 = open proposal, 2 = in force; an agreement that is over is removed. */
   status: number;
+}
+
+/** A proposed alliance or one in force (alliances.ts, sections 20 to 22). */
+export interface Alliance {
+  type: AllianceType;
+  /** Who made the last proposal, for the alliance or its renewal, and when. */
+  proposedBy: string;
+  proposedTurn: number;
+  /** 1 = open proposal, 2 = in force; an alliance that is over is removed. */
+  status: number;
+  /** The turn in whose stage 6 it ends; 0 while it is only proposed. */
+  ends: number;
+  /** 1 = a proposal to renew it is open. */
+  renewal: number;
 }
 
 /** A sanction of one country against another (sanctions.ts, section 17). */
@@ -83,6 +98,9 @@ export interface GameState extends WorldState {
   /** Trade agreements and open proposals by pairKey (agreements.ts). Empty at the start. Value addresses
    *  world.agreements.<pair> = the status. */
   agreements: Record<string, Agreement>;
+  /** Alliances and open proposals by pairKey (alliances.ts). Empty at the start. Value addresses world.alliances.<pair> = the
+   *  status, and .ends and .renewal. */
+  alliances: Record<string, Alliance>;
   /** Sanctions in force by "<by>|<target>", country ids (sanctions.ts). Empty at the start.
    *  Value addresses world.sanctions.<key> = the status. */
   sanctions: Record<string, Sanction>;
@@ -103,5 +121,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, sanctions: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, sanctions: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

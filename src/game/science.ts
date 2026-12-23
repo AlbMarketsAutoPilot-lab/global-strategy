@@ -1,7 +1,8 @@
 // Science (Phase 7 step 1, sections 14 and 47; owner, 22 December 2026). Players split their research between sub-branches and
 // never pick a technology; the points raise levels, and each level is announced as a discovery (discoveries.ts).
 // - Points of a turn = scientists × funding × supply × research speed ÷ (population ÷ settings.research.peoplePerScale), split by the
-//   shares. Research speed = 1 + the system's (section 46) + speedPerAiLevel × the level of Artificial intelligence.
+//   shares. Research speed = 1 + the system's (section 46) + speedPerAiLevel × the level of Artificial intelligence
+//   + researchBonus with a Research alliance (section 22, alliances.ts); more points, never above a top speed and without more metals.
 // - Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns + ⌈n ÷ levelsPerExtraTurn⌉ turns, because
 //   a sub-branch never takes more than cost ÷ that time in one turn (its top speed), however fast research is.
 // Not in the concept: points above a top speed go first to the other sub-branches with a share, in proportion, then equally to
@@ -20,6 +21,7 @@
 //   world without mines there are no metals, so no scientists, and the money goes back to the reserve.
 import type { GameState } from './state.ts';
 import { subBranchKeys, type CountryState, type SubBranchKey } from './world-turn1.ts';
+import { allianceResearchBonus } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { discoveryName } from './discoveries.ts';
 import { gdpPerWorker } from './education.ts';
@@ -57,16 +59,16 @@ export function minimumTurns(level: number, s: Settings): number {
 /** The most points one turn can add towards level n. */
 export const topSpeed = (level: number, s: Settings): number => levelCost(level, s) / minimumTurns(level, s);
 
-/** What research points are multiplied by: the system and Artificial intelligence, added. */
-export const researchSpeed = (c: CountryState, s: Settings): number =>
-  1 + systemRules(c, s).researchSpeed + s.research.speedPerAiLevel * levelOf(c, 'artificialIntelligence');
+/** What research points are multiplied by: the system, Artificial intelligence and a Research alliance, added. */
+export const researchSpeed = (c: CountryState, s: Settings, allianceBonus = 0): number =>
+  1 + allianceBonus + systemRules(c, s).researchSpeed + s.research.speedPerAiLevel * levelOf(c, 'artificialIntelligence');
 
 /** A country's points in one turn, research speed included. Funding and supply are shares from 0 to 1. */
-export function researchPoints(c: CountryState, scientists: number, funding: number, supply: number, s: Settings): number {
+export function researchPoints(c: CountryState, scientists: number, funding: number, supply: number, s: Settings, allianceBonus = 0): number {
   if (!Number.isSafeInteger(scientists) || scientists < 0) throw new Error(`Scientists must be whole people: ${scientists}`);
   for (const [k, v] of [['funding', funding], ['supply', supply]] as const) if (!(v >= 0 && v <= 1)) throw new Error(`${k} must be from 0 to 1: ${v}`);
   const people = c.people.children + c.people.workingAge + c.people.elderly;
-  return people === 0 ? 0 : (scientists * funding * supply * researchSpeed(c, s)) / (people / s.research.peoplePerScale);
+  return people === 0 ? 0 : (scientists * funding * supply * researchSpeed(c, s, allianceBonus)) / (people / s.research.peoplePerScale);
 }
 
 /** Every open sub-branch's share of the points, adding up to 1. */
@@ -285,13 +287,14 @@ export function scienceStage(state: GameState, metalsFor: MetalsFor = suppliedMe
     const { paid, effective, funding } = payOf(state, c);
     const lost = paid - effective;
     const supply = Math.min(1, metals / scientists);
-    const points = researchPoints(c, scientists, funding, supply, state.settings);
+    const allianceBonus = allianceResearchBonus(state, id);
+    const points = researchPoints(c, scientists, funding, supply, state.settings, allianceBonus);
     const from = { from: `${id}.money`, to: 'outside.economy.money', department: 'science' as const };
     const moves = [];
     if (effective > 0) moves.push({ ...from, amount: effective, reason: 'scientists' });
     if (lost > 0) moves.push({ ...from, amount: lost, reason: 'lost to budget efficiency' });
     calculate(state, { rule: 'sciencePayment', section: '47', subject: id,
-      inputs: { scientists, gdpPerWorker: pay, efficiency: c.budgetEfficiency, scienceBudget: c.budget.science, population: c.people.children + c.people.workingAge + c.people.elderly, speed: researchSpeed(c, state.settings) },
+      inputs: { scientists, gdpPerWorker: pay, efficiency: c.budgetEfficiency, scienceBudget: c.budget.science, population: c.people.children + c.people.workingAge + c.people.elderly, speed: researchSpeed(c, state.settings, allianceBonus), ...(allianceBonus > 0 ? { allianceBonus } : {}) },
       result: { effective, lost, funding, supply, points }, moves });
     out.push(...research(state, c, points));
   }

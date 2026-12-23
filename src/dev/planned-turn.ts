@@ -2,6 +2,7 @@
 // files in src/game never import it. With the plan every country follows dev-plan.ts; without it nobody gives orders. With
 // loans the countries also follow loan-plan.ts (Phase 10), off unless asked for.
 import { agreementStage } from '../game/agreements.ts';
+import { allianceStage, type AllianceOrdersOf } from '../game/alliances.ts';
 import { inflationStage, taxStage } from '../game/budget.ts';
 import { dealStage } from '../game/deals.ts';
 import { departmentStage } from '../game/departments.ts';
@@ -37,12 +38,13 @@ export interface PlayedGame {
 /** No loans, random loans, or random loans and borrowers that lose their money, so that they miss instalments. */
 export type LoanChoice = boolean | 'disasters';
 
-/** A test's own orders beside the plan (Phase 10 step 3); the after... functions get what happened to them. */
+/** A test's own orders beside the plan (Phase 10 step 3, Phase 9 step 1); the after... functions get what happened to them. */
 export interface TestOrders {
   rules?(state: GameState): (countryId: string) => RuleOrders;
   repay(state: GameState): RepayOrdersOf;
   afterPayments?(state: GameState, results: LoanResult[]): void;
   sanctions?(state: GameState): SanctionOrdersOf;
+  alliances?(state: GameState): AllianceOrdersOf;
   orders(state: GameState): LoanOrdersOf;
   afterLoans?(state: GameState, results: LoanResult[]): void;
 }
@@ -74,7 +76,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       populationStage(s, lastTurnInputs(s));
     },
     internationalActions: (s) => {
-      sanctionStage(s, own?.sanctions?.(s)); diplomacyStage(s); agreementStage(s); dealStage(s);
+      sanctionStage(s, own?.sanctions?.(s)); diplomacyStage(s); allianceStage(s, own?.alliances?.(s)); agreementStage(s); dealStage(s);
       const done = loanStage(s, loans?.orders(s));
       own?.afterLoans?.(s, done);
     },

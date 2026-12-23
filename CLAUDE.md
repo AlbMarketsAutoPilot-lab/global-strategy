@@ -203,7 +203,7 @@ Sessions: A = steps 1 (medium effort) and 2 (high); B = 3 (high); C = 4 (medium)
 
 Update this table when a step is done.
 
-## 6i. Phase 9 — Alliances (new idea, 23 December 2026; no plan approved yet)
+## 6i. Phase 9 — Alliances (approved plan, 23 December 2026)
 
 On 23 December 2026 the owner removed the old alliances (many countries as one power under a leader, with a common budget, common science, contributions, forced members, independence and loans from alliances). They are erased from the concept and the game; the last version with them is commit `2d4162f`. Do not bring any of it back.
 
@@ -216,9 +216,16 @@ The new idea is in the concept, Part VII (sections 20 to 29). In short:
 
 | Step | Task | Doc sections | Status |
 |---|---|---|---|
-| 1 | Research and Trade alliances: **plan to be proposed and approved first** | 20 to 24, 50 | |
+| 1 | Alliance rules for both types, no sanction between allies, yearly report, Research bonus | 20 to 22 | Done |
+| 2 | Trade alliance: no transport, first right to surplus, trade sector bonus | 20 to 24 | |
+| 3 | Acceptance check in `tests/phase9.test.ts`, trials, `docs/phase9-summary.md` | Part XIII | |
 
-Useful for the plan: Research = +10% points in `src/game/science.ts`. Trade = no transport and first right to surplus; the old market code for buying first without transport is in `src/game/trade.ts` at commit `f887395` (`allied`, `firstSales`). Transport is only about 0.2% of world GDP and buying first changed nothing visible in trials, so check whether a trade alliance is worth having. With the test plan R ≥ 50 first appears on turn 8, and on turn 20 48 pairs have it, 31 of them neighbours (49 countries); the best country has 14, and the Diplomacy victory needs 94 (check in Phase 14). Every country has at least one neighbour, the typical one 7. To decide: how trade alliances and trade agreements fit together; whether metals for science and food are included.
+Rules approved by the owner (23 December 2026) as to test; ★ = not in the first concept:
+- **Step 1 (built):** `src/game/alliances.ts` (`allianceStage`, stage 6 after diplomacy and before trade agreements) and `alliance-terms.ts` (`allyOf`, `allianceBetween`, `allianceResearchBonus`; only type imports); setting `alliances`. Stored in `state.alliances` by pair with type, `ends` and `renewal`; value addresses `world.alliances.<pair>` (1 = proposed, 2 = in force), `.ends`, `.renewal`. An alliance agreed on turn T ends in stage 6 of turn T + 10: 10 turns of trade from T, 10 of research from T + 1. ★ Ends below R 40; renewal in the last 2 turns at R ≥ 50, without a gap. ★ One open proposal per pair, several per country; the first acceptance ends the others of that type. ★ A country without its own orders accepts from R 50, highest R first, and never proposes, renews or cancels. ★ No cost or penalty. ★ `sanctionStage` refuses to sanction an ally, so the sanction can come one turn after cancelling. The Research bonus is added to the system and AI speed; top speed and metals stay. Orders of a test game: `alliances` in `TestOrders` (`planned-turn.ts`). Without alliances all known games are the same.
+- **Step 2 (to build):** no transport on resources, food, science metals and deals. First right at the world price; ★ order: science metals, agreed deals, allies, world market; ★ food included, science metals not (they come first anyway). ★ +10% output of the trade sector with its demand limit also +10%, because the rest saves only 0.04% of world GDP (neighbours pay 2%); estimate, not tested: +0.8% GDP per ally. ★ A trade agreement stays beside it: zero transport wins, and the agreement applies again afterwards.
+- **Step 3:** break rules on purpose; trials: each type alone and both, end limit 40 or 50, trade bonus 0, 10 and 20%.
+
+Useful: the old market code for buying first is in `src/game/trade.ts` at commit `f887395` (`firstSales`); bring nothing else back. Measured with the test plan on turn 20: 31 neighbour pairs with R ≥ 50, about 19 alliances of one type possible, 94% of their trade is food; 71% of iron and 65% of lithium orders are filled; 20 of 138 countries already waste research points at the top speed. +10% research for all from turn 9: world GDP +1.8% on turn 20, 0% on turn 30, +5.5% on turn 40 (noisy). The Diplomacy victory needs 94 countries (check in Phase 14).
 
 Waiting: No spying (Phase 11); Military alliances, vassals, conquest and uprisings (Phase 12); the AI's own choices (Phase 13).
 
@@ -252,7 +259,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: the plan for Research and Trade alliances (section 6i).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Trade alliances (section 6i, step 2).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

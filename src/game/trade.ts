@@ -61,7 +61,8 @@ export function countryOf(state: GameState, id: string): CountryState | null {
   return null;
 }
 
-function areNeighbours(a: CountryState, b: CountryState): boolean {
+/** Whether they are neighbours by land or sea. */
+export function areNeighbours(a: CountryState, b: CountryState): boolean {
   for (const n of a.landNeighbours) if (n.id === b.data.id) return true;
   for (const n of a.seaNeighbours) if (n.id === b.data.id) return true;
   return false;

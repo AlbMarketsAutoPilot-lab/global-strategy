@@ -60,6 +60,10 @@ export const settings = {
    *  agreement needs a relation of startRelation and ends below endRelation; the two pay transportShare of the transport cost
    *  between them; offerTurns = turns after the proposal in which it can still be answered. */
   tradeAgreements: { startRelation: 20, endRelation: 10, transportShare: 0.5, offerTurns: 1 },
+  /** OPEN — to test (sections 21 and 22; owner, 23 December 2026, Phase 9 step 1). An alliance needs a relation of startRelation and
+   *  lasts `turns` turns. ★ It ends below endRelation; it can be renewed in its last renewalTurns turns; offerTurns = turns after a
+   *  proposal in which it can still be answered. A Research alliance adds researchBonus to both sides' research speed. */
+  alliances: { startRelation: 50, endRelation: 40, turns: 10, renewalTurns: 2, offerTurns: 1, researchBonus: 0.10 },
   /** OPEN — to test (sections 17 and 49, agreed: the same as war). What a sanction takes from the relation target of every pair it
    *  hits, once whatever the number of sanctions. */
   sanctions: { relationPenalty: 50 },
