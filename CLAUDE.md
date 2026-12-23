@@ -208,7 +208,7 @@ Update this table when a step is done.
 On 23 December 2026 the owner removed the old alliances (many countries as one power under a leader, with a common budget, common science, contributions, forced members, independence and loans from alliances). They are erased from the concept and the game; the last version with them is commit `2d4162f`. Do not bring any of it back.
 
 The new idea is in the concept, Part VII (sections 20 to 29). In short:
-- **No link ever joins countries in their decisions.** Sanctions, war, spying, diplomacy, trade, taxes and budget stay with each single country.
+- **No link ever joins countries in their decisions.** Sanctions, war, spying, diplomacy, trade, taxes and budget stay with each single country. Only a vassal has limits: no declaring war, and no trade with a country its protector sanctions.
 - **Alliance** = an agreement between two independent neighbours (land or sea), as in Civilization 6: Research, Trade, Military or No spying. R ≥ 50, both agree, 10 turns, renewable, one per pair, one of each type per country; no attack and no sanction between allies.
 - **Vassal** = pays 25% of its budget to a stronger neighbour for protection and cannot declare war; the protector may buy its surplus first at half price. R must be ≥ 50 first and never falls below 50 while it lasts. Vassals count for the Domination and the Diplomacy victory.
 - **Conquest** = by war or after 3 missed loan instalments in a row; the country becomes part of the winner; a human player has lost.
@@ -227,7 +227,7 @@ Rules approved by the owner (23 December 2026) as to test; ★ = not in the firs
 
 Useful: the old market code for buying first is in `src/game/trade.ts` at commit `f887395` (`firstSales`); bring nothing else back. Measured with the test plan on turn 20: 31 neighbour pairs with R ≥ 50, about 19 alliances of one type possible, 94% of their trade is food; 71% of iron and 65% of lithium orders are filled; 20 of 138 countries already waste research points at the top speed. +10% research for all from turn 9: world GDP +1.8% on turn 20, 0% on turn 30, +5.5% on turn 40 (noisy). The Diplomacy victory needs 94 countries (check in Phase 14).
 
-Waiting: No spying (Phase 11); Military alliances, vassals, conquest and uprisings (Phase 12); the AI's own choices (Phase 13).
+Waiting: No spying (Phase 11); Military alliances, vassals (they respect their protector's sanctions, section 26), conquest and uprisings (Phase 12); the AI's own choices (Phase 13). Without a phase yet: culture; elections in the democracies (section 46), which need culture and the military; contact and trade by stage (section 44: neighbours, continent, world), which needs a trial first, because most trade is food.
 
 ## 6j. Phase 10 — Loans and debt (changed on 23 December 2026)
 

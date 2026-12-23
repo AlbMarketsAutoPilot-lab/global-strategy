@@ -458,6 +458,7 @@ Turn 1 (everything at world average, fed, no unemployment, 20% tax, peace): Mark
 - **H above +20:** higher birth rate and more immigration, so a larger workforce.
 - **H below 0:** more emigration and brain drain.
 - **Revolt threshold:** H below the system's revolt threshold (0, −10, −20 or −30, section 46) for 2 turns in a row.
+- **Lost elections:** in the democracies, two lost elections in a row also start riots (section 46).
 - **Revolt damage:** production, revenue and workforce fall by half of H (H = −30 gives −15%).
 - **Revolt duration:** until H is back above the system's revolt threshold, plus 1 turn.
 - **Conquered countries** have an uprising against the conqueror instead of a revolt (section 48).
@@ -501,7 +502,7 @@ Imports, exports, resources, manufactured goods, trade agreements, international
 - The buyer pays transport. Unsold surplus is not stored: mines simply produce less.
 - **Trade alliances and vassals** have a first right to surplus (sections 22 and 26).
 
-**Sanctions — Agreed (23 December 2026).** Every country decides for itself to sanction another country. While a sanction lasts there is no trade at all between the two, and relations take −50, the same as war; two sanctions both ways count once. The country that imposed it can lift it at any time. All other countries are unaffected. Allies must end their alliance before one sanctions the other.
+**Sanctions — Agreed (23 December 2026).** Every country decides for itself to sanction another country. While a sanction lasts there is no trade at all between the two, and relations take −50, the same as war; two sanctions both ways count once. The country that imposed it can lift it at any time. All other countries are unaffected, except the vassals of the country that imposed it, which stop trading with the sanctioned country too (section 26). Allies must end their alliance before one sanctions the other.
 
 ### 18. Culture and influence
 
@@ -524,7 +525,7 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | Loan | The borrower pays it back before anything else; after 3 missed instalments in a row the lender absorbs it (Part VIII) |
 | Conquest | The country becomes part of the winner; only its memory stays, for a possible uprising |
 
-**No link ever joins countries in their decisions — Agreed.** Taxes, budget, workforce, science, trade, sanctions, diplomacy, spying and war stay with each single country. There is no leader, no common budget, no contribution and no shared colour on the map. The only limit is the vassal's: it cannot declare war.
+**No link ever joins countries in their decisions — Agreed.** Taxes, budget, workforce, science, trade, sanctions, diplomacy, spying and war stay with each single country. There is no leader, no common budget, no contribution and no shared colour on the map. The only limits are the vassal's: it cannot declare war, and it does not trade with a country its protector sanctions (section 26).
 
 ### 21. Alliances: the rules — Agreed
 
@@ -573,6 +574,7 @@ A country never gives its resources away; export always means a sale. Every coun
 | --- | --- | --- |
 | Pays or gets | Pays 25% of its national budget every turn, whatever the relation is | Gets it as income |
 | War | Can never declare war | Must join the war when the vassal is attacked |
+| Sanctions | Respects its protector's sanctions: no trade at all with a country the protector sanctions, as long as the sanction and the vassalage last. Its own relation with that country does not take the −50, because it was not its choice | Decides them alone; the vassal's own sanctions do not bind it |
 | Resources | Covers its own needs first | Has the first right to the vassal's surplus, at half the world price and without transport cost |
 | Victory | — | Its vassals count for the Domination and the Diplomacy victory (section 54) |
 
@@ -845,6 +847,16 @@ Systems use generic names; no real country is named as an example. A premade sys
 
 Systems with lower revolt thresholds suffer bigger revolt damage when a revolt comes. In AI Technocracy the ministers' recommendations are applied automatically.
 
+**Elections in the democracies — Agreed (owner, 23 December 2026; values to test; built after culture and the military).** In Market Democracy and Social Democracy the people vote every 5 turns. The vote is calculated from three things: happiness, culture and economy, each with its own threshold. If a threshold is not reached, the government loses the election.
+
+- **First loss:** budget limits for the next 5 turns, until the next vote: a minimum share for the departments that improve what was below its threshold, and a highest share for the military.
+- **Second loss in a row:** the limits stay and riots break out, by the rules of a revolt (section 13). As after every revolt, the country can then change its system.
+- A won election ends the limits and sets the count of losses to 0.
+- **War:** the vote is postponed, and the limits do not apply, only while the country is at war because it was attacked. A war it declared itself changes nothing, so nobody can start a war to avoid elections.
+- So a democracy cannot put its budget into the military and ignore its people, unless it is attacked or changes system.
+- The same rules apply to the AI. The other systems have no elections.
+- The yearly report shows the three values, their thresholds and the turns left until the vote.
+
 ### 47. Science by investment
 
 Players split the science budget between branches and sub-branches; they never pick a technology. Discoveries arrive from the investment and are announced by name. Each raises its sub-branch's level only. Where the budget goes has strategic consequences: investing in sea power instead of land power, or in oil instead of minerals, makes a country strong in one place and weak in another.
@@ -1019,7 +1031,7 @@ Example, spying: A spends 2 million with satellites level 4 (power 2.4 million) 
 
 ### 50. Who decides what — Agreed (23 December 2026)
 
-Every country decides everything for itself: diplomacy, spying, sanctions, war, trade, science, culture, taxes and its budget. Nothing is pooled between countries. An alliance or a vassalage adds only what sections 20 to 26 say.
+Every country decides everything for itself: diplomacy, spying, sanctions, war, trade, science, culture, taxes and its budget. Nothing is pooled between countries. An alliance or a vassalage adds only what sections 20 to 26 say; a vassal also respects its protector's sanctions (section 26).
 
 ### 51. Culture, wonders and great people
 
@@ -1245,6 +1257,7 @@ These must be decided before the system they belong to is built. Most urgent fir
 | 18 | War | Decided (section 48); war speed and cost per unit to set by testing |
 | 19 | Victory | Decided (section 54); turn limit, percentages and project thresholds to set by testing |
 | 20 | Randomness | Decided (section 53.1) |
+| 21 | Elections | Decided (section 46). Open: the three thresholds and how economy and culture are measured, the budget limits, the damage of riots when happiness is not below 0, elections in "My own system", and the phase (culture has none yet) |
 
 Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 
@@ -1305,4 +1318,4 @@ Also proposed, open to testing: the happiness formula, weights, revolt threshold
 
 ### Open
 
-See Part XIV for the twenty open gaps. The most urgent is the value of the starting-output constant.
+See Part XIV for the open gaps. The most urgent is the value of the starting-output constant.
