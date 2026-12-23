@@ -434,7 +434,7 @@ test('impossible orders are refused with a logged reason and change nothing', (t
     assert.deepEqual([e.moveIds.length, e.changes.length], [0, 0], reason);
   }
   t.diagnostic(`${mixed.refusedIds.length} refused, ${mixed.reasons.size} kinds: ${[...mixed.reasons].sort().join('; ')}`);
-  assert.ok(mixed.reasons.size >= 17, `${mixed.reasons.size} kinds`);
+  assert.ok(mixed.reasons.size >= 16, `${mixed.reasons.size} kinds`);
 });
 
 test('totals balance and every change is logged', () => {

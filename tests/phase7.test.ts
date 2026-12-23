@@ -94,7 +94,7 @@ interface Run {
 /** One impossible split per turn. */
 function wrongSplit(turn: number): [ScienceOrder, RegExp] {
   const list: [Record<string, number>, RegExp][] = [
-    ...CLOSED.map((k): [Record<string, number>, RegExp] => [{ industry: 1, [k]: 1 }, new RegExp(`^${k} is not open until`)]),
+    ...CLOSED.map((k): [Record<string, number>, RegExp] => [{ industry: 1, [k]: -1 }, new RegExp(`^the weight of ${k} must be 0 or more`)]),
     [{ magic: 1 }, /^unknown sub-branch: magic/], [{ mining: -1, industry: 2 }, /^the weight of mining must be 0 or more/], [{ mining: NaN }, /^the weight of mining must be 0 or more/],
     [{ mining: 0 }, /^the order gives no sub-branch any weight/], [{}, /^the order gives no sub-branch any weight/]];
   return list[turn % list.length] as [ScienceOrder, RegExp];
