@@ -4,7 +4,7 @@ Dec 11, 2026 · @Lodi
 
 ## Document status
 
-This is the single master description of the game. It replaces the earlier consolidated design and adds the decisions agreed on 11 December 2026: taxes and happiness, loans and debt, alliance sharing, expelling members, and the starting economy.
+This is the single master description of the game. It replaces the earlier consolidated design and adds the decisions agreed on 11 December 2026: taxes and happiness, loans and debt, and the starting economy. On 23 December 2026 the owner replaced the old alliances (many countries acting as one power under a leader) with agreements between independent countries (Part VII); the old version is only in the Git history.
 
 The game will be built in a new GitHub repository. From KAJ it takes only the 100-turn map. Nothing in KAJ is changed.
 
@@ -91,7 +91,7 @@ The game is **single-player only**: one human player against AI countries. There
 | Game name | **Global Strategy** |
 | Language | English only |
 | Difficulty | Changes only how well the AI plays (for example, an easy AI ignores spy reports and survival rules more often) and how many minister hints the player gets. The AI never cheats at any level. |
-| Losing | The player loses when another country reaches a victory. A captured player’s country keeps playing as a forced member and can work toward independence. |
+| Losing | The player loses when another country reaches a victory. A player whose country is conquered, by war or by absorption after a loan (section 29), has lost the game. |
 | Endless game | Optional: the player can switch off the turn limit |
 
 ### 4.2 Phase 1 data sources — Agreed
@@ -164,7 +164,7 @@ Licences: closed by the owner on 17 December 2026. The FAO-based items and the u
 
 ### 5. The country as the unit
 
-Every country has its own territory, population, resources, economy, revenue, budget, taxes, happiness, workforce, infrastructure, science, military, culture, relationships, loans and obligations. A country stays a country inside an alliance and after being captured.
+Every country has its own territory, population, resources, economy, revenue, budget, taxes, happiness, workforce, infrastructure, science, military, culture, relationships, loans and obligations. A country stays fully independent in an alliance and as a vassal. A conquered country no longer exists as a country (section 29).
 
 ### 6. The economy
 
@@ -330,29 +330,27 @@ Spending on defense does not create an army, and spending on science does not cr
 
 ### 11. Revenue accounting
 
-The engine keeps these values separate: GDP, government revenue, tax revenue, available budget, spending, debt repayments, alliance contribution and alliance income share. Alliance contributions come from the national budget, never directly from GDP.
+The engine keeps these values separate: GDP, government revenue, tax revenue, available budget, spending, debt repayments and vassal fees. A vassal fee comes from the national budget, never directly from GDP.
 
 **Budget rules — Agreed (values to test).**
 
 | Step | What happens |
 | --- | --- |
-| 1. Income | National budget = tax rate × last turn's GDP + alliance income share + interest received on loans + tribute received |
-| 2. Alliance contribution | 25% (voluntary) or 50% (forced) of the national budget |
-| 3. Fixed payments, automatic | Loan instalment, tribute paid, military upkeep |
-| 4. Available money | National budget − contribution − fixed payments + reserve + any new loan received |
+| 1. Income | National budget = tax rate × last turn's GDP + interest received on loans + vassal fees received + tribute received |
+| 2. Loan instalment, automatic | Always first, before everything else |
+| 3. Other fixed payments, automatic | Vassal fee (25% of the national budget, section 26), tribute paid, military upkeep |
+| 4. Available money | National budget − fixed payments + reserve + any new loan received |
 | 5. Allocation | The player splits available money between departments, then branches |
 | 6. Unspent money | Kept as reserve for the next turn, without interest; inflation reduces it (see below) |
 
 - Last turn's GDP is used because the budget is set before this turn's production. Turn 1 uses the labour-only GDP.
-- **Loans come after the contribution and before the departments**, in this order: instalments, early repayments, then new loans are paid out. Only then do alliances and departments split their money. A loan and its repayment are no income: they are not in GDP, taxes, the national budget or contributions. Only the interest is income of the lender; it counts in its national budget of the next turn and is not taxed. If the lender is an alliance, its members share the interest (section 24).
-- **Money withheld after a default** (section 33) never reaches the borrower: it is not in its national budget, and it pays no contribution on it. A lending country gets it at the end of the turn; only the interest is its income.
-- The contribution is calculated before loans, so borrowed money is never counted twice. It comes from the income only: this turn's tax, last turn's resource sales, tourist fees and interest received, and the income share; not from the reserve, and not from contributions that came back (section 24).
+- **Loans come first**, after the taxes and before the departments: instalments, early repayments, then new loans are paid out. A loan and its repayment are no income: they are not in GDP, taxes or the national budget. Only the interest is income of the lender; it counts in its national budget of the next turn and is not taxed.
 - **A reserve is optional.** A country may spend all its available money every turn, or keep some, as its strategy decides. Any reserve kept is used first if fixed payments exceed income.
-- **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees, returned contributions) is not reduced that time. The reserve of an alliance loses in the same way, measured against the GDP of its members.
-- A default happens only if income plus any reserve, after the contribution, cannot cover fixed payments. Then nothing is taken, and the loan is in default the same turn (section 31). It also starts a dark age.
+- **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees, interest received) is not reduced that time.
+- If income plus any reserve cannot cover the loan instalment, the country pays all it has and gets a warning; after 3 missed instalments in a row the lender absorbs it (section 31). A missed instalment also starts a dark age.
 - No deficit spending: the only way to spend more than is available is a loan (at most one).
 
-**Budget efficiency** (applies to the player's spending, never to loan, tribute or contribution payments):
+**Budget efficiency** (applies to the player's spending, never to loan, tribute or vassal payments):
 
 ```latex
 \text{Efficiency} = 80\% + 20\% \times \frac{\text{administration workers}}{\text{needed}} + 5\% \times \text{AI level} \quad (\text{at most } 100\%)
@@ -365,13 +363,13 @@ Needed = 1 skilled administration worker per 100 people.
 | Economy | Public investment per sector (section 6) |
 | Education | Student places (section 8) |
 | Science | Funding per sub-branch (section 47) |
-| Infrastructure | Infrastructure value, used by happiness and independence |
+| Infrastructure | Infrastructure value, used by happiness |
 | Health and social services | Services per person, used by happiness |
 | Defense | New units = money ÷ unit cost (section 48) |
 | Culture | Culture points, wonders |
 | Diplomacy, Spying | Money spent per chosen country (section 49) |
 
-Alliance members do not fund Defense, Diplomacy or Spying. Allocations change once per turn; cutting a department is allowed, and its formulas slow down. Nothing is locked.
+Allocations change once per turn; cutting a department is allowed, and its formulas slow down. Nothing is locked.
 
 | Military cost | Value |
 | --- | --- |
@@ -379,7 +377,7 @@ Alliance members do not fund Defense, Diplomacy or Spying. Allocations change on
 | Upkeep | 10% of unit cost per turn, automatic |
 | Personnel | 10 workers per unit, from the workforce |
 
-Example, voluntary member: national budget 1,032 million (tax 1,022 + share 10); contribution 25% = −258; loan instalment −15; reserve +20; available 779 million; 701 million effective at 90% efficiency.
+Example, a protected vassal: national budget 1,032 million (tax 1,022 + interest received 10); loan instalment −15; vassal fee 25% = −258; reserve +20; available 779 million; 701 million effective at 90% efficiency.
 
 **Infrastructure and services — Agreed (values to test).**
 
@@ -387,7 +385,7 @@ Example, voluntary member: national budget 1,032 million (tax 1,022 + share 10);
 \text{Infrastructure}_t = \text{Infrastructure}_{t-1} \times 95\% + \frac{\text{infrastructure budget} \times \text{efficiency}}{\text{geography cost multiplier}}
 ```
 
-Infrastructure is a stock that wears 5% per turn. Infrastructure per person feeds the housing & infrastructure input of happiness and independence indicator 6. It does not add to production.
+Infrastructure is a stock that wears 5% per turn. Infrastructure per person feeds the housing & infrastructure input of happiness. It does not add to production.
 
 ```latex
 \text{Services per person} = \frac{(\text{health budget} + \text{education budget}) \times \text{efficiency} \times \text{staffing}}{\text{population}}
@@ -421,7 +419,7 @@ Happiness H runs from −100 to +100. Each input is scored from −100 to +100 a
 | Taxes | Higher taxes lower the score |
 | Health and education services |  |
 | Housing and infrastructure |  |
-| Security | War, occupation, forced membership lower it |
+| Security | War and paying tribute lower it |
 | Culture | Wonders, artists |
 | Freedom | Weighted by the country's system of government (section 46) |
 
@@ -445,7 +443,7 @@ Equal to the world average gives 0; 1.5× gives +20; 2× gives +33; 3× gives +5
 | Taxes | 50 − 2.5 × tax rate in % (0% = +50, 20% = 0, 60% = −100) | 10 |
 | Health & education services | Ratio to world average | 10 |
 | Housing & infrastructure | Ratio to world average | 10 |
-| Security | Peace +20, war −50, paying tribute −30, forced member −30, voluntary alliance member +10, added together | 10 |
+| Security | Peace +20, war −50, paying tribute −30, added together | 10 |
 | Culture | Ratio to world average | 5 |
 | Freedom | Market or Social Democracy +50, Autocracy 0, Single-Party State, Military Rule, AI Technocracy −50; My own system follows its rules | High 15, Medium 10, Low 5 |
 
@@ -462,7 +460,7 @@ Turn 1 (everything at world average, fed, no unemployment, 20% tax, peace): Mark
 - **Revolt threshold:** H below the system's revolt threshold (0, −10, −20 or −30, section 46) for 2 turns in a row.
 - **Revolt damage:** production, revenue and workforce fall by half of H (H = −30 gives −15%).
 - **Revolt duration:** until H is back above the system's revolt threshold, plus 1 turn.
-- **Occupied countries** have an uprising against the occupier instead of a revolt (section 48).
+- **Conquered countries** have an uprising against the conqueror instead of a revolt (section 48).
 
 ## Parts IV–VI — Science, military, diplomacy, trade, culture, intelligence
 
@@ -479,7 +477,7 @@ Science starts at 0. There is no technology tree and players never choose a tech
 
 Effects of each sub-branch are in section 47.
 
-A technology is a permission to build something, not the thing itself. Using a science or military achievement needs workforce, resources and money: money to build it and to keep it running each turn. This applies the same way to a country and to an alliance. Whether a country can afford to use a technology is a key decision. This matters for alliance sharing (section 23).
+A technology is a permission to build something, not the thing itself. Using a science or military achievement needs workforce, resources and money: money to build it and to keep it running each turn. Whether a country can afford to use a technology is a key decision.
 
 ### 15. Military
 
@@ -489,7 +487,7 @@ Military capability is several values, not one: development, defense, offense, a
 
 ### 16. Diplomacy
 
-Countries start with no relationships. Relationships grow from actions and have several dimensions (for example strong trade but poor diplomatic relations). Tools: negotiations, treaties, cooperation, trade agreements, sanctions, international pressure, alliance membership.
+Countries start with no relationships. Relationships grow from actions and have several dimensions (for example strong trade but poor diplomatic relations). Tools: negotiations, treaties, cooperation, trade agreements, sanctions, international pressure, alliances, vassalage. Every country decides all of these for itself.
 
 ### 17. Trade
 
@@ -501,9 +499,9 @@ Imports, exports, resources, manufactured goods, trade agreements, international
 - **Player contacts others:** the player picks a country on the right-hand map and offers a quantity and price (default: world price). The AI accepts when the deal passes its trade rule.
 - **Standing orders:** a trade can repeat every turn until cancelled.
 - The buyer pays transport. Unsold surplus is not stored: mines simply produce less.
-- **Alliance priority:** a member's request for your surplus at world price without transport cannot be refused while you have that surplus.
+- **Trade alliances and vassals** have a first right to surplus (sections 22 and 26).
 
-**Sanctions — Agreed.** Only an alliance, through its leader, can sanction another alliance or a country. While a sanction lasts there is no trade at all between the alliance's members and the target, and relations take −50, the same as war. Members must obey. The leader can lift it at any time. Countries outside both sides are unaffected. A sanction against a member of an alliance is a sanction against its whole alliance (section 50).
+**Sanctions — Agreed (23 December 2026).** Every country decides for itself to sanction another country. While a sanction lasts there is no trade at all between the two, and relations take −50, the same as war; two sanctions both ways count once. The country that imposed it can lift it at any time. All other countries are unaffected. Allies must end their alliance before one sanctions the other.
 
 ### 18. Culture and influence
 
@@ -513,137 +511,82 @@ Culture starts at 0 and grows from cultural production, education and internatio
 
 Starts at 0. Covers information gathering, discovering other countries' capabilities, technology theft, sabotage and covert operations. Effectiveness depends on developed capability; every operation has a cost, a risk of detection and consequences.
 
-## Part VII — Alliances
+## Part VII — Alliances, vassals and conquest
 
-### 20. One alliance type
+Decided by the owner on 23 December 2026. It replaces the old alliances with a leader, a common budget and common decisions. All values are to be tested.
 
-There is exactly one alliance type. It covers economy, military, science, resources, diplomacy, culture and intelligence. On the map an alliance is shown as one political territory, but every member country keeps its own population, resources, economy, statistics, government and identity.
+### 20. The four links between two countries
 
-### 21. Creating and leading
-
-An alliance needs a founder and at least one willing member. The founder is the leader. There is no voting.
-
-The leader controls: the alliance budget, common priorities, collective military decisions, war and peace, collective diplomacy, and expelling members.
-
-### 22. What an alliance cannot do — Agreed
-
-**An alliance never manages a member's economy.** Every member, the leader's own country included, manages only its own population, resources, taxes, budget and workforce. The leader does not manage other members' economies.
-
-The **decisions a member gives up are diplomacy (spying included) and the military, which pass to the alliance (section 50)**. A member that wants to stay must obey the alliance's diplomacy; for example, it may not trade with a country under alliance sanctions.
-
-### 23. Shared breakthroughs — Agreed
-
-- A science or military breakthrough made by any member becomes valid for every member, however small.
-- A breakthrough made at alliance level (paid from the alliance budget) is also valid for every member.
-- Each member still needs its own workforce, resources and money to use the technology.
-- A member behind the best one gains one level per sub-branch and turn, without its own research. The common research and its rules are in section 47.
-
-### 24. Alliance budget and income — Agreed
-
-Members contribute a percentage of their national budget. The leader decides how the alliance budget is spent. The alliance can lend from its whole budget, before the split below (Part VIII); it needs no reserve for that.
-
-**All alliance income** (for example interest from loans) **is split equally among member countries**, whatever their size. A member's share is paid into its national budget as normal budget money; the contribution percentage then applies to it like any other budget money. Each amount is counted once.
-
-**The budget each turn — Agreed (22 December 2026, values to test).**
-
-- Members pay after their taxes and before their departments split the money. Budget efficiency takes nothing.
-- Then loans are repaid to the alliance and new ones are paid out (section 11). Repaid money comes back into the budget: it can be lent again in the same turn, is spent, or goes back to the members.
-- Interest is never lent or split. At the end of the turn it is shared equally (above).
-- The leader splits the whole budget, an old reserve and repaid loans included: diplomacy 12%, science 0% and reserve 0% until changed. The split stands until the leader changes it.
-- At the end of the turn, what was not spent or kept as reserve goes back to the members in proportion to their national income. It is not income: no tax and no second contribution on it.
-- Only members that paid this turn and are still members get returned money and income shares.
-- A member in default on a loan gets neither until its debt is paid: both go to its lender (section 33).
-- A member that leaves loses what it paid that turn. A member that is expelled gets its part of the whole budget at once.
-- When the leader dissolves the alliance, every country that goes free gets its part of the whole budget. When only the leader is left, it gets all of it.
-
-An alliance has a budget, never a GDP. Its other statistics are derived from members without double-counting. Contributions are money only: the alliance never receives a second copy of a member's GDP or resources.
-
-### 25. Membership types
-
-| Rule | Voluntary member | Forced member |
-| --- | --- | --- |
-| Country continues to exist, own government | Yes | Yes |
-| Manages its own economy | Yes | Yes |
-| Obeys alliance diplomacy | Yes | Yes |
-| Contribution of national budget | 25% (agreed) | 50% (agreed) |
-| Receives breakthroughs and income share | Yes, while contributing | Yes, while contributing; no income share while in default (section 33) |
-| Can leave freely | Yes | No |
-| Must meet development conditions to leave | No | Yes |
-
-Voluntary members can join, leave at any time, become independent or join another alliance. Joining should bring calculated diplomatic gains; leaving, calculated losses.
-
-### 26. Ways to become a forced member — Agreed
-
-1. **Capture.** A captured country is not eliminated. It becomes a forced member of the captor: of a new alliance led by the captor country, or of the captor's alliance.
-2. **Default on a loan** (Part VIII).
-
-### 27. Expelling members — Agreed
-
-The leader can expel any member. Expelling has a real cost: **any unpaid loan of the expelled country is written off as a loss for the alliance.** The expelled country receives no more breakthroughs or income share.
-
-Purpose: a member whose contribution has fallen to almost nothing still takes an equal income share. Expelling lets the alliance stop that, but only when the member costs more than the debt written off.
-
-### 28. Leaving forced membership
-
-A forced member becomes eligible to leave only after reaching sufficient development compared with the leader's country, using normalized indicators (raw GDP favours large populations).
-
-The 8 indicators and how they are compared are set out under "Independence indicators" below. Option A (majority) is agreed.
-
-| Option | Condition |
+| Link | What it means |
 | --- | --- |
-| A (earlier recommendation) | Better than the leader in a majority, e.g. 5 of 8 |
-| B | Better in every indicator |
-| C | A weighted index higher than the leader's |
+| Alliance (Research, Trade, Military or No spying) | Two equal partners, both fully independent |
+| Vassalage | One country pays 25% of its budget to be protected; both stay countries |
+| Loan | The borrower pays it back before anything else; after 3 missed instalments in a row the lender absorbs it (Part VIII) |
+| Conquest | The country becomes part of the winner; only its memory stays, for a possible uprising |
 
-The condition must hold for several consecutive turns. Eligibility gives a choice, not automatic independence. On independence the contribution stops, the full budget returns, the territory separates on the map, relationships change and the former leader may suffer calculated consequences. Independence must never be mathematically impossible. A country captured by war can also free itself by winning an uprising (section 48).
+**No link ever joins countries in their decisions — Agreed.** Taxes, budget, workforce, science, trade, sanctions, diplomacy, spying and war stay with each single country. There is no leader, no common budget, no contribution and no shared colour on the map. The only limit is the vassal's: it cannot declare war.
 
-**Independence rule — Agreed.** A forced member becomes eligible when it is at least **10% better than the leader in 5 of the 8 indicators** for **10 turns in a row**. Happiness is always one of the 8 compared, but does not have to be among the 5 won. Independence is allowed during a war. It is never allowed while the country has an open loan.
+### 21. Alliances: the rules — Agreed
 
-**Independence indicators — Agreed (margins to test).** Every indicator is measured per person, per worker or as a share, never as a total, so countries of any size compare fairly.
+- An alliance is an agreement between **two** countries, as in Civilization 6. Both must agree.
+- The relation between them must be at least 50.
+- It lasts 10 turns and can be renewed. Either side can end it earlier.
+- Two countries have one alliance with each other at a time. A country has at most one alliance of each type.
+- Allies cannot attack or sanction each other; they must end the alliance first.
 
-| # | Indicator | Measured as | Better means |
-| --- | --- | --- | --- |
-| 1 | Happiness | Score from −100 to +100 | At least 10 points higher than the leader |
-| 2 | GDP per person | GDP ÷ population | At least 10% higher |
-| 3 | Productivity | GDP ÷ employed workers | At least 10% higher |
-| 4 | Revenue per person | Government revenue ÷ population, before the alliance contribution | At least 10% higher |
-| 5 | Science | Scientists per 1,000 people | At least 10% higher |
-| 6 | Infrastructure | Infrastructure value ÷ population | At least 10% higher |
-| 7 | Education | Skilled workers ÷ total workforce | At least 10% higher |
-| 8 | Economic growth | Average GDP growth over the last 10 turns | At least 1 percentage point higher |
+### 22. Alliance types — Agreed
 
-- Science counts the country's own scientists, not its science level, because alliances share breakthroughs and levels would always be equal.
-- Happiness and growth use points, because they can be zero or negative.
-- Revenue is measured before the contribution, so the contribution itself does not block independence.
+| Type | What both get | Built in |
+| --- | --- | --- |
+| Research | +10% research points | Phase 9 |
+| Trade | No transport cost between the two, and each can buy the other's surplus before the world market | Phase 9 |
+| No spying | Neither spies on the other | Phase 11 |
+| Military | Exchange of military science, and each defends the other when it is attacked | Phase 12 |
 
-Each turn the forced member is compared with the leader country (not the alliance). Winning 5 or more of the 8 adds 1 to its counter; otherwise the counter returns to 0. At 10 the country is eligible and may choose independence, if it has no open loan.
+Transport is only about 0.2% of world GDP. If a trade alliance is not worth having in the tests, a stronger bonus is proposed to the owner.
 
-Example: leader with 3 million people, forced member with 10 million.
+### 23. The duty to defend — Agreed
 
-| Indicator | Leader | Forced member | Needed | Won |
-| --- | --- | --- | --- | --- |
-| Happiness | 30 | 42 | 40 | Yes |
-| GDP per person | 12,000 | 12,500 | 13,200 | No |
-| Productivity | 25,000 | 28,000 | 27,500 | Yes |
-| Revenue per person | 3,000 | 3,400 | 3,300 | Yes |
-| Scientists per 1,000 | 4.0 | 4.5 | 4.4 | Yes |
-| Infrastructure per person | 20,000 | 21,000 | 22,000 | No |
-| Skilled share | 40% | 45% | 44% | Yes |
-| Growth (10-turn average) | 3.0% | 3.5% | 4.0% | No |
+It holds for military allies and for the protector of a vassal. It counts only when the ally or vassal **is attacked**, never when it attacks. It does not pass on: the allies of the country that helps do not have to join.
 
-The forced member wins 5 of 8, so this turn counts toward the 10.
+### 24. Resources — Agreed
 
-**Details — Agreed (22 December 2026, values to test).**
+A country never gives its resources away; export always means a sale. Every country uses its own resources first, and only its surplus can be sold. A trade ally or a protector can buy that surplus before others.
 
-- The comparison is made at the end of every turn, from the turn the country becomes a forced member. One bad turn sets the counter back to 0, also when it was 10.
-- When both have 0, nobody wins that indicator. Employed workers are the workforce without students and unemployed. Education counts skilled and expert workers. Revenue leaves out shares of the alliance's income.
-- Growth is averaged over the years both have, at most 10, counted from the start of the forced membership.
-- Independence is an order. The country gets its part of the alliance's budget at once, keeps its science levels and relations, and can join the same leader again after 5 turns.
-- When the leader dissolves the alliance, forced members that meet the rule go free too. If nobody would go free, it cannot be dissolved.
+### 25. Vassals: how it starts and ends — Agreed (built in the military phase)
 
-### 29. When an alliance captures a country
+- Only by agreement of both. The protector must be a neighbour of the vassal, so that it can really help, and stronger.
+- A vassal has one protector and cannot have vassals itself.
+- War between the two is forbidden while it lasts. Either side can end it; then one full turn must pass before one can attack the other.
+- It suits small countries that have no money for an army.
 
-The same rules apply. Example: the alliance of Albania, Greece and Italy captures France. France becomes a forced member, keeps its population, resources and government, pays the forced contribution, and cannot leave until it meets the independence conditions.
+### 26. Vassals: what each side gets — Agreed (built in the military phase)
+
+| | Vassal | Protector |
+| --- | --- | --- |
+| Pays or gets | Pays 25% of its national budget every turn, whatever the relation is | Gets it as income |
+| War | Can never declare war | Must join the war when the vassal is attacked |
+| Resources | Covers its own needs first | Has the first right to the vassal's surplus, at half the world price and without transport cost |
+| Victory | — | Protected vassals count for the Diplomacy victory (section 54) |
+
+The loan comes before the fee. If the rest of a vassal's budget is not enough for the full 25%, the protection ends. A vassal sets its own taxes, like every country.
+
+### 27. Ways to conquer a country — Agreed (built in the military phase)
+
+1. **War:** the country's units reach 0 (section 48).
+2. **Debt:** 3 missed loan instalments in a row; the lender absorbs the borrower (section 31).
+
+### 28. No other way to lose or win independence — Agreed
+
+There is no forced membership and no independence by better indicators. A conquered country can become free again only by winning an uprising (section 48).
+
+### 29. What conquest means — Agreed (built in the military phase)
+
+- The conquered country **no longer exists as a country**. Its people, territory, resources, taxes, output and everything else become part of the winner.
+- Only its memory stays: its culture, its territory and its share of the people. It is a possible country, nothing more. Under certain conditions an uprising brings it back; this is only for countries run by the computer.
+- **For a human player the game is lost.**
+- The winner takes over its debt (section 35.3).
+- Every conquest makes the winner stronger, so one country could swallow the world. Poor and unhappy new regions and uprisings must slow this down; the values are set in the military phase.
 
 ## Part VIII — Loans and debt
 
@@ -651,94 +594,59 @@ All rules in this part are **Agreed**, except the values marked open.
 
 ### 30. Who can lend and borrow
 
-| Borrower | May borrow from |
-| --- | --- |
-| Independent country | Another country or an alliance |
-| Alliance member (voluntary or forced) | **Only its own alliance's budget.** Not from other members, other countries or other alliances. To borrow outside, it must leave the alliance first. |
-
-Loans carry a **fixed interest rate** for simplicity: 7% (section 35.4).
+Only countries lend and borrow, each for itself. Loans carry a **fixed interest rate** for simplicity: 7% (section 35.4).
 
 **One open loan per country.** No country can take a second loan until the first is fully repaid with interest.
 
-**Rules for loans between countries — Agreed on 23 December 2026 (to test).**
+**Rules — Agreed on 23 December 2026 (to test).**
 
-- Lender and borrower are land or sea neighbours. Neither is in an alliance when they agree; a country that joins one later keeps the loans it gave.
-- A country with an open loan cannot lend, cannot found an alliance and can join only the alliance of its lender. A country that has lent can still borrow.
+- Lender and borrower are land or sea neighbours.
+- A country with an open loan cannot lend. A country that has lent can still borrow.
 - Either side proposes an amount; the terms are fixed. The other can answer until the next turn, then the offer lapses. There is at most one open offer between two countries, and it can be taken back.
 - A lender can promise at most its national budget of the year, all its open offers together. The loan is paid out at the start of the next turn; if the lender no longer has the full amount, it lapses.
 
-**Rules for loans from an alliance — Agreed on 23 December 2026 (to test).** As above, except:
+### 31. When a country cannot pay — Agreed (23 December 2026)
 
-- The leader decides alone. It offers a loan or answers a request; nobody else in the alliance can lend its money.
-- It lends to its own members, voluntary or forced, and to independent countries that border any member. The leader itself cannot borrow.
-- It can promise at most what its members of today would contribute from their national budgets of the year, plus the reserve it keeps, all its open offers together. The loan is paid out at the start of the next turn from the whole budget, without the interest of that turn; if that is not enough, it lapses.
-- An open offer ends when the alliance ends.
+- The loan is paid first, before protection and everything else in the budget.
+- A country that cannot pay the full instalment pays **everything it has**. The rest stays owed and the 7% interest goes on, also on interest that was not paid.
+- It gets a clear warning: "warning 1 of 3". It can save itself by raising its taxes or spending less.
+- One full instalment ends the row, and the count starts again at 0.
+- After **3 missed instalments in a row** the lender **absorbs** the country (section 29). For a human player the game is lost.
+- Absorption is built together with conquest in the military phase. Until then such a country goes on paying all it has.
 
-### 31. What a default is
+Example: 1,000 are owed, the instalment is 143 and the country has only 100. It pays 100: 70 of interest and 30 of the loan. It still owes 970, and this is warning 1 of 3.
 
-A default is **one missed payment**: the country's money after the contribution is less than the instalment. Nothing is taken then. The default follows in stage 5 of the same turn; nobody can pay in between.
+### 32. What is paid first — Proposal, built to test
 
-### 32. What a default causes
+A payment covers the unpaid interest of earlier turns, then the interest of this turn, then the loan. The payment asked is never less than the interest of the turn, so a debt cannot grow while the country pays in full.
 
-| Borrower | Lender | Result of default |
-| --- | --- | --- |
-| Independent country | A country in no alliance | Becomes a forced member under that country, which founds an alliance and leads it |
-| Independent country | A country that has joined an alliance since, as leader or member | Becomes a forced member of that alliance, under its leader |
-| Independent country | An alliance | Becomes a forced member of that alliance, under its leader |
-| Voluntary alliance member | Its own alliance, or a country | Becomes a forced member of the same alliance: can no longer leave, contribution rises from 25% to 50% |
-| Forced alliance member | Its own alliance, or a country | Stays forced; withholding below applies |
+### 33. Taxes stay free
 
-**Rules — Agreed on 23 December 2026 (to test).**
+A country with a debt sets its own taxes, like every other. Nothing forces it to keep them high; it only risks being absorbed.
 
-- **The debt is fixed:** what is still owed plus the interest of this year. It does not grow any more and there are no more compulsory instalments. Example: 1,000 still owed becomes 1,070.
-- Until all is paid, the country cannot borrow, lend or become independent. After that it stays a forced member until it meets the independence rule (section 28).
-- Neighbours, waiting times and the relation do not matter for this kind of membership. The relation stays as it is.
-- Open invitations, offers, trade agreements, deals between the new allies and sanctions between the two end by their own rules in the same turn.
-- A country that was independent pays its first contribution next turn. A new alliance has no money in its first turn.
-- If a lender is in default in the same turn, it comes first; its borrower then joins the same alliance.
-- A country can lend first and borrow later. If its borrower then defaults, it founds an alliance although it has a loan itself. This is the only way to lead with a loan; it cannot take new members until it has repaid.
-- Until the rules for captors exist (section 35.3), a leader that defaults goes on leading; what its alliance would pay it repays its debt.
+### 34. No other effect
 
-### 33. Withheld income after a default inside an alliance
-
-A member that defaults receives **no alliance income share and no returned contribution until its debt, including interest, is fully paid.** Both are withheld at the end of each turn and **counted automatically as repayment** of the debt: the income share first, then the returned contribution, and always the unpaid interest before the loan. What is above the debt is paid out as usual.
-
-- **The alliance is the lender:** the other members get the money in the same turn. The interest is income and is shared equally; the rest is returned money and goes by national income.
-- **A country is the lender:** it gets the money, wherever it is now. Only the interest is its income.
-- Members that are in default themselves get nothing of what is withheld from others. If every member is in default, the leader gets it.
-- A country that was a voluntary member has already paid this turn, so its money is withheld from the same turn on. One that was independent starts next turn.
-- From the next turn on, the country can also pay from its own budget, as much as it wants.
-
-Example: Greece defaults on an alliance loan of which 1 billion is still owed. With this year's 7% it owes 1,070 million. Each turn its alliance would pay it 10 million of income and 240 million of returned contribution. In the first turn, 70 million of this pay the interest and 180 million the loan, so 820 million are left. Greece cannot take a new loan until all is paid.
-
-In a trial with 270 countries, a full loan missed at the first instalment was repaid this way in about 4 years, at most 7. If the leader keeps the contributions as a reserve, there is less to withhold and it takes longer; the country can then pay by itself.
-
-Why automatic repayment: a forced member pays 50% of its budget and receives nothing back. If the withheld money did not reduce the debt, a weak country could be trapped forever, which breaks the rule that forced membership must never be inescapable.
-
-### 34. Expulsion and debt
-
-If the leader expels a member with an unpaid loan, the unpaid amount is written off as an alliance loss (section 27).
+A missed instalment changes no relation, agreement or deal. It starts a dark age (section 52, not built yet).
 
 ### 35. Accounting
 
-Loan money, interest, repayments and withheld shares are each counted once. A country's debt is always exactly what it still owes on its loan, without the interest to come; after a default it includes the interest of that year. A loan and its repayment are no income; interest is (section 11). Interest received by an alliance is alliance income and is split equally among members, a member that borrowed included unless it is in default (sections 24 and 33); what is repaid is not, and comes back into its budget.
+Loan money, interest and repayments are each counted once. A country's debt is always exactly what it still owes: the rest of its loan and the interest it could not pay, without the interest to come. A loan and its repayment are no income; interest is (section 11).
 
 ### 35.1 Loans are independent of war and politics — Agreed
 
-Loans have nothing to do with war or politics. They continue to be paid under the general rules, even between countries or alliances at war.
+Loans have nothing to do with war or politics. They continue to be paid under the general rules, even between countries at war.
 
-### 35.2 No leaving while a loan is open — Agreed
+### 35.2 Loans, alliances and vassals — Proposal
 
-No country can leave an alliance while it has an open loan. This applies to voluntary members and to forced members that meet the independence conditions: **no independence in any case while a loan is involved.** No country is trapped, because a defaulter's withheld income share and returned contribution pay the debt down automatically (section 33).
+A loan does not hinder an alliance or a vassalage, and neither changes a loan. Only a vassal's fee has to wait for the loan (section 26).
 
-### 35.3 Capture of a country with debt — Agreed
+### 35.3 Conquest of a country with debt — Agreed (details in the military phase)
 
-1. The capturing alliance pays the captured country's debt and cannot refuse. If the captor is a single country, the captor country's budget pays, as leader of the new forced alliance.
-2. The captured country then owes the captor. The captor pays the original lender; the captured country repays the captor. Its withheld income share counts as repayment.
-3. A debt taken over through capture is the only exception to the one-open-loan rule.
-4. If the captor misses a payment on the debt it took over, that is a normal default: the captor (or its alliance's leader country) becomes a forced member under the lender.
-5. If the captured country owed money to the captor, the loan continues unchanged inside the new alliance.
-6. If the captured country owed money to its former alliance, the captor now pays that former alliance.
+1. The winner takes over the debt of the conquered country and cannot refuse. It pays the lender by the same terms.
+2. A debt taken over like this is the only exception to the one-open-loan rule.
+3. If the winner misses its instalments, the normal rules hold: after 3 in a row the lender absorbs it.
+4. Proposal: if the conquered country owed money to the winner, that debt is gone.
+5. Proposal: what others owed the conquered country, they now owe the winner.
 
 ### 35.4 Loan terms — Agreed
 
@@ -748,9 +656,8 @@ No country can leave an alliance while it has an open loan. This applies to volu
 | Length | 10 turns; the first instalment one turn after the loan is paid out |
 | Payments | Every turn, equal instalments of 14.24% of the loan, rounded up (142% in total); the last one settles the rest |
 | Early repayment | At any time, a part or everything, without a penalty; the instalment stays the same and the loan ends sooner |
-| After a default | What is still owed + that year's interest, fixed; no more instalments (sections 32 and 33) |
+| Missed instalment | Pays all it has; the rest stays owed with 7% interest; 3 in a row = absorbed (section 31) |
 | Maximum size | 30% of the borrower's latest GDP, so no loans on turn 1 |
-| Alliance lending outside | Allowed, to independent countries that border any member; a default makes the borrower a forced member of that alliance |
 
 ## Part IX — Artificial intelligence
 
@@ -790,15 +697,13 @@ The AI weighs available money, workforce, resources, existing capabilities, cost
 | F Balanced | 15 | 15 | 15 | 15 | 15 | 10 | 10 | 5 |
 | G International influence | 15 | 10 | 10 | 10 | 10 | 5 | 15 | 25 |
 
-Alliance members do not fund Defense or Diplomacy & spying; those weights move to the other departments.
-
 **Urgency (0–100), measured each turn by the ministers:** Economy (food, resource shortage, unemployment), Health & services (happiness near the revolt threshold), Defense (a neighbour's estimated strength above its own in a shared domain), Finance (default risk), Education (skilled or expert workers short of jobs).
 
 ```latex
 \text{Department share} = \frac{\text{weight} \times (1 + \text{urgency} / 50)}{\text{sum over all departments}}
 ```
 
-**Survival rules (override everything):** food shortage means agriculture is funded first; happiness within 10 points of the revolt threshold means taxes −2 points and more services; default risk means no new spending and no new loan until fixed payments are safe.
+**Survival rules (override everything):** food shortage means agriculture is funded first; happiness within 10 points of the revolt threshold means taxes −2 points and more services; a risk of missing an instalment means no new spending and no new loan until fixed payments are safe.
 
 | Decision | Rule |
 | --- | --- |
@@ -807,16 +712,14 @@ Alliance members do not fund Defense or Diplomacy & spying; those weights move t
 | Research | Split by the model's priorities; never assign scientists beyond the speed cap; prefer sub-branches that fix its own shortages |
 | Trade | Sell surplus at world price; buy a shortage if cheaper than the output it would lose |
 | Loans | Only if the expected yearly return is above 7% and the instalment stays under 10% of the budget |
-| Join an alliance | If income share + research gain + security value > contribution, and relation ≥ 20. Accepting an invitation also needs all of: relation with the inviter ≥ 50; of its own culture, military and science, two are lower than the inviter’s, culture always one of them; the third is at most 20% higher than the inviter’s (compared on the 0–100 ranking values). Then the acceptance chance (R − 20) ÷ 80 applies, raised by culture |
-| Invite a neighbour | If relation ≥ 20 and the neighbour adds more than it takes |
-| Leave an alliance | If membership costs more than it gives for 5 turns in a row, and no open loan |
-| Expel a member (leader) | If the member takes more than it contributes for 5 turns, and that loss exceeds the debt written off |
-| Diplomacy money | To neighbours and trade partners, by their trade and alliance value |
+| Alliance, any type | Propose or accept if the relation is ≥ 50 and the calculated advantage is positive; end it when it costs more than it gives |
+| Become a vassal (proposal) | If it is likely to be attacked and an army of its own would cost more than 25% of its budget |
+| Protect a vassal (proposal) | If the fee, the first right to its surplus and its value for the Diplomacy victory outweigh the risk of war |
+| Diplomacy money | To neighbours and trade partners, by their trade value and the chance of an alliance |
 | Spying | Only on threatening neighbours or war targets, when estimated spying power beats estimated counter-spying |
-| Declare war | Only if its system allows it; own strength in the domain at least 1.5× the target's with a spy report, 2× without; no second capture within 10 turns unless a Military model |
+| Declare war | Only if its system allows it; own strength in the domain at least 1.5× the target's with a spy report, 2× without; count the target's allies and protector; no second conquest within 10 turns unless a Military model |
 | Ask for peace | Units below 30% of the war's start and the enemy stronger |
 | Accept peace | If the war would last more than 5 more turns, or cost more than the tribute brings |
-| Independence | Declare when eligible, unless the alliance's benefits are worth more |
 
 **Randomness:** options scoring within 5% of each other are chosen by the seeded random number. **Fairness:** the AI never sees hidden data; without a spy report it estimates like a player.
 
@@ -824,7 +727,7 @@ Example: Model A with a 10% food shortage (Economy urgency 60). Economy weight 3
 
 ### 38. AI and alliances — Agreed
 
-AI countries can and should create alliances, join them, lend and borrow, **based on their calculated advantage**: for example the equal income share, shared breakthroughs, access to alliance loans, or protection.
+AI countries can and should make alliances, become or protect vassals, lend and borrow, **based on their calculated advantage**: for example more research, cheaper trade, or protection. The exact checks are set in the AI phase.
 
 ### 39. Fairness and reproducibility
 
@@ -842,10 +745,10 @@ Conquest is not required. Proposed rankings: economic power, science, military, 
 2. Taxes and budget allocation to departments and branches.
 3. Workforce allocation.
 4. National development: production, consumption, investment, research, infrastructure, population, happiness.
-5. Default check. The instalments themselves are paid in stage 2, before the departments share out the money (section 11).
-6. International actions: diplomacy, trade, loans, intelligence, alliance actions, permitted military actions.
+5. Absorption after 3 missed instalments in a row (from the military phase). The instalments themselves are paid in stage 2, before the departments share out the money (section 11).
+6. International actions: diplomacy, trade, loans, intelligence, alliances, sanctions, permitted military actions.
 7. AI decisions.
-8. World simulation: trade, alliances, alliance income split, diplomacy, military interactions.
+8. World simulation: trade, diplomacy, military interactions.
 9. Annual results, explaining why each significant change happened.
 
 The exact order may change to avoid calculation dependencies and unfair timing.
@@ -875,10 +778,10 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 
 | Map | Shows | Allows |
 | --- | --- | --- |
-| Left (as in KAJ) | Own country and neighbours; once in an alliance, the whole alliance as one big country. Changes as borders change. | Military actions. Only neighbours can be attacked. |
+| Left (as in KAJ) | Own country and neighbours. Changes as borders change. | Military actions. Only neighbours can be attacked. |
 | Right (as in KAJ) | Whole world | Contact and trade with any country |
 
-**Neighbour rules.** A country can attack only a neighbour, and can join or form an alliance only with neighbours (neighbour of any member). Alliances that border each other can attack each other, even if the leader countries do not border. Eight areas have no land neighbours (Iceland, Sri Lanka, Japan, Philippines, Madagascar, Caribbean, Australia, New Zealand), so coastal areas get **sea neighbours** whose nearest coasts are within 800 km across sea (section 2). The Americas connect with the rest of the world from the start through Russia–United States (Bering Strait) and Canada–Denmark & Greenland. An independent country can borrow only from a neighbour or from an alliance it borders.
+**Neighbour rules.** A country can attack only a neighbour, and a vassal's protector must be its neighbour. Alliances are possible with any country it can contact (proposal; the old alliances were for neighbours only). Eight areas have no land neighbours (Iceland, Sri Lanka, Japan, Philippines, Madagascar, Caribbean, Australia, New Zealand), so coastal areas get **sea neighbours** whose nearest coasts are within 800 km across sea (section 2). The Americas connect with the rest of the world from the start through Russia–United States (Bering Strait) and Canada–Denmark & Greenland. A country can borrow only from a neighbour.
 
 **Turns.** Each turn shows tasks (set taxes, spread the budget and others). As in Civilization 6, a turn cannot end until every task is done. Each task opens a popup with a guide and the actions it allows. Budget, culture, science and the other areas can be opened at any time. Taxes and budget change once per turn.
 
@@ -888,7 +791,7 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 
 | Stage | Budget per person | Unlocks |
 | --- | --- | --- |
-| 1. Kingdom (start) | \~100 | Taxes; budget for Economy, Education (skilled course), Health, Defense, Diplomacy and Spying; workforce; trade and contact with immediate neighbours only (land or sea); war with neighbours; alliances (creating, joining, and forced membership by capture or default) |
+| 1. Kingdom (start) | \~100 | Taxes; budget for Economy, Education (skilled course), Health, Defense, Diplomacy and Spying; workforce; trade and contact with immediate neighbours only (land or sea); war with neighbours; alliances and vassalage |
 | 2 | 200 | Science research, culture and generic wonders, loans; trade and contact with every country on the same continent |
 | 3 | 400 | Ministries and ministers' reports, graphs and data; trade and contact with any country in the world |
 | 4 | 800 | Expert education course, spy actions, advanced system-of-government rules |
@@ -902,7 +805,7 @@ Once unlocked, always unlocked. The same thresholds apply to the AI. With 3–5%
 
 ### 45. Ministers
 
-Each country has a minister per ministry (science, military, culture and others) who reports and recommends, which also serves as a guide. An alliance leader gets reports at two levels, alliance and country. A member that is not the leader gets advice on joining or leaving alliances and on inviting neighbours that might join. Recommendations are probability-based. The AI uses the same recommendation math.
+Each country has a minister per ministry (science, military, culture and others) who reports and recommends, which also serves as a guide. The reports also give advice on alliances and vassalage. Recommendations are probability-based. The AI uses the same recommendation math.
 
 ### 46. Systems of government
 
@@ -918,7 +821,7 @@ At the start every player either picks a premade system or builds **My own syste
 | AI Technocracy | Rules to be decided |
 | My own system | Player picks every rule; can change any rule at any time |
 
-Systems use generic names; no real country is named as an example. A premade system can be changed only after a revolt or after being captured. The rule list for each system is open.
+Systems use generic names; no real country is named as an example. A premade system can be changed only after a revolt. The rule list for each system is open.
 
 **Rules of the premade systems — Agreed (values to test).** "My own system" sets each of the same eight rules within a range.
 
@@ -985,17 +888,7 @@ Points per turn can never exceed cost ÷ minimum time; anything above is wasted.
 
 Level 20 takes at least 150 turns in a sub-branch. Each level reached is announced as a discovery with a generic name; names and order come from the recorded seed.
 
-**Alliances:** members' points in the same sub-branch are pooled toward one shared level. The alliance budget can fund any member's scientists. A country that leaves or is expelled keeps the levels it has but gets no new ones from the alliance.
-
-**Research of an alliance — Agreed (22 December 2026, values to test).**
-
-- The points of all members in a sub-branch are added before the population scale, then divided by the population of the largest member. A sub-branch never gets less than its best member would reach alone.
-- The points go towards the level above the highest one any member has. The top speed holds once, for the whole alliance. When the level is reached, every member at the highest level gets it.
-- Each member decides its own research split.
-- A new member shares from the next turn. Who leaves keeps its levels and the progress towards the next one.
-- The leader may use a part of the alliance budget (0% at the start) for members' scientists. Without an order it goes to members whose own science money is too small. The member pays first and always buys its own metals; the efficiency is the member's own. What is not used goes back to the members in the same turn.
-- This money is no income of the member and is not in its GDP.
-- Forced members get the same as voluntary ones.
+**Research alliance:** both countries get +10% research points (section 22). Each keeps its own points, levels, scientists and money.
 
 Example: Land from level 5 to 6 (cost 1,857, minimum 5 turns, cap 371 points per turn). 300 scientists at 80% funding make 240 points and need 8 turns. 600 fully funded scientists make 600, capped at 371, and need the minimum 5 turns.
 
@@ -1007,9 +900,9 @@ The military builds no units. Each year's military budget, with military science
 - **Strength = units × military science level** in that domain.
 - War is declared through diplomacy ("Declare war"). An attack happens in one domain: land needs a land border, sea needs both sides to have a coast, air and space work for any neighbour. The defender fights in the same domain.
 - **Each turn, each side loses units in proportion to the enemy's strength.** Example: 10 land units against 8 with more advanced land science can give losses of 2 to 1, so 8 against 7 the next turn. Each turn's military budget adds new units. If one side is much stronger, the war can end in a single turn.
-- **A side at 0 units loses** and is captured. If both reach 0 in the same turn, the defender wins.
-- **Peace:** a side can ask for peace at any time, which admits defeat. The winner can accept or refuse and keep fighting. If accepted, the loser pays **tribute of 10% of its budget each turn for 10 turns**. A missed tribute payment is a default: the loser becomes a forced member under the winner. Tribute is not a loan and does not count toward the one-loan limit.
-- Alliances fight with pooled power, so a member cannot be captured alone: a lost war is a conquest of the whole alliance.
+- **A side at 0 units loses** and is conquered (section 29). If both reach 0 in the same turn, the defender wins.
+- **Peace:** a side can ask for peace at any time, which admits defeat. The winner can accept or refuse and keep fighting. If accepted, the loser pays **tribute of 10% of its budget each turn for 10 turns**. What a missed tribute payment causes is open; it is decided in the military phase. Tribute is not a loan and does not count toward the one-loan limit.
+- Every country fights with its own units. Military allies and the protector of a vassal must join when the ally or vassal is attacked (section 23). If it loses, only it is conquered.
 - No dice: uncertainty comes from not knowing the enemy's strength, which only spying reveals.
 
 **War loss formula — Agreed (values to test).**
@@ -1045,24 +938,23 @@ Example without new units: A has 10 units at level 0 (strength 10); B has 8 unit
 
 A loses in turn 7. A much stronger side can end a war in one turn: strength 200 against 15 units destroys 20 units in turn 1.
 
-**Capture and peace — Agreed.** A country is captured only when its units reach 0, so a captured country has no units left to transfer. A war settled by a peace agreement means no occupation ever happens: the loser stays independent and pays tribute. Only a missed tribute payment turns into forced membership, as a default.
+**Conquest and peace — Agreed.** A country is conquered only when its units reach 0, so it has no units left to transfer. A war settled by a peace agreement means no conquest: the loser stays independent and pays tribute.
 
-**Capture penalty.** A country or alliance that captures another through war gets −5% relations with every country outside its alliance for 10 turns. Two or more captures within 10 turns make the penalty permanent. Forced membership through loan default is not war and carries no penalty.
+**Conquest penalty.** A country that conquers another through war gets −5% relations with every other country for 10 turns. Two or more conquests within 10 turns make the penalty permanent. Absorption after missed loan instalments is not war and carries no penalty.
 
-**Uprising in an occupied country — Agreed on 22 December 2026 (values to test; built in the military phase).** A country captured by war does not have the normal revolt of section 13: part of its workforce becomes an army and fights the occupier. Forced members through a loan default or a missed tribute payment are not occupied and keep the normal revolt.
+**Uprising in a conquered country — Agreed (values to test; built in the military phase).** A conquered country exists only as a memory (section 29), but its people can rise and fight the conqueror. This is the only way back to independence, and only for countries run by the computer.
 
-- **Occupation:** an occupied country has −25 happiness, on top of the security score of a forced member.
-- **Start:** happiness below −30 for 2 turns in a row, whatever its system of government.
-- **Fighters:** half of the happiness value is the share of the workforce that fights (−40 gives 20%). How many workers make one land unit is open, and is set together with the cost per unit.
-- **War:** land domain, with the war loss formula above. **Morale:** the fighters' strength is multiplied by 2. An occupying alliance fights with its pooled power, so a single occupier is easier to beat.
-- **Finances:** only the fighters' own output is lost; there is no other damage. The contribution to the occupier falls with it.
+- **Region (happiness value: proposal):** the game keeps the numbers of the conquered territory and people separate, so an uprising can free them again. Its happiness is measured separately and is 25 points lower.
+- **Start:** happiness of the region below −30 for 2 turns in a row, whatever the system of government.
+- **Fighters:** half of the happiness value is the share of the region's workforce that fights (−40 gives 20%). How many workers make one land unit is open, and is set together with the cost per unit.
+- **War:** land domain, with the war loss formula above. **Morale:** the fighters' strength is multiplied by 2.
+- **Finances:** only the fighters' own output is lost; there is no other damage.
 - **Losses:** fallen fighters are lost from the population.
-- **Victory** (the occupier's land units in this war reach 0): the country is free, its contribution stops, the survivors go back to work, and it may change its system of government. This is an exception to the independence rule (section 28) and to the rule that nobody leaves with an open loan: the loan stays and must still be repaid.
-- **Defeat** (the fighters reach 0): the country stays a forced member, and no new uprising can start for 10 turns.
+- **Victory** (the conqueror's land units in this war reach 0): the country exists again, with its people, territory and resources, and chooses its system of government. The survivors go back to work.
+- **Defeat** (the fighters reach 0): nothing changes, and no new uprising can start for 10 turns.
+- Whether a freed country takes back an old debt is open.
 
-Example without new units: 9 fighter units at science level 0 have strength 18 and narrowly beat 10 occupier units at level 5 (strength 15).
-
-**Alliances merging.** Alliances can merge by agreement (same rules as countries joining) or by conquest (one alliance beats the other's power).
+Example without new units: 9 fighter units at science level 0 have strength 18 and narrowly beat 10 units of the conqueror at level 5 (strength 15).
 
 ### 49. Diplomacy and spying
 
@@ -1072,7 +964,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 - The spying budget is split between spying and counter-spying.
 - If a country's spying power on a target is higher than the target's counter-spying, it gets yearly information on the target, or can pay for actions (raise unhappiness, steal technology).
 - If the target's counter-spying is stronger, the attempt fails and relations between the two drop.
-- Spying must never be worth more than diplomacy: in normal play (outside war) diplomacy has priority because it drives trade and alliance chances. Discovered spying damages trade and alliance chances.
+- Spying must never be worth more than diplomacy: in normal play (outside war) diplomacy has priority because it drives trade and makes alliances possible. Discovered spying damages both.
 
 **Diplomacy and spying formula — Agreed (values to test).** Diplomacy and spying money is spent by a country from its own budget on a chosen country (missions, embassies, agents). The other country receives nothing; the money is simply spent.
 
@@ -1087,9 +979,9 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 | Diplomacy score | 4,000 × (diplomacy money spent on that country ÷ its national budget) | 40 |
 | Trade score | 300 × (trade between the two ÷ the smaller GDP of the two) | 30 |
 | Culture score | 20 × (own culture ÷ the world's highest culture) | 20 |
-| Penalties | War −50 while it lasts; spying caught −10, fading over 10 turns; capture penalty −5 | — |
+| Penalties | War −50 while it lasts; spying caught −10, fading over 10 turns; sanction −50 while it lasts; conquest penalty −5 | — |
 
-Money is measured against the target's budget, so the same effort works on big and small countries. Relations decide the chance an alliance invitation is accepted, (R − 20) ÷ 80 (none below 20, certain at 100; the AI also checks its calculated advantage), and AI decisions on trade, loans and war.
+Money is measured against the target's budget, so the same effort works on big and small countries. Relations decide whether an alliance is possible (R of 50 or more), whether a trade agreement is (20 or more), and AI decisions on trade, loans and war.
 
 **Spying.**
 
@@ -1106,41 +998,25 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 | Result | Effect |
 | --- | --- |
 | Spying power higher than counter-spying | Success: full report on the target (military units per domain, science levels, budget, happiness), and actions can be bought that turn |
-| Equal or lower | Caught: −10 relation with the target, −2 with its alliance members |
+| Equal or lower | Caught: −10 relation with the target |
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points, at most 10 per turn.
 - **Steal technology:** +1 level in a sub-branch where the target is ahead, for half the research price in money, at most once per target every 5 turns.
-- Without a success only public data is visible: population, GDP, alliance and relations. Military strength stays hidden.
+- Without a success only public data is visible: population, GDP, alliances and relations. Military strength stays hidden.
 
-Alliances pool diplomacy money, spying power and counter-spying (3 + 3 = 6 beats 4). Spying on a member means beating the alliance's pooled counter-spying.
+Countries with a No spying alliance do not spy on each other (section 22).
 
 Example, diplomacy: A spends 0.5 million on B (B's budget 100 million) for a diplomacy score of 20; trade 5% of the smaller GDP gives 15; A's culture at 60% of the world's highest gives 12. Target 47; R moves from 10 to 17.4 next turn.
 
 Example, spying: A spends 2 million with satellites level 4 (power 2.4 million) against B's counter-spying of 3 million. A is caught: −10 relation.
 
-### 50. What an alliance controls
+### 50. Who decides what — Agreed (23 December 2026)
 
-Diplomacy (spying included) and the military pass to the alliance; the leader decides their priorities. Science, culture, the economy, taxes and everything else stay with each country. Inside an alliance all diplomacy is the alliance's: war or a sanction against one member is against the whole alliance.
-
-- A member stops funding diplomacy, spying and the military; the alliance contribution funds them.
-- Alliance power = the sum of each member's brought-in power + power funded by the alliance itself. Example: a country's spying 3 + alliance spying 3 = 6 on the same target, which beats counter-spying 4.
-- A member that leaves takes back its own current share, and the same amount leaves the alliance.
-
-**Alliance diplomacy — Agreed (22 December 2026, values to test).**
-
-- One alliance is one side: the money it spends counts for the relation of every member, and whoever spends on a member spends on the whole alliance, measured against the national income of all its members together. The limit of 40 points counts for both sides together.
-- The alliance pays from its budget, at the budget efficiency of the leader's country. The leader decides which countries get the money; until then it goes to the neighbours and trade partners of all members.
-- A member's own diplomacy share goes to its other departments in proportion and comes back when it leaves. In the turn it joins, the money its department still has is spent for the alliance.
-- Voluntary allies have the full 40 diplomacy points with each other without paying, until one of them leaves. A forced member has none with its allies.
-- Trade, trade agreements, deals and the relation itself stay with each pair of countries.
-
-**Resources inside an alliance — Agreed.** A country never gives its resources away, even within an alliance; export always means a sale. Each member uses its own resources first. Its surplus is offered to alliance members that lack that resource before it goes to export, at the world price with no transport cost.
-
-**Leadership — Agreed.** A leader that becomes weaker than a member changes nothing, as long as members choose to stay. The leader cannot be captured separately (pooled military). The leader can dissolve its alliance at any time: voluntary members go free; forced members go free only if they meet the independence rule, otherwise they stay forced members under the former leader.
+Every country decides everything for itself: diplomacy, spying, sanctions, war, trade, science, culture, taxes and its budget. Nothing is pooled between countries. An alliance or a vassalage adds only what sections 20 to 26 say.
 
 ### 51. Culture, wonders and great people
 
-Culture has a yearly budget; extra culture budget can be spent to build a wonder, as in KAJ. Culture raises the chance of receiving and being accepted in alliance invitations.
+Culture has a yearly budget; extra culture budget can be spent to build a wonder, as in KAJ. Culture raises relations, and so makes alliances possible.
 
 | Content | Number | Effect |
 | --- | --- | --- |
@@ -1172,8 +1048,8 @@ Great people appear at random times (seeded), not in historical order. Only peop
 - Dividing by GDP per worker gives every country the same culture for the same share of its economy.
 - **Generic wonders:** each buildable once in the world; first to finish owns it. Cost 50,000 × GDP per worker, at least 5 turns. Each gives +15 points every turn, forever.
 - **Boosts, added together:** active artist +20% for 10 turns; top-country bonus +2% (top 20 by budget), +5% (top 7), +3% (top 3 by army); golden age +5%, dark age −5%.
-- Culture feeds relations (20 × own culture ÷ world's highest), alliance chances, and the happiness culture input (culture per person against the world average).
-- Culture is national and never pooled in an alliance.
+- Culture feeds relations (20 × own culture ÷ world's highest) and the happiness culture input (culture per person against the world average).
+- Culture is national and never pooled.
 - **World Wonder:** can start when culture is at least 80% of the world's highest; pauses below it. Cost 1,000,000 × GDP per worker, at least 20 turns.
 
 Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 points; with one wonder 59.6; with an active artist 71.5 per turn. Kept steady, culture settles near 1,430. The World Wonder would cost this country 1.12 billion, about a full year of its budget.
@@ -1182,7 +1058,7 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 
 ### 52. Golden and dark ages
 
-- Two great people in one country or alliance within 10 turns: a golden age for the next 10 turns, +5% in every area.
+- Two great people in one country within 10 turns: a golden age for the next 10 turns, +5% in every area.
 - A revolt or a bankruptcy (a missed loan payment): a dark age for 10 turns, −5% in every area.
 - A golden age and a dark age at the same time cancel each other out.
 
@@ -1226,7 +1102,7 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 
 - K is one constant for all resources, set so a typical resource costs about A per unit. Rarer resources have higher base prices.
 - Demand is what all sectors needed last turn; supply is what was actually extracted last turn. Last turn's figures make the price known before decisions.
-- The buyer pays price + transport; alliance members buy a member's surplus at world price without transport. The seller's earnings count in its sector output and GDP. Home use comes first; only surplus is sold.
+- The buyer pays price + transport; trade allies pay no transport between them (section 22). The seller's earnings count in its sector output and GDP. Home use comes first; only surplus is sold.
 - When world demand exceeds supply, every buyer gets the same share of what it asked for, and its production runs at that supply.
 - Food is traded with the same formula.
 
@@ -1267,7 +1143,7 @@ Randomness decides only who chooses what and when; results always come from the 
 | AI development model and system of government at the start | Economy, taxes, happiness, revolts |
 | When great people appear | Combat and losses |
 | AI choices between options of similar value | Spying success (power against counter-spying) |
-| AI accepting alliance invitations (chance raised by culture) | Loans, defaults, tribute |
+| AI choices of an alliance partner among equally good ones | Loans, missed payments, tribute |
 | Names and order of announced discoveries | Research progress, victory checks, starting data |
 
 ### 53.2 Random world events — Agreed (values to test)
@@ -1292,18 +1168,18 @@ The same percentage hits every country, but the real damage follows each country
 
 ### 54. Victory by score
 
-The game is open-ended with five victory targets. The first country to reach one wins. A victory always goes to a country, never to an alliance: building an alliance is the founder country's merit. **Agreed.**
+The game is open-ended with five victory targets. The first country to reach one wins. A victory always goes to one country. **Agreed.**
 
 | Victory | Condition | Winner |
 | --- | --- | --- |
-| Domination | The player's alliance holds 90% of the 140 countries, voluntary and forced members together | Leader country |
-| Diplomacy | The player's alliance holds two thirds of the countries (94 of 140), all voluntary; no forced members at all, whether from war or loan default | Leader country |
-| Economy | The player's own country holds 30% of world GDP (alliances have no GDP) | Country |
+| Domination | The country and the countries it has conquered are 90% of the 140 countries; vassals do not count | Country |
+| Diplomacy | A relation of 50 or more with 94 countries (two thirds), and no conquered country; protected vassals count too | Country |
+| Economy | The player's own country holds 30% of world GDP | Country |
 | Science | Finish the ultimate project "Discovery of eternal life" | Country |
 | Culture | Finish the World Wonder | Country |
 | Score (fallback) | No target reached by the turn limit | Highest final score |
 
-- **Diplomacy:** to qualify, a leader with forced members must first expel them (any unpaid loan is written off) or wait for their independence.
+- **Diplomacy:** the number of 94 countries is to be tested, because a high relation costs diplomacy money for every single country.
 - **Science:** The project can start only after reaching level 20 in all 5 health sub-branches and 300 total levels across all sub-branches (of 460 possible). It needs 300,000 research points and at least 20 turns. It is very expensive in money, scientists and rare resources, takes many turns and cannot be sped up. "Colonize space" is one of the normal discoveries, not a victory.
 - **Culture:** one World Wonder, open to every country, built by a country (culture is a country responsibility). It can start only when the country's culture is above a high threshold; if culture falls below it, building pauses. Very expensive, many turns, cannot be sped up.
 - **Turn limit:** 250 turns as a starting value, open for testing; the player can switch it off for an endless game. At the limit the final score decides: each country gets 0–100 in each ranking (economy, science, military, culture, diplomacy, happiness), scaled against the world's best; the score is the average, equal weights.
@@ -1317,7 +1193,7 @@ Fifteen phases, each designed, built and tested before the next. The economy is 
 | Phase | Content | Acceptance test |
 | --- | --- | --- |
 | 1. World data | Import the KAJ 100-turn map (126 areas, rebuilt as 140 countries) into the new repository; add population, resources, coastline, territory size and area-centre coordinates per area; initial world state | Every area has correct data; no historical economy or military imported |
-| 2. Simulation foundation | Turn system, country and alliance state, calculation order, accounting, rounding, random seeds, calculation log, explainable reports | Turns advance with no unexplained changes |
+| 2. Simulation foundation | Turn system, country state, calculation order, accounting, rounding, random seeds, calculation log, explainable reports | Turns advance with no unexplained changes |
 | 3. Population and workforce | Demographics, workforce categories, education, allocation, migration, brain drain | No country allocates more people than it has |
 | 4. Resources | Categories, extraction capacity (starts at 0), consumption, reserves, trade, prices | No extracting, using or selling what a country does not have |
 | 5. Economy | Starting output, sectors, production, GDP, taxes, revenue, trade, tourism, budget | A country starting at GDP 0 develops by valid rules |
@@ -1325,15 +1201,15 @@ Fifteen phases, each designed, built and tested before the next. The economy is 
 | 7. Science | Branches, requirements, progress, unlocks, effects, cooperation, theft | No technology without its requirements |
 | 8. Diplomacy and trade | Relationships, treaties, trade agreements, sanctions, pressure | Relationships come only from in-game actions |
 | 8b. Test page (added by the owner, 22 December 2026) | A simple page on GitHub Pages: the map, a "next turn" button and each country's numbers; not the real interface (Phase 15) and not announced | The page runs the same game as the tests in a browser, and its speed is measured |
-| 9. Alliances | Creation, leadership, contributions, budget, shared breakthroughs, equal income split, diplomacy-only control, expulsion, forced membership, independence, map display | Alliances work without merging or managing member economies; nothing counted twice |
-| 10. Loans and debt | Lending rules, fixed rate, one open loan, default, withheld income as repayment, write-off on expulsion | Every loan, payment and default resolves consistently |
-| 11. Intelligence | Investment, personnel, accuracy, operations, risk, detection | Effectiveness depends only on developed capability |
-| 12. Military | Branches, personnel, equipment, logistics, readiness, combat, attrition, occupation, capture into forced membership | No starting military; every action has a measurable cost |
-| 13. AI | Same rules as player, random models, decisions on budget, taxes, workforce, trade, loans, alliances, war | Identical treatment, varied outcomes, reproducible by seed |
+| 9. Alliances (new, 23 December 2026) | Agreements between two countries: Research and Trade alliances | Every country keeps all its own decisions, money and resources; an alliance gives only its bonus |
+| 10. Loans and debt | Lending rules, fixed rate, one open loan, missed instalments, warnings | Every loan, payment and missed instalment resolves consistently |
+| 11. Intelligence | Investment, personnel, accuracy, operations, risk, detection, No spying alliances | Effectiveness depends only on developed capability |
+| 12. Military | Branches, personnel, equipment, logistics, readiness, combat, attrition, conquest (also after 3 missed instalments), uprisings, vassals, Military alliances | No starting military; every action has a measurable cost |
+| 13. AI | Same rules as player, random models, decisions on budget, taxes, workforce, trade, loans, alliances, vassals, war | Identical treatment, varied outcomes, reproducible by seed |
 | 14. Rankings and victory | Ranking formulas, periods, tie-breaks, history | Every ranking comes from game data |
 | 15. Interface and balancing | Map modes, dashboards, annual reports; full AI-only and one-human simulations over decades | No broken calculations or unexplained advantages over decades |
 
-Recommended order of mathematical design: world data, starting economy, population, workforce, resources, production, sectors, GDP and taxes, happiness, budget, science, infrastructure, AI models, trade and diplomacy, alliances, loans, intelligence, military, capture, independence, rankings.
+Recommended order of mathematical design: world data, starting economy, population, workforce, resources, production, sectors, GDP and taxes, happiness, budget, science, infrastructure, AI models, trade and diplomacy, loans, alliances, intelligence, military, vassals, conquest, uprisings, rankings.
 
 ## Part XIV — Open gaps
 
@@ -1351,13 +1227,13 @@ These must be decided before the system they belong to is built. Most urgent fir
 | 8 | Happiness | Decided (section 13); weights and values to set by testing |
 | 9 | Budget rules | Decided (section 11); values to set by testing |
 | 10 | Loans | Decided (section 35.4) |
-| 11 | Debt and alliances | Decided: see sections 35.1–35.3 |
+| 11 | Debt and conquest | Decided (sections 31 and 35.3); built in the military phase |
 | 12 | Research | Decided (section 47); values to set by testing |
-| 13 | Military | Decided (sections 11 and 48); capture means forced membership |
+| 13 | Military | Decided (sections 11 and 48); a conquered country becomes part of the winner (section 29). Open: how much poor and unhappy new regions slow the winner down, and what a missed tribute payment causes |
 | 14 | AI algorithm | Decided (Part IX); values to set by testing |
-| 15 | Alliance resources | Decided (section 50) |
-| 16 | Independence | Decided (section 28); margins to set by testing |
-| 17 | Leadership | Decided (section 50) |
+| 15 | Alliances | Decided (Part VII); length, bonus and the relation needed to set by testing |
+| 16 | Vassals | Decided (sections 25 and 26); values to set by testing |
+| 17 | Independence | Only by an uprising (section 48); values to set by testing |
 | 18 | War | Decided (section 48); war speed and cost per unit to set by testing |
 | 19 | Victory | Decided (section 54); turn limit, percentages and project thresholds to set by testing |
 | 20 | Randomness | Decided (section 53.1) |
@@ -1386,41 +1262,29 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Revolts | Possible below zero happiness; damage the economy in every direction |
 | Science | Unlocks real capabilities |
 | Military, intelligence, culture | Start at 0 |
-| Alliances | One type, covering all systems |
-| Alliance map | One territory; members stay separate inside |
-| Leadership | Founder leads; no voting |
-| Alliance control | Diplomacy only; never manages any member's economy |
-| Member obligations | Obey alliance diplomacy, including sanctions |
-| Shared breakthroughs | Any member's or the alliance's breakthrough is valid for all; using it needs own workforce, resources and money |
-| Alliance income | Split equally among members, paid into national budgets, counted once |
-| Forced members' benefits | Breakthroughs and income share while contributing |
-| Expulsion | Leader can expel any member; unpaid loan written off as alliance loss |
-| Capture | Creates forced membership, not elimination |
-| Loans for members | Only from own alliance's budget |
-| Loans for independents | From countries or alliances |
-| Interest | Fixed rate |
-| Loan limit | One open loan per country |
-| Default | One missed payment |
-| Default by independent | Forced member under the lender: its alliance, or a new one it leads |
-| Default by voluntary member | Forced member of the same alliance, whoever lent; contribution 25% to 50% |
-| After a default in an alliance | No income share and no returned contribution until debt plus interest is paid; both count as repayment, interest first |
-| AI | Randomized models plus dynamic decisions; creates and joins alliances on calculated advantage |
+| Alliances | Agreements between two independent countries: Research, Trade, Military, No spying; no leader, no common budget (23 December 2026) |
+| Decisions | Sanctions, war, spying, diplomacy and trade stay with each single country |
+| Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war |
+| Duty to defend | Only when the ally or vassal is attacked; it does not pass on |
+| Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
+| Independence | Only by an uprising, only for countries run by the computer |
+| Loans | Only between neighbouring countries; fixed rate; one open loan per country; paid before everything else |
+| Missed instalment | The country pays all it has; the rest stays owed with interest; warnings 1 and 2, absorbed at 3 in a row |
+| AI | Randomized models plus dynamic decisions; makes alliances on calculated advantage |
 | Victory | Multiple measurable rankings |
 | Results | Significant changes are explained |
 
-Also agreed (Part VIII, sections 35.1–35.3): loans run independently of war and politics; no country leaves an alliance or gains independence while it has an open loan; a captor pays the captured country's debt, cannot refuse, and is repaid by the captured country.
+Also agreed (Part VIII): loans run independently of war and politics; the winner takes over a conquered country's debt and cannot refuse.
 
-Also agreed on 16 December 2026 (Part XII-B, sections 43–54): Year 1 neutral present day, 100 turns; KAJ-style start popup with guide; left map for military, right map for world trade; attack and alliances only with neighbours, sea neighbours for islands; borrowing only from neighbours or bordering alliances; all tasks done before ending a turn; step-by-step unlock by budget; graphs and data; ministers; premade systems or My own system, open to all from the start; science by investment with announced discoveries, no tree, no speed-up; military power per domain, defender wins ties; spying and counter-spying; alliance controls diplomacy, spying and military; culture helps alliance chances; wonders and great people; golden and dark ages; capture penalty; resources with yearly output limits, farmland and food, scarcity prices and distance costs; final score as the average of six rankings.
+Also agreed on 16 December 2026 (Part XII-B, sections 43–54): Year 1 neutral present day, 100 turns; KAJ-style start popup with guide; left map for military, right map for world trade; attack only neighbours, sea neighbours for islands; borrowing only from neighbours; all tasks done before ending a turn; step-by-step unlock by budget; graphs and data; ministers; premade systems or My own system, open to all from the start; science by investment with announced discoveries, no tree, no speed-up; military power per domain, defender wins ties; spying and counter-spying; wonders and great people; golden and dark ages; conquest penalty; resources with yearly output limits, farmland and food, scarcity prices and distance costs; final score as the average of six rankings.
 
-Also agreed: one turn = one year; voluntary member contribution 25% of the national budget; forced member contribution 50% of the national budget.
+Also agreed: one turn = one year; a vassal pays 25% of its national budget.
 
-Also agreed: independence requires beating the leader in a majority of normalized indicators (e.g. 5 of 8), held for several turns, and **happiness is always one of the indicators**; AI uses seven development models (A to G) combined with a random system of government; the economy is tested for at least 20 simulated years before warfare is added.
+Also agreed: AI uses seven development models (A to G) combined with a random system of government; the economy is tested for at least 20 simulated years before warfare is added.
 
-Also agreed: victory model of section 54 (domination 90%, diplomacy two thirds all voluntary, economy 30% of world GDP by own country, science "Discovery of eternal life", culture World Wonder, score at the turn limit); the winner is always a country; alliances have a budget but no GDP; generic wonders only, no KAJ wonders.
+Also agreed: victory model of section 54 (domination 90% with conquered countries, diplomacy a relation of 50 with two thirds of the countries, economy 30% of world GDP by own country, science "Discovery of eternal life", culture World Wonder, score at the turn limit); the winner is always a country; generic wonders only, no KAJ wonders.
 
-Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP, alliances may lend to bordering outsiders); resources never given free, surplus offered to alliance members first at world price without transport cost; independence at 10% better in 5 of 8 indicators for 10 turns, happiness among the 8, allowed during war; leader may dissolve the alliance; war by turn-by-turn attrition of power units, peace with 10-turn tribute; premade system rules; 13 resources; randomness rules.
-
-Also agreed on 16 December 2026: an AI country accepts an alliance invitation only if relation ≥ 50, two of its culture, military and science are lower than the inviter’s (culture always one of them) and the third is at most 20% higher; this comes on top of the advantage check and the acceptance chance (R − 20) ÷ 80. It is a rule of yes/no checks, not a new formula.
+Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP); resources never given free; war by turn-by-turn attrition of power units, peace with 10-turn tribute; premade system rules; 13 resources; randomness rules.
 
 ### Proposals (not final)
 

@@ -108,7 +108,7 @@ export interface CountryState {
   system: SystemKey;
   /** −100 to +100 (happiness.ts, section 13), calculated at the end of a turn for the next one. 0 before turn 1. */
   happiness: number;
-  /** Turns in which the country may still change its system, once: after a revolt or a capture (revolts.ts); 0 = it may not. */
+  /** Turns in which the country may still change its system, once: after a revolt (revolts.ts); 0 = it may not. */
   systemChangeOpen: number;
   /** Turns in a row that happiness ended below the system's revolt threshold (revolts.ts, section 13). */
   unhappyTurns: number;
@@ -149,8 +149,6 @@ export interface CountryState {
   /** The food eaten and missing in the last turn played. All 0 before turn 1, so turn 1 has normal births and deaths.
    *  Value addresses <country>.food.<key>. */
   food: Record<FoodRecordKey, number>;
-  /** The alliance the country belongs to; at most one (sections 20, 25). None at the start. */
-  allianceId: string | null;
 }
 
 export interface WorldState {
@@ -234,7 +232,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       extractionCapacity: zeros(),
       capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
-      money: 0, debt: 0, stocks: { ...zeros(), food: 0 }, food: { needed: 0, fish: 0, farmed: 0, imported: 0, shortage: 0 }, allianceId: null,
+      money: 0, debt: 0, stocks: { ...zeros(), food: 0 }, food: { needed: 0, fish: 0, farmed: 0, imported: 0, shortage: 0 },
     };
     return country;
   });

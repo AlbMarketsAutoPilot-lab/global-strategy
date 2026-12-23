@@ -76,7 +76,7 @@ function wrongShares(turn: number): [ShareOrder, RegExp] {
 function wrongRules(turn: number, c: CountryState): [RuleOrders, RegExp, RegExp] {
   const taxes: [number, RegExp][] = [[s.systems[c.system].highestTaxRate + 0.01, /^the highest tax rate of/], [-0.1, /^the tax rate must be/], [1.5, /^the tax rate must be/], [NaN, /^the tax rate must be/]];
   const other = systemKeys.find((k) => k !== c.system) as SystemKey;
-  const systems: [string, RegExp][] = [['anarchy', /^unknown system of government/], [c.system, /^the country already has/], [other, /only after a revolt or a capture/]];
+  const systems: [string, RegExp][] = [['anarchy', /^unknown system of government/], [c.system, /^the country already has/], [other, /only after a revolt/]];
   const [taxRate, tax] = taxes[turn % 4];
   const [system, why] = systems[turn % 3];
   return [{ taxRate, system: system as SystemKey }, why, tax];
@@ -161,7 +161,7 @@ function play(kind: Kind): Run {
         // It asks for a new system every turn until the third one after it was allowed: refused before and after.
         if (g.turn > 1 && f.system === 'socialDemocracy') order.system = 'autocracy';
         else if (g.turn <= 12 && f.system === 'autocracy') order.system = 'marketDemocracy';
-        expected.set(id, [open ? null : /only after a revolt or a capture/, null]);
+        expected.set(id, [open ? null : /only after a revolt/, null]);
         return order;
       }
       if (g.turn > 1) return {};

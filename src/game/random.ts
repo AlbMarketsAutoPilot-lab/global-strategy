@@ -10,7 +10,6 @@ export const streamNames = [
   'aiStart', //        AI development model and system of government at the start (53.1)
   'greatPeople', //    when great people appear (53.1)
   'aiChoice', //       AI choices between options of similar value (53.1)
-  'allianceAccept', // AI accepting alliance invitations (53.1)
   'discoveries', //    names and order of announced discoveries (53.1)
   'worldEvents', //    which world events happen and when (53.2)
 ] as const;

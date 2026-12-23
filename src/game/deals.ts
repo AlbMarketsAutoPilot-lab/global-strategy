@@ -1,6 +1,6 @@
 // Deals between two countries at an own price (Phase 8 step 3, sections 17 and 50; owner, 22 December 2026). One country offers to
 // sell or buy an amount of a resource, once or every turn, and the other accepts or refuses. Here, in stage 6: orders and answers;
-// the goods are delivered in stage 8, after the science departments and the allies and before the world market (trade.ts).
+// the goods are delivered in stage 8, after the science departments and before the world market (trade.ts).
 // Not in the concept:
 // - the price is a whole percent of the world price of the turn of delivery (settings.deals), so a standing deal follows it;
 // - in stage 6 first all cancellations and refusals, then all acceptances, then all new offers, then the answers of the countries
@@ -9,8 +9,6 @@
 // - an offer that nobody answered lapses at the end of stage 6, settings.deals.offerTurns turns after it was made;
 // - what a seller has promised (agreed deals and its own open offers to sell) cannot be promised again;
 // - one open offer or deal per seller, buyer and resource. Terms never change: cancel and offer again;
-// - allies make no deals, because they trade at the world price without transport (section 50); a deal ends when its two
-//   countries become allies;
 // - a country without its own orders (null) sells what is left of its surplus to whoever offers at least the world price while
 //   their relation is −20 or more, the highest price first, then the oldest offer. It never buys, and ends its deals with a
 //   country when their relation falls below −20.
@@ -23,7 +21,7 @@ import { calculate } from './calclog.ts';
 import { unitOf } from './ledger.ts';
 import { relation } from './relations.ts';
 import { blocked } from './sanctions.ts';
-import { allied, countryOf } from './trade.ts';
+import { countryOf } from './trade.ts';
 
 export interface DealOffer {
   /** What the country that makes the offer wants to do. */
@@ -111,7 +109,6 @@ export function offerRefusal(state: GameState, id: string, o: DealOffer): string
   if (o.with === id) return 'a country cannot make a deal with itself';
   const partner = countryOf(state, o.with);
   if (partner === null) return `unknown country: ${String(o.with)}`;
-  if (allied(c, partner)) return 'allies trade at the world price without transport: order instead';
   if (blocked(state, c, partner)) return 'a sanction stops all trade between the two';
   if ((o.resource as string) === 'food') return 'food is bought by the people, not by deal';
   if (!(resourceKeys as readonly string[]).includes(o.resource)) return `unknown resource: ${String(o.resource)}`;
@@ -206,8 +203,7 @@ export function dealStage(state: GameState, ordersOf: DealOrdersOf = () => null)
     if (o !== null) own.set(c.data.id, o);
   }
   for (const d of all(state)) {
-    if (allied(countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState)) end(state, d, 'the two are allies now');
-    else if (d.status === 1 && paused(state, d)) end(state, d, 'a sanction stops all trade between the two');
+    if (d.status === 1 && paused(state, d)) end(state, d, 'a sanction stops all trade between the two');
   }
   for (const [id, o] of own) {
     for (const n of o.cancel ?? []) out.push(answer(state, id, 'cancel', n));

@@ -2,7 +2,7 @@
 // - The six premade systems and their rules are in settings.systems. Productivity multiplies the production formula next to
 //   the science boost, in every sector (formula.ts, effects.ts): where land, ore, the energy need or a demand limit caps output, it
 //   means fewer workers, not more output. Services efficiency is used in services.ts.
-// - A system is chosen when the game is created (newGame). Later it may change only after a revolt or a capture (section 46):
+// - A system is chosen when the game is created (newGame). Later it may change only after a revolt (section 46):
 //   country.systemChangeOpen counts the turns left for it, set at the end of a revolt (revolts.ts) and by the military phase;
 //   one change closes it.
 // - Each country has one tax rate; an order changes it in full, or is refused if it is above the system's highest rate. When
@@ -53,7 +53,7 @@ export function systemRefusal(c: CountryState, system: string, s: Settings): str
   const problem = systemProblem(system, s);
   if (problem !== '') return problem;
   if (system === c.system) return `the country already has ${system}`;
-  return c.systemChangeOpen > 0 ? '' : 'a system may be changed only after a revolt or a capture';
+  return c.systemChangeOpen > 0 ? '' : 'a system may be changed only after a revolt';
 }
 
 /** What happened to one country's order. */

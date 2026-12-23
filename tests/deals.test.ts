@@ -34,7 +34,7 @@ const random = (start: number): ((n: number) => number) => {
   return (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
 };
 
-/** A made-up market with its own prices: alliances, buyers short of money, goods short, science departments that buy first. */
+/** A made-up market with its own prices: buyers short of money, goods short, science departments that buy first. */
 function madeUpMarket(k: number, rnd: (n: number) => number): { g: GameState; orders: TradeOrder[]; science: TradeOrder[] } {
   const g = newGame(1, { ...settings, transportCost: { base: 0.02, perKm: 0.00001, landlockedExtra: 0.05, perTransportLevel: 0.05, perSatellitesLevel: 0.03 } } as unknown as Settings);
   for (const [i, r] of priced.entries()) g.prices[r] = 20 + 37 * i;
@@ -43,7 +43,6 @@ function madeUpMarket(k: number, rnd: (n: number) => number): { g: GameState; or
   for (const c of g.countries) {
     if (rnd(k % 2 === 0 ? 20 : 3) !== 0) continue;
     const id = c.data.id;
-    if (rnd(3) === 0) c.allianceId = `a${rnd(3)}`;
     const money = rnd(3) === 0 ? 1_000_000_000 : 1 + rnd(400_000);
     move(g, { from: 'outside.economy.money', to: `${id}.money`, amount: money, reason: 'test' });
     c.budget.science = Math.floor(money / 10);
@@ -57,7 +56,7 @@ function madeUpMarket(k: number, rnd: (n: number) => number): { g: GameState; or
   return { g, orders, science };
 }
 
-test('without deals every trade is exactly as before: 40 made-up markets, recorded before deals were built', () => {
+test('without deals every trade is exactly as before: 40 made-up markets, recorded with older code', () => {
   const rnd = random(2026);
   const seen = createHash('sha256');
   let trades = 0;
@@ -68,10 +67,10 @@ test('without deals every trade is exactly as before: 40 made-up markets, record
     trades += res.trades.length;
     seen.update(JSON.stringify([res.orders, res.trades, g.ledger.moves.slice(from).map((m) => [m.from, m.to, m.amount, m.reason]), g.calcLog.entries]));
   }
-  assert.equal(trades, 8584);
-  // Recorded again in Phase 8b (owner, 22 December 2026), when distances were rounded to a millionth of a km: 10 of the 8,584
-  // trades changed, all in one market; compared one by one, the others are as recorded before deals were built.
-  assert.equal(seen.digest('hex'), '83f0ef5ef340782c277e0667cb9ca04e1215340eeffc1229a2aa42367263fc99');
+  assert.equal(trades, 9057);
+  // Recorded again on 23 December 2026, when the old alliances were removed: the made-up markets have none any more. The value comes from
+  // the code before the first alliance (end of Phase 8b) with these same markets.
+  assert.equal(seen.digest('hex'), '288ae5aa694e38a613d864acfd909472593a31ffa5f05e2571fb30f0ab3dac26');
 });
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((x) => x.data.id === id) as CountryState;
@@ -206,16 +205,13 @@ test('a standing deal repeats at each turn\'s world price until one side cancels
   assert.deepEqual(g.deals, {});
 });
 
-test('a country without orders ends a standing deal below relation −20; a deal between new allies ends', () => {
+test('a country without orders ends a standing deal below relation −20', () => {
   const g = world();
-  talk(g, { portugal: { offers: [want('chile', 5, 100, { standing: true })] }, japan: { offers: [want('chile', 5, 100, { standing: true })] } });
+  talk(g, { portugal: { offers: [want('chile', 5, 100, { standing: true })] } });
   like(g, 'chile', 'portugal', -21);
-  get(g, 'japan').allianceId = 'a';
-  get(g, 'chile').allianceId = 'a';
   const res = talk(g, { portugal: {} });
   assert.deepEqual(res.map((x) => [x.countryId, x.what]), [['chile', 'cancel']]);
   assert.deepEqual(g.deals, {});
-  assert.ok(g.calcLog.entries.some((e) => e.rule === 'dealEnd' && /^the two are allies now/.test(e.note as string)));
 });
 
 test('goods short: every deal of the seller gets the same share; the world market gets nothing', () => {
@@ -250,18 +246,17 @@ test('money short: all deals of the buyer are cut alike; the goods go to the sel
   assert.ok(get(g, 'spain').money < 110);
 });
 
-test('the order: science metals, allies, deals, world market; deals are paid before other purchases', () => {
+test('the order: science metals, deals, world market; deals are paid before other purchases', () => {
   const g = world(100);
-  for (const id of ['chile', 'france']) get(g, id).allianceId = 'a';
   move(g, { from: 'outside.economy.money', to: 'spain.money', amount: 1_000_000, reason: 'test' });
   get(g, 'spain').budget.science = 1_000_000;
   talk(g, { portugal: { offers: [want('chile', 100, 100, { standing: true })] } });
   const deals = Object.values(g.deals);
   const res = tradeResources(g, [{ countryId: 'japan', resource: 'copperKt', amount: 50 }, { countryId: 'france', resource: 'copperKt', amount: 30 }],
     [{ countryId: 'spain', resource: 'copperKt', amount: 10 }], deals);
-  assert.deepEqual(res.trades.map((t) => [t.buyer, t.amount, t.transport === 0]), [['spain', 10, false], ['france', 30, true]]);
-  assert.equal(res.deals[0].amount, 60);
-  assert.deepEqual(res.orders.map((o) => [o.bought, o.notAvailable]), [[0, 50], [30, 0]]);
+  assert.deepEqual(res.trades.map((t) => [t.buyer, t.amount, t.transport === 0]), [['spain', 10, false]]);
+  assert.equal(res.deals[0].amount, 90);
+  assert.deepEqual(res.orders.map((o) => [o.bought, o.notAvailable]), [[0, 50], [0, 30]]);
 
   // The rest is shared out equally, as without deals.
   const h = world(100);
@@ -283,13 +278,10 @@ test('the order: science metals, allies, deals, world market; deals are paid bef
 
 test('impossible orders are refused with a logged reason and change nothing', () => {
   const g = world(100);
-  get(g, 'france').allianceId = 'a';
-  get(g, 'italy').allianceId = 'a';
   give(g, 'france', 'copperKt', 5);
   const bad: [string, unknown, RegExp][] = [
     ['portugal', want('nowhere', 5), /^unknown country: nowhere/],
     ['portugal', want('portugal', 5), /with itself/],
-    ['france', sells('italy', 5), /^allies trade at the world price/],
     ['portugal', want('chile', 5, 100, { resource: 'food' as ResourceKey }), /^food is bought by the people/],
     ['portugal', want('chile', 5, 100, { resource: 'waterMcm' as ResourceKey }), /unknown resource|no world price/],
     ['portugal', want('chile', 5, 100, { resource: 'farmlandHa' as ResourceKey }), /unknown resource|no world price/],
@@ -362,9 +354,9 @@ test('made-up markets with deals: accounts balance, nothing oversold or overspen
   for (let k = 0; k < 40; k++) {
     const { g, orders, science } = madeUpMarket(k, rnd);
     const some = g.countries.filter((c) => c.money > 0);
-    for (let n = 0; n < 40 && some.length > 1; n++) {
+    for (let n = 0; n < 60 && some.length > 1; n++) {
       const [a, b] = [some[rnd(some.length)], some[rnd(some.length)]];
-      if (a === b || (a.allianceId !== null && a.allianceId === b.allianceId)) continue;
+      if (a === b) continue;
       g.deals[n + 1] = { id: n + 1, seller: a.data.id, buyer: b.data.id, resource: priced[rnd(priced.length)], amount: 1 + rnd(50), percent: 50 + rnd(151), standing: rnd(2) === 0, offeredBy: b.data.id, offeredTurn: 1, status: 2 };
     }
     const deals = Object.values(g.deals);

@@ -1,6 +1,6 @@
 // The world food market (Phase 5 step 4, sections 6 and 53; owner, 22 December 2026). In every country whose people still
 // miss food after the meal at home, the people buy it themselves at the world price plus transport, as the resource
-// market does it (trade.ts): allies first and without transport, then equal shares, then the lowest transport cost.
+// market does it (trade.ts): equal shares, then the lowest transport cost.
 // They pay from their own money, not from the national budget, and the money goes to the farmers of the selling country,
 // not to its budget. So no account changes, only food moves; the money is in the log for GDP (gdp.ts). They can spend what
 // tax left them of last turn's GDP (peopleMoney, budget.ts), so this turn's GDP need not be known yet.

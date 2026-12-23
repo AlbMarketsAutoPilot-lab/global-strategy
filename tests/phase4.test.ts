@@ -1,10 +1,10 @@
 // Phase 4 acceptance check (Part XIII: "No extracting, using or selling what a country does not have"). Step 7.
-// 20 turns with the real stages and settings, given test orders for capacity, use and trade, an alliance, and test
+// 20 turns with the real stages and settings, given test orders for capacity, use and trade, and test
 // money through the ledger. The inputs exist only in this test; they are not game rules. The checks read the ledger's
 // moves and the balances noted before each stage, not the game's own results.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, noParts, type GameState } from '../src/game/state.ts';
+import { newGame, type GameState } from '../src/game/state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from '../src/game/world-turn1.ts';
 import { snapshot, totalsByKind, type Move } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
@@ -23,7 +23,8 @@ const SEED = 12345;
 const TURNS = 20;
 const HOLDERS = 5; // largest holders per resource that build capacity
 const BUYERS = 20;
-const ALLIES = ['australia', 'japan', 'germany', 'portugal'];
+/** Buyers among the larger countries. */
+const LARGE = ['australia', 'japan', 'germany', 'portugal'];
 /** By place in the buyer list: one buyer gets too little money, one gets none. */
 const POOR = 3;
 const NO_MONEY = 4;
@@ -34,12 +35,10 @@ interface Run { game: GameState; outcomes: Outcome[]; problems: string[]; stats:
 
 function startGame(seed: number): GameState {
   const g = newGame(seed, { ...settings, capacityPayer: 'nobody' }); // the money here is for trade; paying for mines: investment.test.ts
-  g.alliances.push({ id: 'test', name: 'Test', leaderId: ALLIES[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {}, members: ALLIES.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
-  for (const id of ALLIES) (g.countries.find((c) => c.data.id === id) as CountryState).allianceId = 'test';
   return g;
 }
 
-/** The countries that build capacity for each resource, and the buyers: allies, 6 landlocked, then coastal ones. */
+/** The countries that build capacity for each resource, and the buyers: 3 large ones, 6 landlocked, then coastal ones. */
 function cast(g: GameState): { holders: Map<ResourceKey, CountryState[]>; buyers: CountryState[]; users: CountryState[] } {
   const holders = new Map<ResourceKey, CountryState[]>();
   const holding = new Set<CountryState>();
@@ -48,8 +47,8 @@ function cast(g: GameState): { holders: Map<ResourceKey, CountryState[]>; buyers
     holders.set(r, top);
     for (const c of top) holding.add(c);
   }
-  const others = g.countries.filter((c) => !holding.has(c) && !ALLIES.includes(c.data.id));
-  const buyers = [...ALLIES.slice(1).map((id) => g.countries.find((c) => c.data.id === id) as CountryState),
+  const others = g.countries.filter((c) => !holding.has(c) && !LARGE.includes(c.data.id));
+  const buyers = [...LARGE.slice(1).map((id) => g.countries.find((c) => c.data.id === id) as CountryState),
     ...others.filter((c) => !c.data.coastal).slice(0, 6)];
   buyers.push(...others.filter((c) => c.data.coastal).slice(0, BUYERS - buyers.length));
   return { holders, buyers, users: g.countries.filter((c) => holding.has(c) || buyers.includes(c)) };
@@ -205,10 +204,6 @@ function play(seed: number): Run {
     }
     for (const t of res.trades) {
       count('trades');
-      if (ALLIES.includes(t.buyer) && ALLIES.includes(t.seller)) {
-        count('allyTrades');
-        if (t.transport !== 0) bad(`${t.buyer} paid transport to its ally ${t.seller}`);
-      }
     }
   };
 
@@ -261,7 +256,7 @@ test('20 turns played twice with one seed are identical', () => {
 test('no extraction above capacity or limit, no use above holdings, no sale above surplus, no payment above money; prices within limits, purchases not counted', (t) => {
   assert.deepEqual(first.problems.slice(0, 20), []);
   // Every situation really happened.
-  for (const k of ['extractions', 'usesFull', 'usesShort', 'trades', 'allyTrades', 'cutForMoney', 'notAvailable', 'pricesAtLowest', 'pricesAtHighest', 'pricesBetween']) {
+  for (const k of ['extractions', 'usesFull', 'usesShort', 'trades', 'cutForMoney', 'notAvailable', 'pricesAtLowest', 'pricesAtHighest', 'pricesBetween']) {
     assert.ok(first.stats[k] > 0, `${k} happened`);
   }
   t.diagnostic(JSON.stringify(first.stats));

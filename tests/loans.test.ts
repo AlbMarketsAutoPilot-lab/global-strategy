@@ -1,11 +1,10 @@
-// Loans between countries (Phase 10 step 1): the calculation, orders and refusals, payout, instalments, early repayment, missed
-// payments, income, the checks and the yearly report. Whole games with random loans: loans-game.ts.
+// Loans between countries (Phase 10): the calculation, orders and refusals, payout, instalments, early repayment, missed
+// instalments, income, the checks and the yearly report. Whole games with random loans: loans-game.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState, type Loan } from '../src/game/state.ts';
 import type { CountryState } from '../src/game/world-turn1.ts';
 import { settings } from '../src/game/settings.ts';
-import { allianceRefusal, allianceStage } from '../src/game/alliances.ts';
 import { inflationStage, taxStage } from '../src/game/budget.ts';
 import { calcSnapshot, calculate, checkCalcLog, valueAt, type Calculation } from '../src/game/calclog.ts';
 import { departmentStage } from '../src/game/departments.ts';
@@ -62,17 +61,18 @@ test('the calculation: ten equal instalments, interest on what is still owed, th
   // Never more than ten payments, whatever the amount.
   for (let i = 1; i <= 2000; i++) {
     const x = { amount: Math.floor(1.0137 ** i * i) } as Loan;
+    x.interest = 0;
     if (x.amount > 1e14) break;
     x.owed = x.amount;
     let n = 0;
-    for (; x.owed > 0; n++) x.owed -= paymentOf(x, settings).repaid;
+    for (; x.owed > 0; n++) x.owed -= paymentOf(x, settings, Infinity).repaid;
     assert.ok(n <= 10, `${x.amount}: ${n} payments`);
   }
-  const l: Loan = { lender: 'france', borrower: 'spain', amount: billion, offeredBy: 'spain', offeredTurn: 1, status: 3, owed: billion, interest: 0 };
+  const l: Loan = { lender: 'france', borrower: 'spain', amount: billion, offeredBy: 'spain', offeredTurn: 1, status: 3, owed: billion, interest: 0, missed: 0 };
   const paid: number[] = [];
   const owed: number[] = [];
   while (l.owed > 0) {
-    const p = paymentOf(l, settings);
+    const p = paymentOf(l, settings, 5 * billion);
     assert.equal(p.interest, Math.floor((l.owed * 7) / 100));
     l.owed -= p.repaid;
     paid.push(p.interest + p.repaid);
@@ -86,7 +86,7 @@ test('the calculation: ten equal instalments, interest on what is still owed, th
 test('an offer is agreed next turn, paid out in stage 2 of the turn after, and repaid from then on', () => {
   const g = start();
   assert.deepEqual(meet(g, { france: { offer: [{ to: 'spain', amount: billion }] }, spain: {} }), ['france offer spain']);
-  assert.deepEqual(g.loans, { 'france|spain': { lender: 'france', borrower: 'spain', amount: billion, offeredBy: 'france', offeredTurn: 2, status: 1, owed: 0, interest: 0 } });
+  assert.deepEqual(g.loans, { 'france|spain': { lender: 'france', borrower: 'spain', amount: billion, offeredBy: 'france', offeredTurn: 2, status: 1, owed: 0, interest: 0, missed: 0 } });
   pay(g); // an offer pays nothing
   g.turn = 3;
   assert.deepEqual(meet(g, { spain: { accept: ['france'] }, france: {} }), ['spain accept france']);
@@ -97,8 +97,8 @@ test('an offer is agreed next turn, paid out in stage 2 of the turn after, and r
   assert.equal(last(g, 'loanInstalment'), undefined); // not in the turn of the payout
   checked(g, () => departmentStage(g));
   assert.equal(get(g, 'spain').budget.economy, Math.floor(6 * billion * 0.4)); // the departments share it out
-  assert.match(String(stages.taxesAndBudget), /inflationStage.*systemStage.*taxStage.*contributionStage.*loanPaymentStage.*allianceBudgetStage.*departmentStage/);
-  assert.match(String(stages.internationalActions), /allianceStage.*dealStage.*loanStage/);
+  assert.match(String(stages.taxesAndBudget), /inflationStage.*systemStage.*taxStage.*loanPaymentStage.*departmentStage/);
+  assert.match(String(stages.internationalActions), /sanctionStage.*dealStage.*loanStage/);
   let turns = 0;
   while (g.loans['france|spain'] !== undefined) {
     g.turn += 1;
@@ -162,7 +162,7 @@ test('every order that is not allowed is refused with its reason and changes not
   no(small, 'france', { accept: ['spain'] }, 'more than france can still promise of its national income, 2000000000');
 
   meet(g, { france: { offer: [{ to: 'spain', amount: 2 * billion }] }, spain: {} });
-  assert.equal(lendingLeft(g, 'france'), 3 * billion);
+  assert.equal(lendingLeft(g, get(g, 'france')), 3 * billion);
   no(g, 'spain', { ask: [{ from: 'france', amount: 5 }] }, 'there is already an open offer or request between the two, by france');
   no(g, 'france', { accept: ['spain'] }, 'a country cannot answer its own offer');
   no(g, 'france', { refuse: ['spain'] }, 'a country cannot answer its own offer');
@@ -171,13 +171,13 @@ test('every order that is not allowed is refused with its reason and changes not
   assert.deepEqual(meet(g, { spain: { accept: ['france', 'portugal'] }, portugal: {}, france: {} }), ['spain accept france', 'spain accept portugal: spain already has a loan']);
   no(g, 'morocco', { offer: [{ to: 'spain', amount: 5 }] }, 'spain already has a loan');
   no(g, 'spain', { offer: [{ to: 'morocco', amount: 5 }] }, 'spain has an open loan and cannot lend');
-  assert.equal(lendingLeft(g, 'france'), 3 * billion); // what is agreed still counts
+  assert.equal(lendingLeft(g, get(g, 'france')), 3 * billion); // what is agreed still counts
   meet(g, { spain: { refuse: ['portugal'] }, portugal: {}, france: {} });
   g.turn = 3;
   pay(g);
   no(g, 'spain', { offer: [{ to: 'morocco', amount: 5 }] }, 'spain has an open loan and cannot lend');
-  assert.equal(lendingLeft(g, 'france'), 5 * billion); // what is paid out does not
-  for (const change of [{ rate: 0 }, { turns: 0 }, { highestShare: -1 }, { offerTurns: 0.5 }]) {
+  assert.equal(lendingLeft(g, get(g, 'france')), 5 * billion); // what is paid out does not
+  for (const change of [{ rate: 0 }, { turns: 0 }, { highestShare: -1 }, { offerTurns: 0.5 }, { absorbAfter: 0 }]) {
     const bad = start();
     bad.settings = { ...bad.settings, loans: { ...bad.settings.loans, ...change } } as unknown as GameState['settings'];
     assert.throws(() => loanStage(bad), new RegExp(`loans.${Object.keys(change)[0]}`));
@@ -222,19 +222,66 @@ test('early repayments that are not allowed are refused', () => {
   meet(agreed, { spain: { accept: ['france'] }, france: {} });
   assert.deepEqual(pay(agreed, { spain: 5 }), ['spain repay france: its loan is not paid out yet']);
   assert.equal(loan(agreed).status, 3);
-  for (const [has, order, expected] of [[142_377_503 + 9, 10, 'not enough money: it has 9'], [142_377_502, 10, 'it missed the instalment of this turn']] as const) {
+  for (const [has, order, expected] of [[142_377_503 + 9, 10, 'not enough money: it has 9'], [142_377_502, 10, 'it could not pay the full instalment of this turn']] as const) {
     const h = lent(billion);
     calculate(h, { rule: 'reserveInflation', section: 'test', subject: 'spain', inputs: {}, result: {}, moves: [{ from: 'spain.money', to: 'outside.economy.money', amount: 6 * billion - has, reason: 'inflation on the reserve' }] });
     assert.deepEqual(pay(h, { spain: order }), [`spain repay france: ${expected}`]);
   }
 });
 
-test('a missed instalment takes nothing and is logged; what follows in stage 5 is in default.test.ts', () => {
+/** Leaves a country exactly this much money. */
+function leave(g: GameState, id: string, money: number): void {
+  const now = get(g, id).money;
+  if (now > money) calculate(g, { rule: 'reserveInflation', section: 'test', subject: id, inputs: {}, result: {}, moves: [{ from: `${id}.money`, to: 'outside.economy.money', amount: now - money, reason: 'inflation on the reserve' }] });
+  if (now < money) rich(g, id, money - now, get(g, id).gdp, 0);
+}
+
+test('a borrower that cannot pay the full instalment pays all it has; the rest stays owed with the interest; one full payment ends the row', () => {
   const g = lent(billion);
-  calculate(g, { rule: 'reserveInflation', section: 'test', subject: 'spain', inputs: {}, result: {}, moves: [{ from: 'spain.money', to: 'outside.economy.money', amount: 6 * billion - 142_377_502, reason: 'inflation on the reserve' }] });
+  leave(g, 'spain', 100_000_000); // turn 4: enough for the interest and a part of the loan
   pay(g);
-  assert.deepEqual([loan(g).owed, get(g, 'spain').debt, get(g, 'spain').money, get(g, 'france').money], [billion, billion, 142_377_502, 4 * billion]);
-  assert.deepEqual([last(g, 'loanMissed')?.result, last(g, 'loanMissed')?.note], [{ due: 142_377_503, paid: 0 }, 'not enough money for the instalment to france']);
+  assert.deepEqual([loan(g).owed, loan(g).interest, loan(g).missed, get(g, 'spain').debt, get(g, 'spain').money, get(g, 'france').money], [970_000_000, 0, 1, 970_000_000, 0, 4_100_000_000]);
+  assert.deepEqual(last(g, 'loanMissed')?.result, { due: 142_377_503, interest: 70_000_000, repaid: 30_000_000, stillOwed: 970_000_000, missed: 1, absorbed: 0 });
+  assert.equal(last(g, 'loanMissed')?.note, 'warning 1 of 3: after 3 missed instalments in a row france absorbs spain');
+  g.turn = 5;
+  leave(g, 'spain', 7_900_000); // interest 67,900,000: 60,000,000 of it stay owed
+  pay(g);
+  assert.deepEqual([loan(g).owed, loan(g).interest, loan(g).missed, get(g, 'spain').debt], [1_030_000_000, 60_000_000, 2, 1_030_000_000]);
+  g.turn = 6;
+  pay(g); // nothing at all: interest on the unpaid interest too
+  assert.deepEqual([loan(g).owed, loan(g).interest, loan(g).missed, get(g, 'spain').debt], [1_102_100_000, 132_100_000, 3, 1_102_100_000]);
+  assert.deepEqual([last(g, 'loanMissed')?.result.absorbed, last(g, 'loanMissed')?.note], [1, '3 missed instalments in a row: france may absorb spain (from the military phase)']);
+  g.turn = 7; // until then the loan goes on by the same rules; what is paid covers the interest first
+  leave(g, 'spain', 5 * billion);
+  pay(g);
+  assert.deepEqual(last(g, 'loanInstalment')?.result, { interest: 142_377_503, repaid: 0, stillOwed: 1_036_869_497 });
+  assert.deepEqual([loan(g).interest, loan(g).missed], [66_869_497, 0]);
+  const before = get(g, 'spain').money;
+  g.turn = 8;
+  assert.deepEqual(pay(g, { spain: 9 * billion }), ['spain repay france']); // the instalment, then everything
+  const [i, r] = [last(g, 'loanInstalment'), last(g, 'loanRepayment')];
+  assert.deepEqual([i?.result.interest, i?.result.repaid], [66_869_497 + 72_580_864, 2_927_142]);
+  assert.deepEqual([r?.result.repaid, g.loans, get(g, 'spain').debt, before - get(g, 'spain').money], [967_072_858, {}, 0, 1_036_869_497 + 72_580_864]);
+  // An early repayment also covers the interest first.
+  const h = lent(billion);
+  leave(h, 'spain', 0);
+  pay(h);
+  h.turn = 5;
+  leave(h, 'spain', billion);
+  pay(h, { spain: 10_000_000 });
+  assert.deepEqual(last(h, 'loanRepayment')?.result, { interest: 2_522_497, repaid: 7_477_503, stillOwed: 992_522_497 });
+  assert.deepEqual([loan(h).interest, get(h, 'spain').debt], [0, 992_522_497]);
+});
+
+test('a very long row of missed instalments: the payment asked is never less than the interest of the year', () => {
+  const g = lent(billion);
+  for (let k = 0; k < 14; k++) { leave(g, 'spain', 0); pay(g); g.turn += 1; }
+  assert.equal(loan(g).missed, 14);
+  leave(g, 'spain', 9 * billion);
+  const owed = loan(g).owed;
+  assert.ok(owed > 2.5 * billion && owed < 1.07 ** 14 * billion);
+  pay(g);
+  assert.deepEqual(last(g, 'loanInstalment')?.result, { interest: Math.floor(owed * 0.07 + 1e-6), repaid: 0, stillOwed: owed });
 });
 
 test('only the interest is income: not the loan, the instalment or the repayment, which inflation can reduce like other unspent money', () => {
@@ -266,30 +313,37 @@ test('only the interest is income: not the loan, the instalment or the repayment
 test('calculate allows only the payments the terms of the loan give', () => {
   const g = lent(billion);
   const l = loan(g);
-  const base = { section: 'test', subject: 'spain', inputs: {}, result: {} };
-  const right = repayMoves(l, 70_000_000, 72_377_503);
+  const base = { section: 'test', subject: 'spain', result: {} };
+  const inputs = { money: get(g, 'spain').money };
+  const moves = (interest: number, repaid: number, accrued = interest) => repayMoves(l, { due: interest + repaid, accrued, interest, repaid });
+  const right = moves(70_000_000, 72_377_503);
   const wrong: [string, Omit<Calculation, 'section' | 'inputs' | 'result'>, RegExp][] = [
     ['a loan that is already paid out', { rule: 'loanPayout', subject: 'spain', moves: payoutMoves(l) }, /no loan for/],
     ['a country without a loan', { rule: 'loanInstalment', subject: 'france', moves: right }, /no loan for/],
-    ['too little interest', { rule: 'loanInstalment', subject: 'spain', moves: repayMoves(l, 69_999_999, 72_377_504) }, /exactly/],
+    ['too little interest', { rule: 'loanInstalment', subject: 'spain', moves: moves(69_999_999, 72_377_504) }, /exactly/],
     ['another lender', { rule: 'loanInstalment', subject: 'spain', moves: right.map((m) => ({ ...m, to: m.to.replace('france', 'portugal') })) }, /exactly/],
     ['debt that stays', { rule: 'loanInstalment', subject: 'spain', moves: right.slice(0, 2) }, /exactly/],
     ['another reason', { rule: 'loanInstalment', subject: 'spain', moves: right.map((m) => ({ ...m, reason: 'gift' })) }, /exactly/],
     ['a department', { rule: 'loanInstalment', subject: 'spain', moves: right.map((m, i) => (i === 0 ? { ...m, department: 'economy' as const } : m)) }, /exactly/],
     ['one move more', { rule: 'loanInstalment', subject: 'spain', moves: [...right, { from: 'spain.money', to: 'france.money', amount: 1, reason: 'loan repaid' }] }, /exactly/],
     ['nothing at all', { rule: 'loanInstalment', subject: 'spain' }, /exactly/],
-    ['more than is owed', { rule: 'loanRepayment', subject: 'spain', moves: repayMoves(l, 0, billion + 1) }, /it owes/],
+    ['a missed instalment with money enough', { rule: 'loanMissed', subject: 'spain', moves: right }, /this is not loanMissed/],
+    ['more than is owed', { rule: 'loanRepayment', subject: 'spain', moves: moves(0, billion + 1) }, /it owes/],
     ['an empty repayment', { rule: 'loanRepayment', subject: 'spain' }, /cannot repay/],
     ['another rule', { rule: 'gift', subject: 'spain', moves: right }, /must name its department/],
   ];
   for (const [name, calc, reason] of wrong) {
     const before = position(g);
-    assert.throws(() => calculate(g, { ...base, ...calc }), reason, name);
+    assert.throws(() => calculate(g, { ...base, inputs, ...calc }), reason, name);
     assert.equal(position(g), before, name);
   }
-  checked(g, () => calculate(g, { ...base, rule: 'loanInstalment', moves: right }));
+  for (const money of [undefined, -1, inputs.money + 1]) assert.throws(() => calculate(g, { ...base, inputs: { money } as never, rule: 'loanInstalment', moves: right }), /needs the money it had|not a finite number|finite/);
+  const less = { money: 100_000_000 }; // with less money: everything, and only as a missed instalment
+  assert.throws(() => calculate(g, { ...base, inputs: less, rule: 'loanInstalment', moves: moves(70_000_000, 30_000_000) }), /this is not loanInstalment/);
+  assert.throws(() => calculate(g, { ...base, inputs: less, rule: 'loanMissed', moves: moves(70_000_000, 29_999_999) }), /exactly/);
+  checked(g, () => calculate(g, { ...base, inputs, rule: 'loanInstalment', moves: right }));
   assert.equal(l.owed, 927_622_497);
-  assert.throws(() => calculate(g, { ...base, rule: 'test', sets: [{ address: 'world.loans.france|portugal', value: 1 }] }), /No loan or offer/);
+  assert.throws(() => calculate(g, { ...base, inputs, rule: 'test', sets: [{ address: 'world.loans.france|portugal', value: 1 }] }), /No loan or offer/);
   assert.throws(() => valueAt(g, 'world.loans.france'), /Unknown value address/);
 });
 
@@ -300,29 +354,10 @@ test('the turn stops when a debt has no loan, a loan no debt, or a country two l
   assert.throws(broken((g) => { get(g, 'spain').debt += 1; }), /spain has a debt of 1000000001, but its loans add up to 1000000000/);
   assert.throws(broken((g) => { get(g, 'france').debt = 5; }), /france has a debt of 5, but its loans add up to 0/);
   assert.throws(broken((g) => { loan(g).owed -= 1; }), /spain has a debt/);
-  assert.throws(broken((g) => { g.loans['portugal|spain'] = { ...loan(g), lender: 'portugal', status: 2, owed: 0, interest: 0 }; }), /spain has more than one loan/);
+  assert.throws(broken((g) => { g.loans['portugal|spain'] = { ...loan(g), lender: 'portugal', status: 2, owed: 0 }; }), /spain has more than one loan/);
+  assert.throws(broken((g) => { loan(g).interest = -1; }), /has the status 3/);
+  assert.throws(broken((g) => { loan(g).amount -= 1; }), /has the status 3/);
   assert.throws(broken((g) => { delete g.loans['france|spain']; }), /spain has a debt/);
-});
-
-test('alliances: a borrower leads none and joins only its lender\'s; a lender can join and keeps the loan; members make no new loans', () => {
-  const g = lent(billion);
-  const like = (a: string, b: string): void => { calculate(g, { rule: 'testRelation', section: 'test', subject: 'world', inputs: {}, result: {}, sets: [{ address: `world.relations.${[a, b].sort().join('|')}`, value: 100 }] }); };
-  for (const [a, b] of [['spain', 'portugal'], ['france', 'italy'], ['france', 'spain']]) like(a, b);
-  assert.equal(allianceRefusal(g, 'spain', 'invite', 'portugal'), 'spain has an open loan and cannot lead an alliance');
-  assert.equal(allianceRefusal(g, 'portugal', 'invite', 'spain'), 'spain has an open loan and can join only the alliance of its lender, france');
-  assert.equal(allianceRefusal(g, 'france', 'invite', 'spain'), '');
-  allianceStage(g, (id) => (id === 'italy' ? { invite: ['france'] } : null)); // the lender becomes a member, not the leader
-  assert.equal(get(g, 'france').allianceId, 'italy-4');
-  like('italy', 'spain');
-  assert.equal(allianceRefusal(g, 'italy', 'invite', 'spain'), '');
-  meet(g, { portugal: { offer: [{ to: 'morocco', amount: 5 }] }, morocco: {} });
-  like('morocco', 'spain');
-  assert.deepEqual(meet(g, { france: { offer: [{ to: 'spain', amount: 5 }] }, spain: {}, portugal: {}, morocco: {} }), ['france offer spain: france is in an alliance and does not lend by itself']);
-  assert.deepEqual(meet(g, { france: { ask: [{ from: 'spain', amount: 5 }] }, spain: {}, portugal: {}, morocco: {} }), ['france ask spain: france is in an alliance and can borrow only from it']);
-  allianceStage(g, (id) => (id === 'italy' ? { invite: ['spain'] } : null));
-  assert.equal(get(g, 'spain').allianceId, 'italy-4');
-  pay(g); // the loan between the two members goes on
-  assert.equal(loan(g).owed, 927_622_497);
 });
 
 test('the yearly report shows the loan of both sides, also after it is over', () => {
@@ -335,4 +370,9 @@ test('the yearly report shows the loan of both sides, also after it is over', ()
     assert.deepEqual(lines(3), id === 'portugal' ? [] : [...(id === 'spain' ? ['debt: 0 → 1,000,000,000 (+1,000,000,000, from 0)'] : []),
       'world.loans.france|spain: 1 → 3 (+2, +200%)', 'world.loans.france|spain.owed: 0 → 1,000,000,000 (+1,000,000,000, from 0)']);
   }
+  const poor = lent(billion);
+  leave(poor, 'spain', 0);
+  pay(poor);
+  const lines = reportText(yearlyReport(poor, 4, 'france')).filter((x) => x.startsWith('world.loans'));
+  assert.deepEqual(lines, ['world.loans.france|spain.owed: 1,000,000,000 → 1,070,000,000 (+70,000,000, +7%)', 'world.loans.france|spain.interest: 0 → 70,000,000 (+70,000,000, from 0)', 'world.loans.france|spain.missed: 0 → 1 (+1, from 0)']);
 });

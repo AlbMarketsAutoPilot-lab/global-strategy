@@ -1,6 +1,6 @@
 // The test page (Phase 8b): the map, the "next turn" button and each country's numbers. It is not the real interface
 // (Phase 15). The game itself runs in worker.ts.
-import type { AllianceView, CountryView, FromGame, GameKind, KnownFingerprints, PositionView, ToGame } from './messages.ts';
+import type { CountryView, FromGame, KnownFingerprints, PositionView, ToGame } from './messages.ts';
 import { mapBox, shapes } from './shapes.ts';
 
 const el = <T extends Element = HTMLElement>(id: string): T => document.getElementById(id) as unknown as T;
@@ -16,7 +16,7 @@ let now: PositionView | null = null;
 /** The position one turn earlier, for the changes. */
 let before: PositionView | null = null;
 let selected = 'usa';
-let game: GameKind = 'plan';
+let withPlan = true;
 let known: KnownFingerprints | null = null;
 /** The first turn that differed from Node; 0 = none. */
 let differed = 0;
@@ -77,15 +77,6 @@ const scales: Record<string, Scale> = {
     text: (n) => plain(n, 1),
   },
 };
-
-/** The alliances' colours, one for each number up to allianceColourCount (view.ts); none is a blue or the grey of free countries. */
-const allianceColour = ['#e07b00', '#2e8b3d', '#8e44ad', '#e6c229', '#c8372d', '#17a398', '#e78ac3', '#7a4b22'];
-const allianceOf = (id: string): AllianceView | undefined => now?.alliances.find((a) => a.members.some((m) => m.id === id));
-const nameOf = (id: string): string => now?.countries.find((c) => c.id === id)?.name ?? id;
-const allianceName = (a: AllianceView): string => `Alliance of ${nameOf(a.leaderId)}`;
-const roleOf = (a: AllianceView, id: string): string => (id === a.leaderId ? 'leader' : a.members.find((m) => m.id === id)?.type ?? '');
-const showsAlliances = (): boolean => colours.value === 'alliances';
-
 const noValue = (): string => (colours.value === 'relations' ? 'no relation' : 'no turn played yet');
 
 // ---- Map ----
@@ -103,45 +94,6 @@ for (const [id, d] of Object.entries(shapes)) {
 svg.style.aspectRatio = `${mapBox[2]} / ${mapBox[3]}`;
 let view = { x: mapBox[0], y: mapBox[1], w: mapBox[2] };
 const heightOf = (w: number): number => (w * mapBox[3]) / mapBox[2];
-// Stripes for forced members, one pattern for each colour, and the leaders' dots, which stay above the countries.
-const svgPart = (name: string, attributes: Record<string, string | number>): SVGElement => {
-  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
-  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, String(v));
-  return e;
-};
-const patterns = allianceColour.map((colour, i) => {
-  const p = svgPart('pattern', { id: `forced${i}`, width: 6, height: 6, patternUnits: 'userSpaceOnUse' });
-  p.append(svgPart('rect', { width: 6, height: 6, fill: '#fff' }), svgPart('rect', { width: 4, height: 6, fill: colour }));
-  return p;
-});
-const defs = svgPart('defs', {});
-defs.append(...patterns);
-const dots = svgPart('g', {});
-svg.prepend(defs);
-svg.append(dots);
-/** Keeps the stripes equally wide on the screen at every zoom. */
-function sizeStripes(): void {
-  const scale = view.w / (svg.clientWidth || 1000);
-  for (const p of patterns) p.setAttribute('patternTransform', `rotate(45) scale(${scale})`);
-}
-/** The middle of a country's biggest piece of land. */
-function middle(id: string): [number, number] {
-  let best = { area: 0, x: 0, y: 0 };
-  for (const ring of shapes[id].split('z')) {
-    const n = (ring.match(/-?\d+/g) ?? []).map(Number);
-    let [x, y, area, mx, my] = [n[0], n[1], 0, 0, 0];
-    for (let i = 2; i < n.length; i += 2) {
-      const [nx, ny] = [x + n[i], y + n[i + 1]];
-      const cross = (x - n[0]) * (ny - n[1]) - (nx - n[0]) * (y - n[1]);
-      area += cross;
-      mx += cross * (x + nx + n[0]);
-      my += cross * (y + ny + n[1]);
-      [x, y] = [nx, ny];
-    }
-    if (Math.abs(area) > Math.abs(best.area)) best = { area, x: mx / area / 3, y: my / area / 3 };
-  }
-  return [best.x, best.y];
-}
 function setView(x: number, y: number, w: number): void {
   const width = Math.min(mapBox[2], Math.max(100, w));
   view = {
@@ -150,7 +102,6 @@ function setView(x: number, y: number, w: number): void {
     y: Math.min(mapBox[1] + mapBox[3] - heightOf(width), Math.max(mapBox[1], y)),
   };
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${heightOf(view.w)}`);
-  if (now?.alliances.length) sizeStripes();
   svg.style.touchAction = width === mapBox[2] ? 'pan-y' : 'none'; // while the whole map shows, a finger on it still scrolls the page
 }
 setView(view.x, view.y, view.w);
@@ -202,18 +153,12 @@ svg.addEventListener('pointermove', (e) => {
   const c = now?.countries.find((x) => x.id === id);
   tip.hidden = !c || e.pointerType !== 'mouse' || fingers.size > 0;
   if (!c || tip.hidden) return;
-  if (showsAlliances()) {
-    const a = allianceOf(c.id);
-    tip.textContent = `${c.name}: ${a ? `${allianceName(a)}, ${roleOf(a, c.id)}` : 'in no alliance'}`;
-  } else tip.textContent = tipText(c);
+  const scale = scales[colours.value];
+  const n = scale.value(c);
+  tip.textContent = `${c.name}: ${c.id === selected && colours.value === 'relations' ? 'chosen' : n === null ? noValue() : scale.text(n)}`;
   tip.style.left = `${Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8)}px`;
   tip.style.top = `${e.clientY + 16}px`;
 });
-function tipText(c: CountryView): string {
-  const scale = scales[colours.value];
-  const n = scale.value(c);
-  return `${c.name}: ${c.id === selected && colours.value === 'relations' ? 'chosen' : n === null ? noValue() : scale.text(n)}`;
-}
 svg.addEventListener('pointerleave', () => { tip.hidden = true; });
 
 /** Chooses a country; from the list, a country too small to see is brought closer. */
@@ -221,7 +166,7 @@ function choose(id: string, fromList = false): void {
   selected = id;
   countryChoice.value = id;
   const p = paths.get(id) as SVGPathElement;
-  svg.insertBefore(p, dots); // on top, so that its outline is whole
+  svg.append(p); // on top, so that its outline is whole
   if (fromList) {
     const b = p.getBBox();
     const size = Math.max(b.width, b.height);
@@ -257,19 +202,6 @@ const heading = (text: string): HTMLElement => {
   return h;
 };
 
-/** A button that looks like a link and chooses a country. */
-function chooser(id: string, text: string, colour = ''): HTMLButtonElement {
-  const b = document.createElement('button');
-  if (colour !== '') {
-    const i = document.createElement('i');
-    i.style.background = colour;
-    b.append(i);
-  }
-  b.append(text);
-  b.onclick = () => choose(id, true);
-  return b;
-}
-
 function drawWorld(p: PositionView): void {
   const w = p.world;
   const b = before?.world;
@@ -296,7 +228,7 @@ function drawWorld(p: PositionView): void {
 }
 
 function drawCheck(p: PositionView): void {
-  const list = known ? (game === 'plan' ? known.withPlan : game === 'alliances' ? known.withAlliances : known.withoutOrders) : null;
+  const list = known ? (withPlan ? known.withPlan : known.withoutOrders) : null;
   if (list && differed === 0 && p.played >= 1 && p.played <= list.length && list[p.played - 1] !== p.fingerprint) differed = p.played;
   const line = el('check');
   line.className = differed > 0 ? 'bad' : '';
@@ -306,54 +238,7 @@ function drawCheck(p: PositionView): void {
   else line.textContent = `✓ Same game as the tests: ${Math.min(p.played, list.length)} of ${Math.min(p.played, list.length)} turns match${p.played > list.length ? ' (later turns are not compared)' : ''}.`;
 }
 
-function drawLegend(parts: { colour: string; label: string; kind?: string }[]): void {
-  el('legend').replaceChildren(...parts.map((k) => {
-    const s = document.createElement('span');
-    const i = document.createElement('i');
-    i.className = k.kind ?? '';
-    if (k.colour !== '') i.style.background = k.colour;
-    s.append(i, k.label);
-    return s;
-  }));
-}
-
-/** Every alliance in one colour with lighter borders inside, a dot on its leader and stripes on forced members (section 20). */
-function drawAllianceMap(p: PositionView): void {
-  for (const c of p.countries) {
-    const path = paths.get(c.id) as SVGPathElement;
-    const a = allianceOf(c.id);
-    const forced = a !== undefined && roleOf(a, c.id) === 'forced';
-    path.setAttribute('fill', a === undefined ? none : forced ? `url(#forced${a.colour})` : allianceColour[a.colour]);
-    path.style.setProperty('--edge', a === undefined ? '' : `color-mix(in srgb, ${allianceColour[a.colour]} 30%, #fff)`);
-    path.classList.toggle('selected', c.id === selected);
-  }
-  sizeStripes();
-  dots.replaceChildren(...p.alliances.flatMap((a) => {
-    const [x, y] = middle(a.leaderId);
-    const at = { x1: x, y1: y, x2: x, y2: y };
-    return [svgPart('line', at), svgPart('line', { ...at, class: 'dot' })];
-  }));
-  const forced = p.alliances.some((a) => a.members.some((m) => m.type === 'forced'));
-  drawLegend([{ colour: '', label: 'leader', kind: 'leader' }, ...(forced ? [{ colour: '', label: 'forced member', kind: 'forced' }] : []), { colour: none, label: 'in no alliance' }]);
-}
-
-function drawAlliances(p: PositionView): void {
-  if (game !== 'alliances') return el('alliances').replaceChildren();
-  const t = table(p.alliances.map((a) => ['', plain(a.members.length), short(a.gdp)]));
-  p.alliances.forEach((a, i) => t.rows[i].cells[0].append(chooser(a.leaderId, allianceName(a), allianceColour[a.colour])));
-  const head = t.createTHead().insertRow();
-  for (const text of ['Name', 'Members', 'GDP together']) {
-    const th = document.createElement('th');
-    th.textContent = text;
-    if (text !== 'Name') th.style.textAlign = 'right';
-    head.append(th);
-  }
-  el('alliances').replaceChildren(heading(`Alliances: ${p.alliances.length}`), ...(p.alliances.length > 0 ? [t] : []));
-}
-
 function drawMap(p: PositionView): void {
-  if (showsAlliances()) return drawAllianceMap(p);
-  dots.replaceChildren();
   const scale = scales[colours.value];
   for (const c of p.countries) {
     const path = paths.get(c.id) as SVGPathElement;
@@ -361,23 +246,15 @@ function drawMap(p: PositionView): void {
     let colour = none;
     if (n !== null) for (const k of scale.classes) if (n >= k.from) colour = k.colour;
     path.setAttribute('fill', colour);
-    path.style.removeProperty('--edge');
     path.classList.toggle('selected', c.id === selected);
   }
-  drawLegend([...scale.classes, { colour: none, label: noValue() }]);
-}
-
-/** The alliance of a country and what it paid and got back this turn. A country that left this turn still shows what it paid. */
-function allianceTables(p: PositionView, c: CountryView): HTMLTableElement[] {
-  const a = allianceOf(c.id);
-  const rows: [string, string][] = a === undefined ? [['Name', 'none']]
-    : [['Name', allianceName(a)], ['Founded in turn', plain(a.sinceTurn)], ['Leader', nameOf(a.leaderId)], ['This country', roleOf(a, c.id)]];
-  if (a !== undefined || c.alliancePaid > 0) rows.push(['Paid this turn', short(c.alliancePaid)], ['Got back this turn', short(c.allianceReturned)]);
-  const out = [table(rows)];
-  if (a === undefined) return out;
-  const members = table(a.members.map((m) => ['', roleOf(a, m.id)]));
-  a.members.forEach((m, i) => members.rows[i].cells[0].append(chooser(m.id, nameOf(m.id))));
-  return [...out, members];
+  el('legend').replaceChildren(...[...scale.classes, { colour: none, label: noValue() }].map((k) => {
+    const s = document.createElement('span');
+    const i = document.createElement('i');
+    i.style.background = k.colour;
+    s.append(i, k.label);
+    return s;
+  }));
 }
 
 function drawCountry(p: PositionView): void {
@@ -401,7 +278,6 @@ function drawCountry(p: PositionView): void {
     ['Government', words(c.system), ''],
     ['Science levels, sum', plain(c.science), change(c.science, b?.science, 'points')],
   ])];
-  if (game === 'alliances') parts.push(heading('Alliance'), ...allianceTables(p, c));
   const friends = p.countries.filter((x) => x.id !== selected && relation(x.id, selected) !== 0).sort((x, y) => Math.abs(relation(y.id, selected)) - Math.abs(relation(x.id, selected))).slice(0, 5);
   if (friends.length > 0) parts.push(heading('Strongest relations'), table(friends.map((x) => [x.name, plain(relation(x.id, selected), 1)])));
   if (seen) parts.push(heading('Output by sector'), table(Object.entries(c.output).sort((x, y) => y[1] - x[1]).map(([k, n]) => [words(k), short(n), change(n, turnBefore?.output[k as keyof CountryView['output']], 'percent')])));
@@ -414,7 +290,6 @@ function draw(): void {
   drawWorld(now);
   drawMap(now);
   drawCountry(now);
-  drawAlliances(now);
 }
 
 // ---- The game ----
@@ -426,15 +301,10 @@ function ask(m: ToGame): void {
   worker.postMessage(m);
 }
 function start(): void {
-  const other = gameChoice.value !== game;
-  game = gameChoice.value as GameKind;
-  const option = colours.options[0]; // the colours of alliances exist only in the game with alliances
-  option.hidden = option.disabled = game !== 'alliances';
-  if (other && game === 'alliances') colours.value = 'alliances';
-  else if (game !== 'alliances' && showsAlliances()) colours.value = 'gdp';
+  withPlan = gameChoice.value === 'plan';
   now = before = null;
   differed = 0;
-  ask({ type: 'start', game });
+  ask({ type: 'start', withPlan });
 }
 function problem(text: string): void {
   el('check').className = 'bad';

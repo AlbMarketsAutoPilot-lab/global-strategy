@@ -33,19 +33,13 @@
   .card { padding: 12px; }
   .map { position: relative; }
   svg { display: block; width: 100%; background: #f3f6f9; border-radius: 6px; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
-  svg path { stroke: var(--edge, #fff); stroke-width: 1; paint-order: stroke; vector-effect: non-scaling-stroke; cursor: pointer; }
+  svg path { stroke: #fff; stroke-width: 1; paint-order: stroke; vector-effect: non-scaling-stroke; cursor: pointer; }
   svg path:hover { stroke: var(--ink); stroke-width: 2; }
   svg path.selected { stroke: var(--ink); stroke-width: 3.5; }
-  svg line { stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; stroke: #fff; stroke-width: 10; }
-  svg line.dot { stroke: var(--ink); stroke-width: 6; }
   .zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
   .zoom button { width: 40px; padding: 0; font-size: 18px; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; color: var(--soft); }
   .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; border: 1px solid #0002; }
-  .legend i.leader { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; background: var(--ink); box-shadow: 0 0 0 1px #0004; vertical-align: -1px; }
-  .legend i.forced { background: repeating-linear-gradient(45deg, #666 0 3px, #fff 3px 5px); }
-  table button { display: flex; align-items: center; border: 0; background: none; padding: 0; min-height: 36px; width: 100%; text-align: left; color: var(--blue); cursor: pointer; }
-  table i { flex: none; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; }
   #tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; padding: 5px 9px; border-radius: 6px; font-size: 13px; z-index: 2; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 4px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
@@ -69,7 +63,6 @@
     <h1>Global Strategy</h1>
     <select id="game" aria-label="Which game">
       <option value="plan">Game with the test plan</option>
-      <option value="alliances">Game with the test plan and alliances</option>
       <option value="none">Game without orders</option>
     </select>
     <button id="restart">New game</button>
@@ -81,8 +74,7 @@
     <section class="card">
       <div class="bar">
         <label>Colours <select id="colours">
-          <option value="alliances" hidden disabled>Alliances</option>
-          <option value="gdp" selected>GDP per person</option>
+          <option value="gdp">GDP per person</option>
           <option value="happiness">Happiness</option>
           <option value="relations">Relations with the chosen country</option>
         </select></label>
@@ -92,7 +84,6 @@
         <div class="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
       </div>
       <div class="legend" id="legend"></div>
-      <div id="alliances"></div>
     </section>
     <section class="card">
       <select id="country" aria-label="Country" style="width:100%;margin-bottom:8px"></select>

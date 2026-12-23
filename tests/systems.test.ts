@@ -96,11 +96,11 @@ test('tax rate orders: used in the same turn, standing until changed, refused ab
   assert.equal(c.taxRate, 0.5);
 });
 
-test('a system changes only once after a revolt or capture; a tax rate above the new limit drops to it', () => {
+test('a system changes only once after a revolt; a tax rate above the new limit drops to it', () => {
   const g = newGame(1);
   const c = get(g, 'spain');
   const before = calcSnapshot(g);
-  assert.match(setSystem(g, c, 'marketDemocracy').reason, /only after a revolt or a capture/);
+  assert.match(setSystem(g, c, 'marketDemocracy').reason, /only after a revolt/);
   assert.equal(c.system, 'autocracy');
   setTaxRate(g, c, 0.5);
   open(g, 'spain');

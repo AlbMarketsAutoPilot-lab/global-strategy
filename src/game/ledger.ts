@@ -7,7 +7,6 @@
 //   <country>.money   <country>.debt   <country>.stocks.<resource or food>   <country>.workers.<skill>.<place>
 //   (place = unassigned, one of the 14 workplaces, or students; Phase 3 step 4, approved by the owner on 17 December
 //   2026; 13 instead of 7 since Phase 5 step 1, owner, 22 December 2026; students added in Phase 3 step 5, owner's request: students have their own place in the account)
-//   alliance.<id>.budget
 //   outside.<name>.<kind>   e.g. outside.nature.coalKt, outside.population.workers
 import type { GameState } from './state.ts';
 import type { CountryState, DepartmentKey, GoodKey } from './world-turn1.ts';
@@ -152,14 +151,6 @@ function resolve(state: Accounts, address: string): Slot {
     const o = state.ledger.outside;
     return { kind: p[2], outside: true, get: () => o[address] ?? 0, set: (v) => { o[address] = v; } };
   }
-  if (p[0] === 'alliance') {
-    if (p.length !== 3 || p[2] !== 'budget') throw new Error(`Unknown alliance account: ${address}`);
-    let a = null;
-    for (const x of state.alliances) if (x.id === p[1]) a = x;
-    if (a === null) throw new Error(`Unknown alliance in account: ${address}`);
-    const al = a;
-    return { kind: 'money', outside: false, get: () => al.budget, set: (v) => { al.budget = v; } };
-  }
   const c = findCountry(state, p[0]);
   if (p.length === 2 && p[1] === 'money') {
     return { kind: 'money', outside: false, get: () => c.money, set: (v) => { c.money = v; } };
@@ -248,7 +239,7 @@ export function splitAmount(total: number, shares: readonly number[], unit: numb
 /**
  * Records one move and applies it. Refused, with nothing changed, if: the reason is empty, an account is unknown,
  * the two accounts are the same or hold different kinds, the amount is not more than 0 or not a whole multiple of
- * the rounding unit, or a country or alliance account would go below 0.
+ * the rounding unit, or a country account would go below 0.
  */
 export function move(state: Accounts, m: { from: string; to: string; amount: number; reason: string }): Move {
   if (typeof m.reason !== 'string' || m.reason.trim() === '') throw new Error('A move needs a reason');
@@ -304,12 +295,11 @@ export interface Snapshot {
 function kindOfAddress(address: string): Kind {
   const p = address.split('.');
   if (p[0] === 'outside') return p[2] as Kind;
-  if (p[0] === 'alliance') return 'money';
   if (p[1] === 'stocks') return p[2] as Kind;
   return p[1] as Kind; // money, debt or workers
 }
 
-/** Takes a snapshot of every account: country money, debt, stocks and workers; alliance budgets; outside accounts. */
+/** Takes a snapshot of every account: country money, debt, stocks and workers; outside accounts. */
 export function snapshot(state: Accounts): Snapshot {
   const b: Record<string, number> = {};
   for (const c of state.countries) {
@@ -319,7 +309,6 @@ export function snapshot(state: Accounts): Snapshot {
     for (const r of goodKeys) b[`${id}.stocks.${r}`] = c.stocks[r];
     for (const k of skillKeys) for (const pl of placeKeys) b[`${id}.workers.${k}.${pl}`] = c.jobs[k][pl];
   }
-  for (const a of state.alliances) b[`alliance.${a.id}.budget`] = a.budget;
   for (const addr of Object.keys(state.ledger.outside)) b[addr] = state.ledger.outside[addr];
   return { nextId: state.ledger.nextId, balances: b };
 }

@@ -1,5 +1,8 @@
 # Phase 4 — Resources: summary (step 7)
 
+> **Changed on 23 December 2026:** the old alliances were removed, so the test has no allies any more; the trades between allies below are
+> history.
+
 Phase 4 gives the 13 resources of section 53 their rules:
 - game units and a yearly limit per country;
 - extraction capacity, which starts at 0 and is raised only by an order;

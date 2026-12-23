@@ -4,14 +4,14 @@
 // - Income (GDP), services and infrastructure (which stands for housing too) and culture, all per person, are compared with
 //   the world average = world total ÷ world population: 100 × (ratio − 1) ÷ (ratio + 1), and 0 when that average is 0.
 // - Food, jobs and taxes fall in a straight line (settings.happiness). Security is +20 until war and tribute
-//   exist, +10 for a voluntary member of an alliance (its leader too) and −30 for a forced one (Phase 9 step 2). Score and weight of freedom come from the system of government (settings.systems).
+//   exist. Score and weight of freedom come from the system of government (settings.systems).
 // - A food shortage of foodCapFrom or more keeps happiness at 0 or below; it never raises a negative value.
 // - Science (Phase 7 step 6): Public health adds 3 points per level to the services score, at most +100; Wellbeing adds 2 per
 //   level to the total, at most +100 and before the food cap, so a hungry country stays at 0 or below. Neither is compared
 //   with the world, so all countries can rise together.
 // Later phases add spy actions and events.
 import { servicesPoints, wellbeingPoints } from './effects.ts';
-import type { GameState, MembershipType } from './state.ts';
+import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
@@ -53,8 +53,8 @@ export function worldAverages(state: GameState): WorldAverages {
   return { income: total.income / people, services: total.services / people, infrastructure: total.infrastructure / people, culture: total.culture / people };
 }
 
-/** The nine scores of a country; member = its place in an alliance, if it is in one. */
-export function happinessScores(c: CountryState, world: WorldAverages, s: Settings, member: MembershipType | null = null): Scores {
+/** The nine scores of a country. */
+export function happinessScores(c: CountryState, world: WorldAverages, s: Settings): Scores {
   const h = s.happiness;
   const people = population(c);
   const each = (total: number): number => (people > 0 ? total / people : 0);
@@ -65,7 +65,7 @@ export function happinessScores(c: CountryState, world: WorldAverages, s: Settin
     taxes: limited(h.taxes.none - h.taxes.perShare * c.taxRate),
     services: limited(ratioScore(c.servicesPerPerson, world.services) + servicesPoints(c, s)),
     infrastructure: ratioScore(each(c.infrastructure), world.infrastructure),
-    security: limited(h.peace + (member === null ? 0 : h.membership[member])),
+    security: h.peace,
     culture: ratioScore(each(c.culture), world.culture),
     freedom: systemRules(c, s).freedomScore,
   };
@@ -90,10 +90,9 @@ export function weighted(scores: Scores, freedomWeight: number, s: Settings): nu
 export function happinessStage(state: GameState): void {
   const s = state.settings;
   const world = worldAverages(state);
-  const members = new Map(state.alliances.flatMap((a) => a.members.map((m) => [m.countryId, m.type] as const)));
   for (const c of state.countries) {
     const id = c.data.id;
-    const scores = happinessScores(c, world, s, members.get(id));
+    const scores = happinessScores(c, world, s);
     const { freedomWeight } = systemRules(c, s);
     const wellbeing = wellbeingPoints(c, s);
     const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing);

@@ -63,27 +63,15 @@ export const settings = {
   /** OPEN — to test (sections 17 and 49, agreed: the same as war). What a sanction takes from the relation target of every pair it
    *  hits, once whatever the number of sanctions. */
   sanctions: { relationPenalty: 50 },
-  /** OPEN — to test (sections 37 and 49; the waits are not in the concept; owner, 22 December 2026, Phase 9 step 1). Joining an
-   *  alliance needs a relation of lowestRelation with its leader. A country without its own orders accepts an invitation from
-   *  autoRelation, with the chance (relation − lowestRelation) ÷ chanceRange. waitTurns = turns before a country can join the same
-   *  leader again after leaving, expulsion or a refusal; offerTurns = turns after an invitation in which it can still be answered. */
-  alliances: { lowestRelation: 20, autoRelation: 50, chanceRange: 80, waitTurns: 5, offerTurns: 1 },
   /** Fixed by the concept (section 35.4): interest of `rate` a year on what is still owed, equal instalments over `turns` turns, at
    *  most highestShare of the borrower's GDP. Not in the concept (owner, 23 December 2026, Phase 10): offerTurns = turns after an
-   *  offer or request in which it can still be answered. */
-  loans: { rate: 0.07, turns: 10, highestShare: 0.30, offerTurns: 1 },
-  /** OPEN — to test (section 28, agreed there). A forced member may leave after `turns` turns in a row in which it won at least `wins`
-   *  of the 8 comparisons with the leader's country: happiness by happinessPoints, the average growth of the last growthYears years by
-   *  growthPoints (0.01 = 1 percentage point), the other six by this share. */
-  independence: { turns: 10, wins: 5, share: 0.1, happinessPoints: 10, growthPoints: 0.01, growthYears: 10 },
-  /** OPEN — not in the concept (owner, 22 December 2026, Phase 9 step 2). How a new alliance splits its budget until its leader
-   *  changes it; what is left goes back to the members at the end of the turn. */
-  allianceShares: { diplomacy: 0.12, science: 0, reserve: 0 },
+   *  offer or request in which it can still be answered.
+   *  absorbAfter (owner, 23 December 2026) = missed full instalments in a row after which the lender absorbs the borrower. */
+  loans: { rate: 0.07, turns: 10, highestShare: 0.30, offerTurns: 1, absorbAfter: 3 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */
   defaultScientists: { highestExpertShare: 0.5 },
-  /** OPEN — to test (section 11, agreed). Inflation on the reserve: it loses reserve ÷ last turn's GDP, at most highest.
-   *  The reserve of an alliance loses in the same way, measured against the GDP of its members (★). */
+  /** OPEN — to test (section 11, agreed). Inflation on the reserve: it loses reserve ÷ last turn's GDP, at most highest. */
   reserveInflation: { highest: 0.50 },
   /** OPEN — to test (section 47). Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns +
    *  ⌈n ÷ levelsPerExtraTurn⌉ turns. Not in the concept (owner, 22 December 2026, Phase 7): a country's points are divided by
@@ -254,7 +242,7 @@ export const settings = {
   unburnedFuelSplit: 'worldLimits',
   /** OPEN — to test (section 2, geography costs, agreed). Transport cost as a share of the price: base + perKm × km
    *  between centres; land and sea neighbours pay only the base; landlockedExtra is added on trade between
-   *  non-neighbours. Alliance members pay none (section 53). Science of the buyer (section 47) lowers only the part per km:
+   *  non-neighbours. Science of the buyer (section 47) lowers only the part per km:
    *  ÷ (1 + perTransportLevel × Transport level + perSatellitesLevel × Satellites level). */
   transportCost: { base: 0.02, perKm: 0.00001, landlockedExtra: 0.05, perTransportLevel: 0.05, perSatellitesLevel: 0.03 },
   /** OPEN — (owner, 22 December 2026, from the example in section 2). Who must be landlocked for landlockedExtra:
@@ -262,7 +250,7 @@ export const settings = {
   landlockedPays: 'buyer' as 'buyer' | 'either',
   /** OPEN — not in the concept (owner, 22 December 2026). How buyers and sellers are matched. "equalShareNearest" =
    *  every buyer first gets the same share of what it asked, then the goods come from the lowest transport cost first.
-   *  Alliance members are served before the world market (section 50). The only way built so far. */
+   *  The only way built so far. */
   tradeMatching: 'equalShareNearest',
   /** OPEN — not in the concept (owner, 22 December 2026). The outside account transport money goes to. */
   transportMoneyTo: 'economy',
@@ -292,13 +280,13 @@ export const settings = {
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);
-   *  peace = security of every country until later phases, plus what its membership of an alliance adds. ★ foodCapFrom: a food shortage of at least this share keeps
+   *  peace = security of every country until later phases. ★ foodCapFrom: a food shortage of at least this share keeps
    *  happiness at 0 or below (the concept says any shortage). Points per science level (section 47): publicHealthPoints on
    *  the services score, wellbeingPoints on the total; 3 and 2 before, halved by the owner
    *  (22 December 2026), because by turn 40 half of the world was above +20. */
   happiness: {
     weights: { food: 20, income: 15, jobs: 15, taxes: 10, services: 10, infrastructure: 10, security: 10, culture: 5 },
-    food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, membership: { voluntary: 10, forced: -30 }, foodCapFrom: 0.01,
+    food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, foodCapFrom: 0.01,
     publicHealthPoints: 1.5, wellbeingPoints: 1,
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Revolts (revolts.ts): turns in a row below the revolt
@@ -307,8 +295,6 @@ export const settings = {
   revolt: { startTurns: 2, damageShare: 0.5, systemChangeTurns: 3 },
   /** ★ OPEN — not in the concept (owner, 22 December 2026). System of every country that does not choose one. */
   startSystem: 'autocracy' as 'marketDemocracy' | 'socialDemocracy' | 'singlePartyState' | 'militaryRule' | 'autocracy' | 'aiTechnocracy',
-  /** Fixed by the owner (section 25, agreed): share of the national budget a member pays to its alliance. */
-  allianceContribution: { voluntary: 0.25, forced: 0.50 },
   /** OPEN — not chosen (sections 39, 53.1). How the start seed is chosen, for example from the clock at game start
    *  or typed in by the player. Until the owner decides, newGame(seed) needs an explicit seed. */
   startSeed: null,
@@ -329,9 +315,9 @@ export const settings = {
     'workforce', //             3 workforce allocation
     'nationalDevelopment', //   4 production, consumption, investment, research, infrastructure, population, happiness
     'loanPayments', //          5 loan payments and default check
-    'internationalActions', //  6 diplomacy, trade, loans, intelligence, alliance and permitted military actions
+    'internationalActions', //  6 diplomacy, trade, loans, intelligence and permitted military actions
     'aiDecisions', //           7 AI decisions
-    'worldSimulation', //       8 trade, alliances, alliance income split, diplomacy, military interactions
+    'worldSimulation', //       8 trade, diplomacy, military interactions
     'annualResults', //         9 annual results, explaining each significant change
   ],
 } as const;

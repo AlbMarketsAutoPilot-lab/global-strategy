@@ -9,7 +9,7 @@
 //   and nobody takes their place. Government, health and teaching staff and students do not strike.
 // - When a revolt is over, the country may change its system of government for settings.revolt.systemChangeTurns turns
 //   (country.systemChangeOpen counts them down); one change closes it (systems.ts).
-// Uprisings in occupied countries (section 48) and dark ages (section 52) wait for later phases.
+// Uprisings in conquered countries (section 48) and dark ages (section 52) wait for later phases.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';

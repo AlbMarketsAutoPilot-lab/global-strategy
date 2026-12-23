@@ -171,24 +171,20 @@ test('export farming never takes a worker from a free job', () => {
   assert.equal(c.jobs.unskilled.services, 0);
 });
 
-test('people pay for imported food, no budget changes, and allies pay no transport', () => {
+test('people pay for imported food, and no budget changes', () => {
   const g = newGame(1);
-  for (const id of ['egypt', 'usa']) get(g, id).allianceId = 'x';
   taxStage(g);
   const budgets = g.countries.map((c) => c.money);
   const moneyMoves = g.ledger.moves.filter((m) => m.kind === 'money').length;
   economyStage(g);
   const bought = tradeFood(g);
   assert.ok((bought.get('egypt') as number) > 0);
-  let fromAlly = 0;
   const spent = new Map<string, number>();
   for (const e of g.calcLog.entries) {
     if (e.rule !== 'foodTrade') continue;
     assert.equal(e.result.paid, e.result.food * 250);
     spent.set(e.subject, (spent.get(e.subject) ?? 0) + e.result.paid + e.result.transport);
-    if (e.subject === 'egypt' && e.note?.includes('usa')) { fromAlly += e.result.food; assert.equal(e.result.transport, 0); }
   }
-  assert.ok(fromAlly > 0);
   for (const [id, n] of spent) assert.ok(n <= get(g, id).peopleMoney, id);
   assert.deepEqual(g.countries.map((c) => c.money), budgets);
   assert.equal(g.ledger.moves.filter((m) => m.kind === 'money').length, moneyMoves);

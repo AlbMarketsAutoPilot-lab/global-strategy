@@ -2,14 +2,12 @@
 // value at the start and end of the year, and for each significant change the calculations that caused it. Built
 // only from the move record (ledger.ts) and the calculation log (calclog.ts), working back from the values as they
 // are now, so it also works for past turns. It only reads: the game state is never changed.
-import { alliancePartKeys, type GameState } from './state.ts';
+import type { GameState } from './state.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys } from './world-turn1.ts';
 import { countries140 } from '../data/countries140.ts';
 import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
-import { concerns } from './sanctions.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
-import { allianceParty } from './loan-terms.ts';
 
 /** One calculation's part in a change. */
 export interface ReportReason {
@@ -66,50 +64,31 @@ export function countryAddresses(id: string): string[] {
   return a;
 }
 
-/** Every sanction, lifted ones too, that concerns this country as a member of its alliance of today or as the target. */
+/** Every sanction, lifted ones too, by this country or against it. */
 function sanctionAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.sanctions));
   for (const e of state.calcLog.entries) {
-    if (e.rule === 'sanction' || e.rule === 'sanctionEnd') for (const ch of e.changes) keys.add(ch.address.slice('world.sanctions.'.length));
+    if (e.rule === 'sanction') for (const ch of e.changes) keys.add(ch.address.slice('world.sanctions.'.length));
   }
-  const c = state.countries.find((x) => x.data.id === id) as GameState['countries'][number];
-  return [...keys].filter((k) => concerns(state, k, c)).sort().map((k) => `world.sanctions.${k}`);
+  return [...keys].filter((k) => k.split('|').includes(id)).sort().map((k) => `world.sanctions.${k}`);
 }
 
-/** Every membership in an alliance this country is or was in, the other members' too, the money and split of
- *  those alliances, the independence counters, and its own invitations, requests and waits. */
-function allianceAddresses(state: GameState, id: string): string[] {
-  const keys = new Set<string>();
-  for (const a of state.alliances) for (const m of a.members) keys.add(`${m.countryId}.membership.${a.id}`);
-  for (const k of Object.keys(state.invitations)) keys.add(`world.invitations.${k}`);
-  for (const k of Object.keys(state.allianceWaits)) keys.add(`world.allianceWaits.${k}`);
-  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance') || e.rule === 'loanDefault') for (const ch of e.changes) keys.add(ch.address);
-  const all = [...keys].map((address) => ({ address, p: address.split('.') }));
-  const own = new Set(all.filter(({ p }) => p[1] === 'membership' && p[0] === id).map(({ p }) => p[2]));
-  const money = [...own].sort().flatMap((a) => [`alliance.${a}.budget`, ...(['shares', 'split'] as const).flatMap((what) => alliancePartKeys.map((k) => `alliance.${a}.${what}.${k}`)),
-    ...(['diplomacyShares', 'scienceShares', 'independence'] as const).flatMap((what) => countries140.map((o) => `alliance.${a}.${what}.${o.id}`))]);
-  return [...money, ...all.filter(({ p }) => p[0] !== 'alliance' && (p[1] === 'membership' ? own.has(p[2]) : (p[1] === 'invitations' || p[1] === 'allianceWaits') && p[2].split('|').includes(id))).map(({ address }) => address).sort()];
-}
-
-/** Every loan and offer that concerns this country or its alliance of today as lender or borrower, those that are over too. */
+/** Every loan and offer that concerns this country as lender or borrower, those that are over too. */
 function loanAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.loans));
   for (const e of state.calcLog.entries) if (e.rule.startsWith('loan')) for (const ch of e.changes) if (ch.address.startsWith('world.loans.')) keys.add(ch.address.split('.')[2]);
-  const own = state.countries.find((c) => c.data.id === id)?.allianceId ?? null;
-  return [...keys].filter((k) => k.split('|').some((x) => x === id || (own !== null && x === allianceParty(own)))).sort().flatMap((k) => [`world.loans.${k}`, `world.loans.${k}.owed`, `world.loans.${k}.interest`]);
+  return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.loans.${k}`, ...['owed', 'interest', 'missed'].map((what) => `world.loans.${k}.${what}`)]);
 }
 
 function isAccount(address: string): boolean {
   const p = address.split('.');
-  if (p[0] === 'alliance') return p[2] === 'budget';
   return p[1] === 'money' || p[1] === 'debt' || p[1] === 'stocks' || p[1] === 'workers';
 }
 
 /** Values at the start of a turn: today's values with every move and change of that turn and later undone. */
 function valuesAtStartOf(state: GameState, turn: number, addresses: string[]): Record<string, number> {
   const v: Record<string, number> = {};
-  const gone = (a: string): boolean => a.startsWith('alliance.') && !state.alliances.some((x) => a.startsWith(`alliance.${x.id}.`)); // its money was paid out
-  for (const a of addresses) v[a] = gone(a) ? 0 : isAccount(a) ? balance(state, a) : valueAt(state, a);
+  for (const a of addresses) v[a] = isAccount(a) ? balance(state, a) : valueAt(state, a);
   const moves = state.ledger.moves;
   for (let i = moves.length - 1; i >= 0 && moves[i].turn >= turn; i--) {
     const m = moves[i];
@@ -137,7 +116,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId), ...allianceAddresses(state, countryId), ...loanAddresses(state, countryId)];
+  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 

@@ -16,13 +16,6 @@ Address: https://albmarketsautopilot-lab.github.io/global-strategy/
 - **Shapes** (`src/page/shapes.ts`) come from Natural Earth 1:10m through `scripts/shapes-build.ts`, Equal Earth projection.
 - **Publishing:** `.github/workflows/page.yml` builds and publishes on every push to `main`.
 
-## Alliances on the map (Phase 9 step 6)
-
-The game list has a third choice, "Game with the test plan and alliances" (`src/dev/alliance-plan.ts`); the default stays the test plan. It
-starts a new game. The map then shows each alliance in one of 8 colours, a dot on its leader and stripes on forced members (none exist in a
-real game yet); the panel shows a country's alliance and what it paid and got back this turn, and a list under the map all alliances. The
-colours are only for display and are chosen in `src/page/view.ts`. On a phone, dots cover small countries in Europe until the map is zoomed in.
-
 ## The same game as the tests
 
 The build plays 20 turns in Node and stores a fingerprint of every turn (countries, prices, relations, everything but the log entries). The page

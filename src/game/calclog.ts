@@ -20,21 +20,14 @@
 //   world.relations.<country>|<country>   (Phase 8 step 2; −100 to 100; in alphabetical order; missing = 0, set to 0 removes it)
 //   world.deals.<number>   (Phase 8 step 3; 1 = open offer, 2 = agreed; set to 0 removes the deal)
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
-//   world.sanctions.<alliance>|<country or alliance>:<id>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
-//   world.invitations.<leader>|<country>   (Phase 9 step 1; 1 = invited, 2 = asked to join; missing = 0, set to 0 removes it)
-//   world.allianceWaits.<leader>|<country>   (Phase 9 step 1; the first turn it can join again; missing = 0, set to 0 removes it)
-//   world.loans.<lender>|<borrower>  .owed  .interest   (Phase 10 steps 1 to 3; the lender is a country or alliance:<id>; 1 = offer or request, 2 = agreed, 3 = running, 4 = in default; missing = 0, set to 0 removes it)
-//   <country>.membership.<alliance>   (Phase 9 step 1; 1 = voluntary, 2 = forced; missing = 0, set to 0 = no member; the alliance goes with its last member)
-//   alliance.<id>.shares.<diplomacy|science|reserve>  .split.<the same>   (Phase 9 step 2; an alliance that is gone = 0)
-//   alliance.<id>.diplomacyShares.<country>   (Phase 9 step 3; the leader's order; missing = 0, set to 0 removes it)
-//   alliance.<id>.scienceShares.<country>  .topUp.<country>   (Phase 9 step 4; the leader's order, and what the alliance may still pay for that member's scientists this turn; missing = 0, set to 0 removes it)
-//   alliance.<id>.independence.<country>  .growth.<country>.<turn>   (Phase 9 step 5; a forced member's good turns in a row, and GDP ÷ last year's GDP; missing = 0, set to 0 removes it)
+//   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
+//   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
-import { alliancePartKeys, type AlliancePartKey, type GameState } from './state.ts';
+import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
-import { allianceNamed, debtPaid, defaultMoves, duePart, interestOf, interestReason, isAllianceParty, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, withheldInterestReason, type LoanMove } from './loan-terms.ts';
-import { balance, courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
+import { earlyPayment, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
+import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
@@ -62,7 +55,7 @@ export interface CalcEntry {
   rule: string;
   /** Master-concept section that defines the rule, for example "7". */
   section: string;
-  /** Who the calculation is for: a country id, "alliance.<id>" or "world". */
+  /** Who the calculation is for: a country id or "world". */
   subject: string;
   /** Named numbers that went into the calculation. */
   inputs: Record<string, number>;
@@ -95,55 +88,8 @@ function findCountry(state: GameState, id: string): CountryState {
   throw new Error(`Unknown country in value address: ${id}`);
 }
 
-/** What a country is in this alliance: 0 = no member, 1 = voluntary, 2 = forced. */
-function membershipSlot(state: GameState, c: CountryState, allianceId: string): ValueSlot {
-  const alliance = (): GameState['alliances'][number] | undefined => state.alliances.find((a) => a.id === allianceId);
-  const member = () => alliance()?.members.find((m) => m.countryId === c.data.id);
-  return { get: () => { const m = member(); return m === undefined ? 0 : m.type === 'forced' ? 2 : 1; }, set: (v) => {
-    const a = alliance();
-    if (a === undefined) throw new Error(`Unknown alliance: ${allianceId}`);
-    if (v !== 0 && v !== 1 && v !== 2) throw new Error(`${c.data.id}.membership.${allianceId} must be 0, 1 or 2: ${v}`);
-    if (v !== 0 && c.allianceId !== null && c.allianceId !== allianceId) throw new Error(`${c.data.id} is already in the alliance ${c.allianceId}`);
-    a.members = a.members.filter((m) => v !== 0 || m.countryId !== c.data.id);
-    if (v === 0) {
-      if (c.allianceId === allianceId) c.allianceId = null;
-      if (a.members.length === 0) state.alliances = state.alliances.filter((x) => x !== a);
-      return;
-    }
-    const type = v === 2 ? 'forced' : 'voluntary';
-    const m = member();
-    if (m === undefined) a.members.push({ countryId: c.data.id, type });
-    else m.type = type;
-    c.allianceId = allianceId;
-  } };
-}
-
 function resolveValue(state: GameState, address: string): ValueSlot {
   const p = address.split('.');
-  if (p[0] === 'alliance' && p.length === 4 && (p[2] === 'shares' || p[2] === 'split') && (alliancePartKeys as readonly string[]).includes(p[3])) {
-    const of = state.alliances.find((a) => a.id === p[1])?.[p[2]];
-    const k = p[3] as AlliancePartKey;
-    return { get: () => of?.[k] ?? 0, set: (v) => { if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`); of[k] = v; } };
-  }
-  if (p[0] === 'alliance' && p.length === 4 && (p[2] === 'diplomacyShares' || p[2] === 'scienceShares' || p[2] === 'topUp' || p[2] === 'independence')) {
-    const of = state.alliances.find((a) => a.id === p[1])?.[p[2]];
-    const k = findCountry(state, p[3]).data.id;
-    return { get: () => of?.[k] ?? 0, set: (v) => {
-      if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`);
-      if (v === 0) delete of[k]; else of[k] = v;
-    } };
-  }
-  if (p[0] === 'alliance' && p.length === 5 && p[2] === 'growth' && /^[1-9][0-9]*$/.test(p[4])) {
-    const of = state.alliances.find((a) => a.id === p[1])?.growth;
-    const k = findCountry(state, p[3]).data.id;
-    return { get: () => of?.[k]?.[p[4]] ?? 0, set: (v) => {
-      if (of === undefined) throw new Error(`Unknown alliance: ${p[1]}`);
-      if (v !== 0) { (of[k] ??= {})[p[4]] = v; return; }
-      if (of[k] === undefined) return;
-      delete of[k][p[4]];
-      if (Object.keys(of[k]).length === 0) delete of[k];
-    } };
-  }
   if (p[0] === 'world' && p[1] === 'relations' && p.length === 3) {
     const [a, b, more] = p[2].split('|');
     if (b === undefined || more !== undefined || a >= b) throw new Error(`Unknown value address: ${address}`);
@@ -162,34 +108,22 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       state.agreements[p[2]].status = v;
     } };
   }
-  if (p[0] === 'world' && p[1] === 'invitations' && p.length === 3) {
-    return { get: () => state.invitations[p[2]]?.status ?? 0, set: (v) => {
-      if (v === 0) { delete state.invitations[p[2]]; return; }
-      if (state.invitations[p[2]] === undefined) throw new Error(`No invitation to change: ${address}`);
-      state.invitations[p[2]].status = v;
-    } };
-  }
-  if (p[0] === 'world' && p[1] === 'allianceWaits' && p.length === 3) {
+  if (p[0] === 'world' && p[1] === 'sanctions' && p.length === 3) {
     const [a, b, more] = p[2].split('|');
     if (b === undefined || more !== undefined || a === b) throw new Error(`Unknown value address: ${address}`);
     findCountry(state, a);
     findCountry(state, b);
-    return { get: () => state.allianceWaits[p[2]] ?? 0, set: (v) => { if (v === 0) delete state.allianceWaits[p[2]]; else state.allianceWaits[p[2]] = v; } };
-  }
-  if (p[0] === 'world' && p[1] === 'sanctions' && p.length === 3) {
-    if (!/^[^|]+\|(country|alliance):[^|]+$/.test(p[2])) throw new Error(`Unknown value address: ${address}`);
     return { get: () => state.sanctions[p[2]]?.status ?? 0, set: (v) => {
       if (v === 0) { delete state.sanctions[p[2]]; return; }
       if (state.sanctions[p[2]] === undefined) throw new Error(`No sanction to change: ${address}`);
       state.sanctions[p[2]].status = v;
     } };
   }
-  if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest')))) {
+  if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest' || p[3] === 'missed')))) {
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
-    findCountry(state, parties[1]);
-    if (!isAllianceParty(parties[0])) findCountry(state, parties[0]);
-    const what = p.length === 4 ? (p[3] as 'owed' | 'interest') : 'status';
+    for (const x of parties) findCountry(state, x);
+    const what = p.length === 4 ? p[3] as 'owed' | 'interest' | 'missed' : 'status';
     return { get: () => state.loans[p[2]]?.[what] ?? 0, set: (v) => {
       if (state.loans[p[2]] === undefined) throw new Error(`No loan or offer to change: ${address}`);
       state.loans[p[2]][what] = v;
@@ -211,7 +145,6 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const k = p[1] as PlainValueKey;
     return { get: () => c[k], set: (v) => { c[k] = v; } };
   }
-  if (p.length === 3 && p[1] === 'membership') return membershipSlot(state, c, p[2]);
   if (p.length === 2 && p[1] === 'system') return { get: () => systemKeys.indexOf(c.system) + 1, set: (v) => { c.system = systemKeys[v - 1]; } };
   if (p.length === 3 && p[1] === 'people' && (peopleKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as PeopleKey;
@@ -271,16 +204,8 @@ export function valueAt(state: GameState, address: string): number {
 
 function checkSubject(state: GameState, subject: string): void {
   if (subject === 'world') return;
-  const p = subject.split('.');
-  if (p[0] === 'alliance' && p.length === 2) {
-    for (const a of state.alliances) if (a.id === p[1]) return;
-    throw new Error(`Unknown alliance as subject: ${subject}`);
-  }
-  if (p.length === 1) {
-    findCountry(state, subject);
-    return;
-  }
-  throw new Error(`Unknown subject: ${subject}`);
+  if (subject.includes('.')) throw new Error(`Unknown subject: ${subject}`);
+  findCountry(state, subject);
 }
 
 function checkNumbers(what: string, rec: Record<string, number>): void {
@@ -298,7 +223,7 @@ export interface Calculation {
   inputs: Record<string, number>;
   result: Record<string, number>;
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
-   *  department that pays (except inflation on the reserve, the contribution to its alliance and payments of loans); what that department may still spend goes down by the same amount. */
+   *  department that pays (except inflation on the reserve and payments of loans); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100. */
   sets?: { address: string; value: number }[];
@@ -307,7 +232,7 @@ export interface Calculation {
 }
 
 /** Only these calculations may take money from a country without a department: inflation on the reserve, which is a loss and not a
- *  payment (Phase 6 step 5b, budget.ts; also on the reserve of an alliance), the contribution to its alliance and loans (below). */
+ *  payment (Phase 6 step 5b, budget.ts), and loans (below). */
 export const inflationRule = 'reserveInflation';
 export const inflationReason = 'inflation on the reserve';
 
@@ -315,156 +240,46 @@ export const inflationReason = 'inflation on the reserve';
 function isInflation(calc: Calculation): boolean {
   if (calc.rule !== inflationRule) return false;
   const m = calc.moves ?? [];
-  const from = `${calc.subject}.${calc.subject.startsWith('alliance.') ? 'budget' : 'money'}`;
-  if (m.length !== 1 || m[0].from !== from || m[0].to !== 'outside.economy.money' || m[0].reason !== inflationReason || m[0].department !== undefined) {
-    throw new Error(`${inflationRule} must be one move from ${from} to outside.economy.money with the reason "${inflationReason}"`);
+  if (m.length !== 1 || m[0].from !== `${calc.subject}.money` || m[0].to !== 'outside.economy.money' || m[0].reason !== inflationReason || m[0].department !== undefined) {
+    throw new Error(`${inflationRule} must be one move from ${calc.subject}.money to outside.economy.money with the reason "${inflationReason}"`);
   }
   return true;
 }
 
-/** Phase 9 step 2: a member's contribution to its alliance (section 11: from the national budget, before the departments). */
-export const contributionRule = 'allianceContribution';
-export const contributionReason = 'alliance contribution';
-/** The only rules, beside inflation, that take money out of an alliance's budget: contributions that go back, shares of its income,
- *  its diplomacy (Phase 9 step 3) and its part of a member's scientists (step 4), which leave the economy like a country's. */
-export const returnRule = 'allianceReturn';
-export const returnReason = 'alliance contribution returned';
-export const incomeShareRule = 'allianceIncomeShare';
-export const incomeShareReason = 'alliance income share';
-/** What a member in default would get, on its way to its lender (Phase 10 step 3, section 33). It is no income of that member. */
-export const incomeWithheldReason = 'alliance income share withheld';
-export const returnWithheldReason = 'alliance contribution withheld';
-export const diplomacyRule = 'diplomacyPayment';
-export const diplomacyReason = 'diplomacy';
-export const lostReason = 'lost to budget efficiency';
-export const scienceRule = 'sciencePayment';
-export const scientistsReason = 'scientists';
-
-/** Is this exactly that contribution: one move from a member to its own alliance, at most its percentage of the national income? */
-function isContribution(state: GameState, calc: Calculation): boolean {
-  if (calc.rule !== contributionRule) return false;
-  const m = calc.moves ?? [];
-  const c = findCountry(state, calc.subject);
-  const type = state.alliances.find((a) => a.id === c.allianceId)?.members.find((x) => x.countryId === calc.subject)?.type;
-  if (type === undefined) throw new Error(`${calc.subject} is in no alliance and pays no contribution`);
-  if (m.length !== 1 || m[0].from !== `${calc.subject}.money` || m[0].to !== `alliance.${c.allianceId}.budget` || m[0].reason !== contributionReason || m[0].department !== undefined) {
-    throw new Error(`${contributionRule} must be one move from ${calc.subject}.money to alliance.${c.allianceId}.budget with the reason "${contributionReason}"`);
-  }
-  const most = c.nationalIncome * state.settings.allianceContribution[type];
-  if (!(m[0].amount <= most * (1 + 1e-12))) throw new Error(`The contribution of ${calc.subject} is above ${most}: ${m[0].amount}`);
-  return true;
-}
-
-/** Fails if a move takes money out of an alliance's budget and is not one of the fixed ones: to a member of that alliance, diplomacy
- *  within what its split has left for it, or the scientists of a member (the subject) within its top-up and what the split has left for
- *  science. Returns what is left of these as values to set. */
-function checkAlliancePayments(state: GameState, calc: Calculation): { address: string; value: number }[] {
-  let diplomacy = 0;
-  let science = 0;
-  const own = calc.rule === scienceRule ? state.alliances.find((a) => a.members.some((x) => x.countryId === calc.subject)) : undefined;
-  for (const m of calc.moves ?? []) {
-    if (!m.from.startsWith('alliance.')) continue;
-    if (own !== undefined && m.from === `alliance.${own.id}.budget` && m.to === 'outside.economy.money' && (m.reason === scientistsReason || m.reason === lostReason)) {
-      science += m.amount;
-      continue;
-    }
-    const reason = calc.rule === returnRule ? returnReason : calc.rule === incomeShareRule ? incomeShareReason : null;
-    if (calc.rule === diplomacyRule && m.from === `${calc.subject}.budget` && m.to === 'outside.economy.money' && (m.reason === diplomacyReason || m.reason === lostReason)) {
-      diplomacy += m.amount;
-      continue;
-    }
-    const members = state.alliances.find((a) => `alliance.${a.id}` === calc.subject)?.members ?? [];
-    if (reason === null || m.reason !== reason || m.from !== `${calc.subject}.budget` || !members.some((x) => m.to === `${x.countryId}.money`)) {
-      throw new Error(`No rule allows this payment from ${m.from} to ${m.to}: ${calc.rule}, ${String(m.reason)}`);
-    }
-  }
-  const spent: [string, number][] = [];
-  if (diplomacy > 0) spent.push([`${calc.subject}.split.diplomacy`, diplomacy]);
-  if (own !== undefined && science > 0) spent.push([`alliance.${own.id}.split.science`, science], [`alliance.${own.id}.topUp.${calc.subject}`, science]);
-  return spent.map(([address, amount]) => {
-    const has = valueAt(state, address);
-    if (amount > has) throw new Error(`${address} would go below 0: ${has} − ${amount}`);
-    return { address, value: has - amount };
-  });
-}
-
-/** Reasons of moves into an alliance's budget that are real income, shared out equally at the end of stage 8 (section 24). Phase 10
- *  pays the interest, Phase 12 the tribute. */
-export const realIncomeReasons: readonly string[] = [interestReason, withheldInterestReason, 'tribute'];
-
-/** This turn's real income of an alliance that is not shared out yet. It is in the budget, but nobody may split, spend or lend it. */
-export function incomeNotShared(state: GameState, allianceId: string): number {
-  const account = `alliance.${allianceId}.budget`;
-  const moves = state.ledger.moves;
-  let income = 0;
-  for (let i = moves.length - 1; i >= 0 && moves[i].turn === state.turn; i--) {
-    if (moves[i].to === account && realIncomeReasons.includes(moves[i].reason)) income += moves[i].amount;
-    if (moves[i].from === account && (moves[i].reason === incomeShareReason || moves[i].reason === incomeWithheldReason)) income -= moves[i].amount;
-  }
-  return income;
-}
-
-/** Phase 10 steps 1 and 3: the rules that move the money and the debt of a loan (section 11: before the departments). The subject is the
- *  borrower. */
-export const loanRules = { payout: 'loanPayout', instalment: 'loanInstalment', repayment: 'loanRepayment', default: 'loanDefault', withheld: 'loanWithheld' } as const;
-export const missedRule = 'loanMissed';
-
-/** The countries that missed an instalment this turn, from the log. */
-export function missedThisTurn(state: GameState): Set<string> {
-  const out = new Set<string>();
-  const { entries } = state.calcLog;
-  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) if (entries[i].rule === missedRule) out.add(entries[i].subject);
-  return out;
-}
+/** Phase 10 step 1: the rules that move the money of a loan (section 11: before the departments). The subject is the borrower. */
+export const loanRules = { payout: 'loanPayout', instalment: 'loanInstalment', missed: 'loanMissed', repayment: 'loanRepayment' } as const;
 
 /** Is this one of those rules? Then its moves must be exactly the ones the terms of the borrower's loan give: the whole loan, this
- *  year's payment, a payment beside it of at most what is owed, the same from
- *  money that its alliance withholds, or the unpaid interest that a default adds to the debt. Returns the new state of the loan as values to set, else null. */
+ *  year's payment out of the money it had (inputs.money), or an early repayment of at most what is owed. A missed instalment is one the
+ *  money was not enough for. Returns the new state of the loan as values to set, else null. */
 function loanSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
   if (!(Object.values(loanRules) as string[]).includes(calc.rule)) return null;
   const loan = openLoanOf(state, calc.subject);
-  const statuses: Record<string, readonly number[]> = { [loanRules.payout]: [2], [loanRules.instalment]: [3], [loanRules.default]: [3], [loanRules.repayment]: [3, 4], [loanRules.withheld]: [4] };
-  if (loan === null || !statuses[calc.rule].includes(loan.status)) throw new Error(`${calc.subject} has no loan for ${calc.rule}`);
+  if (loan === null || loan.status !== (calc.rule === loanRules.payout ? 2 : 3)) throw new Error(`${calc.subject} has no loan for ${calc.rule}`);
   const given = calc.moves ?? [];
+  let pay: Payment = { due: 0, accrued: 0, interest: 0, repaid: 0 };
+  if (calc.rule === loanRules.repayment) {
+    pay = earlyPayment(loan, given.reduce((n, m) => n + (m.from === `${loan.borrower}.money` ? m.amount : 0), 0));
+    if (!(pay.interest + pay.repaid > 0 && pay.interest + pay.repaid <= loan.owed)) throw new Error(`${calc.subject} cannot repay ${pay.interest + pay.repaid}: it owes ${loan.owed}`);
+  } else if (calc.rule !== loanRules.payout) {
+    const money = calc.inputs.money;
+    if (!(money >= 0 && money <= findCountry(state, calc.subject).money)) throw new Error(`${calc.rule} of ${calc.subject} needs the money it had: ${String(money)}`);
+    pay = paymentOf(loan, state.settings, money);
+    if ((pay.interest + pay.repaid < pay.due) !== (calc.rule === loanRules.missed)) throw new Error(`${calc.subject} pays ${pay.interest + pay.repaid} of ${pay.due}: this is not ${calc.rule}`);
+  }
+  const right = calc.rule === loanRules.payout ? payoutMoves(loan) : repayMoves(loan, pay);
+  const same = given.length === right.length && right.every((r, i) => {
+    const m = given[i];
+    return m.from === r.from && m.to === r.to && m.amount === r.amount && m.reason === r.reason && m.department === undefined;
+  });
+  if (!same) throw new Error(`${calc.rule} of ${calc.subject} must make exactly these moves: ${JSON.stringify(right)}`);
   const address = loanAddress(loan);
-  const mustBe = (right: LoanMove[]): void => {
-    const same = given.length === right.length && right.every((r, i) => {
-      const m = given[i];
-      return m.from === r.from && m.to === r.to && m.amount === r.amount && m.reason === r.reason && m.department === undefined;
-    });
-    if (!same) throw new Error(`${calc.rule} of ${calc.subject} must make exactly these moves: ${JSON.stringify(right)}`);
-  };
-  if (calc.rule === loanRules.payout) {
-    mustBe(payoutMoves(loan));
-    const alliance = allianceNamed(state, loan.lender);
-    if (alliance !== null && loan.amount > alliance.budget - incomeNotShared(state, alliance.id)) {
-      throw new Error(`${loan.lender} cannot lend ${loan.amount}: it has ${alliance.budget}, with income that must be shared out`);
-    }
-    return [{ address, value: 3 }, { address: `${address}.owed`, value: loan.amount }];
-  }
-  if (calc.rule === loanRules.default) {
-    if (!missedThisTurn(state).has(calc.subject)) throw new Error(`${calc.subject} has not missed an instalment this turn`);
-    const interest = interestOf(loan.owed, state.settings);
-    mustBe(defaultMoves(loan, interest));
-    return [{ address, value: 4 }, { address: `${address}.owed`, value: loan.owed + interest }, ...(interest === 0 ? [] : [{ address: `${address}.interest`, value: interest }])];
-  }
-  let amount = 0;
-  for (const m of given) if (m.from === `${calc.subject}.money`) amount += m.amount;
-  const due = calc.rule === loanRules.instalment ? paymentOf(loan, state.settings) : duePart(loan, amount);
-  const settled = debtPaid(loan, due.interest, due.repaid);
-  if (!(settled > 0 && settled <= loan.owed)) throw new Error(`${calc.subject} cannot repay ${settled}: it owes ${loan.owed}`);
-  if (calc.rule === loanRules.withheld) {
-    const own = findCountry(state, calc.subject).allianceId;
-    const { reason } = given[0];
-    if (own === null || (reason !== incomeWithheldReason && reason !== returnWithheldReason)) throw new Error(`No rule allows this payment to ${calc.subject}: ${calc.rule}, ${String(reason)}`);
-    const income = incomeNotShared(state, own);
-    const has = reason === incomeWithheldReason ? income : balance(state, `alliance.${own}.budget`) - income;
-    if (amount > has) throw new Error(`alliance.${own} cannot withhold ${amount}: it has ${has}`);
-    mustBe([{ from: `alliance.${own}.budget`, to: `${calc.subject}.money`, amount, reason }, ...repayMoves(loan, due.interest, due.repaid, true)]);
-  } else mustBe(repayMoves(loan, due.interest, due.repaid));
-  const owed = loan.owed - settled;
-  return [{ address: `${address}.owed`, value: owed }, ...(loan.status === 4 && due.interest > 0 ? [{ address: `${address}.interest`, value: loan.interest - due.interest }] : []),
-    ...(owed === 0 ? [{ address, value: 0 }] : [])];
+  if (calc.rule === loanRules.payout) return [{ address, value: 3 }, { address: `${address}.owed`, value: loan.amount }];
+  const owed = loan.owed + pay.accrued - pay.interest - pay.repaid;
+  const interest = loan.interest + pay.accrued - pay.interest;
+  const missed = calc.rule === loanRules.missed ? loan.missed + 1 : calc.rule === loanRules.instalment ? 0 : loan.missed;
+  const changed = [[`${address}.owed`, owed, loan.owed], [`${address}.interest`, interest, loan.interest], [`${address}.missed`, missed, loan.missed]] as const;
+  return [...changed.filter(([, now, before], i) => i === 0 || now !== before).map(([a, value]) => ({ address: a, value })), ...(owed === 0 ? [{ address, value: 0 }] : [])];
 }
 
 /** What the departments have left after these payments, as values to set. Fails if a payment names no department, or more
@@ -490,7 +305,7 @@ function departmentSets(state: GameState, moves: NonNullable<Calculation['moves'
 
 /**
  * Records one calculation and makes its changes: first the moves (through the ledger), then the sets. Refused, with
- * nothing changed, if a payment has no department or is above what it may spend, a loan is not paid by its terms, no rule allows a payment from an alliance, the rule, section or subject is missing or unknown, an input or result is not a finite number,
+ * nothing changed, if a payment has no department or is above what it may spend, a loan is not paid by its terms, the rule, section or subject is missing or unknown, an input or result is not a finite number,
  * a move is refused by the ledger, or a set has an unknown address, names a ledger account or a value that is not a
  * finite number 0 or more (happiness and relations: from −100 to 100).
  */
@@ -501,9 +316,9 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkSubject(state, calc.subject);
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
-  const free = isInflation(calc) || isContribution(state, calc);
-  const loan = free ? null : loanSets(state, calc);
-  const sets = [...(calc.sets ?? []), ...(loan ?? []), ...(free || loan !== null ? [] : [...checkAlliancePayments(state, calc), ...departmentSets(state, calc.moves ?? [])])];
+  const inflation = isInflation(calc);
+  const loan = inflation ? null : loanSets(state, calc);
+  const sets = [...(calc.sets ?? []), ...(loan ?? []), ...(inflation || loan !== null ? [] : departmentSets(state, calc.moves ?? []))];
   const slots: ValueSlot[] = [];
   for (const s of sets) {
     slots.push(resolveValue(state, s.address));
@@ -576,18 +391,8 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
   for (const [k, l] of Object.entries(state.loans)) {
     v[`world.loans.${k}`] = l.status;
-    v[`world.loans.${k}.owed`] = l.owed;
-    v[`world.loans.${k}.interest`] = l.interest;
+    for (const what of ['owed', 'interest', 'missed'] as const) v[`world.loans.${k}.${what}`] = l[what];
   }
-  for (const [k, i] of Object.entries(state.invitations)) v[`world.invitations.${k}`] = i.status;
-  for (const [k, n] of Object.entries(state.allianceWaits)) v[`world.allianceWaits.${k}`] = n;
-  for (const a of state.alliances) for (const k of alliancePartKeys) {
-    v[`alliance.${a.id}.shares.${k}`] = a.shares[k];
-    v[`alliance.${a.id}.split.${k}`] = a.split[k];
-  }
-  for (const a of state.alliances) for (const what of ['diplomacyShares', 'scienceShares', 'topUp', 'independence'] as const) for (const [k, n] of Object.entries(a[what])) v[`alliance.${a.id}.${what}.${k}`] = n;
-  for (const a of state.alliances) for (const [k, years] of Object.entries(a.growth)) for (const [t, n] of Object.entries(years)) v[`alliance.${a.id}.growth.${k}.${t}`] = n;
-  for (const a of state.alliances) for (const m of a.members) v[`${m.countryId}.membership.${a.id}`] = m.type === 'forced' ? 2 : 1;
   for (const c of state.countries) {
     const id = c.data.id;
     for (const k of plainValueKeys) v[`${id}.${k}`] = c[k];

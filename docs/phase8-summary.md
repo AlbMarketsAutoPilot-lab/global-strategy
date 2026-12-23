@@ -1,5 +1,8 @@
 # Phase 8 — Diplomacy and trade: summary (step 6)
 
+> **Changed on 23 December 2026:** the old alliances were removed (concept, Part VII). Every country now sanctions by itself, and no trade
+> goes to allies first. What this page says about alliances is history. `tests/phase8.test.ts` now uses sanctions between single countries.
+
 Phase 8 gives every pair of countries one relation from −100 to +100, which only their actions change:
 - a diplomacy department (3% at the start), split over countries by default or by order;
 - relations from diplomacy money, trade and sanctions, moving 20% of the way each turn;

@@ -1,13 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, noParts, type GameState } from '../src/game/state.ts';
+import { newGame, type GameState } from '../src/game/state.ts';
 import { balance, move } from '../src/game/ledger.ts';
 import { calcSnapshot, calculate, checkCalcLog, valueAt } from '../src/game/calclog.ts';
 import { openEconomy } from './open-budget.ts';
 
 function game(): GameState {
   const g = newGame(7);
-  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {} });
   return g;
 }
 
@@ -42,7 +41,7 @@ test('a calculation records rule, inputs and result, and makes its moves and set
   assert.deepEqual(g.calcLog.entries[1].changes, [{ address: 'spain.gdp', before: 3000, after: 3000 }]);
 });
 
-test('every value address can be set; alliance and world subjects are accepted', () => {
+test('every value address can be set; the world is a subject too', () => {
   const g = game();
   const sets = [
     'gdp', 'resourceSales', 'peopleMoney', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
@@ -51,8 +50,7 @@ test('every value address can be set; alliance and world subjects are accepted',
   ].map((k, i) => ({ address: `france.${k}`, value: i + 1 }));
   calculate(g, { rule: 'test', section: '41', subject: 'world', inputs: {}, result: {}, sets });
   for (const s of sets) assert.equal(valueAt(g, s.address), s.value);
-  calculate(g, { rule: 'test', section: '24', subject: 'alliance.a1', inputs: {}, result: {} });
-  assert.equal(g.calcLog.entries.length, 2);
+  assert.equal(g.calcLog.entries.length, 1);
 });
 
 test('refused calculations change nothing', () => {
@@ -60,7 +58,7 @@ test('refused calculations change nothing', () => {
     { rule: '' },
     { section: ' ' },
     { subject: 'atlantis' },
-    { subject: 'alliance.none' },
+    { subject: 'spain.money' },
     { inputs: { x: NaN } },
     { result: { y: Infinity } },
     { sets: [{ address: 'spain.money', value: 5 }] }, // ledger account: moves only
@@ -88,8 +86,8 @@ test('the same calculations on the same seed give the same log', () => {
   for (const g of [a, b]) {
     production(g);
     openEconomy(g, 'spain');
-    calculate(g, { rule: 'contribution', section: '25', subject: 'spain', inputs: { budget: 3000, share: 0.25 }, result: { paid: 750 },
-      moves: [{ from: 'spain.money', to: 'alliance.a1.budget', amount: 750, reason: 'alliance contribution', department: 'economy' }] });
+    calculate(g, { rule: 'purchase', section: '17', subject: 'spain', inputs: { budget: 3000, share: 0.25 }, result: { paid: 750 },
+      moves: [{ from: 'spain.money', to: 'france.money', amount: 750, reason: 'purchase', department: 'economy' }] });
   }
   assert.deepEqual(a, b);
   assert.deepEqual(JSON.parse(JSON.stringify(a.calcLog)), a.calcLog);

@@ -52,7 +52,7 @@ function run(g: GameState, orders: TradeOrder[]): ReturnType<typeof tradeResourc
   return res;
 }
 
-test('transport cost follows section 2: neighbours 2%, distance, landlocked buyer +5%, allies nothing', () => {
+test('transport cost follows section 2: neighbours 2%, distance, landlocked buyer +5%', () => {
   const g = newGame(1);
   const s = settings as Settings;
   assert.equal(transportRate(g, get(g, 'portugal'), get(g, 'spain')), 0.02);
@@ -64,9 +64,6 @@ test('transport cost follows section 2: neighbours 2%, distance, landlocked buye
   assert.ok(Math.abs(transportRate(g, get(g, 'australia'), inland) - base) < 1e-12);
   const either = { ...settings, landlockedPays: 'either' } as unknown as Settings;
   assert.ok(Math.abs(transportRate({ ...g, settings: either }, get(g, 'australia'), inland) - base - 0.05) < 1e-12);
-  get(g, 'spain').allianceId = 'a';
-  get(g, 'australia').allianceId = 'a';
-  assert.equal(transportRate(g, get(g, 'spain'), get(g, 'australia')), 0);
 });
 
 test('Transport and Satellites of the buyer are added and lower only the cost per km', () => {
@@ -172,18 +169,6 @@ test('goods come from the lowest transport cost first; far sellers keep what is 
   assert.equal(get(g, 'australia').stocks.copperKt, 80);
 });
 
-test('allies are served first, without transport; the rest goes to the world market', () => {
-  const g = newGame(1);
-  get(g, 'spain').allianceId = 'a';
-  get(g, 'japan').allianceId = 'a';
-  give(g, 'spain', 'copperKt', 100);
-  for (const id of ['portugal', 'japan']) pay(g, id, 10_000_000);
-  const res = run(g, [buy('portugal', 'copperKt', 90), buy('japan', 'copperKt', 70)]);
-  assert.deepEqual(res.orders.map((o) => o.bought), [30, 70]);
-  assert.equal(res.trades.find((t) => t.buyer === 'japan')?.transport, 0);
-  assert.ok((res.trades.find((t) => t.buyer === 'portugal')?.transport ?? 0) > 0);
-});
-
 test('a buyer short of money has all its orders cut alike and the goods go to the others', () => {
   const g = newGame(1);
   give(g, 'spain', 'copperKt', 100);
@@ -248,7 +233,6 @@ test('many made-up markets: accounts balance, nothing oversold or overspent, equ
     const orders: TradeOrder[] = [];
     for (const c of some) {
       const id = c.data.id;
-      if (rnd(3) === 0) c.allianceId = `a${rnd(3)}`;
       pay(g, id, rnd(3) === 0 ? 1_000_000_000 : rnd(400_000));
       for (const r of priced) {
         if (rnd(3) === 0) give(g, id, r, rnd(60));
@@ -258,9 +242,9 @@ test('many made-up markets: accounts balance, nothing oversold or overspent, equ
     const before = snapshot(g);
     const res = run(g, orders);
     for (const r of priced) {
-      // Outside alliances, buyers never cut and with no surplus of their own get the same share, to within the
+      // Buyers never cut and with no surplus of their own get the same share, to within the
       // rounding of one unit per round.
-      const same = res.orders.filter((o) => o.order.resource === r && o.refusal === '' && get(g, o.order.countryId).allianceId === null
+      const same = res.orders.filter((o) => o.order.resource === r && o.refusal === ''
         && before.balances[`${o.order.countryId}.stocks.${r}`] === 0 && !res.orders.some((x) => x.order.countryId === o.order.countryId && x.cutForMoney > 0));
       let lowest = 1;
       let highest = 0;

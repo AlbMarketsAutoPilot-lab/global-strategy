@@ -9,9 +9,6 @@
 // purchases; education pays student places (education.ts); science pays scientists (science.ts) and
 // diplomacy other countries (diplomacy.ts), and what these two do not spend is reserve; what health, infrastructure and education still have at the end of
 // the turn is spent in stage 9 (services.ts).
-// A member of an alliance funds no diplomacy, its alliance does (Phase 9 step 3, section 50). Its standing shares stay as they are, but
-// the split gives diplomacy nothing and raises the others in proportion (not in the concept), so the share works again from the first
-// split after it has left. A country that joins in stage 6 still spends that turn's diplomacy money, for its new side (diplomacy.ts).
 // Budget efficiency: public investment pays the order's amount and the sector gets amount × efficiency; mines are ordered in
 // units, so they cost their price ÷ efficiency. Purchases from other countries are not reduced.
 import type { GameState } from './state.ts';
@@ -76,18 +73,6 @@ export function setShares(state: GameState, c: CountryState, order: ShareOrder):
   return { countryId: id, order, done: reason === '', reason, calcId: e.id };
 }
 
-/** The shares the split uses: the standing ones, or without diplomacy for a member of an alliance. */
-export function sharesInUse(c: CountryState): Record<DepartmentKey, number> {
-  const out = { ...c.departmentShares };
-  if (c.allianceId === null || out.diplomacy === 0) return out;
-  let total = 0;
-  for (const k of departmentKeys) total += out[k];
-  const others = total - out.diplomacy;
-  for (const k of departmentKeys) if (k !== 'diplomacy' && others > 0) out[k] *= total / others;
-  out.diplomacy = 0;
-  return out;
-}
-
 /** Splits the money a country has now between its departments. One logged "departmentBudget" calculation, whose changes also
  *  show what each department left unspent last turn. */
 function splitBudget(state: GameState, c: CountryState): void {
@@ -96,13 +81,12 @@ function splitBudget(state: GameState, c: CountryState): void {
   const problem = sharesProblem(c.departmentShares);
   if (problem !== '') throw new Error(`${id}: ${problem}`);
   const unit = unitOf(state, 'money');
-  const shares = sharesInUse(c);
-  const inputs: Record<string, number> = { available: c.money, ...(shares.diplomacy === c.departmentShares.diplomacy ? {} : { diplomacyShareOfAllianceMember: c.departmentShares.diplomacy }) };
+  const inputs: Record<string, number> = { available: c.money };
   const result: Record<string, number> = {};
   let reserve = c.money;
   for (const k of departmentKeys) {
-    const amount = Math.min(reserve, roundDown(c.money * shares[k], unit));
-    inputs[`${k}Share`] = shares[k];
+    const amount = Math.min(reserve, roundDown(c.money * c.departmentShares[k], unit));
+    inputs[`${k}Share`] = c.departmentShares[k];
     result[k] = amount;
     reserve -= amount;
   }

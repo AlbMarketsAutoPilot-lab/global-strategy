@@ -3,7 +3,7 @@
 // metals for science, food and deals (transportRate in trade.ts). Here, in stage 6 before the deals, so a change counts for this
 // turn's trade. Not in the concept:
 // - both must agree, at a relation of startRelation or more, when it is proposed and when it is accepted;
-// - it ends when the relation is below endRelation, when either side cancels, when the two become allies, who pay no transport, or when
+// - it ends when the relation is below endRelation, when either side cancels or when
 //   a sanction hits the two (Phase 8 step 5), open proposals too;
 // - in this order: endings by rule, cancellations and refusals, acceptances, proposals, the answers of the countries without their
 //   own orders, and proposals that lapse offerTurns turns after they were made;
@@ -17,7 +17,7 @@ import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { relation } from './relations.ts';
 import { blocked } from './sanctions.ts';
-import { allied, countryOf } from './trade.ts';
+import { countryOf } from './trade.ts';
 
 type Action = 'cancel' | 'refuse' | 'accept' | 'propose';
 
@@ -57,7 +57,6 @@ export function agreementRefusal(state: GameState, id: string, what: Action, wit
     return a.status === 2 || a.proposedBy === id ? '' : 'a proposal from another country is refused, not cancelled';
   }
   if (what === 'propose') {
-    if (allied(countryOf(state, id) as CountryState, partner)) return 'allies already trade without transport cost';
     if (blocked(state, countryOf(state, id) as CountryState, partner)) return 'a sanction stops all trade between the two';
     if (a?.status === 2) return 'there is already an agreement';
     if (a?.proposedBy === id) return 'its proposal is still open';
@@ -109,8 +108,7 @@ export function agreementStage(state: GameState, ordersOf: AgreementOrdersOf = (
   for (const [pair, a] of Object.entries(state.agreements)) {
     const [x, y] = pair.split('|');
     const [cx, cy] = [countryOf(state, x) as CountryState, countryOf(state, y) as CountryState];
-    if (allied(cx, cy)) end(state, pair, 'the two are allies now');
-    else if (blocked(state, cx, cy)) end(state, pair, 'a sanction stops all trade between the two');
+    if (blocked(state, cx, cy)) end(state, pair, 'a sanction stops all trade between the two');
     else if (a.status === 2 && relation(state, x, y) < endRelation) end(state, pair, `the relation is below ${endRelation}`);
   }
   for (const [id, o] of own) {

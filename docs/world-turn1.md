@@ -21,7 +21,6 @@ Made by `scripts/world-build.ts`. Do not edit by hand. The world is built by `sr
 | Demand limits, share of last turn's goods output: trade / finance / tourism / services made by capital (step 8) | 20% / 10% / 10% / 50% | OPEN — not in the concept |
 | Tourism: culture factor lowest / highest; share to budget / infrastructure (section 6) | 0.5 / 3; 5% / 5% | OPEN — to test |
 | Wear per turn: sector capital / extraction capacity / infrastructure (sections 6, 11) | 5% / 5% / 5% | OPEN — to test |
-| Alliance contribution: voluntary / forced member, share of national budget (section 25) | 25% / 50% | Fixed by the owner |
 
 Rounding: people are whole numbers. Each group is rounded down and the people left over go to the groups with
 the largest remainders, so the groups add up exactly to the population and to the workforce.
@@ -40,7 +39,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Neighbour links (land + sea) | 491 |
 | Shortest / longest neighbour distance, km | 152 / 8,900 |
 | GDP, output and capital per sector, industry, infrastructure, science, military, culture, diplomatic influence, unemployed, extraction capacity, money, debt, stocks | all 0 |
-| Relationships, alliances, loans | none |
+| Relationships, loans | none |
 
 ## Start allocation and turn-1 output
 
@@ -52,7 +51,7 @@ the largest remainders, so the groups add up exactly to the population and to th
 | Farmers for export | 298,961,873 |
 | Countries that feed themselves / short of land / short of water | 92 / 37 / 11 |
 | Lowest home food | Egypt 3.4%, Gulf States 4.1%, Jordan 17.4%, Oman 17.7%, Malaysia, Singapore & Brunei 20.3% |
-| Turn-1 output, all countries, from labour only | 4,126,686,108,000 (agriculture 2,024,473,205,000, services 2,102,212,903,000) |
+| Turn-1 output, all countries, from labour only | 3,883,749,074,000 (agriculture 2,024,473,205,000, services 1,859,275,869,000) |
 
 ## Sample countries
 

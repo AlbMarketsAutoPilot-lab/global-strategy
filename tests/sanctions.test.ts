@@ -1,7 +1,7 @@
 // Sanctions (Phase 8 step 5): who orders them, how they end, and what they do to relations, diplomacy, deals, agreements and trade.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, noParts, type GameState } from '../src/game/state.ts';
+import { newGame, type GameState } from '../src/game/state.ts';
 import type { CountryState, GoodKey } from '../src/game/world-turn1.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { calcSnapshot, calculate, checkCalcLog } from '../src/game/calclog.ts';
@@ -11,7 +11,7 @@ import { dealStage, offerRefusal, surplusLeft, type DealOrder } from '../src/gam
 import { agreementRefusal, agreementStage } from '../src/game/agreements.ts';
 import { defaultTargets, diplomacyStage, setDiplomacyShares } from '../src/game/diplomacy.ts';
 import { relation, relationsStage } from '../src/game/relations.ts';
-import { blocked, blockedPairs, sanctionStage, type SanctionOrder, type SanctionResult, type SanctionTarget } from '../src/game/sanctions.ts';
+import { blocked, blockedPairs, sanctionStage, type SanctionOrder, type SanctionResult } from '../src/game/sanctions.ts';
 import { yearlyReport } from '../src/game/report.ts';
 import { nextTurn, stages } from '../src/game/turn.ts';
 import { openEconomy } from './open-budget.ts';
@@ -25,11 +25,6 @@ function checked<T>(g: GameState, run: () => T): T {
   assert.deepEqual([...checkLedger(l, g), ...checkCalcLog(v, g)], []);
   return res;
 }
-/** An alliance; the first member leads it. */
-function ally(g: GameState, id: string, ...members: string[]): void {
-  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {}, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
-  for (const m of members) get(g, m).allianceId = id;
-}
 const like = (g: GameState, a: string, b: string, value: number): void => {
   calculate(g, { rule: 'testRelation', section: 'test', subject: 'world', inputs: {}, result: {}, sets: [{ address: `world.relations.${[a, b].sort().join('|')}`, value }] });
 };
@@ -40,8 +35,6 @@ const pay = (g: GameState, id: string, amount: number): void => {
   calculate(g, { rule: 'testMoney', section: 'test', subject: id, inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount, reason: 'test' }] });
   openEconomy(g, id);
 };
-const country = (id: string): SanctionTarget => ({ against: 'country', id });
-const alliance = (id: string): SanctionTarget => ({ against: 'alliance', id });
 const order = (g: GameState, orders: Record<string, SanctionOrder> = {}): SanctionResult[] => checked(g, () => sanctionStage(g, (id) => orders[id] ?? null));
 const talk = (g: GameState, orders: Record<string, DealOrder> = {}): ReturnType<typeof dealStage> => checked(g, () => dealStage(g, (id) => orders[id] ?? null));
 const market = (g: GameState, orders: TradeOrder[] = []): ReturnType<typeof tradeStage> => checked(g, () => tradeStage(g, orders));
@@ -49,79 +42,45 @@ const isBlocked = (g: GameState, a: string, b: string): boolean => {
   assert.equal(blocked(g, get(g, a), get(g, b)), blocked(g, get(g, b), get(g, a)));
   return blocked(g, get(g, a), get(g, b));
 };
-/** Spain and Italy (x, led by Spain), Japan and Chile (y, led by Japan). */
-function twoAlliances(): GameState {
+test('a country sanctions another: only the two are bound; it is stored, logged and in the report', () => {
   const g = newGame(1);
-  ally(g, 'x', 'spain', 'italy');
-  ally(g, 'y', 'japan', 'chile');
-  return g;
-}
-
-test('a leader sanctions a country: every member is bound, nobody else; it is stored, logged and in the report', () => {
-  const g = twoAlliances();
-  const [r] = order(g, { spain: { impose: [country('peru')] } });
+  const [r] = order(g, { spain: { impose: ['peru'] } });
   assert.equal(r.refusal, '');
-  assert.deepEqual(g.sanctions, { 'x|country:peru': { allianceId: 'x', against: 'country', target: 'peru', sinceTurn: 1, status: 1 } });
+  assert.deepEqual(g.sanctions, { 'spain|peru': { by: 'spain', target: 'peru', sinceTurn: 1, status: 1 } });
   const e = g.calcLog.entries[r.calcId - 1];
-  assert.deepEqual([e.rule, e.section, e.subject, e.result, e.note], ['sanction', '17', 'spain', { status: 1, refused: 0 }, 'started: sanction of the alliance x against peru']);
-  assert.deepEqual([...blockedPairs(g)].sort(), ['italy|peru', 'peru|spain']);
-  for (const [a, b] of [['spain', 'japan'], ['japan', 'peru'], ['peru', 'france'], ['spain', 'italy']]) assert.equal(isBlocked(g, a, b), false);
-  for (const id of ['spain', 'italy', 'peru']) {
-    assert.ok(yearlyReport(g, 1, id).significant.some((x) => x.address === 'world.sanctions.x|country:peru'), id);
-  }
+  assert.deepEqual([e.rule, e.section, e.subject, e.result, e.note], ['sanction', '17', 'spain', { status: 1, refused: 0 }, 'started: sanction of spain against peru']);
+  assert.deepEqual([...blockedPairs(g)], ['peru|spain']);
+  assert.equal(isBlocked(g, 'spain', 'peru'), true);
+  for (const [a, b] of [['spain', 'japan'], ['japan', 'peru'], ['peru', 'france']]) assert.equal(isBlocked(g, a, b), false);
+  for (const id of ['spain', 'peru']) assert.ok(yearlyReport(g, 1, id).significant.some((x) => x.address === 'world.sanctions.spain|peru'), id);
   for (const id of ['japan', 'france']) assert.ok(!yearlyReport(g, 1, id).significant.some((x) => x.address.startsWith('world.sanctions')), id);
 });
 
-test('a sanction against an alliance hits every pair of the two; two sanctions both ways hit each pair once', () => {
-  const g = twoAlliances();
-  order(g, { spain: { impose: [alliance('y')] }, japan: { impose: [alliance('x')] } });
-  assert.equal(Object.keys(g.sanctions).length, 2);
-  assert.deepEqual([...blockedPairs(g)].sort(), ['chile|italy', 'chile|spain', 'italy|japan', 'japan|spain']);
+test('two sanctions both ways hit the pair once, and it is free when both are lifted', () => {
+  const g = newGame(1);
+  order(g, { spain: { impose: ['japan', 'chile'] }, japan: { impose: ['spain'] } });
+  assert.equal(Object.keys(g.sanctions).length, 3);
+  assert.deepEqual([...blockedPairs(g)].sort(), ['chile|spain', 'japan|spain']);
   checked(g, () => relationsStage(g));
   assert.equal(relation(g, 'japan', 'spain'), -10);
-  order(g, { spain: { lift: [alliance('y')] } });
-  assert.equal(blockedPairs(g).size, 4); // the other side's sanction still lasts
-  order(g, { japan: { lift: [alliance('x')] } });
-  assert.equal(blockedPairs(g).size, 0);
-});
-
-test('a sanction against a member is one against its whole alliance; a country under a sanction brings it into an alliance', () => {
-  const g = twoAlliances();
-  const [r] = order(g, { spain: { impose: [country('chile')] } });
-  assert.deepEqual(Object.keys(g.sanctions), ['x|alliance:y']);
-  assert.equal(g.calcLog.entries[r.calcId - 1].note, 'started: sanction of the alliance x against the alliance y, because of its member chile');
-  assert.equal(blockedPairs(g).size, 4);
-  assert.match(order(g, { spain: { impose: [country('japan')] } })[0].refusal, /already/);
-  assert.equal(order(g, { spain: { lift: [country('japan')] } })[0].refusal, '');
-  assert.equal(blockedPairs(g).size, 0);
-  order(g, { spain: { impose: [country('peru')] } });
-  get(g, 'peru').allianceId = 'y';
-  assert.equal(blockedPairs(g).size, 6); // Peru, Japan and Chile with Spain and Italy
-  assert.ok(yearlyReport(g, 1, 'japan').significant.some((x) => x.address === 'world.sanctions.x|country:peru'));
-  assert.match(order(g, { spain: { impose: [country('peru')] } })[0].refusal, /already/);
-  get(g, 'peru').allianceId = null; // it leaves: the sanction goes with it
-  assert.deepEqual([...blockedPairs(g)].sort(), ['italy|peru', 'peru|spain']);
-  assert.equal(order(g, { spain: { lift: [country('peru')] } })[0].refusal, '');
-  assert.deepEqual(g.sanctions, {});
+  order(g, { spain: { lift: ['japan', 'chile'] } });
+  assert.deepEqual([...blockedPairs(g)], ['japan|spain']); // the other side's sanction still lasts
+  order(g, { japan: { lift: ['spain'] } });
+  assert.deepEqual([blockedPairs(g).size, g.sanctions], [0, {}]);
+  assert.equal(g.calcLog.entries.at(-1)?.note, 'lifted: sanction of japan against spain');
 });
 
 test('impossible orders are refused with a reason and change nothing', () => {
-  const g = twoAlliances();
-  order(g, { spain: { impose: [country('france')] } });
+  const g = newGame(1);
+  order(g, { spain: { impose: ['france'] } });
   const before = structuredClone(g.sanctions);
   const cases: [string, SanctionOrder, RegExp][] = [
-    ['france', { impose: [country('spain')] }, /in none/],
-    ['italy', { impose: [country('chile')] }, /only the leader/],
-    ['italy', { lift: [country('france')] }, /only the leader/],
-    ['spain', { impose: [country('atlantis')] }, /unknown country/],
-    ['spain', { impose: [alliance('z')] }, /unknown alliance/],
-    ['spain', { impose: [alliance('x')] }, /cannot sanction itself/],
-    ['spain', { impose: [country('italy')] }, /own member/],
-    ['spain', { impose: [country('spain')] }, /own member/],
-    ['spain', { impose: [country('france')] }, /already/],
-    ['spain', { impose: [{ against: 'planet', id: 'mars' } as unknown as SanctionTarget] }, /a country or an alliance/],
-    ['spain', { lift: [country('chile')] }, /no such sanction/],
-    ['japan', { lift: [country('france')] }, /no such sanction/],
+    ['spain', { impose: ['atlantis'] }, /unknown country/],
+    ['spain', { lift: ['atlantis'] }, /unknown country/],
+    ['spain', { impose: ['spain'] }, /cannot sanction itself/],
+    ['spain', { impose: ['france'] }, /already/],
+    ['spain', { lift: ['chile'] }, /no such sanction/],
+    ['france', { lift: ['spain'] }, /no such sanction/], // only the country that imposed it can lift it
   ];
   for (const [id, o, why] of cases) {
     const [r] = order(g, { [id]: o });
@@ -130,67 +89,25 @@ test('impossible orders are refused with a reason and change nothing', () => {
     assert.deepEqual([e.rule, e.subject, e.result, e.changes], ['sanction', id, { refused: 1 }, []]);
     assert.deepEqual(g.sanctions, before);
   }
-  const real = newGame(1); // no alliances until Phase 9
-  for (const r of order(real, Object.fromEntries(real.countries.map((c) => [c.data.id, { impose: [country('france')] }])))) assert.match(r.refusal, /in none/);
-  assert.deepEqual(real.sanctions, {});
-});
-
-test('members, leaders and alliances change while a sanction lasts', () => {
-  const g = twoAlliances();
-  order(g, { spain: { impose: [country('france'), alliance('y')] } });
-  get(g, 'italy').allianceId = null; // leaves: free at once
-  assert.equal(isBlocked(g, 'italy', 'france'), false);
-  assert.equal(isBlocked(g, 'italy', 'chile'), false);
-  get(g, 'greece').allianceId = 'x'; // joins: bound at once
-  assert.equal(isBlocked(g, 'greece', 'france'), true);
-  get(g, 'peru').allianceId = 'y'; // joins the target: hit at once
-  assert.equal(isBlocked(g, 'peru', 'spain'), true);
-  get(g, 'france').allianceId = 'y'; // the target joins another alliance and brings its sanction
-  assert.equal(isBlocked(g, 'france', 'spain'), true);
-  g.alliances[0].leaderId = 'greece'; // a new leader can lift it, the old one cannot
-  const res = order(g, { spain: { lift: [alliance('y')] }, greece: { lift: [alliance('y')] } });
-  assert.deepEqual(Object.fromEntries(res.map((r) => [r.countryId, r.refusal === ''])), { spain: false, greece: true });
-  assert.equal(isBlocked(g, 'peru', 'spain'), true); // through France, its ally
-  assert.equal(isBlocked(g, 'france', 'spain'), true);
-  get(g, 'france').allianceId = 'x'; // joins the alliance that sanctions it
-  assert.equal(isBlocked(g, 'france', 'spain'), false);
-  order(g);
-  assert.deepEqual(g.sanctions, {});
-  const e = g.calcLog.entries.at(-1);
-  assert.deepEqual([e?.rule, e?.note], ['sanctionEnd', 'the country has joined the alliance: sanction of the alliance x against france']);
-});
-
-test('a sanction ends when either alliance is gone', () => {
-  for (const gone of ['x', 'y']) {
-    const g = twoAlliances();
-    order(g, { spain: { impose: [alliance('y')] } });
-    g.alliances = g.alliances.filter((a) => a.id !== gone);
-    for (const c of g.countries) if (c.allianceId === gone) c.allianceId = null;
-    assert.equal(blockedPairs(g).size, 0);
-    order(g);
-    assert.deepEqual(g.sanctions, {});
-    assert.match(g.calcLog.entries.at(-1)?.note ?? '', /gone/);
-  }
 });
 
 test('relations: −50 in the target, also without a relation before, and recovery after it is lifted', () => {
   const g = newGame(1);
-  ally(g, 'x', 'spain', 'italy');
   like(g, 'chile', 'italy', 40);
-  order(g, { spain: { impose: [country('chile')] } });
+  order(g, { spain: { impose: ['chile'] } });
   const first = g.calcLog.nextId;
   checked(g, () => relationsStage(g));
   assert.equal(relation(g, 'chile', 'spain'), -10);
-  assert.equal(relation(g, 'chile', 'italy'), 22);
-  assert.deepEqual(Object.keys(g.relations).sort(), ['chile|italy', 'chile|spain', 'italy|spain']); // the two allies like each other (Phase 9 step 3)
+  assert.equal(relation(g, 'chile', 'italy'), 32); // nobody else is bound
+  assert.equal(Object.keys(g.relations).length, 2);
   const e = g.calcLog.entries.filter((x) => x.id >= first).find((x) => x.note === 'chile and spain');
   assert.deepEqual(e?.result, { diplomacy: 0, trade: 0, sanction: -50, target: -50, relation: -10 });
   checked(g, () => relationsStage(g));
   assert.equal(relation(g, 'chile', 'spain'), -18);
-  order(g, { spain: { lift: [country('chile')] } });
+  order(g, { spain: { lift: ['chile'] } });
   checked(g, () => relationsStage(g));
   assert.ok(Math.abs(relation(g, 'chile', 'spain') + 14.4) < 1e-9);
-  assert.equal(g.calcLog.entries.filter((x) => x.note === 'chile and spain').at(-1)?.result.sanction, undefined);
+  assert.equal(g.calcLog.entries.at(-1)?.result.sanction, undefined);
   for (const relationPenalty of [-1, 101, NaN]) {
     assert.throws(() => relationsStage(newGame(1, { ...settings, sanctions: { relationPenalty } } as unknown as Settings)), /relationPenalty/);
   }
@@ -198,10 +115,9 @@ test('relations: −50 in the target, also without a relation before, and recove
 
 test('default diplomacy money avoids sanctioned countries in both directions; an own order may still pay them', () => {
   const g = newGame(1);
-  ally(g, 'x', 'spain', 'italy');
-  assert.ok(defaultTargets(g).get('spain')?.has('france') && defaultTargets(g).get('france')?.has('italy'));
-  order(g, { spain: { impose: [country('france')] } });
-  for (const [a, b] of [['spain', 'france'], ['france', 'spain'], ['italy', 'france'], ['france', 'italy']]) assert.equal(defaultTargets(g).get(a)?.has(b), false);
+  assert.ok(defaultTargets(g).get('spain')?.has('france') && defaultTargets(g).get('france')?.has('spain'));
+  order(g, { spain: { impose: ['france'] } });
+  for (const [a, b] of [['spain', 'france'], ['france', 'spain']]) assert.equal(defaultTargets(g).get(a)?.has(b), false);
   assert.ok(defaultTargets(g).get('france')?.has('germany'));
   for (const id of ['spain', 'france']) {
     calculate(g, { rule: 'testMoney', section: 'test', subject: id, inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount: 1_000_000, reason: 'test' }],
@@ -211,7 +127,7 @@ test('default diplomacy money avoids sanctioned countries in both directions; an
   checked(g, () => diplomacyStage(g));
   const paid = (id: string): Record<string, number> => g.calcLog.entries.find((e) => e.rule === 'diplomacyPayment' && e.subject === id)?.result ?? {};
   assert.equal(paid('spain')['to.france'], undefined);
-  assert.ok(paid('france')['to.x'] > 0); // Spain's whole alliance (Phase 9 step 3)
+  assert.ok(paid('france')['to.spain'] > 0);
   checked(g, () => relationsStage(g));
   const e = g.calcLog.entries.find((x) => x.rule === 'relation' && x.note === 'france and spain');
   assert.deepEqual([e?.result.diplomacy, e?.result.sanction, e?.result.target], [40, -50, -10]);
@@ -219,7 +135,6 @@ test('default diplomacy money avoids sanctioned countries in both directions; an
 
 test('open offers, agreements and proposals end; new ones are refused; agreed deals pause and go on', () => {
   const g = newGame(1);
-  ally(g, 'x', 'spain', 'italy');
   for (const [a, b] of [['spain', 'chile'], ['italy', 'chile'], ['spain', 'japan']]) like(g, a, b, 30);
   give(g, 'chile', 'copperKt', 100);
   for (const id of ['spain', 'italy', 'japan']) pay(g, id, 1e9);
@@ -230,7 +145,7 @@ test('open offers, agreements and proposals end; new ones are refused; agreed de
     spain: {}, japan: {}, italy: {} }).map((r) => r.deal);
   talk(g, { spain: { accept: [once] }, japan: { accept: [standing] }, italy: {}, chile: {} });
   assert.equal(surplusLeft(g, get(g, 'chile'), 'copperKt'), 0);
-  order(g, { spain: { impose: [country('chile')] } });
+  order(g, { spain: { impose: ['chile'] }, chile: { impose: ['italy'] } });
   checked(g, () => agreementStage(g, () => ({})));
   assert.deepEqual(Object.keys(g.agreements), ['japan|spain']);
   assert.match(agreementRefusal(g, 'spain', 'propose', 'chile'), /sanction/);
@@ -246,7 +161,7 @@ test('open offers, agreements and proposals end; new ones are refused; agreed de
   assert.equal(get(g, 'spain').stocks.copperKt, 0);
   const e = g.calcLog.entries.find((x) => x.rule === 'dealPaused');
   assert.deepEqual([e?.subject, e?.inputs, e?.result], ['spain', { deal: once, copperKtAgreed: 60 }, { copperKt: 0 }]);
-  order(g, { spain: { lift: [country('chile')] } });
+  order(g, { spain: { lift: ['chile'] } });
   const after = market(g);
   assert.deepEqual(after.deals.map((d) => [d.deal.id, d.amount]).sort(), [[once, 47], [standing, 23]].sort()); // 70 left for 60 + 30: the same share
   assert.deepEqual(Object.keys(g.deals), [String(standing)]);
@@ -254,11 +169,10 @@ test('open offers, agreements and proposals end; new ones are refused; agreed de
 
 test('a country without its own orders ends a paused deal once the relation is below −20', () => {
   const g = newGame(1);
-  ally(g, 'x', 'spain');
   give(g, 'chile', 'copperKt', 100);
   pay(g, 'spain', 1e9);
   talk(g, { spain: { offers: [{ side: 'buy', with: 'chile', resource: 'copperKt', amount: 10, standing: true }] } });
-  order(g, { spain: { impose: [country('chile')] } });
+  order(g, { spain: { impose: ['chile'] } });
   const left: number[] = [];
   for (let k = 0; k < 4; k++) {
     talk(g, { spain: {} });

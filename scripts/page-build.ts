@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fingerprint } from '../src/dev/fingerprint.ts';
-import { playedGame, testSeed, turnsToKeep } from '../src/dev/planned-turn.ts';
+import { playedGame, testSeed } from '../src/dev/planned-turn.ts';
 import type { KnownFingerprints } from '../src/page/messages.ts';
 
 const TURNS = 20;
@@ -17,8 +17,8 @@ execFileSync(process.execPath, [`${root}node_modules/typescript/bin/tsc`, '-p', 
 
 copyFileSync(`${root}src/page/index.html`, `${dist}index.html`);
 
-function played(withPlan: boolean, withAlliances = false): string[] {
-  const game = playedGame(testSeed, withPlan, turnsToKeep, withAlliances);
+function played(withPlan: boolean): string[] {
+  const game = playedGame(testSeed, withPlan);
   const list: string[] = [];
   for (let i = 0; i < TURNS; i++) {
     game.play();
@@ -26,6 +26,6 @@ function played(withPlan: boolean, withAlliances = false): string[] {
   }
   return list;
 }
-const known: KnownFingerprints = { withPlan: played(true), withAlliances: played(true, true), withoutOrders: played(false) };
+const known: KnownFingerprints = { withPlan: played(true), withoutOrders: played(false) };
 writeFileSync(`${dist}fingerprints.json`, JSON.stringify(known));
-console.log(`dist/ is ready; turn ${TURNS}: ${known.withPlan[TURNS - 1]} with the plan, ${known.withAlliances[TURNS - 1]} with alliances, ${known.withoutOrders[TURNS - 1]} without orders`);
+console.log(`dist/ is ready; turn ${TURNS}: ${known.withPlan[TURNS - 1]} with the plan, ${known.withoutOrders[TURNS - 1]} without orders`);

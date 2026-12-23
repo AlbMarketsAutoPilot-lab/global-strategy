@@ -23,7 +23,7 @@ The sample stages exist only in the test, to exercise the engine. They are not g
 
 | File | What it does | Step |
 | --- | --- | --- |
-| `src/game/state.ts` | game state: seed, turn, countries, alliances (none at start), ledger, calculation log; `newGame(seed)` | 1 |
+| `src/game/state.ts` | game state: seed, turn, countries, ledger, calculation log; `newGame(seed)` | 1 |
 | `src/game/random.ts` | seeded generator (xoshiro128**), one stream per purpose, saved with the game | 2 |
 | `src/game/ledger.ts` | every money, debt, resource and worker change is a recorded move; rounding; `checkLedger` | 3 |
 | `src/game/calclog.ts` | every change comes from a logged calculation (rule, section, inputs, result); `checkCalcLog` | 4 |

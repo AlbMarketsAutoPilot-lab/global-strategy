@@ -1,13 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, noParts } from '../src/game/state.ts';
+import { newGame } from '../src/game/state.ts';
 import { idleStart } from './idle-start.ts';
 import { settings } from '../src/game/settings.ts';
 import { balance, checkLedger, move, roundDown, snapshot, splitAmount, totalsByKind, unitOf, type Accounts } from '../src/game/ledger.ts';
 
 function game(): Accounts {
   const g = newGame(7, idleStart);
-  g.alliances.push({ id: 'a1', name: 'Test alliance', leaderId: 'spain', members: [{ countryId: 'spain', type: 'voluntary' }], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {} });
   return g;
 }
 
@@ -24,9 +23,9 @@ test('a move changes both accounts and is recorded with a number, turn and reaso
   const g = game();
   const m = move(g, { from: 'outside.economy.money', to: 'spain.money', amount: 500, reason: 'production' });
   assert.deepEqual(m, { id: 1, turn: 1, kind: 'money', from: 'outside.economy.money', to: 'spain.money', amount: 500, reason: 'production' });
-  move(g, { from: 'spain.money', to: 'alliance.a1.budget', amount: 125, reason: 'contribution' });
+  move(g, { from: 'spain.money', to: 'france.money', amount: 125, reason: 'purchase' });
   assert.equal(balance(g, 'spain.money'), 375);
-  assert.equal(balance(g, 'alliance.a1.budget'), 125);
+  assert.equal(balance(g, 'france.money'), 125);
   assert.equal(balance(g, 'outside.economy.money'), -500);
   assert.deepEqual(g.ledger.moves.map((x) => x.id), [1, 2]);
   assert.equal(g.ledger.nextId, 3);
@@ -62,7 +61,7 @@ test('refused moves change nothing', () => {
     { from: 'spain.money', to: 'spain.stocks.coalKt', amount: 10, reason: 'money into coal' },
     { from: 'spain.money', to: 'spain.debt', amount: 10, reason: 'money into debt' },
     { from: 'spain.money', to: 'atlantis.money', amount: 10, reason: 'unknown country' },
-    { from: 'spain.money', to: 'alliance.zz.budget', amount: 10, reason: 'unknown alliance' },
+    { from: 'spain.money', to: 'spain.budget.economy', amount: 10, reason: 'unknown account' },
     { from: 'outside.bank.money', to: 'spain.money', amount: 10, reason: 'unknown outside account' },
     { from: 'spain.stocks.goldT', to: 'outside.nature.goldT', amount: 1, reason: 'unknown resource' },
     { from: 'spain.workers.genius', to: 'outside.population.workers', amount: 1, reason: 'unknown skill' },
@@ -117,7 +116,7 @@ test('after many recorded moves the accounts balance and the totals are unchange
   for (const c of g.countries) {
     const id = c.data.id;
     move(g, { from: 'outside.economy.money', to: `${id}.money`, amount: 1000, reason: 'production' });
-    move(g, { from: `${id}.money`, to: 'alliance.a1.budget', amount: 250, reason: 'contribution' });
+    move(g, { from: `${id}.money`, to: 'outside.economy.money', amount: 250, reason: 'spending' });
     move(g, { from: 'outside.nature.fishT', to: `${id}.stocks.fishT`, amount: 3, reason: 'fishing' });
     move(g, { from: 'outside.credit.debt', to: `${id}.debt`, amount: 40, reason: 'loan' });
     move(g, { from: `${id}.workers.unskilled.unassigned`, to: `${id}.workers.skilled.unassigned`, amount: 2, reason: 'education' });

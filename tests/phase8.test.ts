@@ -1,16 +1,16 @@
 // Phase 8 acceptance check (Part XIII: "Relationships come only from in-game actions"). Step 6.
 // 20 turns with the real stages and settings and the orders of the development plan (dev-plan.ts), in two kinds of game:
 // - plain: no orders for diplomacy, deals, agreements or sanctions;
-// - mixed: two test alliances from turn 1 (Phase 9 will make real ones). WEST sanctions one member of EAST on turns 5 to 11, so all of EAST
-//   is hit; EAST sanctions Egypt from turn 8 on and Indonesia from turn 10 on, WEST Switzerland, which buys food from France, from
-//   turn 10 on; Egypt is a member of WEST on turns 15 to 17. Some countries choose where their diplomacy money goes, PLAYERS make deals and agreements, France buys from India
+// - mixed: every country of WEST sanctions every country of EAST on turns 5 to 11, and the other way round on turns 15 to 17. China answers the
+//   USA on turns 6 to 11. EAST also sanctions Egypt from turn 8 on and Indonesia from turn 10 on, WEST Switzerland, which buys food from
+//   France, from turn 10 on. Some countries choose where their diplomacy money goes, PLAYERS make deals and agreements, France buys from India
 //   every turn across the sanction, and impossible orders are given every turn.
 // The checks work from the ledger's moves, from values noted before each stage and from a diplomacy of their own: who is sanctioned, every
-// relation, deal and agreement is followed here. The formulas of sections 2, 11, 17, 49, 50 and 53 are written out again, never the
+// relation, deal and agreement is followed here. The formulas of sections 2, 11, 17, 49 and 53 are written out again, never the
 // game's own functions.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, noParts, type GameState } from '../src/game/state.ts';
+import { newGame, type GameState } from '../src/game/state.ts';
 import { goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey } from '../src/game/world-turn1.ts';
 import { snapshot, totalsByKind } from '../src/game/ledger.ts';
 import { calcSnapshot, checkCalcLog, type CalcEntry } from '../src/game/calclog.ts';
@@ -26,7 +26,7 @@ import { agreementStage, type AgreementOrder } from '../src/game/agreements.ts';
 import { dealStage, type DealOffer, type DealOrder } from '../src/game/deals.ts';
 import { diplomacyShareStage, diplomacyStage, type DiplomacyOrder } from '../src/game/diplomacy.ts';
 import { relation } from '../src/game/relations.ts';
-import { sanctionStage, type SanctionOrder, type SanctionTarget } from '../src/game/sanctions.ts';
+import { sanctionStage, type SanctionOrder } from '../src/game/sanctions.ts';
 import { settings as s } from '../src/game/settings.ts';
 import { distanceKm } from '../src/maps/distance.ts';
 import { tradeStage, type TradeOrder } from '../src/game/trade.ts';
@@ -36,6 +36,7 @@ import { developmentPlan } from '../src/dev/dev-plan.ts';
 
 const SEED = 12345;
 const TURNS = 20;
+/** Two groups of countries that sanction each other, each country for itself. */
 const WEST = ['usa', 'canada', 'uk', 'france', 'germany'];
 const EAST = ['china', 'russia', 'india', 'brazil', 'australia'];
 /** They give their own orders for deals and agreements; all others follow the rules for countries without orders. */
@@ -57,14 +58,6 @@ const people = (c: CountryState): number => c.people.children + c.people.working
 const sellerIn = (e: CalcEntry): string => (e.note as string).replace(/^bought from ([\w-]+).*$/, '$1');
 const add = <K>(m: Map<K, number>, k: K, n: number): void => { m.set(k, (m.get(k) ?? 0) + n); };
 
-function start(mixed: boolean): GameState {
-  const g = newGame(SEED);
-  if (mixed) for (const [id, members] of [['west', WEST], ['east', EAST]] as const) {
-    g.alliances.push({ id, name: id, leaderId: members[0], members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })), budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {} });
-    for (const c of g.countries) if (members.includes(c.data.id)) c.allianceId = id;
-  }
-  return g;
-}
 
 interface Outcome { what: string; refusal: string; calcId: number; expect: RegExp }
 interface MyDeal { seller: string; buyer: string; resource: ResourceKey; amount: number; percent: number; standing: boolean; by: string; turn: number; agreed: boolean }
@@ -134,7 +127,7 @@ function split(money: number, list: { id: string; weight: number; need: number }
 
 function play(kind: 'plain' | 'mixed'): Run {
   const mixed = kind === 'mixed';
-  const g = start(mixed);
+  const g = newGame(SEED);
   const plan = developmentPlan();
   const ids = g.countries.map((c) => c.data.id);
   const byId = new Map(g.countries.map((c) => [c.data.id, c]));
@@ -149,19 +142,12 @@ function play(kind: 'plain' | 'mixed'): Run {
   const rnd = (n: number): number => { dice = (dice * 1103515245 + 12345) % 2147483648; return Math.floor((dice / 2147483648) * n); };
   const refused = (what: string, refusal: string, calcId: number, expect: RegExp): void => { outcomes.push({ what: `turn ${g.turn} ${what}`, refusal, calcId, expect }); };
 
-  /** Egypt, under the sanction of EAST, is a member of WEST in these turns and brings the sanction to all of it. */
-  const joined = (): boolean => mixed && g.turn >= 15 && g.turn < 18;
-  const sideOf = (id: string): string => (!mixed ? '' : id === 'egypt' ? (joined() ? 'west' : '') : WEST.includes(id) ? 'west' : EAST.includes(id) ? 'east' : '');
-  const allies = (a: string, b: string): boolean => sideOf(a) !== '' && sideOf(a) === sideOf(b);
-  /** Section 50 (Phase 9 step 3): one alliance is one side in diplomacy, a free country is its own. These alliances have no money, so
-   *  their members spend nothing, but others spend on the whole alliance. */
-  const party = (id: string): string => sideOf(id) || id;
-  const partyOf = (side: string): string[] => ids.filter((id) => party(id) === side);
+  const sideOf = (id: string): string => (!mixed ? '' : WEST.includes(id) ? 'west' : EAST.includes(id) ? 'east' : '');
   /** Section 17 with this game's orders: no trade between the two. */
   const barred = (a: string, b: string): boolean => {
     const [x, y] = [sideOf(a), sideOf(b)].sort();
     const hit = (c: string): boolean => (c === 'egypt' && g.turn >= 8) || (c === 'indonesia' && g.turn >= 10);
-    return mixed && ((((g.turn >= 5 && g.turn < 12) || joined()) && x === 'east' && y === 'west') || (hit(a) && sideOf(b) === 'east') || (hit(b) && sideOf(a) === 'east')
+    return mixed && ((((g.turn >= 5 && g.turn < 12) || (g.turn >= 15 && g.turn < 18)) && x === 'east' && y === 'west') || (hit(a) && sideOf(b) === 'east') || (hit(b) && sideOf(a) === 'east')
       || (g.turn >= 10 && ((a === 'switzerland' && sideOf(b) === 'west') || (b === 'switzerland' && sideOf(a) === 'west'))));
   };
 
@@ -203,7 +189,6 @@ function play(kind: 'plain' | 'mixed'): Run {
       [{ spain: 1e308, uk: 1e308 }, /^the weights are too large$/], [{}, /^the order gives no country any weight$/]] as [DiplomacyOrder, RegExp][])[g.turn % 5];
     for (const x of diplomacyShareStage(state, (id) => (id === WRONG ? wrong[0] : DIPLOMACY[g.turn]?.[id] ?? null))) {
       if (x.countryId === WRONG) refused(`diplomacy ${JSON.stringify(x.order)}`, x.reason, x.calcId, wrong[1]);
-      else if (sideOf(x.countryId) !== '') refused(`diplomacy of the member ${x.countryId}`, x.reason, x.calcId, x.countryId === 'usa' ? /^france is a member of its own alliance$/ : /^its alliance decides on diplomacy/);
       else if (x.done) orders.set(x.countryId, x.order);
       else bad(`the diplomacy of ${x.countryId} was refused: ${x.reason}`);
     }
@@ -217,20 +202,22 @@ function play(kind: 'plain' | 'mixed'): Run {
     populationStage(state, lastTurnInputs(state));
   };
 
-  /** Section 17: only a leader, for its whole alliance and against the whole alliance of a member. */
+  /** Section 17: every country decides for itself, against single countries. */
   function sanctions(state: GameState): void {
-    const c = (id: string): SanctionTarget => ({ against: 'country', id });
-    const a = (id: string): SanctionTarget => ({ against: 'alliance', id });
-    const good: Record<string, SanctionOrder> = g.turn === 5 ? { usa: { impose: [c('brazil')] } } : g.turn === 8 ? { china: { impose: [c('egypt')] } } : g.turn === 10 ? { china: { impose: [c('indonesia')] }, usa: { impose: [c('switzerland')] } } : g.turn === 12 ? { usa: { lift: [c('brazil')] } } : {};
-    const wrong: [string, SanctionOrder, RegExp][] = [[WRONG, { impose: [c('spain')] }, /in none$/], ['canada', { impose: [c('spain')] }, /^only the leader/], ['canada', { lift: [c('brazil')] }, /^only the leader/],
-      ['usa', { impose: [c('atlantis')] }, /^unknown country/], ['usa', { impose: [a('north')] }, /^unknown alliance/], ['usa', { impose: [a('west')] }, /cannot sanction itself$/], ['usa', { impose: [c('uk')] }, /its own member$/],
-      ['usa', { lift: [c('spain')] }, /^there is no such sanction/], ...(g.turn > 5 && g.turn < 12 ? [['usa', { impose: [c('india')] }, /^it is already under/] as [string, SanctionOrder, RegExp]] : [])];
+    const each = (by: readonly string[], order: SanctionOrder): [string, SanctionOrder][] => by.map((id) => [id, order]);
+    const good = new Map<string, SanctionOrder>(g.turn === 5 ? each(WEST, { impose: EAST }) : g.turn === 6 ? each(['china'], { impose: ['usa'] }) : g.turn === 8 ? each(EAST, { impose: ['egypt'] })
+      : g.turn === 10 ? [...each(EAST, { impose: ['indonesia'] }), ...each(WEST, { impose: ['switzerland'] })] : g.turn === 12 ? [...each(WEST, { lift: EAST }), ...each(['china'], { lift: ['usa'] })]
+      : g.turn === 15 ? each(EAST, { impose: WEST }) : g.turn === 18 ? each(EAST, { lift: WEST }) : []);
+    const wrong: [string, SanctionOrder, RegExp][] = [['usa', { impose: ['atlantis'] }, /^unknown country/], ['usa', { impose: ['usa'] }, /cannot sanction itself$/], ['usa', { lift: ['spain'] }, /^there is no such sanction/],
+      ...(g.turn > 5 && g.turn < 12 ? [['usa', { impose: ['india'] }, /^it is already under/], ['brazil', { lift: ['usa'] }, /^there is no such sanction/]] as [string, SanctionOrder, RegExp][] : [])];
     const [who, order, why] = wrong[g.turn % wrong.length];
-    for (const x of sanctionStage(state, (id) => good[id] ?? null)) if (x.refusal !== '') bad(`the sanction of ${x.countryId} was refused: ${x.refusal}`);
+    for (const x of sanctionStage(state, (id) => good.get(id) ?? null)) if (x.refusal !== '') bad(`the sanction of ${x.countryId} was refused: ${x.refusal}`);
     const before = JSON.stringify(g.sanctions);
     for (const x of sanctionStage(state, (id) => (id === who ? order : null))) refused(`sanction ${who} ${JSON.stringify(order)}`, x.refusal, x.calcId, why);
     if (JSON.stringify(g.sanctions) !== before) bad('a refused sanction changed something');
-    const should = [...(g.turn >= 5 && g.turn < 12 ? ['west|alliance:east'] : []), ...(g.turn >= 8 ? ['east|country:egypt'] : []), ...(g.turn >= 10 ? ['east|country:indonesia', 'west|country:switzerland'] : [])];
+    const from = (by: readonly string[], targets: readonly string[]): string[] => by.flatMap((a) => targets.map((b) => `${a}|${b}`));
+    const should = [...(g.turn >= 5 && g.turn < 12 ? from(WEST, EAST) : []), ...(g.turn >= 6 && g.turn < 12 ? ['china|usa'] : []), ...(g.turn >= 15 && g.turn < 18 ? from(EAST, WEST) : []),
+      ...(g.turn >= 8 ? from(EAST, ['egypt']) : []), ...(g.turn >= 10 ? [...from(EAST, ['indonesia']), ...from(WEST, ['switzerland'])] : [])];
     if (Object.keys(g.sanctions).sort().join() !== should.sort().join()) bad(`sanctions in force: ${Object.keys(g.sanctions).join()}`);
   }
 
@@ -240,21 +227,16 @@ function play(kind: 'plain' | 'mixed'): Run {
     const from = g.ledger.moves.length;
     const calc = g.calcLog.entries.length;
     diplomacyStage(state);
-    const incomes = new Map<string, number>();
-    for (const id of ids) add(incomes, party(id), income.get(id) as number);
-    const need = (side: string): number => Math.max(1, (incomes.get(side) as number) / 100); // 4,000 × money ÷ national budget = 40
+    const need = (id: string): number => Math.max(1, (income.get(id) as number) / 100); // 4,000 × money ÷ national budget = 40
     const targets = new Map(g.countries.map((c) => [c.data.id, new Set([...c.landNeighbours, ...c.seaNeighbours].map((n) => n.id))]));
     for (const [k, n] of lastTrade) {
       const [a, b] = k.split('|');
       if (n >= 0.01 * Math.min(lastGdp.get(a) as number, lastGdp.get(b) as number)) { targets.get(a)?.add(b); targets.get(b)?.add(a); }
     }
     const plans = new Map(ids.map((id) => {
-      if (sideOf(id) !== '') { if (budget.get(id) !== 0) bad(`${id} is a member and has diplomacy money`); return [id, new Map<string, number>()]; }
       const order = orders.get(id);
-      const weights = new Map<string, number>();
-      if (order !== undefined) for (const [k, weight] of Object.entries(order)) add(weights, party(k), weight);
-      else for (const k of targets.get(id) as Set<string>) if (!barred(id, k)) weights.set(party(k), need(party(k)));
-      const list = [...weights].map(([k, weight]) => ({ id: k, weight, need: need(k) }));
+      const list = order !== undefined ? Object.entries(order).map(([k, weight]) => ({ id: k, weight, need: need(k) }))
+        : [...targets.get(id) as Set<string>].filter((k) => !barred(id, k)).map((k) => ({ id: k, weight: need(k), need: need(k) }));
       return [id, split((budget.get(id) as number) * country(id).budgetEfficiency, list)];
     }));
     const logged = new Map(g.calcLog.entries.slice(calc).map((e) => [e.subject, e]));
@@ -277,7 +259,7 @@ function play(kind: 'plain' | 'mixed'): Run {
         same(`diplomacy of ${id} with ${k}`, e?.result[`to.${k}`] ?? 0, amount, 1);
         const real = e?.result[`to.${k}`] ?? 0;
         effective += real;
-        if (real > 0) for (const m of partyOf(k)) { add(points, pair(id, m), (incomes.get(k) as number) > 0 ? (4000 * real) / (incomes.get(k) as number) : 40); touched.add(pair(id, m)); }
+        if (real > 0) { add(points, pair(id, k), (income.get(k) as number) > 0 ? (4000 * real) / (income.get(k) as number) : 40); touched.add(pair(id, k)); }
       }
       for (const k of Object.keys(e?.result ?? {})) if (k.startsWith('to.') && !mine.has(k.slice(3))) bad(`${id} spent diplomacy money on ${k.slice(3)}`);
       const total = (paid.get(id) ?? 0) + (lost.get(id) ?? 0);
@@ -299,7 +281,7 @@ function play(kind: 'plain' | 'mixed'): Run {
     for (const id of PLAYERS) {
       const o = { cancel: [] as string[], refuse: [] as string[], accept: [] as string[], propose: [] as string[] };
       for (const [k, a] of agreements) {
-        if (!k.split('|').includes(id) || barred(...(k.split('|') as [string, string])) || allies(...(k.split('|') as [string, string]))) continue;
+        if (!k.split('|').includes(id) || barred(...(k.split('|') as [string, string]))) continue;
         if (a.inForce) { if (g.turn % 7 === 0 && a.by === id && o.cancel.length === 0 && r(id, other(k, id)) >= 10) o.cancel.push(other(k, id)); }
         else if (a.by !== id) (id === 'spain' ? o.refuse : id === 'portugal' || !mayAccept(id, a.by) ? [] : o.accept).push(a.by);
       }
@@ -307,12 +289,12 @@ function play(kind: 'plain' | 'mixed'): Run {
         if (o.propose.length >= 4 || !k.split('|').includes(id)) continue;
         const b = other(k, id);
         if (id === 'portugal' || (id === 'spain' && b !== 'portugal')) continue; // so some proposals are refused, and some get no answer
-        if (mayAccept(id, b) && !agreements.has(k) && !allies(id, b) && !barred(id, b) && (PLAYERS.includes(b) || b === 'indonesia' || rnd(3) === 0)) o.propose.push(b);
+        if (mayAccept(id, b) && !agreements.has(k) && !barred(id, b) && (PLAYERS.includes(b) || b === 'indonesia' || rnd(3) === 0)) o.propose.push(b);
       }
       own.set(id, o);
     }
     const [who, order, why] = ([[WRONG, { propose: [WRONG] }, /with itself$/], [WRONG, { propose: ['atlantis'] }, /^unknown country/], [WRONG, { cancel: ['mongolia'] }, /^there is no agreement/],
-      [WRONG, { accept: ['mongolia'] }, /^there is no open proposal/], [WRONG, { propose: ['mongolia'] }, /^the relation is 0, below 20$/], ['germany', { propose: ['france'] }, /^allies already trade/],
+      [WRONG, { accept: ['mongolia'] }, /^there is no open proposal/], [WRONG, { propose: ['mongolia'] }, /^the relation is -?[\d.]+, below 20$/], [WRONG, { refuse: ['mongolia'] }, /^there is no open proposal/],
       ...(g.turn >= 8 ? [['egypt', { propose: ['china'] }, /^a sanction stops all trade/]] : [])] as [string, AgreementOrder, RegExp][])[g.turn % (g.turn >= 8 ? 7 : 6)];
     if (own.has(who)) throw new Error('the test gives one country two orders');
     wrong.push([who, why]);
@@ -320,8 +302,7 @@ function play(kind: 'plain' | 'mixed'): Run {
     // The rules, followed here.
     for (const [k, a] of [...agreements]) {
       const [x, y] = k.split('|');
-      if (allies(x, y)) { agreements.delete(k); count('agreementsEndedByAlliance'); }
-      else if (barred(x, y)) { agreements.delete(k); count(a.inForce ? 'agreementsEndedBySanction' : 'proposalsEndedBySanction'); }
+      if (barred(x, y)) { agreements.delete(k); count(a.inForce ? 'agreementsEndedBySanction' : 'proposalsEndedBySanction'); }
       else if (a.inForce && r(x, y) < 10) { agreements.delete(k); count('agreementsEndedByRelation'); }
     }
     for (const [id, o] of own) for (const b of [...o.cancel, ...o.refuse]) agreements.delete(pair(id, b));
@@ -356,19 +337,22 @@ function play(kind: 'plain' | 'mixed'): Run {
   function dealTurn(state: GameState): void {
     const own = new Map<string, DealOrder>();
     for (const id of PLAYERS) {
-      const mine = [...deals].filter(([, d]) => (d.seller === id || d.buyer === id) && !allies(d.seller, d.buyer));
+      const mine = [...deals].filter(([, d]) => (d.seller === id || d.buyer === id));
       const offers: DealOffer[] = [];
       if (id === 'france' && g.turn === 3) {
         offers.push({ side: 'buy', with: 'india', resource: 'bauxiteKt', amount: Math.max(1, Math.floor(country('india').stocks.bauxiteKt / 5)), percent: 125, standing: true });
       }
-      if (id === 'uk' && g.turn === 4) offers.push({ side: 'buy', with: 'russia', resource: 'gasBcm', amount: Math.max(1, Math.floor(country('russia').stocks.gasBcm / 10)), percent: 110, standing: true });
+      // Standing deals just before the sanctions: the sellers without orders of their own end them once the relation is below −20.
+      if (id === 'uk' && g.turn === 4) for (const [w, resource] of [['russia', 'gasBcm'], ['russia', 'oilKbd'], ['china', 'coalKt'], ['australia', 'coalKt'], ['australia', 'ironOreKt']] as const) {
+        offers.push({ side: 'buy', with: w, resource, amount: Math.max(1, Math.floor(country(w).stocks[resource] / 10)), percent: 139, standing: true });
+      }
       if (id === 'uk' && g.turn === 14) for (const resource of ['oilKbd', 'gasBcm', 'copperKt'] as const) offers.push({ side: 'buy', with: 'egypt', resource, amount: Math.max(1, Math.floor(country('egypt').stocks[resource] / 9)), percent: 139, standing: true });
       // Two buyers of one seller, every turn, for nearly all it has.
       if ((id === 'japan' || id === 'turkey') && g.turn === 4) offers.push({ side: 'buy', with: 'ukraine', resource: 'ironOreKt', amount: Math.max(1, Math.floor(country('ukraine').stocks.ironOreKt * 0.48)), percent: 139, standing: true });
       for (let n = 0; n < 5; n++) {
         const resource = priced[rnd(priced.length)];
         const side = rnd(3) === 0 ? 'sell' as const : 'buy' as const;
-        const partners = ids.filter((x) => x !== id && !allies(id, x) && !barred(id, x) && pair(id, x) !== 'france|india' && (side === 'sell' ? PLAYERS.includes(x) : country(x).stocks[resource] > 0));
+        const partners = ids.filter((x) => x !== id && !barred(id, x) && pair(id, x) !== 'france|india' && (side === 'sell' ? PLAYERS.includes(x) : country(x).stocks[resource] > 0));
         if (partners.length === 0) continue;
         const w = partners[rnd(partners.length)];
         offers.push({ side, with: w, resource, amount: Math.max(1, Math.floor(country(side === 'sell' ? id : w).stocks[resource] / (1 + rnd(3)))), percent: 90 + rnd(50), standing: rnd(2) === 0 });
@@ -381,7 +365,7 @@ function play(kind: 'plain' | 'mixed'): Run {
     const buy = (o: object): DealOrder => ({ offers: [{ side: 'buy', with: 'chile', resource: 'copperKt', amount: 5, percent: 100, ...o } as DealOffer] });
     const list: [string, DealOrder, RegExp][] = [[WRONG, buy({ with: WRONG }), /with itself$/], [WRONG, buy({ with: 'atlantis' }), /^unknown country/], [WRONG, buy({ resource: 'food' }), /^food is bought by the people/], [WRONG, buy({ resource: 'waterKm3' }), /has no world price/],
       [WRONG, buy({ resource: 'gold' }), /^unknown resource/], [WRONG, buy({ amount: 0.5 }), /^amount must be/], [WRONG, buy({ percent: 201 }), /^the price must be/], [WRONG, buy({ percent: 49 }), /^the price must be/], [WRONG, buy({ amount: 1e12, side: 'sell' }), /^more than the surplus/],
-      [WRONG, { accept: [1] }, /^no open offer or deal/], ['germany', buy({ with: 'france' }), /^allies trade/], ...(g.turn >= 8 ? [['egypt', buy({ with: 'china' }), /^a sanction stops all trade/] as [string, DealOrder, RegExp]] : [])];
+      [WRONG, { accept: [1] }, /^no open offer or deal/], ...(g.turn >= 8 ? [['egypt', buy({ with: 'china' }), /^a sanction stops all trade/] as [string, DealOrder, RegExp]] : [])];
     const [who, order, why] = list[g.turn % list.length];
     const results = dealStage(state, (id) => (id === who ? order : own.get(id) ?? null));
     const isOwn = (id: string): boolean => own.has(id) || id === who;
@@ -395,7 +379,6 @@ function play(kind: 'plain' | 'mixed'): Run {
     };
     const money = (d: Pick<MyDeal, 'buyer' | 'resource' | 'percent'>): boolean => country(d.buyer).budget.economy >= ((g.prices[d.resource] as number) * d.percent) / 100;
 
-    for (const [n, d] of [...deals]) if (allies(d.seller, d.buyer)) { deals.delete(n); count('dealsEndedByAlliance'); }
     for (const [n, d] of [...deals]) if (!d.agreed && barred(d.seller, d.buyer)) { deals.delete(n); count('offersEndedBySanction'); }
     for (const id of ids) {
       for (const n of own.get(id)?.cancel ?? []) { next(id, 'cancel', n, null); deals.delete(n); }
@@ -446,9 +429,8 @@ function play(kind: 'plain' | 'mixed'): Run {
     dealTurn(state);
   };
 
-  /** Section 2, 47 and 50: transport as a share of the price. */
+  /** Sections 2 and 47: transport as a share of the price. */
   function transport(buyer: string, seller: string): number {
-    if (allies(buyer, seller)) return 0;
     const c = country(buyer);
     const half = agreements.get(pair(buyer, seller))?.inForce === true ? 0.5 : 1;
     if ([...c.landNeighbours, ...c.seaNeighbours].some((n) => n.id === seller)) return half * 0.02;
@@ -470,7 +452,7 @@ function play(kind: 'plain' | 'mixed'): Run {
     const foodBought = tradeFood(state);
 
     trade = new Map();
-    type Lot = { buyer: string; seller: string; good: GoodKey; amount: number; value: number; cost: number; group: 'science' | 'ally' | 'deal' | 'market' | 'food'; e: CalcEntry };
+    type Lot = { buyer: string; seller: string; good: GoodKey; amount: number; value: number; cost: number; group: 'science' | 'deal' | 'market' | 'food'; e: CalcEntry };
     const lots: Lot[] = [];
     const spent = new Map<string, number>();
     for (let i = calc; i < g.calcLog.entries.length; i++) {
@@ -496,7 +478,7 @@ function play(kind: 'plain' | 'mixed'): Run {
       if (JSON.stringify(moves.map((m) => [m.from, m.to, m.amount])) !== JSON.stringify(expect)) bad(`the moves of ${e.note} for ${buyer}`);
       if (amount === 0) { lots.push({ buyer, seller, good, amount, value, cost: 0, group: 'deal', e }); continue; }
       if (barred(buyer, seller)) bad(`${buyer} bought ${good} from ${seller} under a sanction`);
-      const group = e.rule === 'foodTrade' ? 'food' : e.rule === 'dealTrade' ? 'deal' : science ? 'science' : allies(buyer, seller) ? 'ally' : 'market';
+      const group = e.rule === 'foodTrade' ? 'food' : e.rule === 'dealTrade' ? 'deal' : science ? 'science' : 'market';
       lots.push({ buyer, seller, good, amount, value, cost: e.result.paid + e.result.transport, group, e });
       add(spent, `${buyer} ${group === 'food' ? 'people' : science ? 'science' : 'economy'}`, e.result.paid + e.result.transport);
       add(trade, pair(buyer, seller), value);
@@ -525,7 +507,7 @@ function play(kind: 'plain' | 'mixed'): Run {
       for (const k of goodKeys) if (c.stocks[k] < 0) bad(`${id} has ${c.stocks[k]} ${k}`);
     }
 
-    // Who got what. Goods go to the science departments, then between allies, then to deals, then to the world market.
+    // Who got what. Goods go to the science departments, then to deals, then to the world market.
     const cutScience = new Set<string>();
     const cutEconomy = new Set<string>();
     const askedScience = new Map<string, number>();
@@ -542,7 +524,7 @@ function play(kind: 'plain' | 'mixed'): Run {
       const got = new Map<string, number>();
       const sold = new Map<string, Map<string, number>>();
       for (const l of lots) {
-        if (l.good !== good || l.group !== group || !asked.has(l.buyer)) { if (l.good === good && l.group === group && group !== 'ally') bad(`${l.buyer} bought ${good} without an order`); continue; }
+        if (l.good !== good || l.group !== group || !asked.has(l.buyer)) { if (l.good === good && l.group === group) bad(`${l.buyer} bought ${good} without an order`); continue; }
         add(got, l.buyer, l.amount);
         if (!sold.has(l.seller)) sold.set(l.seller, new Map());
         add(sold.get(l.seller) as Map<string, number>, l.buyer, l.amount);
@@ -561,13 +543,7 @@ function play(kind: 'plain' | 'mixed'): Run {
     for (const k of priced) {
       const forScience = new Map([...askedScience].filter(([x]) => x.startsWith(`${k} `)).map(([x, n]) => [x.split(' ')[1], n]));
       if (forScience.size > 0) market('science', k, forScience, 'science', cutScience, canTrade);
-      let asked = new Map(done.filter((x) => x.refusal === '' && x.order.resource === k).map((x) => [x.order.countryId, x.order.amount]));
-      for (const side of mixed ? [[...WEST, ...(joined() ? ['egypt'] : [])], EAST] : []) {
-        const members = new Map([...asked].filter(([b]) => side.includes(b)));
-        const open = market('ally', k, members, 'ally', cutEconomy, (a, b) => a !== b && allies(a, b));
-        asked = new Map([...asked].filter(([b]) => !members.has(b) || open.has(b)).map(([b, n]) => [b, open.get(b) ?? n]));
-      }
-      rest.set(k, asked);
+      rest.set(k, new Map(done.filter((x) => x.refusal === '' && x.order.resource === k).map((x) => [x.order.countryId, x.order.amount])));
     }
     // Deals: equal shares when the seller is short; all deals of a buyer cut alike when money is short; nothing while a sanction lasts.
     const delivered = new Map(lots.filter((l) => l.e.rule === 'dealTrade').map((l) => [l.e.inputs.deal, l]));
@@ -619,27 +595,20 @@ function play(kind: 'plain' | 'mixed'): Run {
     for (const [n, d] of [...deals]) if (d.agreed && !d.standing && delivered.has(n)) deals.delete(n);
     if (mixed && Object.keys(g.deals).sort().join() !== [...deals.keys()].map(String).sort().join()) bad('deals after delivery');
 
-    for (const k of priced) market('market', k, rest.get(k) as Map<string, number>, 'market', cutEconomy, (a, b) => canTrade(a, b) && !allies(a, b));
+    for (const k of priced) market('market', k, rest.get(k) as Map<string, number>, 'market', cutEconomy, canTrade);
     for (const id of cutEconomy) {
       const over = (purse.get(id) as { economy: number }).economy - (spent.get(`${id} economy`) ?? 0);
       // The dearest transport is dropped first, so a cut frees a little more than its share of the money.
       if (over > Math.max(...priced.map((k) => g.prices[k] as number)) * 1.5 + 20 + 0.05 * (spent.get(`${id} economy`) ?? 0)) bad(`${id} has ${over} money left, but was cut for money`);
     }
-    // Food: allies first, then everybody; the people pay.
+    // Food: the people pay.
     const price = g.prices.food as number;
     const hungry = new Map([...eaten].filter(([, n]) => n > 0));
     const poor = new Set([...hungry.keys()].filter((id) => country(id).peopleMoney - (spent.get(`${id} people`) ?? 0) < price * 1.5 + 5));
     const got = new Map<string, number>();
     for (const l of lots) if (l.good === 'food') add(got, l.buyer, l.amount);
     for (const [id, n] of got) if (foodBought.get(id) !== n) bad(`${id} bought ${n} food, ${foodBought.get(id)} was counted`);
-    let asked = hungry;
-    for (const l of lots) if (l.group === 'food' && allies(l.buyer, l.seller)) l.group = 'ally';
-    for (const side of mixed ? [[...WEST, ...(joined() ? ['egypt'] : [])], EAST] : []) {
-      const members = new Map([...asked].filter(([b]) => side.includes(b)));
-      const open = market('ally', 'food', members, 'ally', poor, (a, b) => a !== b && allies(a, b));
-      asked = new Map([...asked].filter(([b]) => !members.has(b) || open.has(b)).map(([b, n]) => [b, open.get(b) ?? n]));
-    }
-    market('food', 'food', asked, 'food', poor, (a, b) => canTrade(a, b) && !allies(a, b));
+    market('food', 'food', hungry, 'food', poor, canTrade);
     countShortage(state, foodBought);
   };
 
@@ -655,9 +624,7 @@ function play(kind: 'plain' | 'mixed'): Run {
       const before = R.get(k) ?? 0;
       const stop = barred(ids[i], ids[j]);
       if (stop) touched.add(k);
-      const friends = allies(ids[i], ids[j]); // all of them voluntary
-      if (friends) touched.add(k);
-      const money = friends ? 40 : Math.min(40, points.get(k) ?? 0);
+      const money = Math.min(40, points.get(k) ?? 0);
       const goods = Math.min(30, (300 * (trade.get(k) ?? 0)) / Math.min(country(ids[i]).gdp, country(ids[j]).gdp));
       const target = money + goods - (stop ? 50 : 0);
       let after = before + 0.2 * (target - before);
@@ -689,11 +656,6 @@ function play(kind: 'plain' | 'mixed'): Run {
   const run = { ...stages, taxesAndBudget: taxes, workforce: (state: GameState): void => { plan.startTurn(state); workforceStage(state, (id) => plan.workforce(g, country(id))); },
     nationalDevelopment: development, internationalActions: international, worldSimulation: tradeTurn, annualResults: results };
   for (let t = 0; t < TURNS; t++) {
-    if (mixed && (g.turn === 15 || g.turn === 18)) {
-      country('egypt').allianceId = joined() ? 'west' : null;
-      const west = g.alliances.find((a) => a.id === 'west') as GameState['alliances'][number];
-      west.members = joined() ? [...west.members, { countryId: 'egypt', type: 'voluntary' }] : west.members.filter((m) => m.countryId !== 'egypt');
-    }
     try {
       nextTurn(g, { stages: run });
     } catch (e) { // show what the checks found before the game stopped
@@ -731,7 +693,7 @@ test('diplomacy, relations, deals, agreements, sanctions and market shares match
 
 test('everything happened that the checks are about', () => {
   for (const x of runs) for (const k of ['diplomacyMoney', 'pairsCut', 'science', 'market', 'food', 'short market', 'short food', 'marketsChecked', 'marketsShortOfMoney']) assert.ok(x.stats[k] > 0, `${k} happened`);
-  for (const k of ['ally', 'short ally', 'deal', 'dealsPaused', 'dealsShortOfGoods', 'dealsSharingShortGoods', 'dealsEndedByAlliance', 'dealsShortOfMoney', 'dealsAcceptedByRule', 'dealsEndedByRelation', 'offersEndedBySanction', 'offersLapsed', 'agreementsEndedBySanction',
+  for (const k of ['deal', 'dealsPaused', 'dealsShortOfGoods', 'dealsSharingShortGoods', 'dealsShortOfMoney', 'dealsAcceptedByRule', 'dealsEndedByRelation', 'offersEndedBySanction', 'offersLapsed', 'agreementsEndedBySanction',
     'agreementsEndedByRelation', 'proposalsLapsed', 'agreement propose', 'agreement accept', 'agreement refuse', 'agreement cancel', 'agreement trade', 'agreement foodTrade', 'agreement dealTrade',
     'deal cancel', 'deal refuse', 'deal accept', 'deal accept refused', 'deal offer', 'deal offer refused']) assert.ok(mixed.stats[k] > 0, `${k} happened`);
 });
@@ -759,7 +721,7 @@ test('a deal across a sanction pauses and goes on when it is lifted', (t) => {
     assert.ok(n !== undefined, `the deal exists on turn ${turn}`);
     if ((turn >= 5 && turn < 12) || (turn >= 15 && turn < 18)) assert.equal(n, 0, `turn ${turn}`);
   }
-  assert.ok((mixed.across.get(4) as number) > 0 && (mixed.across.get(12) as number) > 0);
+  assert.ok((mixed.across.get(4) as number) > 0 && (mixed.across.get(18) as number) > 0);
 });
 
 test('impossible orders are refused with a logged reason and change nothing', (t) => {
@@ -773,14 +735,14 @@ test('impossible orders are refused with a logged reason and change nothing', (t
     assert.deepEqual([e.moveIds.length, e.changes.length], [0, 0], x.what);
     seen.add(`${e.rule} ${String(x.expect)}`);
   }
-  assert.equal(mixed.outcomes.length, TURNS * 7 + 4); // 7 a turn, and the 4 diplomacy orders of alliance members (Phase 9 step 3)
+  assert.equal(mixed.outcomes.length, TURNS * 7);
   t.diagnostic(`${mixed.outcomes.length} refused, ${seen.size} reasons`);
-  assert.ok(seen.size >= 30, `${seen.size} reasons`);
+  assert.ok(seen.size >= 28, `${seen.size} reasons`);
 });
 
 test('totals balance and every change is logged', (t) => {
   for (const x of runs) {
-    const h = start(x === mixed);
+    const h = newGame(SEED);
     assert.deepEqual(totalsByKind(snapshot(x.game)), totalsByKind(snapshot(h)));
     assert.deepEqual(checkCalcLog(calcSnapshot(h), x.game), []);
     t.diagnostic(`${x.game.ledger.moves.length} moves, ${x.game.calcLog.entries.length} calculations`);

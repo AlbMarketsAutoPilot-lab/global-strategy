@@ -18,12 +18,9 @@
 // - pay and research run in stage 4 after production, so a new level acts from the next turn;
 // - metals (step 3, metals.ts): the money for next turn's metals is set aside first, the scientists are paid from the rest. In a
 //   world without mines there are no metals, so no scientists, and the money goes back to the reserve.
-// Members of an alliance do their research together, and the alliance may pay a part of their scientists (Phase 9 step 4,
-// alliance-science.ts): the member's own money pays first, and it always buys its own metals.
 import type { GameState } from './state.ts';
 import { subBranchKeys, type CountryState, type SubBranchKey } from './world-turn1.ts';
-import { allianceResearch, clearTopUps, topUpOf } from './alliance-science.ts';
-import { calculate, lostReason, scienceRule, scientistsReason } from './calclog.ts';
+import { calculate } from './calclog.ts';
 import { discoveryName } from './discoveries.ts';
 import { gdpPerWorker } from './education.ts';
 import { levelOf } from './effects.ts';
@@ -39,7 +36,7 @@ export const closedSubBranches: Readonly<Partial<Record<SubBranchKey, string>>> 
 export const openSubBranches: readonly SubBranchKey[] = subBranchKeys.filter((k) => closedSubBranches[k] === undefined);
 
 /** Points that rounding of decimals may leave missing, as a share of a level's cost. */
-export const levelTolerance = 1e-9;
+const tolerance = 1e-9;
 
 function checkLevel(level: number, s: Settings): void {
   if (!Number.isSafeInteger(level) || level < 1 || level > s.research.highestLevel) throw new Error(`Science levels go from 1 to ${s.research.highestLevel}: ${level}`);
@@ -100,25 +97,6 @@ function giveOut(points: number, weights: Partial<Record<SubBranchKey, number>>,
   return 0;
 }
 
-/** The most points each open sub-branch can take this turn, given the level it has and the points towards the next one. */
-export function roomOf(levelNow: (k: SubBranchKey) => number, pointsNow: (k: SubBranchKey) => number, s: Settings): Map<SubBranchKey, number> {
-  const room = new Map<SubBranchKey, number>();
-  for (const k of openSubBranches) {
-    const next = levelNow(k) + 1;
-    if (next <= s.research.highestLevel) room.set(k, Math.min(topSpeed(next, s), levelCost(next, s) - pointsNow(k)));
-  }
-  return room;
-}
-
-/** Gives out points by shares, then what is above the top speeds equally to the open sub-branches without a share. */
-export function spreadPoints(points: number, shares: Partial<Record<SubBranchKey, number>>, room: Map<SubBranchKey, number>): { given: Map<SubBranchKey, number>; wasted: number } {
-  const given = new Map<SubBranchKey, number>();
-  const above = giveOut(points, shares, room, given);
-  const others: Partial<Record<SubBranchKey, number>> = {};
-  for (const k of openSubBranches) if ((shares[k] ?? 0) === 0) others[k] = 1;
-  return { given, wasted: giveOut(above, others, room, given) };
-}
-
 /** One level reached. */
 export interface Discovery {
   countryId: string;
@@ -134,7 +112,17 @@ export function research(state: GameState, c: CountryState, points: number): Dis
   if (points === 0) return [];
   const s = state.settings;
   const id = c.data.id;
-  const { given, wasted } = spreadPoints(points, scienceShares(c), roomOf((k) => levelOf(c, k), (k) => c.research.points[k] ?? 0, s));
+  const room = new Map<SubBranchKey, number>();
+  for (const k of openSubBranches) {
+    const next = levelOf(c, k) + 1;
+    if (next <= s.research.highestLevel) room.set(k, Math.min(topSpeed(next, s), levelCost(next, s) - (c.research.points[k] ?? 0)));
+  }
+  const given = new Map<SubBranchKey, number>();
+  const shares = scienceShares(c);
+  const above = giveOut(points, shares, room, given);
+  const others: Partial<Record<SubBranchKey, number>> = {};
+  for (const k of openSubBranches) if ((shares[k] ?? 0) === 0) others[k] = 1;
+  const wasted = giveOut(above, others, room, given);
   const result: Record<string, number> = { used: points - wasted, wasted };
   const sets: { address: string; value: number }[] = [];
   const reached: SubBranchKey[] = [];
@@ -143,7 +131,7 @@ export function research(state: GameState, c: CountryState, points: number): Dis
     if (n === undefined) continue;
     result[k] = n;
     const total = (c.research.points[k] ?? 0) + n;
-    if (total >= levelCost(levelOf(c, k) + 1, s) * (1 - levelTolerance)) reached.push(k);
+    if (total >= levelCost(levelOf(c, k) + 1, s) * (1 - tolerance)) reached.push(k);
     else sets.push({ address: `${id}.research.points.${k}`, value: total });
   }
   calculate(state, { rule: 'research', section: '47', subject: id, inputs: { points }, result, sets });
@@ -229,8 +217,9 @@ export function scientistsPrice(state: GameState, c: CountryState, scientists: n
   return Math.ceil((scientists * gdpPerWorker(state, c)) / c.budgetEfficiency / unit) * unit;
 }
 
-/** The most scientists, up to `most`, for whom this holds; it must hold for fewer whenever it holds for more. */
-export function mostScientists(most: number, fits: (scientists: number) => boolean): number {
+/** The most scientists, up to `most`, that the science department can pay with next turn's metals for them set aside. */
+function affordable(state: GameState, c: CountryState, most: number): number {
+  const fits = (n: number): boolean => scientistsPrice(state, c, n) + metalsMoney(state, c, n) <= c.budget.science;
   if (most === 0 || fits(most)) return most;
   let low = 0;
   let high = most;
@@ -242,26 +231,14 @@ export function mostScientists(most: number, fits: (scientists: number) => boole
   return low;
 }
 
-/** The most scientists, up to `most`, that the science department and its alliance's top-up can pay, with next turn's metals for them
- *  set aside from the department's money. */
-function affordable(state: GameState, c: CountryState, most: number): number {
-  const topUp = topUpOf(state, c);
-  return mostScientists(most, (n) => {
-    const metals = metalsMoney(state, c, n);
-    return metals <= c.budget.science && scientistsPrice(state, c, n) + metals <= c.budget.science + topUp;
-  });
-}
-
-/** What the scientists are paid this turn, by the department and then by its alliance, and the share of their pay that arrives. */
-function payOf(state: GameState, c: CountryState): { paid: number; byAlliance: number; effective: number; funding: number } {
+/** What the department pays its scientists this turn, and the share of their pay that arrives. */
+function payOf(state: GameState, c: CountryState): { paid: number; effective: number; funding: number } {
   const n = c.jobs.expert.research;
   const pay = gdpPerWorker(state, c);
   const price = scientistsPrice(state, c, n);
-  const own = Math.min(price, c.budget.science - metalsMoney(state, c, affordable(state, c, n)));
-  const byAlliance = Math.min(price - own, topUpOf(state, c));
-  const paid = own + byAlliance;
+  const paid = Math.min(price, c.budget.science - metalsMoney(state, c, affordable(state, c, n)));
   const effective = roundDown(paid * c.budgetEfficiency, unitOf(state, 'money'));
-  return { paid, byAlliance, effective, funding: n === 0 || pay === 0 ? 0 : paid === price ? 1 : Math.min(1, effective / (n * pay)) };
+  return { paid, effective, funding: n === 0 || pay === 0 ? 0 : paid === price ? 1 : Math.min(1, effective / (n * pay)) };
 }
 
 /** Funding of this turn's scientists, 0 to 1. Before they are paid. */
@@ -274,7 +251,7 @@ export function scientistsWanted(state: GameState, c: CountryState, metals: numb
   checkMetals(metals);
   const pay = gdpPerWorker(state, c);
   if (pay === 0) return 0;
-  return affordable(state, c, Math.floor(Math.min(metals, c.workers.expert * share, ((c.budget.science + topUpOf(state, c)) * c.budgetEfficiency) / pay)));
+  return affordable(state, c, Math.floor(Math.min(metals, c.workers.expert * share, (c.budget.science * c.budgetEfficiency) / pay)));
 }
 
 /** Stage 3, last: the default scientists. `left` = who may still leave each place this turn. One logged "defaultScientists"
@@ -295,11 +272,9 @@ export function placeScientists(state: GameState, c: CountryState, left: Record<
 }
 
 /** Stage 4, after production: every country pays its scientists and does its research. One logged "sciencePayment" calculation
- *  per country with scientists, then the calculations of `research`; last the common research of each alliance. Returns the levels
- *  reached. */
+ *  per country with scientists, then the calculations of `research`. Returns the levels reached. */
 export function scienceStage(state: GameState, metalsFor: MetalsFor = suppliedMetals(state)): Discovery[] {
   const out: Discovery[] = [];
-  const together = new Map<string, number>();
   for (const c of state.countries) {
     const scientists = c.jobs.expert.research;
     if (scientists === 0) continue;
@@ -307,26 +282,18 @@ export function scienceStage(state: GameState, metalsFor: MetalsFor = suppliedMe
     const metals = metalsFor(id);
     checkMetals(metals);
     const pay = gdpPerWorker(state, c);
-    const { paid, byAlliance, effective, funding } = payOf(state, c);
+    const { paid, effective, funding } = payOf(state, c);
     const lost = paid - effective;
     const supply = Math.min(1, metals / scientists);
     const points = researchPoints(c, scientists, funding, supply, state.settings);
     const from = { from: `${id}.money`, to: 'outside.economy.money', department: 'science' as const };
-    const own = roundDown((paid - byAlliance) * c.budgetEfficiency, unitOf(state, 'money')); // what arrives of the country's own money
-    const ally = { from: `alliance.${c.allianceId}.budget`, to: 'outside.economy.money' };
-    const moves = [
-      { ...from, amount: own, reason: scientistsReason }, { ...from, amount: paid - byAlliance - own, reason: lostReason },
-      { ...ally, amount: effective - own, reason: scientistsReason }, { ...ally, amount: byAlliance - (effective - own), reason: lostReason },
-    ].filter((m) => m.amount > 0);
-    calculate(state, { rule: scienceRule, section: '47', subject: id,
+    const moves = [];
+    if (effective > 0) moves.push({ ...from, amount: effective, reason: 'scientists' });
+    if (lost > 0) moves.push({ ...from, amount: lost, reason: 'lost to budget efficiency' });
+    calculate(state, { rule: 'sciencePayment', section: '47', subject: id,
       inputs: { scientists, gdpPerWorker: pay, efficiency: c.budgetEfficiency, scienceBudget: c.budget.science, population: c.people.children + c.people.workingAge + c.people.elderly, speed: researchSpeed(c, state.settings) },
-      result: { effective, lost, funding, supply, points, ...(byAlliance > 0 ? { byAlliance } : {}) }, moves });
-    if (c.allianceId === null) out.push(...research(state, c, points));
-    else together.set(id, points);
-  }
-  for (const a of state.alliances) {
-    out.push(...allianceResearch(state, a, together));
-    clearTopUps(state, a);
+      result: { effective, lost, funding, supply, points }, moves });
+    out.push(...research(state, c, points));
   }
   return out;
 }

@@ -60,8 +60,8 @@ test('values stay in range', () => {
   const items = ['a', 'b', 'c'] as const;
   const seen = new Set(Array.from({ length: 100 }, () => pick(r, 'discoveries', items)));
   assert.deepEqual([...seen].sort(), ['a', 'b', 'c']);
-  assert.equal(chance(r, 'allianceAccept', 0), false);
-  assert.equal(chance(r, 'allianceAccept', 1), true);
+  assert.equal(chance(r, 'aiChoice', 0), false);
+  assert.equal(chance(r, 'aiChoice', 1), true);
 });
 
 test('bad input is refused', () => {

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { openShares } from '../src/game/matching.ts';
 import { equalShares, tradeResources, type TradeOrder } from '../src/game/trade.ts';
 import { tradeFood } from '../src/game/foodmarket.ts';
-import { sanctionStage, blocked, type SanctionTarget } from '../src/game/sanctions.ts';
-import { newGame, noParts, type GameState } from '../src/game/state.ts';
+import { sanctionStage, blocked } from '../src/game/sanctions.ts';
+import { newGame, type GameState } from '../src/game/state.ts';
 import { goodKeys, resourceKeys, type CountryState } from '../src/game/world-turn1.ts';
 import { calcSnapshot, calculate, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
@@ -99,12 +99,8 @@ function checked<T>(g: GameState, run: () => T): T {
   assert.deepEqual([...checkLedger(l, g), ...checkCalcLog(v, g)], []);
   return res;
 }
-function sanctions(g: GameState, by: string, ...targets: SanctionTarget[]): void {
+function sanctions(g: GameState, by: string, ...targets: string[]): void {
   for (const r of sanctionStage(g, (id) => (id === by ? { impose: targets } : null))) assert.equal(r.refusal, '');
-}
-function ally(g: GameState, id: string, members: readonly string[]): void {
-  g.alliances.push({ id, name: id, leaderId: members[0], budget: 0, shares: noParts(), split: noParts(), diplomacyShares: {}, scienceShares: {}, topUp: {}, independence: {}, growth: {}, members: members.map((countryId) => ({ countryId, type: 'voluntary' as const })) });
-  for (const m of members) get(g, m).allianceId = id;
 }
 function rich(g: GameState, id: string): void {
   move(g, 'outside.economy.money', `${id}.money`, 1e9);
@@ -112,10 +108,9 @@ function rich(g: GameState, id: string): void {
 }
 
 test('a small market: other buyers give way, and a chain of swaps delivers what one swap cannot', () => {
-  // Chile may not buy from Spain (x sanctions Chile). Peru, its neighbour, takes Spain's copper so that Chile gets Argentina's.
+  // Chile may not buy from Spain (a sanction). Peru, its neighbour, takes Spain's copper so that Chile gets Argentina's.
   const g = newGame(1);
-  ally(g, 'x', ['spain', 'italy']);
-  sanctions(g, 'spain', { against: 'country', id: 'chile' });
+  sanctions(g, 'spain', 'chile');
   move(g, 'outside.nature.copperKt', 'spain.stocks.copperKt', 60);
   move(g, 'outside.nature.copperKt', 'argentina.stocks.copperKt', 40);
   for (const id of ['chile', 'peru']) rich(g, id);
@@ -136,10 +131,9 @@ test('60 made-up markets with sanctions: no sanctioned pair trades, and nobody m
     const g = newGame(1);
     const ids = g.countries.map((c) => c.data.id).sort(() => rnd(3) - 1);
     const size = 1 + rnd(k % 3 === 0 ? 40 : 8);
-    ally(g, 'x', ids.slice(0, size));
-    ally(g, 'y', ids.slice(size, 2 * size));
-    sanctions(g, ids[0], { against: 'alliance', id: 'y' }, ...ids.slice(2 * size, 2 * size + rnd(6)).map((id) => ({ against: 'country' as const, id })));
-    if (k % 2 === 0) sanctions(g, ids[size], { against: 'country', id: ids[2 * size + 7] });
+    // One side sanctions the whole other side and a few more; every second time one of the other side has a sanction of its own.
+    for (const id of ids.slice(0, size)) sanctions(g, id, ...ids.slice(size, 2 * size + rnd(6)));
+    if (k % 2 === 0) for (const id of ids.slice(size, 2 * size)) sanctions(g, id, ids[2 * size + 7]);
     const orders: TradeOrder[] = [];
     const science: TradeOrder[] = [];
     for (const c of g.countries) {

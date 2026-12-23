@@ -100,7 +100,7 @@ test('a country with orders answers the next turn; the relation must still be 20
   assert.equal(status(cross, 'spain', 'chile'), 2);
 });
 
-test('it stays from relation 10, ends below 10, by either side, and between new allies', () => {
+test('it stays from relation 10, ends below 10 and by either side', () => {
   const g = agreed('spain', 'chile');
   like(g, 'spain', 'chile', 10);
   assert.deepEqual(talk(g), []);
@@ -115,11 +115,6 @@ test('it stays from relation 10, ends below 10, by either side, and between new 
     assert.equal(status(c, 'spain', 'chile'), 0);
     assert.equal(relation(c, 'spain', 'chile'), 20); // no penalty
   }
-  const a = agreed('spain', 'chile');
-  get(a, 'spain').allianceId = get(a, 'chile').allianceId = 'x';
-  assert.equal(transportRate(a, get(a, 'spain'), get(a, 'chile')), 0);
-  talk(a);
-  assert.equal(status(a, 'spain', 'chile'), 0);
 });
 
 test('the whole transport cost is halved, both ways, only between the two', () => {
@@ -177,10 +172,9 @@ test('impossible orders are refused with a logged reason and change nothing', ()
   const g = agreed('spain', 'chile');
   like(g, 'spain', 'japan', 30);
   talk(g, { spain: { propose: ['japan'] }, japan: {} });
-  get(g, 'france').allianceId = get(g, 'spain').allianceId = 'x';
   const before = JSON.stringify(g.agreements);
   const cases: [string, AgreementOrder, RegExp][] = [
-    ['spain', { propose: ['spain'] }, /with itself/], ['spain', { propose: ['atlantis'] }, /unknown country/], ['spain', { propose: ['france'] }, /allies/],
+    ['spain', { propose: ['spain'] }, /with itself/], ['spain', { propose: ['atlantis'] }, /unknown country/],
     ['spain', { propose: ['portugal'] }, /the relation is 0, below 20/], ['spain', { propose: ['chile'] }, /already an agreement/], ['spain', { propose: ['japan'] }, /still open/],
     ['spain', { accept: ['japan'] }, /no open proposal/], ['spain', { refuse: ['portugal'] }, /no open proposal/], ['chile', { accept: ['spain'] }, /no open proposal/],
     ['spain', { cancel: ['portugal'] }, /no agreement or own proposal/], ['japan', { cancel: ['spain'] }, /refused, not cancelled/],
