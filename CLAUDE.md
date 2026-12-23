@@ -267,7 +267,7 @@ Acceptance test (Part XIII): effectiveness depends only on developed capability.
 | 2 | Attempts: success or caught, relation penalty, report and how long it lasts, public and hidden data, yearly report | 41, 49, 53.1 | Done |
 | 3 | No spying alliance | 21, 22 | Done |
 | 4 | Actions after a success: raise unhappiness, steal technology | 13, 47, 49 | Done |
-| 5 | Acceptance check in `tests/phase11.test.ts`, `docs/phase11-summary.md` | Part XIII | |
+| 5 | Acceptance check in `tests/phase11.test.ts`, `docs/phase11-summary.md` | Part XIII | Done |
 
 Sessions: A = step 1 (medium effort); B = 2 (high) and 3 (medium); C = 4 (high); D = 5 (medium).
 
@@ -313,7 +313,9 @@ Known games (seed 12345, turn 20): with a share of 0 all four are exactly as bef
 - Price of a stolen level in the middle country, as a share of 1% of its national income: level 1 0.6, level 3 1.0, level 6 2.2. Ten points on a country of the same income cost all of it.
 - Tests: `tests/spy-actions.test.ts` and `tests/spy-actions-game.test.ts` (20 turns with random orders); 27 rules broken on purpose were all caught.
 
-Trials (6 runs, start taxes 18.75% to 21.25%, turn 20): department share 1, 2 or 3%: no measurable change of world GDP or reserve. 14 countries with 4 more points of budget share for theft: +2.6% ± 0.8 GDP with 1 level a turn, +7.3% with 3, +8.8% without a limit; the same money for science +0.1%. Ten points of unhappiness every turn change nothing in normal play; 30 points give revolts and −6.6%.
+**Step 5 (built):** no game rule changed. The same turn with 700 attempts, one thing changed at a time: only money, efficiency, the two sciences, tourism and the No spying alliance change a power. A 20-turn game with a model written separately (`TestOrders`; it takes its numbers from the countries, not the log); 30 rules broken on purpose, all caught. Trial of theft by thieves who know everything (6 runs, turn 20): 14 countries with the normal 1% share gain +3.5% GDP at ¼ or ½ of the research price, +2.9% at the full price; if all steal, world GDP +5.0%. The price hardly matters; most turns no country is ahead, cheap to spy on and free to rob. Recommended: keep ½ and 1 level a turn, test again in Phase 13. What Phases 12 and 13 must decide is in the summary.
+
+Trials of step 4 (6 runs, start taxes 18.75% to 21.25%, turn 20): department share 1, 2 or 3%: no measurable change of world GDP or reserve. 14 countries with 4 more points of budget share for theft: +2.6% ± 0.8 GDP with 1 level a turn, +7.3% with 3, +8.8% without a limit; the same money for science +0.1%. Ten points of unhappiness every turn change nothing in normal play; 30 points give revolts and −6.6%.
 
 Waiting: military units in reports, theft of military science, spying in war, vassals and their one-way reports, reports of a conquered country (Phase 12); when the AI spies, its counter-spying and its estimates without a report (Phase 13); closing the borders to tourism (culture phase).
 
@@ -321,7 +323,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 11 (section 6k).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12 (Military, vassals, conquest; its plan is not written yet).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
