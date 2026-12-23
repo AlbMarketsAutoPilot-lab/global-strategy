@@ -331,7 +331,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 2 | Land, Sea, Air and Space sciences; forces in spy reports (war plan: step 3); theft | 47, 49 | — | medium | Done |
 | 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | Done |
 | 3b | Three kinds of ships instead of the navy (added by the owner, 23 December 2026) | 48 | prices, sea strength, places, 400 km | high | Done |
-| 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | |
+| 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | Done |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
@@ -395,6 +395,26 @@ Rules (the war itself is in section 48 and not repeated here):
 - The four known games are exactly as after step 3 with the ships mapped back to `navy` and `war.ships` to `landingPerNavy`; now the fingerprints are 2c75b3b3a4f7429c with the plan, 470f0403b93734b0 without orders, 0a7035c10392462c with loans, 4de04637c4cd9375 with disasters. Compare step 4 with these.
 - Tests: `tests/wars.test.ts` and `tests/wars-game.test.ts` (the model now has ships); 28 rules broken on purpose were all caught.
 
+**Step 4 (built):** `src/game/peace.ts` (offers, answers, tribute payments) and `peace-terms.ts` (`peaceBetween`, `tributesOf`, `tributePlan`; only type imports); settings `war.longestYears`, `tributeFromWaves`, `relationPenalty`, `peace`, `outputPerWave`, `economy`, and `happiness.war`, `happiness.tribute`. State: `War.offer` (0 none; 1 attacker or 2 defender pays; 3, 4 the same two, nobody pays) and `state.peaces` by `<first>|<second>` (`tribute` 1 = first pays second; `left`, `missed`); value addresses `world.wars.<key>.offer`, `world.peaces.<key>`, `.missed`. Orders of a test game: `peace` in `TestOrders`. Owner, 23 December 2026:
+- Order in a turn: `tributeStage` in stage 2 after the loans and before the upkeep (it also counts down the peaces without tribute); `peaceStage` in stage 6 after the sanctions and before the declarations, so an agreed peace stops this year's battle; the 5-year end is checked right after the battle.
+- ★ Offers: "I pay tribute" or "nobody pays"; nobody can demand tribute. They lapse after the next turn. ★ If both offer, nobody pays. ★ After every peace no attack between the two for 10 turns, or until the tribute is paid if that is later. A fallen capital still conquers nobody (step 6).
+- ★ Tribute = 10% of this turn's national income; the winner can spend it at once, and it counts in its next national income. ★ Missed money is not owed later, a full payment sets the count to 0, a year without income is missed. ★ Several tributes: oldest first; money received in this stage does not pay others.
+- `blocked` (`sanctions.ts`) now also covers wars; `blockReason` gives the reason. A war ends the trade agreement and the deals between the two for good; loans go on. Relation target: the larger of −50 for the war and −50 for the sanction.
+- ★ Security score: +20, or −50 in a war; 30 less with a tribute (once, however many).
+- ★ Lost waves work like a strike: `country.strike` is now the whole closed share, 1 − (1 − strike) × (1 − 10% per wave), set in stage 4 for the year. Factories short of metals or fuel lose less, as in a strike.
+- ★ Only the plan `bombing` hits the economy (`bombEconomy` in `wars.ts`): surviving bombers × air strength × 100,000, at most 10% a year, the same share of machines, mines and infrastructure; both sides can do it.
+- Log: `peaceOrder` (refused), `peaceOffer`, `peaceAnswer`, `peaceLapse`, `peace`, `tribute`, `truce`, `bombingDamage` (subject = the victim; never says how many bombers). Yearly report: `peaces`, `wars` with `offer`, `end` and `bombed`; ★ public data: `peaces` (who made peace, who pays tribute, how long).
+- The four known games are exactly as after step 3b with the new settings and `state.peaces` taken out; with them the fingerprints are 52706e72a0f1ac32 with the plan, fe10a21c31bc71c0 without orders, efe1a2cbfff1cccc with loans, 75d4c1de5953756c with disasters. Compare step 5 with these.
+- Tests: `tests/peace.test.ts` and `tests/wars-game.test.ts` (its model now has peace, tributes, bombed economies, lost output, trade and happiness); 33 rules broken on purpose were all caught.
+
+**Trial 1 (after step 4; no value changed, waiting for the owner):** thousands of single wars with `fight` (random plans, 10% new forces a year) and 6 full games per variant with 25 wars each from turn 11.
+- Length: with equal money the capital almost never falls (1%); with 1.5 × the money in 55% of the wars on land and 6% across the sea within 5 years; with 2 × in about 90% (land and sea), mostly in years 1 to 3; with 3 × in 98%.
+- Forces: on land the best armies spend about 70% on ground forces, 20% on bombers, 5% each on drones and air defence. Air defence does not pay even against an enemy full of planes; half the price does not help. At 200 km across the sea bombers, air defence and battleships are not in the best fleet; at 600 km battleships are, planes are not.
+- Plans: the circle of section 48 does not work. Only 8 of 16 checks hold: a bombing campaign also beats a fast attack, because it has +50% damage and a fast attack loses 50% more.
+- Best values found: `bombingLoss` 0.70 and `airDefenceLoss` 0.80, and in `plans` `bombingDamage` 1 and `fastLoss` 1.25: 15 of 16 checks hold, 10% air defence pays against many planes, the length of wars stays about the same (1.5 ×: 61% on land, 15% across the sea). Ground forces stay the main force (about 65%), and at sea nothing changes.
+- Air defence abroad needing places on carriers: no difference at 200 km, slightly weaker landings at 600 km (front 0.59 → 0.43 with 20% air defence). Recommended: keep it simple, no places.
+- Full games: of 25 wars about 11 reach a capital, 18 to 19 end with tribute; output lost 7.5%, bombed 3.7% a year, happiness 9.4 → 1.7, about 8 country-years of revolt; GDP on turn 20, four years after the wars, −0.5% ± 2.9 for the countries that fought, so a war leaves no lasting mark until conquest exists. Same with the values above.
+
 Known games (seed 12345, turn 20) must keep the same money and GDP without military orders: 8,916 / 313 with the plan (742b3a3885c2dd03), 5,975 / 899 without orders (b4ae696a8b95f70f), 8,888 / 306 with loans (845564d194c1ad2c), 8,728 / 317 with disasters (d3f67c9b2e1e487f). After each step compare the fingerprints with the new settings and empty new fields taken out. A game of 20 turns takes about 16 seconds; run the four at the same time.
 
 Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong (all seven, on land and across the sea), effect of plans; the mix of the forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
@@ -409,7 +429,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 4 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
