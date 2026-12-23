@@ -1,0 +1,250 @@
+// Wars (Phase 12 step 3, sections 46 and 48; owner, 23 December 2026). In a turn:
+// - stage 2, after the split of the defence money: every country at war gets its plan for the year (warOrderStage), and missiles are
+//   paid from the defence budget before anything is built;
+// - stage 6: wars are declared right after the sanctions (declareStage), the battles are fought after the spies (battleStage), so
+//   that a spy sees this year's plan before the battle.
+// The sums of a battle are in war-terms.ts. Not in the concept:
+// - the order for a plan counts for one year; without one, or with a refused one, the plan is strong defence;
+// - an order may say `adapt`: if the country's spies succeed against the enemy this year, it uses the plan that beats the enemy's
+//   ordered plan, if its forces allow it;
+// - across the sea the front stops at the coast for that year. At the coast the side with the stronger navy lands next, unless it chose
+//   a strong defence;
+// - one war per country at a time until step 9; no alliance between countries at war; an ally cannot be attacked;
+// - only power with soldiers fights, all forces cut alike; what was built this year does not fight;
+// - missiles cost settings.war.missiles.price per bomber and year ÷ budget efficiency; too little money = fewer bombers with missiles.
+// A war has no end yet (peace: step 4). When the capital falls the front stays at the end and the war goes on (conquest: step 6).
+// Countries without their own orders never declare war, so real games have none until players and the AI exist.
+// What a country may not see of the other is never in the "battle" entry, only in the other's own "battleLosses".
+import type { GameState, War } from './state.ts';
+import { forceKeys, type CountryState } from './world-turn1.ts';
+import { allianceBetween } from './alliance-terms.ts';
+import { calculate } from './calclog.ts';
+import { levelOf } from './effects.ts';
+import { soldiersFor, soldiersOf, totalPower, type Forces } from './force-terms.ts';
+import { attemptIn } from './knowledge.ts';
+import { roundDown, skillKeys, splitAmount, unitOf } from './ledger.ts';
+import { systemRules } from './systems.ts';
+import { areNeighbours, countryOf } from './trade.ts';
+import { roundUp } from './use.ts';
+import { answerTo, fight, morale, planEffects, planNumber, planOf, planProblem, warOf, warPlans, type Side, type WarPlan } from './war-terms.ts';
+
+/** Why a country cannot declare war on another now, or ''. */
+export function declareRefusal(state: GameState, id: string, target: string): string {
+  if (target === id) return 'a country cannot declare war on itself';
+  const [me, other] = [countryOf(state, id) as CountryState, countryOf(state, target)];
+  if (other === null) return `unknown country: ${String(target)}`;
+  const { firstTurn } = state.settings.war;
+  if (state.turn < firstTurn) return `no war can be declared before turn ${firstTurn}`;
+  if (!areNeighbours(me, other)) return 'only a neighbour can be attacked';
+  if (allianceBetween(state, id, target) !== null) return 'they are allies: the alliance must end first';
+  if (systemRules(me, state.settings).warNeedsHappiness && !(me.happiness > 0)) return `a democracy needs happiness above 0 to declare war: ${me.happiness}`;
+  for (const x of [id, target]) if (warOf(state, x) !== null) return `${x} is already at war`;
+  return '';
+}
+
+export interface DeclareResult {
+  countryId: string;
+  target: string;
+  /** Why it was refused; empty when the war started. */
+  refusal: string;
+  calcId: number;
+}
+
+/** The country to declare war on, or null; null for all until players and the AI exist. */
+export type DeclareOrdersOf = (countryId: string) => string | null;
+
+/** Stage 6, right after the sanctions: new wars, in the order of the countries. One logged "warDeclared" calculation each. */
+export function declareStage(state: GameState, ordersOf: DeclareOrdersOf = () => null): DeclareResult[] {
+  const out: DeclareResult[] = [];
+  for (const c of state.countries) {
+    const id = c.data.id;
+    const target = ordersOf(id);
+    if (target === null) continue;
+    const refusal = declareRefusal(state, id, target);
+    const inputs = { happiness: c.happiness };
+    if (refusal !== '') {
+      const e = calculate(state, { rule: 'warDeclared', section: '48', subject: id, inputs, result: { refused: 1 }, note: `refused: war on ${String(target)}: ${refusal}` });
+      out.push({ countryId: id, target, refusal, calcId: e.id });
+      continue;
+    }
+    const key = `${id}|${target}`;
+    state.wars[key] = { attacker: id, defender: target, sinceTurn: state.turn, status: 0, front: 0, winner: 0 }; // 0 until the calculation starts it
+    const e = calculate(state, { rule: 'warDeclared', section: '48', subject: id, inputs, result: { firstBattle: state.turn + 1, refused: 0 },
+      note: `${id} declared war on ${target}`, sets: [{ address: `world.wars.${key}`, value: 1 }] });
+    out.push({ countryId: id, target, refusal, calcId: e.id });
+  }
+  return out;
+}
+
+/** One country's order for the year. */
+export interface WarOrder {
+  plan: WarPlan;
+  /** Use the plan that beats the enemy's if the own spies see it this year. */
+  adapt?: boolean;
+  /** Pay missiles for the bombers (Space level 3). */
+  missiles?: boolean;
+}
+
+export interface WarOrderResult {
+  countryId: string;
+  order: WarOrder | null;
+  /** Why it was refused; empty when done or without an order. */
+  refusal: string;
+  calcId: number;
+}
+
+/** Why an order must be refused, or ''. */
+export function warOrderRefusal(state: GameState, c: CountryState, order: WarOrder): string {
+  if (warOf(state, c.data.id) === null) return 'the country is not at war';
+  if (!(warPlans as readonly string[]).includes(order.plan)) return `unknown war plan: ${String(order.plan)}`;
+  if (order.missiles === true) {
+    const { spaceLevel } = state.settings.war.missiles;
+    if (levelOf(c, 'space') < spaceLevel) return `missiles need Space level ${spaceLevel}`;
+    if (c.forces.bombers === 0) return 'missiles need bombers';
+  }
+  return planProblem(order.plan, c.forces, state.settings);
+}
+
+/** Pays missiles for as many bombers as the defence budget covers. One logged "missiles" calculation. */
+function payMissiles(state: GameState, c: CountryState): void {
+  const { price } = state.settings.war.missiles;
+  const unit = unitOf(state, 'money');
+  const effective = (n: number): number => roundUp(n * price, unit);
+  const paid = (n: number): number => roundUp(effective(n) / c.budgetEfficiency, unit);
+  let n = Math.min(c.forces.bombers, roundDown((c.budget.defence * c.budgetEfficiency) / price, 1));
+  while (n > 0 && paid(n) > c.budget.defence) n--;
+  const lost = paid(n) - effective(n);
+  const from = { from: `${c.data.id}.money`, to: 'outside.economy.money', department: 'defence' as const };
+  calculate(state, { rule: 'missiles', section: '48', subject: c.data.id, inputs: { bombers: c.forces.bombers, defenceBudget: c.budget.defence, efficiency: c.budgetEfficiency }, result: { bombersWithMissiles: n, lost },
+    moves: [...(n > 0 ? [{ ...from, amount: effective(n), reason: 'missiles' }] : []), ...(lost > 0 ? [{ ...from, amount: lost, reason: 'lost to budget efficiency' }] : [])] });
+}
+
+/** An order per country, or null. */
+export type WarOrdersOf = (countryId: string) => WarOrder | null;
+
+/** Stage 2, last: the plan of every country at war, and its missiles. One logged "warPlan" calculation each; an order of a country at
+ *  peace is refused. */
+export function warOrderStage(state: GameState, ordersOf: WarOrdersOf = () => null): WarOrderResult[] {
+  const out: WarOrderResult[] = [];
+  for (const c of state.countries) {
+    const id = c.data.id;
+    const war = warOf(state, id);
+    const order = ordersOf(id);
+    if (war === null && order === null) continue;
+    const refusal = order === null ? '' : warOrderRefusal(state, c, order);
+    const done = order !== null && refusal === '';
+    const plan: WarPlan = done ? order.plan : 'strongDefence';
+    const adapt = done && order.adapt === true;
+    const e = calculate(state, { rule: 'warPlan', section: '48', subject: id, inputs: { before: c.warPlan }, result: { ...(war === null ? {} : { plan: planNumber(plan), adapt: adapt ? 1 : 0 }), refused: refusal === '' ? 0 : 1 },
+      note: refusal !== '' ? `refused: ${refusal}` : order === null ? `no order: ${plan}` : `${plan}${adapt ? ', or the plan that beats the enemy\'s if our spies see it' : ''}`,
+      sets: war === null || c.warPlan === planNumber(plan) ? [] : [{ address: `${id}.warPlan`, value: planNumber(plan) }] });
+    out.push({ countryId: id, order, refusal, calcId: e.id });
+    if (done && order.missiles === true) payMissiles(state, c);
+  }
+  return out;
+}
+
+/** This turn's log entries that a battle needs, by country. */
+interface TurnLog {
+  built: Map<string, Forces>;
+  missiles: Map<string, number>;
+  adapt: Set<string>;
+  /** "<spy>|<target>" of every success. */
+  seen: Set<string>;
+}
+
+function readTurn(state: GameState): TurnLog {
+  const out: TurnLog = { built: new Map(), missiles: new Map(), adapt: new Set(), seen: new Set() };
+  const { entries } = state.calcLog;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
+    const e = entries[i];
+    if (e.rule === 'forcesBuilt') out.built.set(e.subject, { ground: e.result.ground ?? 0, bombers: e.result.bombers ?? 0, drones: e.result.drones ?? 0, airDefence: e.result.airDefence ?? 0, navy: e.result.navy ?? 0 });
+    else if (e.rule === 'missiles') out.missiles.set(e.subject, e.result.bombersWithMissiles);
+    else if (e.rule === 'warPlan' && e.result.adapt === 1) out.adapt.add(e.subject);
+    const attempt = attemptIn(e);
+    if (attempt?.success) out.seen.add(`${attempt.spy}|${attempt.target}`);
+  }
+  return out;
+}
+
+/** The power that fights: without what was built this year, and only as much as there are soldiers for. */
+function fighting(c: CountryState, state: GameState, built: Forces | undefined): Forces {
+  const out = { ...c.forces };
+  if (built !== undefined) for (const k of forceKeys) out[k] -= built[k];
+  const need = soldiersFor(out, state.settings);
+  const there = soldiersOf(c);
+  if (there < need) for (const k of forceKeys) out[k] = Math.floor((out[k] * there) / need);
+  return out;
+}
+
+/** The war plan a country uses this year: its own, or with `adapt` and a successful spy the one that beats the enemy's. */
+function usedPlan(c: CountryState, enemy: CountryState, state: GameState, log: TurnLog): WarPlan {
+  const own = planOf(c.warPlan) ?? 'strongDefence';
+  if (!log.adapt.has(c.data.id) || !log.seen.has(`${c.data.id}|${enemy.data.id}`)) return own;
+  const better = answerTo(planOf(enemy.warPlan) ?? 'strongDefence');
+  return planProblem(better, c.forces, state.settings) === '' ? better : own;
+}
+
+const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
+
+/** One side's losses: units, their soldiers and the people. One logged "battleLosses" calculation. */
+function lose(state: GameState, c: CountryState, enemy: string, inputs: Record<string, number>, lost: Forces, landed: number): void {
+  const id = c.data.id;
+  const units = totalPower(lost);
+  const there = skillKeys.map((k) => c.jobs[k].military);
+  const all = there.reduce((n, x) => n + x, 0);
+  const dead = Math.min(all, soldiersFor(lost, state.settings));
+  const byLevel = dead > 0 ? splitAmount(dead, there.map((n) => n / all), 1) : [0, 0, 0];
+  const result: Record<string, number> = { landed, dead };
+  for (const k of forceKeys) if (lost[k] > 0) result[`${k}Lost`] = lost[k];
+  calculate(state, { rule: 'battleLosses', section: '48', subject: id, inputs, result, note: `against ${enemy}`,
+    moves: skillKeys.map((k, i) => ({ from: `${id}.workers.${k}.military`, to: 'outside.population.workers', amount: byLevel[i], reason: 'soldiers killed in war' })).filter((m) => m.amount > 0),
+    sets: [...forceKeys.filter((k) => lost[k] > 0).map((k) => ({ address: `${id}.forces.${k}`, value: c.forces[k] - lost[k] })),
+      ...(units > 0 ? [{ address: `${id}.military`, value: c.military - units }] : []), ...(dead > 0 ? [{ address: `${id}.people.workingAge`, value: c.people.workingAge - dead }] : [])] });
+}
+
+/** The battle of one war. Two "battleLosses" calculations, one per side with its own numbers, and one public "battle". */
+function battle(state: GameState, war: War, log: TurnLog): void {
+  const s = state.settings;
+  const [a, d] = [countryOf(state, war.attacker) as CountryState, countryOf(state, war.defender) as CountryState];
+  const bySea = !a.landNeighbours.some((n) => n.id === war.defender);
+  const plans = [usedPlan(a, d, state, log), usedPlan(d, a, state, log)] as const;
+  const effect = planEffects(plans[0], plans[1], s);
+  // Who fights abroad: whoever holds land of the other. At the border the one who declared the war; at the coast the one with the
+  // stronger navy, unless it chose a strong defence.
+  let abroad = war.front >= 0 ? 0 : 1;
+  if (bySea && war.front === 0) {
+    const fleet = [a, d].map((c, i) => fighting(c, state, log.built.get(c.data.id)).navy * (1 + s.war.perLevel * levelOf(c, 'sea')) * morale(c, war.winner === i + 1, s) * effect[i]);
+    abroad = plans[1] !== 'strongDefence' && fleet[1] > 0 && (fleet[1] > fleet[0] || plans[0] === 'strongDefence') ? 1 : 0;
+  }
+  const sides = [a, d].map((c, i): { side: Side; inputs: Record<string, number> } => {
+    const units = fighting(c, state, log.built.get(c.data.id));
+    const spirit = morale(c, war.winner === i + 1, s);
+    const home: number = i === abroad ? 1 : s.war.homeBonus;
+    const common = spirit * effect[i] * home;
+    const strength = { ground: (1 + s.war.perLevel * levelOf(c, 'land')) * common, air: (1 + s.war.perLevel * levelOf(c, 'air') + s.war.perSemiconductorsLevel * levelOf(c, 'semiconductors')) * common, navy: (1 + s.war.perLevel * levelOf(c, 'sea')) * common };
+    const missiles = units.bombers > 0 ? Math.min(1, (log.missiles.get(c.data.id) ?? 0) / units.bombers) : 0;
+    const inputs: Record<string, number> = { morale: spirit, planEffect: effect[i], homeBonus: home, groundStrength: strength.ground, airStrength: strength.air, navyStrength: strength.navy, soldiers: soldiersOf(c), missiles };
+    for (const k of forceKeys) if (units[k] > 0) inputs[k] = units[k];
+    return { side: { units, strength, plan: plans[i], missiles }, inputs };
+  });
+  const per: number = s.war.peoplePerGround;
+  const done = fight(sides[0].side, sides[1].side, war.front, !bySea ? null : abroad === 0 ? 'attacker' : 'defender', { attacker: people(a) / per, defender: people(d) / per }, s);
+  const before = { front: war.front, people: [people(a), people(d)] };
+  lose(state, a, war.defender, sides[0].inputs, done.attacker.lost, done.attacker.landed);
+  lose(state, d, war.attacker, sides[1].inputs, done.defender.lost, done.defender.landed);
+  const address = `world.wars.${war.attacker}|${war.defender}`;
+  const capital = Math.abs(done.front) === 1;
+  calculate(state, { rule: 'battle', section: '48', subject: 'world', inputs: { frontBefore: before.front, bySea: bySea ? 1 : 0, attackerPlan: planNumber(plans[0]), defenderPlan: planNumber(plans[1]), attackerPeople: before.people[0], defenderPeople: before.people[1] },
+    result: { attackerShare: done.share, winner: done.winner, front: done.front, capitalLost: capital ? 1 : 0 },
+    note: `${war.attacker} and ${war.defender}${capital ? `: the capital of ${done.front > 0 ? war.defender : war.attacker} is lost` : ''}`,
+    sets: [...(done.front !== war.front ? [{ address: `${address}.front`, value: done.front }] : []), ...(done.winner !== war.winner ? [{ address: `${address}.winner`, value: done.winner }] : [])] });
+}
+
+/** Stage 6, after the spies: one battle in every war that was declared before this turn. */
+export function battleStage(state: GameState): void {
+  const wars = Object.values(state.wars).filter((w) => w.sinceTurn < state.turn);
+  if (wars.length === 0) return;
+  const log = readTurn(state);
+  for (const w of wars) battle(state, w, log);
+}

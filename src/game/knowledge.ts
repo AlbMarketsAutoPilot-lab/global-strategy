@@ -1,7 +1,7 @@
 // What a country knows about another (Phase 11 step 2, sections 41 and 49; owner, 23 December 2026). It only reads, nothing here is a
 // rule that changes the game; hiding the rest from the player and the AI comes with Phases 13 and 15.
-// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force.
-// - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2; the war plan follows in step 3), science
+// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force, wars with their front.
+// - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2), this year's war plan (step 3), science
 //   levels, happiness and the budget. A report is exact, shows the moment of stage 6 in which it was
 //   made (so this year's discoveries and new forces, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
 // Not in the concept: the soldiers, because power without soldiers does not fight; "budget" = this turn's national income, the money in the treasury, the debt and the department shares; a newer
@@ -11,6 +11,7 @@ import type { AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
 import { soldiersOf } from './force-terms.ts';
 import type { GameState } from './state.ts';
+import { planOf, type WarPlan } from './war-terms.ts';
 import { departmentKeys, forceKeys, subBranchKeys, type CountryState, type DepartmentKey, type ForceKey, type SubBranchKey, type SystemKey } from './world-turn1.ts';
 
 export interface PublicData {
@@ -25,6 +26,8 @@ export interface PublicData {
   sanctions: string[];
   sanctionedBy: string[];
   tradeAgreements: string[];
+  /** Its wars: the share of itself and of the enemy that is lost now (1 = the capital). */
+  wars: { with: string; declaredBy: string; sinceTurn: number; ownLost: number; enemyLost: number }[];
 }
 
 /** What only a spy report shows. */
@@ -38,6 +41,8 @@ export interface SecretData {
   /** Units of power of each force, and the people in the military. */
   forces: Record<ForceKey, number>;
   soldiers: number;
+  /** The plan ordered for the year of the report; null = not at war. */
+  warPlan: WarPlan | null;
 }
 
 export interface SpyReport extends SecretData {
@@ -53,6 +58,7 @@ export function secretNumbers(c: CountryState): Record<string, number> {
   for (const k of subBranchKeys) if ((c.research.level[k] ?? 0) > 0) out[`level.${k}`] = c.research.level[k] as number;
   for (const k of forceKeys) if (c.forces[k] > 0) out[`force.${k}`] = c.forces[k];
   if (soldiersOf(c) > 0) out.soldiers = soldiersOf(c);
+  if (c.warPlan > 0) out.warPlan = c.warPlan;
   return out;
 }
 
@@ -63,7 +69,7 @@ function secretData(n: Record<string, number>): SecretData {
   for (const k of departmentKeys) departmentShares[k] = n[`share.${k}`];
   for (const k of subBranchKeys) levels[k] = n[`level.${k}`] ?? 0;
   for (const k of forceKeys) forces[k] = n[`force.${k}`] ?? 0;
-  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0 };
+  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, warPlan: planOf(n.warPlan ?? 0) };
 }
 
 /** One attempt to spy, from its log entry; null for any other entry. */
@@ -141,6 +147,8 @@ export function publicData(state: GameState, id: string): PublicData {
     sanctions: sanctions.filter((x) => x.by === id).map((x) => x.target),
     sanctionedBy: sanctions.filter((x) => x.target === id).map((x) => x.by),
     tradeAgreements: partners(state.agreements, id).filter(([, a]) => a.status === 2).map(([other]) => other),
+    wars: Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => ({ with: w.attacker === id ? w.defender : w.attacker, declaredBy: w.attacker, sinceTurn: w.sinceTurn,
+      ownLost: Math.max(0, w.attacker === id ? -w.front : w.front), enemyLost: Math.max(0, w.attacker === id ? w.front : -w.front) })),
   };
 }
 

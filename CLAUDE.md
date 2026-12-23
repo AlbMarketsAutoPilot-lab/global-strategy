@@ -329,7 +329,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 |---|---|---|---|---|---|
 | 1 | Defence department, the five forces, soldiers, materials, upkeep | 8, 9, 11, 46, 48, 53 | prices, upkeep, soldiers | medium | Done |
 | 2 | Land, Sea, Air and Space sciences; forces in spy reports (war plan: step 3); theft | 47, 49 | — | medium | Done |
-| 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | |
+| 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | Done |
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
@@ -372,6 +372,17 @@ Rules (the war itself is in section 48 and not repeated here):
 - The four known games are exactly as after step 1, fingerprints included (nothing had to be taken out). Compare step 3 with these.
 - Tests: `tests/military-science.test.ts` (20 turns with random science, armies and thefts against a model); 14 rules broken on purpose were all caught.
 
+**Step 3 (built):** `src/game/war-terms.ts` (plans, morale, `fight` = the sums of one battle, `atWar`, `warOf`; only type imports) and `src/game/wars.ts`; setting `war`, `warNeedsHappiness` in `systems`. State: `state.wars` by `<attacker>|<defender>` with `front` (above 0 = lost share of the defender, below 0 of the attacker, ±1 = capital) and `winner` of the last battle (1 or 2); value addresses `world.wars.<key>`, `.front`, `.winner`; `country.warPlan` (1 to 3, 0 at peace). Orders of a test game: `declare` and `war` in `TestOrders`. Owner, 23 December 2026:
+- Order in a turn: `warOrderStage` last in stage 2 (plan, missiles paid from defence), `declareStage` in stage 6 right after the sanctions, `battleStage` after the spies and their actions. The first declaration is possible on turn 11, the first battle on turn 12.
+- ★ One war per country until step 9. ★ An ally of any type cannot be attacked; no alliance between countries at war. ★ An order is for one year; a refused one = strong defence. ★ `adapt`: after a successful spy this year the army uses the plan that beats the enemy's ordered one.
+- ★ Forces built this year do not fight; too few soldiers cut all forces alike. The dead leave the workforce and the population. ★ Air defence has no losses.
+- ★ Sea wars: a landing needs the stronger navy; the front stops at the coast for that year. Changed while building: at the coast the side with the stronger navy lands next (without this an attacker without a navy lost its whole country to a small landing).
+- Log: `warDeclared`, `warPlan`, `missiles`, one `battleLosses` per side with only its own numbers and one public `battle` (plans, front, winner), so that a report never shows the enemy's forces. Yearly report: `wars`, `warOrder`; public data: `wars`; spy report: `warPlan`.
+- Nothing ends a war yet. A fallen capital is only logged (`capitalLost`); the front stays at ±1 and can be pushed back. Step 4 must set `country.warPlan` to 0 when a war ends, let `yearlyReport` show wars that are over, and add: −50 in the relation target, trade stop (`blocked`), happiness, lost output, the bombers' damage to the economy.
+- Checked: with twice the strength an attacker wins in 2 years, with 1.5 in 2 or 3, with equal strength not in 5. A fast attack every year against a strong defence gets nowhere even with twice the strength.
+- The four known games are exactly as after step 2 with `settings.war`, `warNeedsHappiness`, `state.wars` and `country.warPlan` taken out; with them the fingerprints are 4fde08b087b880a3 with the plan, eb552bb9c0459510 without orders, 2d36e7339b1b12e9 with loans, 8fbf54989135aa7a with disasters. Compare step 4 with these.
+- Tests: `tests/wars.test.ts` and `tests/wars-game.test.ts` (14 turns, 541 battles against a separate model); 32 rules broken on purpose were all caught.
+
 Known games (seed 12345, turn 20) must keep the same money and GDP without military orders: 8,916 / 313 with the plan (742b3a3885c2dd03), 5,975 / 899 without orders (b4ae696a8b95f70f), 8,888 / 306 with loans (845564d194c1ad2c), 8,728 / 317 with disasters (d3f67c9b2e1e487f). After each step compare the fingerprints with the new settings and empty new fields taken out. A game of 20 turns takes about 16 seconds; run the four at the same time.
 
 Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong, effect of plans; the mix of the five forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
@@ -386,7 +397,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 3 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 4 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

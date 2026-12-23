@@ -25,6 +25,7 @@
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.alliances.<country>|<country>  .ends  .renewal   (Phase 9; 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
+//   <country>.warPlan   world.wars.<attacker>|<defender>  .front  .winner   (Phase 12 step 3; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
@@ -37,7 +38,7 @@ import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
   'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen', 'happiness',
-  'unhappyTurns', 'revolt', 'strike',
+  'unhappyTurns', 'revolt', 'strike', 'warPlan',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
@@ -134,6 +135,17 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       if (v === 0) { delete state.sanctions[p[2]]; return; }
       if (state.sanctions[p[2]] === undefined) throw new Error(`No sanction to change: ${address}`);
       state.sanctions[p[2]].status = v;
+    } };
+  }
+  if (p[0] === 'world' && p[1] === 'wars' && (p.length === 3 || (p.length === 4 && (p[3] === 'front' || p[3] === 'winner')))) {
+    const parties = p[2].split('|');
+    if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
+    for (const x of parties) findCountry(state, x);
+    const what = (p[3] ?? 'status') as 'status' | 'front' | 'winner';
+    return { get: () => state.wars[p[2]]?.[what] ?? 0, set: (v) => {
+      if (what === 'status' && v === 0) { delete state.wars[p[2]]; return; }
+      if (state.wars[p[2]] === undefined) throw new Error(`No war to change: ${address}`);
+      state.wars[p[2]][what] = v;
     } };
   }
   if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest' || p[3] === 'missed')))) {
@@ -257,7 +269,7 @@ export interface Calculation {
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
    *  department that pays (except inflation on the reserve, payments of loans and the upkeep of the forces); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
-  /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100. */
+  /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100, the front of a war from −1 to 1. */
   sets?: { address: string; value: number }[];
   /** Optional plain-text explanation kept with the entry, for example why an order was refused. */
   note?: string;
@@ -371,6 +383,10 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
       if (!(s.value >= -100 && s.value <= 100)) throw new Error(`${s.address} must be from -100 to 100: ${s.value}`);
       continue;
     }
+    if (s.address.startsWith('world.wars.') && s.address.endsWith('.front')) {
+      if (!(s.value >= -1 && s.value <= 1)) throw new Error(`${s.address} must be from -1 to 1: ${s.value}`);
+      continue;
+    }
     if (typeof s.value !== 'number' || !Number.isFinite(s.value) || s.value < 0) {
       throw new Error(`${s.address} must be set to a finite number, 0 or more: ${s.value}`);
     }
@@ -439,6 +455,10 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`world.alliances.${k}.renewal`] = a.renewal;
   }
   for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
+  for (const [k, w] of Object.entries(state.wars)) {
+    v[`world.wars.${k}`] = w.status;
+    for (const what of ['front', 'winner'] as const) v[`world.wars.${k}.${what}`] = w[what];
+  }
   for (const [k, l] of Object.entries(state.loans)) {
     v[`world.loans.${k}`] = l.status;
     for (const what of ['owed', 'interest', 'missed'] as const) v[`world.loans.${k}.${what}`] = l[what];

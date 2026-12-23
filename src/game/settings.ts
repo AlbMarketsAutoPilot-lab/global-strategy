@@ -58,6 +58,22 @@ export const settings = {
     },
     upkeepShare: 0.10, perTransportLevel: 0.05, materialMargin: 1.25,
   },
+  /** OPEN — to test (section 48, agreed; war-terms.ts and wars.ts). No war is declared before firstTurn. Strength of a unit = (1 +
+   *  perLevel × science level, for the air also perSemiconductorsLevel) × morale × plan (better or worse) × homeBonus. morale:
+   *  perLevel per military level up to mostFromLevels, `happiness` at ±100, `victory` for the side that won the last battle. The front moves
+   *  by frontSpeed × (share of the strength − 0.5) of the country; peoplePerGround people need 1 unit of ground forces to be held.
+   *  Not in the concept (owner, 23 December 2026, Phase 12 step 3): the largest shares lost in a battle, each × the enemy's share
+   *  of the two strengths that meet: airDefenceLoss of the bombers and drones, bombingLoss and groundLoss of the ground forces,
+   *  navalLoss of the navy; dronesUsed of the drones are gone after an attack; landingPerNavy ground units per unit of navy strength more
+   *  than the enemy's; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
+   *  bombers and drones; missiles: money per bomber and year, more bomber damage, and the Space level they need. */
+  war: {
+    firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
+    morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10 },
+    plans: { better: 0.25, worse: 0.20, fastFront: 1.25, fastLoss: 1.5, bombingFront: 0.5, bombingDamage: 1.5, defenceLoss: 0.5 },
+    bombingNeeds: 0.10, airDefenceLoss: 0.60, bombingLoss: 0.50, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50, landingPerNavy: 2,
+    missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
+  },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
    *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */
@@ -300,12 +316,12 @@ export const settings = {
    *  happiness (section 13; high 15, medium 10, low 5); revolt threshold (revolts.ts); research speed as a change
    *  (science.ts); military production as a change (forces.ts). Declaring war and "My own system" come with their phases. */
   systems: {
-    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: 0 },
-    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: -0.05 },
-    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20, researchSpeed: 0, militaryProduction: 0.05 },
-    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30, researchSpeed: 0, militaryProduction: 0.15 },
-    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10, researchSpeed: 0, militaryProduction: 0.05 },
-    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10, researchSpeed: 0.10, militaryProduction: 0 },
+    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: 0, warNeedsHappiness: true },
+    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: -0.05, warNeedsHappiness: true },
+    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20, researchSpeed: 0, militaryProduction: 0.05, warNeedsHappiness: false },
+    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30, researchSpeed: 0, militaryProduction: 0.15, warNeedsHappiness: false },
+    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10, researchSpeed: 0, militaryProduction: 0.05, warNeedsHappiness: false },
+    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10, researchSpeed: 0.10, militaryProduction: 0, warNeedsHappiness: false },
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);

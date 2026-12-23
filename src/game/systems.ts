@@ -24,6 +24,8 @@ export interface SystemRules {
   researchSpeed: number;
   /** Extra new power of the forces for the same money, as a share (forces.ts). */
   militaryProduction: number;
+  /** Whether it can declare war only with happiness above 0 (section 46). */
+  warNeedsHappiness: boolean;
 }
 
 /** The rules of a country's system. */

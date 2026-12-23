@@ -934,7 +934,7 @@ Changed by the owner on 23 December 2026: five forces, war plans and a front in 
 | Air defence (jets, anti-aircraft, anti-drone) | Bombers, drones | Does nothing on the ground | Air | 100,000 |
 | Navy | Coasts; ground forces can cross the sea only with a navy | Useless without a coast | Sea | 100,000 |
 
-Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, one of the others 3. Space level 3 opens missiles: bombers do 50% more damage, for extra money.
+Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, one of the others 3. Space level 3 opens missiles: bombers do 50% more damage for one year, for 20,000 per bomber.
 
 **Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home.
 
@@ -944,9 +944,18 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 
 | Plan | What it does | Beats |
 | --- | --- | --- |
-| Fast attack | The front moves far, high own losses | Bombing campaign |
-| Bombing campaign | Destroys forces or economy first, the front moves little | Strong defence |
-| Strong defence | Holds the front, low losses | Fast attack |
+| Fast attack | The front moves 1.25 times as far, own ground losses × 1.5 | Bombing campaign |
+| Bombing campaign | Bombers and drones do 1.5 times the damage, the front moves half as far; needs 10% of the power in bombers and drones | Strong defence |
+| Strong defence | Own ground losses × 0.5; wins back lost ground but never crosses the border | Fast attack |
+
+An order is for one year. It may say "adapt to my spies": if the country's spies succeed that year, its army uses the plan that beats the enemy's.
+
+**The battle — Agreed (23 December 2026, values to test).** Only power with soldiers fights. "Share" is a side's part of the two strengths that meet.
+
+- Air defence shoots down 60% × its share of the bombers and drones.
+- The survivors destroy 50% × their share of the ground forces, and half of the drones used are gone.
+- Ground forces lose 30% × the enemy's share.
+- Across the sea the navies fight first and lose 30% × the enemy's share. Then the stronger navy lands 2 units of ground forces per unit of strength it has more. The front stops at the coast for that year; the next year the side with the stronger navy lands. In a war on land navies do nothing.
 
 **The front and the waves — Agreed.** Every country is divided into four waves. The first three go from the attacker's border across the country; the fourth is always the area around the capital. A lost wave turns red on the map, and green again when it is won back.
 

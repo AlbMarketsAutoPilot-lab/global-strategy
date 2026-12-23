@@ -9,6 +9,7 @@ import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
 import { upkeepRule } from './force-terms.ts';
+import { planOf, wavesLost, type WarPlan } from './war-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
@@ -55,6 +56,24 @@ export interface YearlyReport {
    *  missing, with their cost; what new power was short of; the levels above 0 of the military sciences. */
   army: { levels: Record<string, number>; power: Record<string, number>; built: Record<string, number>; disbanded: Record<string, number>; upkeepDue: number; upkeepPaid: number; paid: number; lost: number;
     soldiers: number; soldiersNeeded: number; used: Record<string, number>; bought: Record<string, number>; missing: Record<string, number>; materialsCost: number; shortOf: string };
+  /** The wars of the year (wars.ts, section 48), with those declared in it; plan and missiles are in warOrder. */
+  wars: WarReport[];
+  /** The own plan ordered for the year, null at peace, why the order was refused, and what was paid for missiles. */
+  warOrder: { plan: WarPlan | null; refused: string; bombersWithMissiles: number; missilesCost: number };
+}
+
+/** One war in a country's yearly report. The enemy's forces and losses are not in it: only spies see them. */
+export interface WarReport {
+  enemy: string;
+  declaredBy: string;
+  sinceTurn: number;
+  /** null when no battle was fought this year. */
+  battle: { ownPlan: WarPlan; enemyPlan: WarPlan; fought: Record<string, number>; lost: Record<string, number>; dead: number; won: boolean | null } | null;
+  /** The share of the own and of the enemy's country that is lost at the end of the year, and the waves (0 to 4). */
+  ownLost: number;
+  enemyLost: number;
+  ownWaves: number;
+  enemyWaves: number;
 }
 
 /** Every value and account address of one country, in a fixed order: accounts first, then the other values. */
@@ -100,6 +119,11 @@ function loanAddresses(state: GameState, id: string): string[] {
   return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.loans.${k}`, ...['owed', 'interest', 'missed'].map((what) => `world.loans.${k}.${what}`)]);
 }
 
+/** The front of every war of this country; a report reads the wars that go on now, because a war has no end yet (step 4). */
+function warAddresses(state: GameState, id: string): string[] {
+  return Object.keys(state.wars).filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.wars.${k}`, `world.wars.${k}.front`, `world.wars.${k}.winner`]);
+}
+
 function isAccount(address: string): boolean {
   const p = address.split('.');
   return p[1] === 'money' || p[1] === 'debt' || p[1] === 'stocks' || p[1] === 'workers';
@@ -136,7 +160,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = [...countryAddresses(countryId), ...allianceAddresses(state, countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId)];
+  const addresses = [...countryAddresses(countryId), ...allianceAddresses(state, countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId), ...warAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 
@@ -226,7 +250,36 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     }
   }
   for (const m of state.ledger.moves) if (m.turn === turn && m.department === 'defence' && m.from === `${countryId}.money` && entryById.get(m.calcId ?? 0)?.rule === 'trade') army.materialsCost += m.amount;
-  return { turn, countryId, threshold, significant, smallerChanges, spying, army };
+  const wars: WarReport[] = [];
+  for (const [key, w] of Object.entries(state.wars)) {
+    if (w.sinceTurn > turn || (w.attacker !== countryId && w.defender !== countryId)) continue;
+    const attacks = w.attacker === countryId;
+    const enemy = attacks ? w.defender : w.attacker;
+    const front = attacks ? -end[`world.wars.${key}.front`] : end[`world.wars.${key}.front`]; // above 0: own land lost
+    const all = [...entryById.values()];
+    const public_ = all.find((e) => e.rule === 'battle' && (e.note ?? '').split(':')[0] === `${w.attacker} and ${w.defender}`);
+    const own = all.find((e) => e.rule === 'battleLosses' && e.subject === countryId && e.note === `against ${enemy}`);
+    let battle: WarReport['battle'] = null;
+    if (public_ !== undefined && own !== undefined) {
+      const plans = [planOf(public_.inputs.attackerPlan), planOf(public_.inputs.defenderPlan)] as WarPlan[];
+      battle = { ownPlan: plans[attacks ? 0 : 1], enemyPlan: plans[attacks ? 1 : 0], fought: {}, lost: {}, dead: own.result.dead, won: public_.result.winner === 0 ? null : (public_.result.winner === 1) === attacks };
+      for (const k of forceKeys) {
+        if (own.inputs[k] > 0) battle.fought[k] = own.inputs[k];
+        if (own.result[`${k}Lost`] > 0) battle.lost[k] = own.result[`${k}Lost`];
+      }
+    }
+    wars.push({ enemy, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0 });
+  }
+  const warOrder: YearlyReport['warOrder'] = { plan: planOf(end[`${countryId}.warPlan`]), refused: '', bombersWithMissiles: 0, missilesCost: 0 };
+  for (const e of entryById.values()) {
+    if (e.subject !== countryId) continue;
+    if (e.rule === 'warPlan' && e.result.refused === 1) warOrder.refused = (e.note ?? '').replace('refused: ', '');
+    if (e.rule === 'missiles') {
+      warOrder.bombersWithMissiles = e.result.bombersWithMissiles;
+      for (const m of state.ledger.moves) if (m.calcId === e.id) warOrder.missilesCost += m.amount;
+    }
+  }
+  return { turn, countryId, threshold, significant, smallerChanges, spying, army, wars, warOrder };
 }
 
 function num(n: number): string {
@@ -273,7 +326,7 @@ export function reportText(r: YearlyReport): string[] {
   for (const x of r.spying.reports) {
     const levels = Object.fromEntries(Object.entries(x.levels).filter(([, n]) => n > 0));
     const forces = Object.fromEntries(Object.entries(x.forces).filter(([, n]) => n > 0));
-    lines.push(`spy report on ${x.target}, year ${x.turn}: national income ${num(x.nationalIncome)}, money ${num(x.money)}, debt ${num(x.debt)}, happiness ${num(x.happiness)}; department shares: ${namedNumbers(x.departmentShares)}; science levels: ${namedNumbers(levels)}; forces: ${namedNumbers(forces)}; soldiers ${num(x.soldiers)}`);
+    lines.push(`spy report on ${x.target}, year ${x.turn}: national income ${num(x.nationalIncome)}, money ${num(x.money)}, debt ${num(x.debt)}, happiness ${num(x.happiness)}; department shares: ${namedNumbers(x.departmentShares)}; science levels: ${namedNumbers(levels)}; forces: ${namedNumbers(forces)}; soldiers ${num(x.soldiers)}${x.warPlan === null ? '' : `; war plan: ${x.warPlan}`}`);
   }
   for (const id of r.spying.caughtBy) lines.push(`our spies were caught by ${id}`);
   for (const id of r.spying.caught) lines.push(`we caught spies of ${id}`);
@@ -286,6 +339,15 @@ export function reportText(r: YearlyReport): string[] {
   if (a.upkeepDue > 0) lines.push(`upkeep of the army: ${num(a.upkeepPaid)} paid of ${num(a.upkeepDue)}${Object.keys(a.disbanded).length > 0 ? `; disbanded: ${namedNumbers(a.disbanded)}` : ''}`);
   if (a.paid > 0 || a.shortOf !== '') lines.push(`new power: ${namedNumbers(a.built)}, for ${num(a.paid)} (${num(a.lost)} lost to budget efficiency); materials used: ${namedNumbers(a.used)}${a.shortOf !== '' ? `; short of ${a.shortOf}` : ''}`);
   if (Object.keys(a.bought).length + Object.keys(a.missing).length > 0) lines.push(`materials bought for next year's forces: ${namedNumbers(a.bought)}, for ${num(a.materialsCost)}; not found or not paid: ${namedNumbers(a.missing)}`);
+  if (r.warOrder.plan !== null) lines.push(`war plan of the year: ${r.warOrder.plan}${r.warOrder.refused !== '' ? ` (order refused: ${r.warOrder.refused})` : ''}`);
+  if (r.warOrder.bombersWithMissiles > 0) lines.push(`missiles for ${num(r.warOrder.bombersWithMissiles)} bombers, for ${num(r.warOrder.missilesCost)}`);
+  for (const w of r.wars) {
+    lines.push(`war with ${w.enemy}, declared by ${w.declaredBy} in year ${w.sinceTurn}: ${w.ownWaves} of our waves and ${w.enemyWaves} of theirs are lost (${Math.round(w.ownLost * 100)}% and ${Math.round(w.enemyLost * 100)}% of the country)`);
+    const b = w.battle;
+    if (b !== null) lines.push(`  battle ${b.won === null ? 'without a winner' : b.won ? 'won' : 'lost'}: our plan ${b.ownPlan}, theirs ${b.enemyPlan}; fought with ${namedNumbers(b.fought)}; lost ${namedNumbers(b.lost)} and ${num(b.dead)} soldiers`);
+    if (w.ownLost === 1) lines.push('  our capital is lost');
+    if (w.enemyLost === 1) lines.push('  the enemy\'s capital is lost');
+  }
   if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
   return lines;
 }

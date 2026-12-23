@@ -62,6 +62,20 @@ export interface Sanction {
   status: number;
 }
 
+/** A war of one country against another (wars.ts, section 48). */
+export interface War {
+  /** Country ids: who declared it, and on whom. */
+  attacker: string;
+  defender: string;
+  sinceTurn: number;
+  /** 1 = at war; a war that is over is removed. */
+  status: number;
+  /** The share of the defender that is lost, up to 1 = its capital; below 0 the share of the attacker, down to −1. */
+  front: number;
+  /** Who won the last battle: 1 = the attacker, 2 = the defender, 0 = nobody. */
+  winner: number;
+}
+
 /** A loan, or the offer of one (loans.ts, sections 30 and 35.4). */
 export interface Loan {
   /** Country ids. */
@@ -104,6 +118,9 @@ export interface GameState extends WorldState {
   /** Sanctions in force by "<by>|<target>", country ids (sanctions.ts). Empty at the start.
    *  Value addresses world.sanctions.<key> = the status. */
   sanctions: Record<string, Sanction>;
+  /** Wars by "<attacker>|<defender>", country ids (wars.ts). Empty at the start. Value addresses world.wars.<key> = the status, and
+   *  .front and .winner. */
+  wars: Record<string, War>;
   /** Loans and open offers of loans by "<lender>|<borrower>" (loans.ts). Empty at the start. Value addresses world.loans.<key> = the
    *  status and world.loans.<key>.owed, .interest and .missed. */
   loans: Record<string, Loan>;
@@ -121,5 +138,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, sanctions: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, sanctions: {}, wars: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

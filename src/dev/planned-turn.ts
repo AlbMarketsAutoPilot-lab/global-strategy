@@ -22,6 +22,7 @@ import { newGame, type GameState } from '../game/state.ts';
 import { systemStage, type RuleOrders } from '../game/systems.ts';
 import { tradeStage, type TradeOrder } from '../game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../game/turn.ts';
+import { battleStage, declareStage, warOrderStage, type DeclareOrdersOf, type DeclareResult, type WarOrderResult, type WarOrdersOf } from '../game/wars.ts';
 import { workforceStage } from '../game/workforce.ts';
 import type { CountryState, DepartmentKey } from '../game/world-turn1.ts';
 import { developmentPlan } from './dev-plan.ts';
@@ -50,6 +51,10 @@ export interface TestOrders {
   defence?(state: GameState): (countryId: string) => number | null;
   forces?(state: GameState): ForceOrdersOf;
   afterForces?(state: GameState, results: ForceResult[]): void;
+  war?(state: GameState): WarOrdersOf;
+  afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
+  declare?(state: GameState): DeclareOrdersOf;
+  afterDeclare?(state: GameState, results: DeclareResult[]): void;
   sanctions?(state: GameState): SanctionOrdersOf;
   science?(state: GameState): ScienceOrdersOf;
   diplomacy?(state: GameState): DiplomacyOrdersOf;
@@ -98,6 +103,8 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       scienceShareStage(s, own?.science?.(s)); diplomacyShareStage(s, own?.diplomacy?.(s)); spyingShareStage(s, own?.spying?.(s));
       const split = forceShareStage(s, own?.forces?.(s));
       own?.afterForces?.(s, split);
+      const plans = warOrderStage(s, own?.war?.(s));
+      own?.afterWarOrders?.(s, plans);
     },
     workforce: (s) => { plan.startTurn(s); workforceStage(s, (id) => plan.workforce(s, country(id))); },
     nationalDevelopment: (s) => {
@@ -107,12 +114,16 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       populationStage(s, lastTurnInputs(s));
     },
     internationalActions: (s) => {
-      sanctionStage(s, own?.sanctions?.(s)); diplomacyStage(s);
+      sanctionStage(s, own?.sanctions?.(s));
+      const declared = declareStage(s, own?.declare?.(s));
+      own?.afterDeclare?.(s, declared);
+      diplomacyStage(s);
       const allied = allianceStage(s, own?.alliances?.(s));
       own?.afterAlliances?.(s, allied);
       spyingStage(s);
       const acted = spyActionStage(s, own?.spyActions?.(s));
       own?.afterSpyActions?.(s, acted);
+      battleStage(s);
       agreementStage(s, own?.agreements?.(s)); dealStage(s, own?.deals?.(s));
       const done = loanStage(s, loans?.orders(s));
       own?.afterLoans?.(s, done);
