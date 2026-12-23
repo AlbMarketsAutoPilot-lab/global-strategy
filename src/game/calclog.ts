@@ -12,6 +12,7 @@
 //   <country>.food.<needed|fish|farmed|imported|shortage>   (Phase 5 step 4)
 //   <country>.departmentShares.<department>  .budget.<department>   (Phase 6 step 3; what the department may still spend)
 //   <country>.diplomacyShares.<other country>   (Phase 8 step 1; missing = 0, set to 0 removes it)
+//   <country>.spyingShares.<counterSpying|actions|other country>   (Phase 11 step 1; missing = 0, set to 0 removes it)
 //   <country>.research.<level|points|share>.<sub-branch>   (Phase 7 step 1; missing = 0, set to 0 removes it)
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
@@ -180,6 +181,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const of = c.diplomacyShares;
     const other = findCountry(state, p[2]).data.id;
     return { get: () => of[other] ?? 0, set: (v) => { if (v === 0) delete of[other]; else of[other] = v; } };
+  }
+  if (p.length === 3 && p[1] === 'spyingShares' && p[2] !== p[0]) {
+    const of = c.spyingShares;
+    const use = p[2] === 'counterSpying' || p[2] === 'actions' ? p[2] : findCountry(state, p[2]).data.id;
+    return { get: () => of[use] ?? 0, set: (v) => { if (v === 0) delete of[use]; else of[use] = v; } };
   }
   if (p.length === 3 && p[1] === 'food' && (foodRecordKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as FoodRecordKey;
@@ -424,6 +430,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
       v[`${id}.budget.${k}`] = c.budget[k];
     }
     for (const [k, n] of Object.entries(c.diplomacyShares)) v[`${id}.diplomacyShares.${k}`] = n;
+    for (const [k, n] of Object.entries(c.spyingShares)) v[`${id}.spyingShares.${k}`] = n;
     for (const what of researchKeys) for (const [k, n] of Object.entries(c.research[what])) v[`${id}.research.${what}.${k}`] = n;
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
     for (const r of resourceKeys) for (const t of Object.keys(c.capacityBuilds[r])) v[`${id}.capacityBuilds.${r}.${t}`] = c.capacityBuilds[r][t];
@@ -454,7 +461,7 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
     id = e.id + 1;
     entryIds.add(e.id);
     for (const ch of e.changes) {
-      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group, build, research, diplomacy, relation or deal value is 0
+      if ((expected[ch.address] ?? 0) !== ch.before) { // a missing year group, build, research, diplomacy, spying, relation or deal value is 0
         problems.push(`Calculation ${e.id} (${e.rule}) found ${ch.address} at ${ch.before}, but it was ${expected[ch.address]}`);
       }
       expected[ch.address] = ch.after;

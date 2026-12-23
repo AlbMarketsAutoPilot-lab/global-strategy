@@ -7,6 +7,7 @@ import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, re
 import { countries140 } from '../data/countries140.ts';
 import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
+import { spyingUses } from './spying.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
 /** One calculation's part in a change. */
@@ -58,7 +59,8 @@ export function countryAddresses(id: string): string[] {
   for (const k of capitalKeys) a.push(`${id}.capital.${k}`);
   for (const k of foodRecordKeys) a.push(`${id}.food.${k}`);
   for (const k of departmentKeys) a.push(`${id}.departmentShares.${k}`, `${id}.budget.${k}`);
-  for (const o of countries140) if (o.id !== id) a.push(`${id}.diplomacyShares.${o.id}`, `world.relations.${pairKey(id, o.id)}`, `world.agreements.${pairKey(id, o.id)}`);
+  for (const o of countries140) if (o.id !== id) a.push(`${id}.diplomacyShares.${o.id}`, `${id}.spyingShares.${o.id}`, `world.relations.${pairKey(id, o.id)}`, `world.agreements.${pairKey(id, o.id)}`);
+  for (const k of spyingUses) a.push(`${id}.spyingShares.${k}`);
   for (const what of researchKeys) for (const k of subBranchKeys) a.push(`${id}.research.${what}.${k}`);
   for (const r of resourceKeys) a.push(`${id}.extractionCapacity.${r}`);
   return a;

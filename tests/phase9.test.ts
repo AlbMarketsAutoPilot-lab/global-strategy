@@ -465,7 +465,7 @@ function mixedGame(check: boolean): Run {
       }
       for (const c of e.changes) {
         const [id, field, what] = c.address.split('.');
-        if (['taxRate', 'system', 'departmentShares', 'diplomacyShares', 'nationalIncome', 'budget'].includes(field) || (field === 'research' && what === 'share')) assert.equal(e.subject, id, `turn ${turn}: ${c.address} changed by ${e.subject}`);
+        if (['taxRate', 'system', 'departmentShares', 'diplomacyShares', 'spyingShares', 'nationalIncome', 'budget'].includes(field) || (field === 'research' && what === 'share')) assert.equal(e.subject, id, `turn ${turn}: ${c.address} changed by ${e.subject}`);
       }
     }
   }
@@ -541,7 +541,7 @@ test('the same turn with and without alliances: the same decisions, taxes and bu
   none.alliances = {};
   nextTurn(g);
   nextTurn(none);
-  const own = (h: GameState): unknown => h.countries.map((c) => [c.data.id, c.taxRate, c.system, c.departmentShares, c.diplomacyShares, c.research.share, c.nationalIncome, c.budgetEfficiency, c.debt, c.workers]);
+  const own = (h: GameState): unknown => h.countries.map((c) => [c.data.id, c.taxRate, c.system, c.departmentShares, c.diplomacyShares, c.spyingShares, c.research.share, c.nationalIncome, c.budgetEfficiency, c.debt, c.workers]);
   assert.deepEqual(own(g), own(none));
   assert.deepEqual(g.sanctions, none.sanctions);
   // Only the allies make more in this turn's trade sector and research.

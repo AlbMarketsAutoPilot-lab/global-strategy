@@ -155,8 +155,8 @@ function play(kind: Kind): Run {
       if (!mixed) return order;
       const share = id === NONE ? 0 : id === MANY ? 0.005 : 0.15;
       const p = order ?? (g.turn === 1 ? s.departmentShares : country(id).departmentShares);
-      const rest = (1 - share) / ((p.economy ?? 0) + (p.health ?? 0) + (p.infrastructure ?? 0) + (p.education ?? 0) + (p.diplomacy ?? 0));
-      return { economy: (p.economy ?? 0) * rest * 0.999999, health: (p.health ?? 0) * rest * 0.999999, infrastructure: (p.infrastructure ?? 0) * rest * 0.999999, education: (p.education ?? 0) * rest * 0.999999, diplomacy: (p.diplomacy ?? 0) * rest * 0.999999, science: share };
+      const rest = (1 - share) / ((p.economy ?? 0) + (p.health ?? 0) + (p.infrastructure ?? 0) + (p.education ?? 0) + (p.diplomacy ?? 0) + (p.spying ?? 0));
+      return { economy: (p.economy ?? 0) * rest * 0.999999, health: (p.health ?? 0) * rest * 0.999999, infrastructure: (p.infrastructure ?? 0) * rest * 0.999999, education: (p.education ?? 0) * rest * 0.999999, diplomacy: (p.diplomacy ?? 0) * rest * 0.999999, spying: (p.spying ?? 0) * rest * 0.999999, science: share };
     });
     scienceBudget = new Map(g.countries.map((c) => [c.data.id, c.budget.science]));
     if (mixed) {

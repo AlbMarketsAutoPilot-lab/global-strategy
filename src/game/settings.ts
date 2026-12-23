@@ -42,12 +42,15 @@ export const settings = {
    *  level of Artificial intelligence (section 47), at most 1. */
   budgetEfficiency: { base: 0.80, fromStaff: 0.20, perAiLevel: 0.05 },
   /** OPEN — to test (not in the concept; owner, 22 December 2026, Phase 6 step 3). Share of the available money (tax +
-   *  reserve) each department gets at the start (science since Phase 7 step 2 and diplomacy since Phase 8 step 1, both taken from health); a country may change its own shares. Together at most 1. */
-  departmentShares: { economy: 0.40, health: 0.17, infrastructure: 0.20, education: 0.15, science: 0.05, diplomacy: 0.03 },
+   *  reserve) each department gets at the start (science since Phase 7 step 2 and diplomacy since Phase 8 step 1 and spying since Phase 11 step 1, all taken from health); a country may change its own shares. Together at most 1. */
+  departmentShares: { economy: 0.40, health: 0.16, infrastructure: 0.20, education: 0.15, science: 0.05, diplomacy: 0.03, spying: 0.01 },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
    *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */
   diplomacy: { scorePerBudget: 4000, highestScore: 40, partnerTradeShare: 0.01 },
+  /** OPEN — to test (sections 6, 47 and 49, agreed). Spying power grows by perSatellitesLevel per level of Space and satellites,
+   *  counter-spying by perComputingLevel per level of Computing; counter-spying × (1 − tourism share of GDP × tourismLoss). */
+  spying: { perSatellitesLevel: 0.05, perComputingLevel: 0.05, tourismLoss: 0.5 },
   /** OPEN — to test (section 49, agreed). Each turn a relation moves by `move` of the way to its target; trade score = tradePerGdp ×
    *  trade between the two ÷ the smaller GDP, at most highestTradeScore. Not in the concept (owner, 22 December 2026, Phase 8
    *  step 2): a relation closer to 0 than smallest becomes 0. */

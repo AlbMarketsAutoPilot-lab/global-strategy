@@ -78,7 +78,7 @@ test('20 turns without orders: services and infrastructure follow the formulas, 
     for (const c of g.countries) {
       const id = c.data.id;
       const had = share.get(id) as Record<string, number>;
-      for (const k of departmentKeys) assert.equal(spent.get(`${id} ${k}`) ?? 0, k === 'economy' || k === 'science' ? 0 : k === 'diplomacy' ? spent.get(`${id} ${k}`) ?? 0 : had[k], `turn ${i} ${id} ${k}`);
+      for (const k of departmentKeys) assert.equal(spent.get(`${id} ${k}`) ?? 0, k === 'economy' || k === 'science' ? 0 : k === 'diplomacy' || k === 'spying' ? spent.get(`${id} ${k}`) ?? 0 : had[k], `turn ${i} ${id} ${k}`);
       const staff = c.jobs.skilled.health + c.jobs.expert.health + c.jobs.skilled.teaching + c.jobs.expert.teaching;
       const services = (had.health + had.education) * c.budgetEfficiency * Math.min(1, staff / Math.ceil(people(c) / 200)) / people(c);
       assert.ok(Math.abs(c.servicesPerPerson - services) <= 1e-9 * services, `turn ${i} ${id}`);

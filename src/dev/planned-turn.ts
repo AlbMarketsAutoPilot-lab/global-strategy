@@ -6,6 +6,7 @@ import { allianceStage, type AllianceOrdersOf, type AllianceResult } from '../ga
 import { inflationStage, taxStage } from '../game/budget.ts';
 import { dealStage, type DealOrdersOf } from '../game/deals.ts';
 import { departmentStage } from '../game/departments.ts';
+import { spyingShareStage, spyingStage, type SpyingOrdersOf } from '../game/spying.ts';
 import { diplomacyShareStage, diplomacyStage, type DiplomacyOrdersOf } from '../game/diplomacy.ts';
 import { countShortage } from '../game/food.ts';
 import { tradeFood } from '../game/foodmarket.ts';
@@ -46,6 +47,7 @@ export interface TestOrders {
   sanctions?(state: GameState): SanctionOrdersOf;
   science?(state: GameState): ScienceOrdersOf;
   diplomacy?(state: GameState): DiplomacyOrdersOf;
+  spying?(state: GameState): SpyingOrdersOf;
   alliances?(state: GameState): AllianceOrdersOf;
   afterAlliances?(state: GameState, results: AllianceResult[]): void;
   agreements?(state: GameState): AgreementOrdersOf;
@@ -73,7 +75,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       const paid = loanPaymentStage(s, loans?.repay(s));
       own?.afterPayments?.(s, paid);
       departmentStage(s, (id) => plan.shares(s, country(id)));
-      scienceShareStage(s, own?.science?.(s)); diplomacyShareStage(s, own?.diplomacy?.(s));
+      scienceShareStage(s, own?.science?.(s)); diplomacyShareStage(s, own?.diplomacy?.(s)); spyingShareStage(s, own?.spying?.(s));
     },
     workforce: (s) => { plan.startTurn(s); workforceStage(s, (id) => plan.workforce(s, country(id))); },
     nationalDevelopment: (s) => {
@@ -86,6 +88,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       sanctionStage(s, own?.sanctions?.(s)); diplomacyStage(s);
       const allied = allianceStage(s, own?.alliances?.(s));
       own?.afterAlliances?.(s, allied);
+      spyingStage(s);
       agreementStage(s, own?.agreements?.(s)); dealStage(s, own?.deals?.(s));
       const done = loanStage(s, loans?.orders(s));
       own?.afterLoans?.(s, done);

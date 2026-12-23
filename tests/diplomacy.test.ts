@@ -142,7 +142,7 @@ test('20 turns without orders: national budgets, targets, amounts and the 40 poi
     stages.internationalActions(s);
     const points = new Map<string, number>();
     const spenders = new Set<string>();
-    for (const e of s.calcLog.entries.slice(from)) {
+    for (const e of s.calcLog.entries.slice(from).filter((x) => x.rule === 'diplomacyPayment')) {
       spenders.add(e.subject);
       let sum = 0;
       for (const [k, n] of Object.entries(e.result)) {

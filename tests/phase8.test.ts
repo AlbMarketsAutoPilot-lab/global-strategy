@@ -181,8 +181,8 @@ function play(kind: 'plain' | 'mixed'): Run {
       if (!mixed) return order;
       const p = order ?? (g.turn === 1 ? s.departmentShares : country(id).departmentShares);
       const own = id === NONE ? 0 : ids.indexOf(id) % 3 === 0 ? 0.12 : 0.03; // a rich department reaches the highest score, a poor one does not
-      const rest = ((1 - own) / ((p.economy ?? 0) + (p.health ?? 0) + (p.infrastructure ?? 0) + (p.education ?? 0) + (p.science ?? 0))) * 0.999999;
-      return { economy: (p.economy ?? 0) * rest, health: (p.health ?? 0) * rest, infrastructure: (p.infrastructure ?? 0) * rest, education: (p.education ?? 0) * rest, science: (p.science ?? 0) * rest, diplomacy: own };
+      const rest = ((1 - own) / ((p.economy ?? 0) + (p.health ?? 0) + (p.infrastructure ?? 0) + (p.education ?? 0) + (p.science ?? 0) + (p.spying ?? 0))) * 0.999999;
+      return { economy: (p.economy ?? 0) * rest, health: (p.health ?? 0) * rest, infrastructure: (p.infrastructure ?? 0) * rest, education: (p.education ?? 0) * rest, science: (p.science ?? 0) * rest, spying: (p.spying ?? 0) * rest, diplomacy: own };
     });
     if (!mixed) return;
     const wrong = ([[{ atlantis: 1 }, /^unknown country: atlantis$/], [{ spain: 1, [WRONG]: 1 }, /^a country cannot spend diplomacy money on itself$/], [{ spain: -1, uk: 2 }, /^the weight of spain must be 0 or more/],

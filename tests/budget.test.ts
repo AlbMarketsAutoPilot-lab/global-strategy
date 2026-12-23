@@ -80,11 +80,11 @@ test('20 turns without orders: money = all taxes so far less what the department
     }
   }
   const line = yearlyReport(g, 20, 'spain').significant.find((l) => l.address === 'spain.money');
-  assert.deepEqual(line?.reasons.map((r) => r.rule).sort(), ['defaultEnrolment', 'diplomacyPayment', 'infrastructure', 'reserveInflation', 'services', 'studentPlaces', 'taxes'], 'the report explains the budget');
+  assert.deepEqual(line?.reasons.map((r) => r.rule).sort(), ['defaultEnrolment', 'diplomacyPayment', 'infrastructure', 'reserveInflation', 'services', 'spyingPayment', 'studentPlaces', 'taxes'], 'the report explains the budget');
 });
 
 test('tax money buys resources; the seller’s budget gets the full price once and no tax on it next turn', () => {
-  const g = newGame(1, { ...settings, departmentShares: { ...settings.departmentShares, health: 0, infrastructure: 0, education: 0, diplomacy: 0 }, reserveInflation: { highest: 0 } } as unknown as Settings);
+  const g = newGame(1, { ...settings, departmentShares: { ...settings.departmentShares, health: 0, infrastructure: 0, education: 0, diplomacy: 0, spying: 0 }, reserveInflation: { highest: 0 } } as unknown as Settings);
   const c = get(g, 'spain');
   nextTurn(g, { stages: { ...stages, worldSimulation: (s) => {
     calculate(s, { rule: 'testMine', section: 'test', subject: 'spain', inputs: {}, result: {}, moves: [{ from: 'outside.nature.coalKt', to: 'spain.stocks.coalKt', amount: 1000, reason: 'test' }] });
