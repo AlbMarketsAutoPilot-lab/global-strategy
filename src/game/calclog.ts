@@ -33,8 +33,8 @@
 import { alliancePartKeys, type AlliancePartKey, type GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
-import { allianceNamed, debtPaid, defaultMoves, duePart, interestOf, isAllianceParty, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type LoanMove } from './loan-terms.ts';
-import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
+import { allianceNamed, debtPaid, defaultMoves, duePart, interestOf, interestReason, isAllianceParty, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, withheldInterestReason, type LoanMove } from './loan-terms.ts';
+import { balance, courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
@@ -331,6 +331,9 @@ export const returnRule = 'allianceReturn';
 export const returnReason = 'alliance contribution returned';
 export const incomeShareRule = 'allianceIncomeShare';
 export const incomeShareReason = 'alliance income share';
+/** What a member in default would get, on its way to its lender (Phase 10 step 3, section 33). It is no income of that member. */
+export const incomeWithheldReason = 'alliance income share withheld';
+export const returnWithheldReason = 'alliance contribution withheld';
 export const diplomacyRule = 'diplomacyPayment';
 export const diplomacyReason = 'diplomacy';
 export const lostReason = 'lost to budget efficiency';
@@ -387,7 +390,7 @@ function checkAlliancePayments(state: GameState, calc: Calculation): { address: 
 
 /** Reasons of moves into an alliance's budget that are real income, shared out equally at the end of stage 8 (section 24). Phase 10
  *  pays the interest, Phase 12 the tribute. */
-export const realIncomeReasons: readonly string[] = ['loan interest', 'tribute'];
+export const realIncomeReasons: readonly string[] = [interestReason, withheldInterestReason, 'tribute'];
 
 /** This turn's real income of an alliance that is not shared out yet. It is in the budget, but nobody may split, spend or lend it. */
 export function incomeNotShared(state: GameState, allianceId: string): number {
@@ -396,14 +399,14 @@ export function incomeNotShared(state: GameState, allianceId: string): number {
   let income = 0;
   for (let i = moves.length - 1; i >= 0 && moves[i].turn === state.turn; i--) {
     if (moves[i].to === account && realIncomeReasons.includes(moves[i].reason)) income += moves[i].amount;
-    if (moves[i].from === account && moves[i].reason === incomeShareReason) income -= moves[i].amount;
+    if (moves[i].from === account && (moves[i].reason === incomeShareReason || moves[i].reason === incomeWithheldReason)) income -= moves[i].amount;
   }
   return income;
 }
 
 /** Phase 10 steps 1 and 3: the rules that move the money and the debt of a loan (section 11: before the departments). The subject is the
  *  borrower. */
-export const loanRules = { payout: 'loanPayout', instalment: 'loanInstalment', repayment: 'loanRepayment', default: 'loanDefault' } as const;
+export const loanRules = { payout: 'loanPayout', instalment: 'loanInstalment', repayment: 'loanRepayment', default: 'loanDefault', withheld: 'loanWithheld' } as const;
 export const missedRule = 'loanMissed';
 
 /** The countries that missed an instalment this turn, from the log. */
@@ -415,11 +418,12 @@ export function missedThisTurn(state: GameState): Set<string> {
 }
 
 /** Is this one of those rules? Then its moves must be exactly the ones the terms of the borrower's loan give: the whole loan, this
- *  year's payment, a payment beside it of at most what is owed, or the unpaid interest that a default adds to the debt. Returns the new state of the loan as values to set, else null. */
+ *  year's payment, a payment beside it of at most what is owed, the same from
+ *  money that its alliance withholds, or the unpaid interest that a default adds to the debt. Returns the new state of the loan as values to set, else null. */
 function loanSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
   if (!(Object.values(loanRules) as string[]).includes(calc.rule)) return null;
   const loan = openLoanOf(state, calc.subject);
-  const statuses: Record<string, readonly number[]> = { [loanRules.payout]: [2], [loanRules.instalment]: [3], [loanRules.default]: [3], [loanRules.repayment]: [3, 4] };
+  const statuses: Record<string, readonly number[]> = { [loanRules.payout]: [2], [loanRules.instalment]: [3], [loanRules.default]: [3], [loanRules.repayment]: [3, 4], [loanRules.withheld]: [4] };
   if (loan === null || !statuses[calc.rule].includes(loan.status)) throw new Error(`${calc.subject} has no loan for ${calc.rule}`);
   const given = calc.moves ?? [];
   const address = loanAddress(loan);
@@ -449,7 +453,15 @@ function loanSets(state: GameState, calc: Calculation): { address: string; value
   const due = calc.rule === loanRules.instalment ? paymentOf(loan, state.settings) : duePart(loan, amount);
   const settled = debtPaid(loan, due.interest, due.repaid);
   if (!(settled > 0 && settled <= loan.owed)) throw new Error(`${calc.subject} cannot repay ${settled}: it owes ${loan.owed}`);
-  mustBe(repayMoves(loan, due.interest, due.repaid));
+  if (calc.rule === loanRules.withheld) {
+    const own = findCountry(state, calc.subject).allianceId;
+    const { reason } = given[0];
+    if (own === null || (reason !== incomeWithheldReason && reason !== returnWithheldReason)) throw new Error(`No rule allows this payment to ${calc.subject}: ${calc.rule}, ${String(reason)}`);
+    const income = incomeNotShared(state, own);
+    const has = reason === incomeWithheldReason ? income : balance(state, `alliance.${own}.budget`) - income;
+    if (amount > has) throw new Error(`alliance.${own} cannot withhold ${amount}: it has ${has}`);
+    mustBe([{ from: `alliance.${own}.budget`, to: `${calc.subject}.money`, amount, reason }, ...repayMoves(loan, due.interest, due.repaid, true)]);
+  } else mustBe(repayMoves(loan, due.interest, due.repaid));
   const owed = loan.owed - settled;
   return [{ address: `${address}.owed`, value: owed }, ...(loan.status === 4 && due.interest > 0 ? [{ address: `${address}.interest`, value: loan.interest - due.interest }] : []),
     ...(owed === 0 ? [{ address, value: 0 }] : [])];

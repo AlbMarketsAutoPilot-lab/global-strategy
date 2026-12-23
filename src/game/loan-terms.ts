@@ -15,6 +15,10 @@ import { roundDown } from './ledger.ts';
 export const loanReason = 'loan';
 export const interestReason = 'loan interest';
 export const repaidReason = 'loan repaid';
+/** The same when an alliance withheld the money from a borrower in default (alliance-budget.ts). It comes at the end of stage 8 and
+ *  not in stage 2, which matters for the lender's inflation (budget.ts). */
+export const withheldInterestReason = 'withheld loan interest';
+export const withheldRepaidReason = 'withheld loan repaid';
 /** The reason of the debt that a default adds: the interest that was not paid. */
 export const unpaidInterestReason = 'unpaid loan interest';
 
@@ -32,6 +36,9 @@ const accountOf = (lender: string): string => (isAllianceParty(lender) ? `allian
 export const loanKey = (lenderId: string, borrowerId: string): string => `${lenderId}|${borrowerId}`;
 /** The value addresses of a loan: its status, and what is still owed. */
 export const loanAddress = (l: Loan): string => `world.loans.${loanKey(l.lender, l.borrower)}`;
+
+/** Whether this country is in default: its alliance withholds what it would pay it until the debt is paid (section 33). */
+export const inDefault = (state: GameState, countryId: string): boolean => openLoanOf(state, countryId)?.status === 4;
 
 /** The loan this country has to repay, agreed or paid out, or null; there is never more than one (section 30). */
 export function openLoanOf(state: GameState, borrowerId: string): Loan | null {
@@ -84,8 +91,9 @@ export function defaultMoves(l: Loan, interest: number): LoanMove[] {
 export const debtPaid = (l: Loan, interest: number, repaid: number): number => (l.status === 4 ? interest + repaid : repaid);
 
 /** The moves that pay interest and repay a part of a loan. In a default the interest is a part of the debt, so it lowers the debt too. */
-export function repayMoves(l: Loan, interest: number, repaid: number): LoanMove[] {
-  return [{ from: `${l.borrower}.money`, to: accountOf(l.lender), amount: interest, reason: interestReason },
-    { from: `${l.borrower}.money`, to: accountOf(l.lender), amount: repaid, reason: repaidReason },
-    { from: `${l.borrower}.debt`, to: 'outside.credit.debt', amount: debtPaid(l, interest, repaid), reason: repaidReason }].filter((m) => m.amount > 0);
+export function repayMoves(l: Loan, interest: number, repaid: number, withheld = false): LoanMove[] {
+  const [forInterest, forLoan] = withheld ? [withheldInterestReason, withheldRepaidReason] : [interestReason, repaidReason];
+  return [{ from: `${l.borrower}.money`, to: accountOf(l.lender), amount: interest, reason: forInterest },
+    { from: `${l.borrower}.money`, to: accountOf(l.lender), amount: repaid, reason: forLoan },
+    { from: `${l.borrower}.debt`, to: 'outside.credit.debt', amount: debtPaid(l, interest, repaid), reason: forLoan }].filter((m) => m.amount > 0);
 }

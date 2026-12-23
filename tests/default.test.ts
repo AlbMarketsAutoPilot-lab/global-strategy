@@ -6,6 +6,8 @@ import { newGame, type AllianceState, type GameState, type Loan } from '../src/g
 import type { CountryState } from '../src/game/world-turn1.ts';
 import { allianceRefusal, allianceStage, type AllianceOrder } from '../src/game/alliances.ts';
 import { agreementStage } from '../src/game/agreements.ts';
+import { allianceBudgetStage, alliancePayoutStage, contributionStage, type AllianceShareOrder } from '../src/game/alliance-budget.ts';
+import { inflationStage, taxStage } from '../src/game/budget.ts';
 import { calcSnapshot, calculate, checkCalcLog, type Calculation } from '../src/game/calclog.ts';
 import { defaultStage } from '../src/game/defaults.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
@@ -55,8 +57,10 @@ function lend(g: GameState, lender: string, borrower: string, amount = 1000): vo
   g.ledger.outside['outside.credit.debt'] = (g.ledger.outside['outside.credit.debt'] ?? 0) - amount;
   get(g, borrower).debt += amount;
 }
+/** Money as if from taxes, so it is no late money next turn. */
 const money = (g: GameState, id: string, amount: number): void => {
-  calculate(g, { rule: 'testMoney', section: 'test', subject: id, inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount, reason: 'test' }] });
+  if (amount === 0) return;
+  calculate(g, { rule: 'testMoney', section: 'test', subject: id, inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `${id}.money`, amount, reason: 'taxes' }] });
 };
 /** Stages 2 (only the loans) and 5. */
 function fail(g: GameState): string[] {
@@ -221,4 +225,149 @@ test('the yearly report shows the default, the interest and the new membership',
   const lines = reportText(yearlyReport(g, 5, 'spain')).filter((x) => /^(debt|world\.loans|membership)/.test(x));
   assert.deepEqual(lines, ['debt: 1,000 → 1,070 (+70, +7%)', 'membership.france-5: 0 → 2 (+2, from 0)', 'world.loans.france|spain: 3 → 4 (+1, +33.3%)',
     'world.loans.france|spain.owed: 1,000 → 1,070 (+70, +7%)', 'world.loans.france|spain.interest: 0 → 70 (+70, from 0)']);
+});
+
+/** Turn 6: France leads Italy, Germany and Spain, which defaulted last turn on a loan of this lender (own = the alliance), with these
+ *  national incomes. */
+function withDefault(lender: string, amount = 1000, incomes: Record<string, number> = { france: 40_000, italy: 20_000, germany: 20_000, spain: 20_000 }): GameState {
+  const g = start();
+  const a = alliance(g, 'france', 'italy', 'germany', 'spain');
+  lend(g, lender === 'own' ? `alliance:${a.id}` : lender, 'spain', amount);
+  fail(g);
+  for (const [id, n] of Object.entries(incomes)) sets(g, `${id}.nationalIncome`, n);
+  g.turn = 6;
+  return g;
+}
+/** Stage 2 from the contributions on, for countries that have exactly their contribution, and what stage 8 pays them. */
+function payout(g: GameState, shares: AllianceShareOrder | null = null, interest = 0): Record<string, number> {
+  const a = allianceBy(g, 'france');
+  for (const m of a.members) money(g, m.countryId, (get(g, m.countryId).nationalIncome * (m.type === 'forced' ? 2 : 1)) / 4);
+  checked(g, () => { contributionStage(g); loanPaymentStage(g); });
+  if (interest > 0) calculate(g, { rule: 'testInterest', section: 'test', subject: 'world', inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `alliance.${a.id}.budget`, amount: interest, reason: 'loan interest' }] });
+  checked(g, () => { allianceBudgetStage(g, (id) => (id === 'france' ? shares : null)); defaultStage(g); });
+  const before = Object.fromEntries(g.countries.map((c) => [c.data.id, c.money]));
+  checked(g, () => alliancePayoutStage(g));
+  return Object.fromEntries(g.countries.filter((c) => c.money !== before[c.data.id]).map((c) => [c.data.id, c.money - before[c.data.id]]));
+}
+
+test('the alliance is the lender: the returned contribution pays the interest first and goes to the other members at once', () => {
+  const g = withDefault('own', 10_000);
+  // 10,000 + 5,000 + 5,000 + 10,000 come in and go back by national income: 12,000, 6,000, 6,000, 6,000. Spain's 6,000 are withheld: 700
+  // of interest in three equal parts, 5,300 by national income 40 : 20 : 20.
+  assert.deepEqual(payout(g), { france: 12_000 + 234 + 2650, italy: 6000 + 233 + 1325, germany: 6000 + 233 + 1325 });
+  assert.deepEqual([get(g, 'spain').money, get(g, 'spain').debt, loanOf(g, 'spain').interest, allianceBy(g, 'france').budget], [0, 4700, 0, 0]);
+  assert.deepEqual([last(g, 'loanWithheld')?.inputs, last(g, 'loanWithheld')?.result], [{ part: 6000, owed: 10_700 }, { interest: 700, repaid: 5300, stillOwed: 4700 }]);
+  // Next year the rest of the debt; what is above it is paid out, and after that Spain is a normal forced member.
+  g.turn = 7;
+  assert.deepEqual(payout(g), { france: 12_000 + 2350, italy: 6000 + 1175, germany: 6000 + 1175, spain: 1300 });
+  assert.deepEqual([get(g, 'spain').debt, Object.keys(g.loans), members(allianceBy(g, 'france'))], [0, [], 'france voluntary, italy voluntary, germany voluntary, spain forced']);
+  g.turn = 8;
+  assert.deepEqual(payout(g), { france: 12_000, italy: 6000, germany: 6000, spain: 6000 });
+});
+
+test('the income share is withheld before the returned contribution', () => {
+  const g = withDefault('own', 10_000);
+  // 4,000 of interest from others: 1,000 each. Spain's 1,000 pay its 700 of interest and 300 of the loan.
+  const got = payout(g, null, 4000);
+  assert.deepEqual(g.calcLog.entries.filter((e) => e.rule === 'loanWithheld').map((e) => e.result), [{ interest: 700, repaid: 300, stillOwed: 9700 }, { interest: 0, repaid: 6000, stillOwed: 3700 }]);
+  assert.deepEqual(got, { france: 12_000 + 1000 + 234 + 150 + 3000, italy: 6000 + 1000 + 233 + 75 + 1500, germany: 6000 + 1000 + 233 + 75 + 1500 });
+  // The income shares of the others are their income next turn; nothing is income of Spain, and the rest is no income of anybody.
+  g.turn = 7;
+  for (const c of g.countries) c.gdp = 0;
+  checked(g, () => taxStage(g));
+  assert.deepEqual(['france', 'italy', 'germany', 'spain'].map((id) => get(g, id).nationalIncome), [1234, 1233, 1233, 0]);
+});
+
+test('a country is the lender: it gets the money, wherever it is; only the interest is its income, and all of it is late money for inflation', () => {
+  for (const lender of ['portugal', 'italy']) {
+    const g = withDefault(lender, 10_000);
+    const own = lender === 'italy' ? 6000 : 0;
+    assert.deepEqual(payout(g), { france: 12_000, italy: 6000, germany: 6000, [lender]: own + 6000 });
+    assert.equal(get(g, 'spain').debt, 4700);
+    g.turn = 7;
+    for (const c of g.countries) c.gdp = 0;
+    const before = get(g, lender).money;
+    checked(g, () => { inflationStage(g); taxStage(g); });
+    assert.deepEqual([get(g, lender).money, get(g, lender).nationalIncome, get(g, 'spain').nationalIncome], [before, 700, 0]);
+  }
+});
+
+test('a reserve that the leader keeps is not withheld; a country in default that paid nothing gets nothing withheld', () => {
+  const g = withDefault('own', 10_000);
+  payout(g, { diplomacy: 0, reserve: 0.5 });
+  assert.deepEqual([get(g, 'spain').debt, allianceBy(g, 'france').budget], [7700, 15_000]);
+  const k = withDefault('own', 10_000);
+  payout(k, { diplomacy: 0, reserve: 1 });
+  assert.equal(get(k, 'spain').debt, 10_700);
+  const n = withDefault('own', 10_000, { france: 40_000, italy: 0, germany: 0, spain: 0 });
+  assert.deepEqual(payout(n), { france: 10_000 });
+  assert.equal(get(n, 'spain').debt, 10_700);
+});
+
+test('a voluntary member that defaults has paid its 25% and is withheld from in the same turn; a country that was free from the next one', () => {
+  const g = start();
+  const a = alliance(g, 'france', 'italy');
+  lend(g, `alliance:${a.id}`, 'italy', 10_000);
+  lend(g, `alliance:${a.id}`, 'spain', 10_000);
+  for (const id of ['france', 'italy', 'spain']) sets(g, `${id}.nationalIncome`, 5000);
+  assert.deepEqual(payout(g), { france: 2 * 1250 });
+  assert.deepEqual([get(g, 'italy').debt, get(g, 'spain').debt], [10_700 - 1250, 10_700]);
+  g.turn = 6;
+  assert.deepEqual(payout(g), { france: 6250 });
+  assert.deepEqual([get(g, 'italy').debt, get(g, 'spain').debt], [10_700 - 1250 - 2083, 10_700 - 2083]);
+});
+
+test('members in default get nothing of what others are withheld; if all are, the leader gets it', () => {
+  const g = start();
+  const a = alliance(g, 'france', 'italy', 'spain');
+  for (const id of ['italy', 'spain']) lend(g, `alliance:${a.id}`, id, 10_000);
+  lend(g, 'portugal', 'france', 10_000);
+  for (const id of ['france', 'italy', 'spain']) sets(g, `${id}.nationalIncome`, 4000);
+  // All pay 1,000 and would get 1,000 back. France's goes to Portugal, and the 1,000 of the two others to France.
+  assert.deepEqual(payout(g), { france: 2000, portugal: 1000 });
+  assert.deepEqual(['france', 'italy', 'spain'].map((id) => get(g, id).debt), [9700, 9700, 9700]);
+});
+
+test('an alliance that pays out in stage 6 withholds too, and the split stays right', () => {
+  const g = withDefault('own', 10_000);
+  const a = allianceBy(g, 'france');
+  for (const m of a.members) money(g, m.countryId, 10_000);
+  checked(g, () => { contributionStage(g); allianceBudgetStage(g, (id) => (id === 'france' ? { diplomacy: 0.2, reserve: 0.3 } : null)); });
+  assert.deepEqual(meet(g, { france: { expel: ['italy'] } }), ['']); // Italy's fifth of the whole budget; Spain is not paid out
+  assert.deepEqual([get(g, 'italy').money, get(g, 'spain').debt, a.budget, a.split.diplomacy, a.split.reserve], [5000 + 6000, 10_700, 24_000, 4800, 7200]);
+  checked(g, () => alliancePayoutStage(g)); // 16,800 by 40 : 20 : 20, Spain's 4,200 are withheld
+  assert.deepEqual([get(g, 'spain').debt, get(g, 'spain').money, a.budget], [6500, 0, 7200]);
+  const h = withDefault('own', 10_000);
+  for (const m of allianceBy(h, 'france').members) money(h, m.countryId, 10_000);
+  checked(h, () => { contributionStage(h); allianceBudgetStage(h); });
+  assert.deepEqual(meet(h, { france: { expel: ['spain'] } }), ['']);
+  assert.deepEqual([get(h, 'spain').money, get(h, 'spain').debt, allianceBy(h, 'france').budget], [0, 4700, 24_000]);
+});
+
+test('calculate withholds only from the own alliance, interest first, never more than the debt or than there is', () => {
+  const g = withDefault('own', 10_000);
+  const id = allianceBy(g, 'france').id;
+  calculate(g, { rule: 'testMoney', section: 'test', subject: 'world', inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `alliance.${id}.budget`, amount: 5000, reason: 'test' }] });
+  const calc = (amount: number, interest: number, reason = 'alliance contribution withheld', from = id): Calculation => ({ rule: 'loanWithheld', section: 'test', subject: 'spain', inputs: {}, result: {}, moves: [
+    { from: `alliance.${from}.budget`, to: 'spain.money', amount, reason }, { from: 'spain.money', to: `alliance.${id}.budget`, amount: interest, reason: 'withheld loan interest' },
+    { from: 'spain.money', to: `alliance.${id}.budget`, amount: amount - interest, reason: 'withheld loan repaid' }, { from: 'spain.debt', to: 'outside.credit.debt', amount, reason: 'withheld loan repaid' }] });
+  assert.throws(() => calculate(g, calc(2000, 600)), /must make exactly these moves/);
+  assert.throws(() => calculate(g, calc(2000, 700, 'gift')), /No rule allows this payment/);
+  assert.throws(() => calculate(g, calc(2000, 700, 'alliance income share withheld')), /cannot withhold 2000: it has 0/);
+  assert.throws(() => calculate(g, calc(5001, 700)), /cannot withhold 5001: it has 5000/);
+  assert.throws(() => calculate(g, calc(10_701, 700)), /cannot repay 10701/);
+  const kept = calc(2000, 700);
+  kept.moves = kept.moves?.map((m, i) => (i === 0 ? { ...m, amount: 2500 } : m)); // 500 would stay with Spain
+  assert.throws(() => calculate(g, kept), /must make exactly these moves/);
+  calculate(g, calc(2000, 700));
+  assert.equal(get(g, 'spain').debt, 8700);
+});
+
+test('the yearly report shows what was withheld', () => {
+  const g = withDefault('own', 10_000);
+  payout(g);
+  const lines = reportText(yearlyReport(g, 6, 'spain'));
+  assert.ok(lines.includes('debt: 10,700 → 4,700 (−6,000, −56.1%)'));
+  assert.ok(lines.some((x) => x.includes('why: loanWithheld (section 33') && x.includes('−6,000; inputs: part 6,000, owed 10,700; result: interest 700, repaid 5,300, stillOwed 4,700')));
+  assert.ok(lines.some((x) => x.endsWith('.interest: 700 → 0 (−700, −100%)')));
 });

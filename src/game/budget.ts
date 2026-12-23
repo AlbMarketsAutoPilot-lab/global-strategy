@@ -9,19 +9,21 @@
 // - Before the taxes, inflation reduces the reserve (Phase 6 step 5b): it loses reserve ÷ last turn's GDP, at most half. Only
 //   money that could have been spent last turn counts; what arrived after the split (resource sales, tourist fees) does not.
 // - The national budget that diplomacy is measured against (section 49, Phase 8 step 1) is this turn's tax + last turn's
-//   resource sales, tourist fees and interest on loans it gave, before inflation and without the reserve (nationalIncome).
+//   resource sales, tourist fees and interest on loans it gave (withheld interest too), before inflation and without the reserve (nationalIncome).
 // - Contributions that an alliance gave back last turn (Phase 9 step 2) are no income: they count as late money for inflation, but
 //   not in the national income, so they are not contributed or taxed again. A share of an alliance's income does count.
+// - What an alliance withholds from a member in default (Phase 10 step 3) is no income of that member: it never had it, so it pays no
+//   contribution on it. For a country that gets it as the lender it is late money, and only the interest is income.
 // - The reserve of an alliance has inflation too, measured against the GDP of its members.
 // Members pay their alliance right after (alliance-budget.ts), then loans are paid (loans.ts, Phase 10 steps 1 and 2) and alliances split their budgets, then the departments share out the money (departments.ts, Phase 6
 // step 3). Later phases add tribute and fixed payments.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
-import { calculate, inflationReason, inflationRule, returnReason } from './calclog.ts';
+import { calculate, incomeWithheldReason, inflationReason, inflationRule, returnReason, returnWithheldReason } from './calclog.ts';
 import { effective } from './formula.ts';
 import { roundDown, unitOf } from './ledger.ts';
-import { interestReason, loanReason, repaidReason } from './loan-terms.ts';
+import { interestReason, loanReason, repaidReason, withheldInterestReason, withheldRepaidReason } from './loan-terms.ts';
 import { productivity, rateRefusal } from './systems.ts';
 
 /** What the workforce makes from labour alone, whatever sector it works in (section 7), money units. */
@@ -30,18 +32,20 @@ export function labourOnlyGdp(c: CountryState, s: Settings): number {
 }
 
 /** What each money account got last turn beside its taxes. all: everything that came after its money was split, for inflation. income:
- *  the same without the contributions an alliance gave back; resource sales, tourist fees and shares of an alliance's income are left.
- *  Loans (Phase 10 step 1) come before the split, so they are in neither; interest is apart, because it is income all the same.
+ *  the same without the contributions an alliance gave back (returned) and what it withheld for a loan; resource sales, tourist fees and shares of an alliance's income are left.
+ *  Loans (Phase 10 step 1) come before the split, so they are in neither, except withheld payments, which come after it; interest is
+ *  apart, because it is income all the same.
  *  A loan and what is repaid of it are no income (section 11). */
-function lateMoney(state: GameState): { all: Map<string, number>; income: Map<string, number>; interest: Map<string, number> } {
-  const [all, income, interest] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()];
+function lateMoney(state: GameState): Record<'all' | 'income' | 'returned' | 'interest', Map<string, number>> {
+  const [all, income, returned, interest] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>(), new Map<string, number>()];
+  const special: Record<string, Map<string, number>[]> = { [loanReason]: [], [repaidReason]: [], [interestReason]: [interest], [returnReason]: [all, returned],
+    [incomeWithheldReason]: [], [returnWithheldReason]: [], [withheldInterestReason]: [all, interest], [withheldRepaidReason]: [all] };
   for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
     const m = state.ledger.moves[i];
     if (m.turn !== state.turn - 1 || m.kind !== 'money' || m.reason === 'taxes') continue;
-    if (m.reason === loanReason || m.reason === repaidReason) continue;
-    for (const late of m.reason === interestReason ? [interest] : m.reason === returnReason ? [all] : [all, income]) late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
+    for (const late of special[m.reason] ?? [all, income]) late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
   }
-  return { all, income, interest };
+  return { all, income, returned, interest };
 }
 
 /** Stage 2, before the taxes: inflation on every country's reserve, then on every alliance's. It is a loss, not a payment, so no department pays it.
@@ -77,7 +81,7 @@ export function inflationStage(state: GameState): void {
 export function taxStage(state: GameState): void {
   const s = state.settings;
   const unit = unitOf(state, 'money');
-  const { all, income: late, interest } = lateMoney(state);
+  const { returned: back, income: late, interest } = lateMoney(state);
   for (const c of state.countries) {
     const id = c.data.id;
     const rate = c.taxRate;
@@ -95,7 +99,7 @@ export function taxStage(state: GameState): void {
     }
     const lateIncome = late.get(`${id}.money`) ?? 0;
     inputs.lateIncome = lateIncome;
-    const returned = (all.get(`${id}.money`) ?? 0) - lateIncome;
+    const returned = back.get(`${id}.money`) ?? 0;
     if (returned > 0) inputs.returnedContribution = returned;
     const loanInterest = interest.get(`${id}.money`) ?? 0;
     if (loanInterest > 0) inputs.loanInterest = loanInterest;

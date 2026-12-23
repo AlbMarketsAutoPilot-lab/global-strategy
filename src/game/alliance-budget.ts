@@ -10,7 +10,14 @@
 // End of stage 8 (alliancePayoutStage; section 41 has the split of alliance income there):
 // - real income of this turn (the reasons in realIncomeReasons in calclog.ts: the interest on its loans) is shared out equally;
 // - all that is left except the reserve goes back in proportion to national income. That is no income (budget.ts).
+// A member in default on a loan (Phase 10 step 3, section 33; owner, 23 December 2026) gets neither until its debt is paid: its income
+// share and then its returned contribution go to its lender, the unpaid interest first (withhold). What is above the debt is paid as usual.
+// - The lender is a country: it gets the money, even if it is in another alliance or in none.
+// - The lender is this alliance: the other members get the money at once, the interest in equal parts, because it is income, and the
+//   rest by national income, because it is not.
 // Not in the concept:
+// - members in default get nothing of what was withheld from others. If every member is in default, the leader gets it;
+// - the same happens when a member is paid out in stage 6 (payOut);
 // - both go only to members that paid this turn and are still members. Who leaves loses what it paid this turn; it stays in the budget.
 //   Who is expelled gets its part of the whole budget at once (payOut), or a leader could profit from expelling a rich member; so do
 //   the members that go free when the leader dissolves the alliance, a forced member that becomes independent, and its leader when it is the only one left;
@@ -19,8 +26,9 @@
 // The part for science pays members' scientists in stage 4 (alliance-science.ts), the part for diplomacy is spent in stage 6 (diplomacy.ts).
 import { alliancePartKeys, type AlliancePartKey, type AllianceParts, type AllianceState, type GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
-import { calculate, contributionReason, contributionRule, incomeNotShared, incomeShareReason, incomeShareRule, returnReason, returnRule } from './calclog.ts';
+import { calculate, contributionReason, contributionRule, incomeNotShared, incomeShareReason, incomeShareRule, incomeWithheldReason, loanRules, returnReason, returnRule, returnWithheldReason } from './calclog.ts';
 import { forgetSets } from './independence.ts';
+import { allianceParty, debtPaid, duePart, inDefault, openLoanOf, repayMoves } from './loan-terms.ts';
 import { roundDown, splitAmount, unitOf } from './ledger.ts';
 
 /** New standing shares, 0 to 1; a part that is not named keeps its share. */
@@ -139,18 +147,57 @@ function contributors(state: GameState, a: AllianceState): CountryState[] {
   return a.members.filter((m) => paid.has(`${m.countryId}.money`)).map((m) => country(state, m.countryId));
 }
 
+interface Part { id: string; part: number }
+
+/** Who gets what was withheld from the members in default: the others that paid this turn. */
+function othersThan(state: GameState, a: AllianceState): CountryState[] {
+  const pays = contributors(state, a).filter((c) => !inDefault(state, c.data.id));
+  if (pays.length > 0) return pays;
+  const rest = a.members.filter((m) => !inDefault(state, m.countryId)).map((m) => m.countryId);
+  return (rest.length > 0 ? rest : [a.leaderId]).map((id) => country(state, id));
+}
+
+/** Takes from these parts what the members in default still owe and pays it to their lenders. One logged "loanWithheld" calculation
+ *  each. What this alliance gets as the lender goes to the other members at once. Returns the parts that are left to pay. */
+function withhold(state: GameState, a: AllianceState, parts: Part[], reason: string): Part[] {
+  if (!parts.some((x) => x.part > 0 && inDefault(state, x.id))) return parts;
+  const others = othersThan(state, a);
+  const kept = { interest: 0, repaid: 0 };
+  const out = parts.map(({ id, part }) => {
+    const l = openLoanOf(state, id);
+    if (part === 0 || l === null || l.status !== 4) return { id, part };
+    const amount = Math.min(part, l.owed);
+    const due = duePart(l, amount);
+    calculate(state, { rule: loanRules.withheld, section: '33', subject: id, inputs: { part, owed: l.owed }, result: { ...due, stillOwed: l.owed - debtPaid(l, due.interest, due.repaid) },
+      note: `${reason} by ${a.id}, for ${l.lender}`, moves: [{ from: account(a), to: `${id}.money`, amount, reason }, ...repayMoves(l, due.interest, due.repaid, true)] });
+    if (l.lender === allianceParty(a.id)) { kept.interest += due.interest; kept.repaid += due.repaid; }
+    return { id, part: part - amount };
+  });
+  const total = others.reduce((n, c) => n + c.nationalIncome, 0);
+  const share = (amount: number, weight: (c: CountryState) => number, rule: string, why: string): void => {
+    if (amount === 0) return;
+    const each = splitAmount(amount, others.map(weight), unitOf(state, 'money'));
+    calculate(state, { rule, section: '33', subject: `alliance.${a.id}`, inputs: { withheld: amount, members: others.length }, result: { returned: amount }, note: 'withheld from members in default',
+      moves: others.map((c, i) => ({ from: account(a), to: `${c.data.id}.money`, amount: each[i], reason: why })).filter((m) => m.amount > 0) });
+  };
+  share(kept.interest, () => 1 / others.length, incomeShareRule, incomeShareReason);
+  share(kept.repaid, (c) => (total === 0 ? 1 / others.length : c.nationalIncome / total), returnRule, returnReason);
+  return out;
+}
+
 /** Shares out this turn's real income that is not shared out yet, equally to the money unit. */
 function shareIncome(state: GameState, a: AllianceState): void {
   const income = incomeNotShared(state, a.id);
   const to = contributors(state, a);
   if (income === 0 || to.length === 0) return;
   const parts = splitAmount(income, to.map(() => 1 / to.length), unitOf(state, 'money'));
+  const toPay = withhold(state, a, to.map((c, i) => ({ id: c.data.id, part: parts[i] })), incomeWithheldReason);
   calculate(state, { rule: incomeShareRule, section: '24', subject: `alliance.${a.id}`, inputs: { income, members: to.length }, result: { each: parts[parts.length - 1] },
-    moves: to.map((c, i) => ({ from: account(a), to: `${c.data.id}.money`, amount: parts[i], reason: incomeShareReason })).filter((m) => m.amount > 0) });
+    moves: toPay.map((x) => ({ from: account(a), to: `${x.id}.money`, amount: x.part, reason: incomeShareReason })).filter((m) => m.amount > 0) });
 }
 
 /** Each contributor's part of an amount, by national income; the same for every member if nobody has any. */
-function partsOf(state: GameState, a: AllianceState, amount: number): { id: string; part: number }[] {
+function partsOf(state: GameState, a: AllianceState, amount: number): Part[] {
   let to = contributors(state, a);
   let total = to.reduce((x, c) => x + c.nationalIncome, 0);
   const alike = total === 0;
@@ -164,11 +211,14 @@ function partsOf(state: GameState, a: AllianceState, amount: number): { id: stri
 
 /** Pays these members their part of the amount. One logged "allianceReturn" calculation, which also sets what the split has left. */
 function giveBack(state: GameState, a: AllianceState, amount: number, members: readonly string[], left: (returned: number) => AllianceParts, note: string): void {
-  const paid = amount === 0 ? [] : partsOf(state, a, amount).filter((x) => x.part > 0 && members.includes(x.id));
-  const returned = paid.reduce((x, p) => x + p.part, 0);
-  const sets = splitSets(a, left(returned));
+  const { budget } = a;
+  const due = amount === 0 ? [] : partsOf(state, a, amount).filter((x) => x.part > 0 && members.includes(x.id));
+  const sum = (of: Part[]): number => of.reduce((x, p) => x + p.part, 0);
+  const sets = splitSets(a, left(sum(due))); // withheld money leaves the budget too
+  const paid = withhold(state, a, due, returnWithheldReason).filter((x) => x.part > 0);
+  const returned = sum(paid);
   if (returned === 0 && sets.length === 0) return;
-  calculate(state, { rule: returnRule, section: '24', subject: `alliance.${a.id}`, inputs: { budget: a.budget, shared: amount }, result: { returned }, note,
+  calculate(state, { rule: returnRule, section: '24', subject: `alliance.${a.id}`, inputs: { budget, shared: amount }, result: { returned }, note,
     moves: paid.map((x) => ({ from: account(a), to: `${x.id}.money`, amount: x.part, reason: returnReason })), sets });
 }
 
