@@ -576,6 +576,7 @@ A country never gives its resources away; export always means a sale. Every coun
 | War | Can never declare war | Must join the war when the vassal is attacked |
 | Sanctions | Respects its protector's sanctions: no trade at all with a country the protector sanctions, as long as the sanction and the vassalage last. Its own relation with that country does not take the −50, because it was not its choice | Decides them alone; the vassal's own sanctions do not bind it |
 | Resources | Covers its own needs first | Has the first right to the vassal's surplus, at half the world price and without transport cost |
+| Intelligence | Gets nothing from its protector | Always sees the vassal's full data without spying, and every report the vassal's spies get, in the same turn (section 49) |
 | Victory | — | Its vassals count for the Domination and the Diplomacy victory (section 54) |
 
 The loan and then a tribute come before the fee. If the rest of a vassal's budget is not enough for the full 25%, the protection ends. A vassal sets its own taxes, like every country.
@@ -1033,6 +1034,8 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 - Money for actions does not count as spying power and is spent only after a success.
 
 Countries with a No spying alliance do not spy on each other (section 22).
+
+**Vassals share intelligence one way — Agreed on 23 December 2026 (built in the military phase).** The protector sees its vassal's full data and all reports of the vassal's spies; the vassal gets nothing back. Only information is shared, never money, spying power or counter-spying, and the protector cannot buy actions with the vassal's success. The protector does not get reports on a country with which it has a No spying alliance itself. The sharing ends with the vassalage.
 
 Example, diplomacy: A spends 0.5 million on B (B's budget 100 million) for a diplomacy score of 20; trade 5% of the smaller GDP gives 15; A's culture at 60% of the world's highest gives 12. Target 47; R moves from 10 to 17.4 next turn.
 
