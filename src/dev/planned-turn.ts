@@ -5,7 +5,8 @@ import { agreementStage, type AgreementOrdersOf } from '../game/agreements.ts';
 import { allianceStage, type AllianceOrdersOf, type AllianceResult } from '../game/alliances.ts';
 import { inflationStage, taxStage } from '../game/budget.ts';
 import { dealStage, type DealOrdersOf } from '../game/deals.ts';
-import { departmentStage } from '../game/departments.ts';
+import { departmentStage, type ShareOrder } from '../game/departments.ts';
+import { forceShareStage, upkeepStage, type ForceOrdersOf, type ForceResult } from '../game/forces.ts';
 import { spyingShareStage, spyingStage, type SpyingOrdersOf } from '../game/spying.ts';
 import { spyActionStage, type SpyActionOrdersOf, type SpyActionResult } from '../game/spy-actions.ts';
 import { diplomacyShareStage, diplomacyStage, type DiplomacyOrdersOf } from '../game/diplomacy.ts';
@@ -22,7 +23,7 @@ import { systemStage, type RuleOrders } from '../game/systems.ts';
 import { tradeStage, type TradeOrder } from '../game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../game/turn.ts';
 import { workforceStage } from '../game/workforce.ts';
-import type { CountryState } from '../game/world-turn1.ts';
+import type { CountryState, DepartmentKey } from '../game/world-turn1.ts';
 import { developmentPlan } from './dev-plan.ts';
 import { loanPlan } from './loan-plan.ts';
 
@@ -45,6 +46,10 @@ export interface TestOrders {
   rules?(state: GameState): (countryId: string) => RuleOrders;
   repay(state: GameState): RepayOrdersOf;
   afterPayments?(state: GameState, results: LoanResult[]): void;
+  /** The share of the money for defence, or null for no change; the plan's other shares get the rest in proportion. */
+  defence?(state: GameState): (countryId: string) => number | null;
+  forces?(state: GameState): ForceOrdersOf;
+  afterForces?(state: GameState, results: ForceResult[]): void;
   sanctions?(state: GameState): SanctionOrdersOf;
   science?(state: GameState): ScienceOrdersOf;
   diplomacy?(state: GameState): DiplomacyOrdersOf;
@@ -59,6 +64,16 @@ export interface TestOrders {
   purchases?(state: GameState, planned: TradeOrder[]): TradeOrder[];
   orders(state: GameState): LoanOrdersOf;
   afterLoans?(state: GameState, results: LoanResult[]): void;
+}
+
+/** The plan's order for the departments with this share for defence. */
+function withDefence(planned: ShareOrder | null, c: CountryState, share: number | null): ShareOrder | null {
+  const now = c.departmentShares.defence;
+  const defence = share ?? now;
+  if (defence === now && (defence === 0 || planned === null)) return planned;
+  const out: ShareOrder = { defence };
+  for (const k of Object.keys(c.departmentShares) as DepartmentKey[]) if (k !== 'defence') out[k] = (planned?.[k] ?? c.departmentShares[k] / (1 - now)) * (1 - defence);
+  return out;
 }
 
 /** The stages with the plan's orders; everything else as in turn.ts. */
@@ -77,8 +92,12 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       if (withLoans === 'disasters') random?.disasters(s);
       const paid = loanPaymentStage(s, loans?.repay(s));
       own?.afterPayments?.(s, paid);
-      departmentStage(s, (id) => plan.shares(s, country(id)));
+      upkeepStage(s);
+      const defence = own?.defence?.(s);
+      departmentStage(s, (id) => withDefence(plan.shares(s, country(id)), country(id), defence?.(id) ?? null));
       scienceShareStage(s, own?.science?.(s)); diplomacyShareStage(s, own?.diplomacy?.(s)); spyingShareStage(s, own?.spying?.(s));
+      const split = forceShareStage(s, own?.forces?.(s));
+      own?.afterForces?.(s, split);
     },
     workforce: (s) => { plan.startTurn(s); workforceStage(s, (id) => plan.workforce(s, country(id))); },
     nationalDevelopment: (s) => {

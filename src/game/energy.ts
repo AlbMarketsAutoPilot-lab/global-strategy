@@ -4,6 +4,7 @@ import type { GameState } from './state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import { capacityThisTurn, minedKeys } from './extraction.ts';
+import { forcesClaim } from './forces.ts';
 import { researchClaim } from './metals.ts';
 import { isFuelMine, type CapitalSector } from './mining.ts';
 import { materialsPerOutput } from './effects.ts';
@@ -25,11 +26,13 @@ export interface EnergyPlan {
   needed: number;
   industryNeeds: Needs;
   manufacturingNeeds: Needs;
-  /** Share of its possible output that a sector's materials allow, after research has taken its metals. */
+  /** Share of its possible output that a sector's materials allow, after research and the forces have taken theirs. */
   industryCan: number;
   manufacturingCan: number;
   /** Industry products manufacturing needs, units. */
   productsNeeded: number;
+  /** Whole units the forces take before the factories. */
+  forForces: Needs;
 }
 
 /** `possible` = what each sector could make with all its supplies; `staffed` = share of the mines the miners can run.
@@ -46,11 +49,12 @@ export function planEnergy(state: GameState, c: CountryState, base: Prices, poss
     coming[r] = n;
     if (n > 0 && !fuelMine) otherWorth += n * (base[r] as number);
   }
+  const forForces = forcesClaim(state, c, coming);
   const materialShare = (n: Needs): number => {
     let share = 1;
     for (const r of resourceKeys) {
       const need = n[r] ?? 0;
-      if (need > 0) share = Math.min(share, Math.max(0, c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r)) / need);
+      if (need > 0) share = Math.min(share, Math.max(0, c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r) - (forForces[r] ?? 0)) / need);
     }
     return share;
   };
@@ -66,5 +70,5 @@ export function planEnergy(state: GameState, c: CountryState, base: Prices, poss
   let needed = needs.mining.energy * otherWorth + needs.industry.energy * possible.industry * industryCan
     + needs.manufacturing.energy * possible.manufacturing * manufacturingCan;
   for (const k of ['tourism', 'trade', 'finance'] as const) needed += needs[k].energy * possible[k];
-  return { needed: needed / PER, industryNeeds, manufacturingNeeds, industryCan, manufacturingCan, productsNeeded };
+  return { needed: needed / PER, industryNeeds, manufacturingNeeds, industryCan, manufacturingCan, productsNeeded, forForces };
 }

@@ -22,6 +22,8 @@ export interface SystemRules {
   revoltThreshold: number;
   /** Extra research points, as a share (science.ts). */
   researchSpeed: number;
+  /** Extra new power of the forces for the same money, as a share (forces.ts). */
+  militaryProduction: number;
 }
 
 /** The rules of a country's system. */
@@ -38,6 +40,7 @@ export function systemProblem(key: string, s: Settings): string {
   if (!(r.productivity > -1 && Number.isFinite(r.productivity))) return `${key}.productivity must be above -1: ${r.productivity}`;
   if (!(r.servicesEfficiency >= -1 && Number.isFinite(r.servicesEfficiency))) return `${key}.servicesEfficiency must be -1 or more: ${r.servicesEfficiency}`;
   if (!(r.researchSpeed >= -1 && Number.isFinite(r.researchSpeed))) return `${key}.researchSpeed must be -1 or more: ${r.researchSpeed}`;
+  if (!(r.militaryProduction > -1 && Number.isFinite(r.militaryProduction))) return `${key}.militaryProduction must be above -1: ${r.militaryProduction}`;
   return '';
 }
 

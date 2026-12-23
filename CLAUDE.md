@@ -327,7 +327,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 
 | Step | Task | Doc sections | Values to test | Effort | Status |
 |---|---|---|---|---|---|
-| 1 | Defence department, the five forces, soldiers, materials, upkeep | 8, 9, 11, 46, 48, 53 | prices, upkeep, soldiers | medium | |
+| 1 | Defence department, the five forces, soldiers, materials, upkeep | 8, 9, 11, 46, 48, 53 | prices, upkeep, soldiers | medium | Done |
 | 2 | Land, Sea, Air and Space sciences; forces and war plan in spy reports; theft | 47, 49 | — | medium | |
 | 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | |
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | |
@@ -352,6 +352,18 @@ Rules (the war itself is in section 48 and not repeated here):
 - **Vassals:** ★ "stronger" = greater military strength, checked only at the start. ★ No start during a war; a Military alliance ends when a country becomes a vassal. ★ The protector buys before a trade ally. ★ Alliances and vassalages go on when the two stop being neighbours; renewing an alliance needs a border. One-way reports are read in `knowledge.ts`, nothing is stored twice.
 - **Uprisings:** ★ only ground forces fight; old debts stay with the conqueror; the freed country gets the conqueror's science levels.
 
+**Step 1 (built):** `src/game/forces.ts` (orders, upkeep, soldiers, building, purchases) and `force-terms.ts` (`soldiersFor`, `upkeepPlan`, `totalPower`; only type imports); settings `forces` (price, soldiers and materials per force, `upkeepShare` 0.10, `perTransportLevel` 0.05, `materialMargin` 1.25), `militaryProduction` in `systems`, `departmentShares.defence` 0. State: `country.forces.<ground|bombers|drones|airDefence|navy>` (whole units) and `country.forceShares.<force>` (empty = equal); `country.military` is their sum. Orders of a test game: `defence` (the share) and `forces` (the split) in `TestOrders`. Owner, 23 December 2026:
+- Order in a turn: `upkeepStage` in stage 2 after the loans and before the departments, `forceShareStage` last in stage 2; `placeSoldiers` twice in stage 3 (from unassigned before the automatic placement, from services at the very end); `buildForces` in stage 4 right after research has its metals; `materialOrders` in stage 8 right after the science metals, before deals.
+- ★ Without a split order the money goes equally to all forces the country can use. ★ An order for a navy without a coast is refused.
+- ★ Only whole units; the money of what cannot be built stays in the reserve. ★ A missing material cuts only the forces that need it, all alike. Too few soldiers cut all new power alike.
+- ★ Soldiers of existing power come first. Power whose soldiers are missing stays and costs upkeep, but must not fight (step 3: compare `soldiersOf(c)` with `soldiersFor(c.forces, s)`). ★ Automatic soldiers are unskilled; others only by order, each counts as one. No pay. Those no longer needed go back to services at once; no automatic placement in a turn with an own order into or out of the military.
+- ★ Upkeep follows the list price; new power pays from the next turn. ★ The system and Transport are added, then × efficiency. ★ No way to disband by order.
+- ★ The money for next turn's materials is set aside before building. A country without own mines buys in the first year and builds from the second. The energy plan leaves the materials to the forces (`forcesClaim`), and power plants do not burn their oil (`keepOil` in `use.ts`).
+- `calculate` accepts the upkeep without a department only as the rule `forcesUpkeep` with exactly the payment of `upkeepPlan`, and lowers the forces itself. Log: `forceShares`, `forcesUpkeep`, `defaultSoldiers`, `forcesBuilt`, `materialPurchase`; yearly report: `army`.
+- The four known games are exactly as before with the new settings and fields taken out; with them the fingerprints are 77e4c8c9998d1916 with the plan, f3c223ee4a05ff85 without orders, c45f352ea40b4e13 with loans, 8ef69c24d73c0b8a with disasters. Compare step 2 with these.
+- Known: with the test plan, the plan's own moves use up much of the 20% limit, so new power is sometimes short of soldiers, as with scientists.
+- Tests: `tests/forces.test.ts` and `tests/forces-game.test.ts` (20 turns with random orders); 22 rules broken on purpose were all caught.
+
 Known games (seed 12345, turn 20) must keep the same money and GDP without military orders: 8,916 / 313 with the plan (742b3a3885c2dd03), 5,975 / 899 without orders (b4ae696a8b95f70f), 8,888 / 306 with loans (845564d194c1ad2c), 8,728 / 317 with disasters (d3f67c9b2e1e487f). After each step compare the fingerprints with the new settings and empty new fields taken out. A game of 20 turns takes about 16 seconds; run the four at the same time.
 
 Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong, effect of plans; the mix of the five forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
@@ -366,7 +378,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 1 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 2 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

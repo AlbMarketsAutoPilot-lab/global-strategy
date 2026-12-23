@@ -33,8 +33,12 @@ export const capitalKeys = ['agriculture', 'industry', 'manufacturing', 'energy'
 export type CapitalKey = (typeof capitalKeys)[number];
 
 /** The departments that exist so far (section 11; departments.ts lists the closed ones). */
-export const departmentKeys = ['economy', 'health', 'infrastructure', 'education', 'science', 'diplomacy', 'spying'] as const;
+export const departmentKeys = ['economy', 'health', 'infrastructure', 'education', 'science', 'diplomacy', 'spying', 'defence'] as const;
 export type DepartmentKey = (typeof departmentKeys)[number];
+
+/** The five forces of section 48 (forces.ts). */
+export const forceKeys = ['ground', 'bombers', 'drones', 'airDefence', 'navy'] as const;
+export type ForceKey = (typeof forceKeys)[number];
 
 /** The 23 sub-branches of science (sections 14 and 47), in the concept's order. `space` is the military domain,
  *  `satellites` is "Space and satellites" (science.ts). */
@@ -93,7 +97,13 @@ export interface CountryState {
   /** Science per sub-branch (science.ts); a missing value is 0. No shares at all = equal shares for every open sub-branch.
    *  Value addresses <country>.research.<level|points|share>.<sub-branch>. */
   research: Record<ResearchKey, Partial<Record<SubBranchKey, number>>>;
+  /** The sum of the five forces, units of power. */
   military: number;
+  /** Power of each force, whole units (forces.ts, section 48); 0 at the start. Value addresses <country>.forces.<force>. */
+  forces: Record<ForceKey, number>;
+  /** Standing shares of the defence money for each force, together 1; empty = equal for all it can use. Value addresses
+   *  <country>.forceShares.<force>; a missing value is 0. */
+  forceShares: Partial<Record<ForceKey, number>>;
   culture: number;
   diplomaticInfluence: number;
   /** People without a job in the last turn played, and their share of the workforce without students, 0 to 1
@@ -230,10 +240,10 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, navy: 0 }, forceShares: {}, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
-      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},
+      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0, defence: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),

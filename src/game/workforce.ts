@@ -22,6 +22,7 @@
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { expectedMetals } from './metals.ts';
+import { dugLastTurn, placeSoldiers } from './forces.ts';
 import { placeScientists, type MetalsFor } from './science.ts';
 import { calculate } from './calclog.ts';
 import { economicSectorKeys, placeKeys, sectorKeys, skillKeys, type EconomicSectorKey, type PlaceKey, type SectorKey, type SkillKey } from './ledger.ts';
@@ -222,7 +223,7 @@ const noEnrolment: EnrolmentOf = () => null;
 
 /**
  * Stage 3 (section 41), country by country: graduation (Phase 3 step 5), then the student places already taken are paid (Phase 6 step 4), then the allocation orders, then the
- * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, the default enrolment, the budget efficiency that follows from the staff, and the default scientists (Phase 7 step 2; not in a country that gave an order into or out of research). The 20% move limit counts allocation and enrolment together, from the place sizes after
+ * enrolment orders; then, when every country has given its orders, the automatic placement of whoever is still unassigned, the default enrolment, the budget efficiency that follows from the staff, and the default scientists (Phase 7 step 2; not in a country that gave an order into or out of research). Soldiers (Phase 12 step 1; not after an order into or out of the military) come from the unassigned before the automatic placement, then last from services. The 20% move limit counts allocation and enrolment together, from the place sizes after
  * graduation. Returns what happened to each order.
  */
 export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, enrolmentOf: EnrolmentOf = noEnrolment, metalsFor: MetalsFor = expectedMetals(state)): { orders: OrderResult[]; enrolment: EnrolmentResult[] } {
@@ -230,6 +231,8 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
   const enrolled: EnrolmentResult[] = [];
   const byDefault: [CountryState, Record<PlaceKey, number>][] = [];
   const byDefaultScience: [CountryState, Record<PlaceKey, number>][] = [];
+  const byDefaultSoldiers: [CountryState, Record<PlaceKey, number>][] = [];
+  const dug = dugLastTurn(state);
   const base = basePrices(state); // for the free jobs of the mines
   for (const c of state.countries) {
     graduate(state, c);
@@ -240,17 +243,21 @@ export function workforceStage(state: GameState, ordersOf: OrdersOf = noOrders, 
     if (enrolment === null) byDefault.push([c, left]);
     const ownResearch = orders.some((o) => o.from === 'research' || o.to === 'research') || (enrolment ?? []).some((o) => o.from === 'research');
     if (!ownResearch) byDefaultScience.push([c, left]);
+    const ownMilitary = orders.some((o) => o.from === 'military' || o.to === 'military') || (enrolment ?? []).some((o) => o.from === 'military');
+    if (!ownMilitary) byDefaultSoldiers.push([c, left]);
     if (orders.length > 0) for (const r of allocate(state, c.data.id, orders, left)) all.push(r);
     if (enrolment !== null && enrolment.length > 0) for (const r of enrol(state, c.data.id, enrolment, left)) enrolled.push(r);
   }
   const mode: string = state.settings.unassignedWorkers;
   if (mode !== 'wait' && mode !== 'autoPlace') throw new Error(`Unknown unassignedWorkers: ${mode}`);
   if (mode === 'autoPlace') {
+    for (const [c, left] of byDefaultSoldiers) placeSoldiers(state, c, 'unassigned', left, dug.get(c.data.id) ?? {});
     const farmers = newFarmers(state.countries, state.settings); // after every country's orders: export farming is shared by the world
     for (const c of state.countries) placeUnassigned(state, c, farmers.get(c.data.id) as NewFarmers, base);
   }
   for (const [c, left] of byDefault) enrolByDefault(state, c, left);
   for (const c of state.countries) countEfficiency(state, c);
   for (const [c, left] of byDefaultScience) placeScientists(state, c, left, metalsFor(c.data.id));
+  for (const [c, left] of byDefaultSoldiers) placeSoldiers(state, c, 'services', left, dug.get(c.data.id) ?? {});
   return { orders: all, enrolment: enrolled };
 }

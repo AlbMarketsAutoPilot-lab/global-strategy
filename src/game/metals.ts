@@ -12,7 +12,7 @@
 //   it is set aside before the scientists are paid (metalsMoney, science.ts).
 // Needs are rounded up to whole units once per metal and turn.
 import type { GameState } from './state.ts';
-import type { CountryState, ResourceKey } from './world-turn1.ts';
+import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { capacityThisTurn } from './extraction.ts';
 import { roundDown, unitOf } from './ledger.ts';
@@ -42,23 +42,28 @@ function metalStore(state: GameState, r: MetalKey, scientists: number): number {
   return roundUp(metalNeed(r, scientists * margin, state.settings), unitOf(state, r));
 }
 
-/** Money to set aside for next turn's metals of this many scientists: all of them bought at today's price, from as far as can be. */
-export function metalsMoney(state: GameState, c: CountryState, scientists: number): number {
+/** What a price is multiplied by with the dearest transport a country could pay. */
+export function dearestTransport(state: GameState, c: CountryState): number {
   const t = state.settings.transportCost;
-  let n = 0;
-  for (const r of metalKeys) n += metalStore(state, r, scientists) * (state.prices[r] ?? 0);
-  return roundUp(n * (1 + t.base + costPerKm(c, state.settings) * farthestKm + t.landlockedExtra), unitOf(state, 'money'));
+  return 1 + t.base + costPerKm(c, state.settings) * farthestKm + t.landlockedExtra;
 }
 
-/** Metals each country's mines dug in a turn, from the log, by country id. */
-function dugIn(state: GameState, turn: number): Map<string, Partial<Record<MetalKey, number>>> {
-  const out = new Map<string, Partial<Record<MetalKey, number>>>();
+/** Money to set aside for next turn's metals of this many scientists: all of them bought at today's price, from as far as can be. */
+export function metalsMoney(state: GameState, c: CountryState, scientists: number): number {
+  let n = 0;
+  for (const r of metalKeys) n += metalStore(state, r, scientists) * (state.prices[r] ?? 0);
+  return roundUp(n * dearestTransport(state, c), unitOf(state, 'money'));
+}
+
+/** What each country's mines dug in a turn, from the log, by country id. */
+export function dugIn(state: GameState, turn: number): Map<string, Partial<Record<ResourceKey, number>>> {
+  const out = new Map<string, Partial<Record<ResourceKey, number>>>();
   const entries = state.calcLog.entries;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn >= turn; i--) {
     const e = entries[i];
     if (e.turn !== turn || e.rule !== 'extraction') continue;
     const dug = out.get(e.subject) ?? {};
-    for (const r of metalKeys) if (e.result[r] !== undefined) dug[r] = (dug[r] ?? 0) + e.result[r];
+    for (const r of resourceKeys) if (e.result[r] !== undefined) dug[r] = (dug[r] ?? 0) + e.result[r];
     out.set(e.subject, dug);
   }
   return out;
@@ -119,6 +124,12 @@ export function suppliedMetals(state: GameState): MetalsFor {
   const log = metalsLog(state);
   const byId = new Map(state.countries.map((c) => [c.data.id, c]));
   return (id) => (log.get(id)?.supply ?? 0) * (byId.get(id) as CountryState).jobs.expert.research;
+}
+
+/** Stage 8: units of a resource that research wants in store for next turn, by country. */
+export function researchStore(state: GameState): (countryId: string, r: ResourceKey) => number {
+  const log = metalsLog(state);
+  return (id, r) => ((metalKeys as readonly string[]).includes(r) ? metalStore(state, r as MetalKey, log.get(id)?.wanted ?? 0) : 0);
 }
 
 /** Stage 8: what the science departments buy for next turn. */

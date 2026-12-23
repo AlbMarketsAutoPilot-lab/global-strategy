@@ -11,7 +11,7 @@
 // 3. the energy sector makes only what is needed (energy is not stored or traded) and burns no lithium that research and
 //    manufacturing need this turn;
 // 4. energy share = energy made ÷ energy needed, the same for every sector;
-// 5. other mines, the metals of research (metals.ts), industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
+// 5. other mines, the metals of research (metals.ts), the new power of the forces (forces.ts), industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
 // In a revolt a strike closes the same share of every sector (revolts.ts): output, energy and materials fall by it.
 // The materials a sector gets are always enough for the energy it gets, so nothing is used for goods that are not made.
 import type { GameState } from './state.ts';
@@ -26,6 +26,7 @@ import { countUnemployed, employedIn, possibleOutput, powerWorkersNeeded, withPl
 import { PER, planEnergy, stockNeeds } from './energy.ts';
 import { eatAtHome } from './food.ts';
 import { capitalSectors, fuelMinesOf, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
+import { buildForces } from './forces.ts';
 import { researchClaim, useMetals } from './metals.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { atWork } from './revolts.ts';
@@ -126,7 +127,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   }
 
   // 2. The energy needed: other mines in full, and each sector as far as its materials allow.
-  const { needed: energyNeeded, industryNeeds, manufacturingNeeds, industryCan, manufacturingCan, productsNeeded } = planEnergy(state, c, base, possible, staffed, true);
+  const { needed: energyNeeded, industryNeeds, manufacturingNeeds, industryCan, manufacturingCan, productsNeeded, forForces } = planEnergy(state, c, base, possible, staffed, true);
   const otherMines = minedKeys(s).filter((r) => !isFuelMine(r, c));
 
   // 3 and 4. The energy sector makes at most what is needed; everyone gets the same share.
@@ -135,7 +136,8 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     const planned = Math.min(possible.energy / PER, energyNeeded);
     let made = 0;
     const keepLithium = researchClaim(state, c, 'lithiumT') + roundUp((manufacturingNeeds.lithiumT ?? 0) * manufacturingCan, unitOf(state, 'lithiumT'));
-    if (planned > 0) made = planned * useResources(state, id, { fuel: needs.energy.fuel * planned }, 'energy', { keepLithium }).share;
+    const keepOil = forForces.oilKbd ?? 0;
+    if (planned > 0) made = planned * useResources(state, id, { fuel: needs.energy.fuel * planned }, 'energy', { keepLithium, ...(keepOil > 0 ? { keepOil } : {}) }).share;
     output.energy = roundDown(made * PER, unit);
     energyShare = Math.min(1, made / energyNeeded);
     inputs.energyNeeded = energyNeeded;
@@ -151,6 +153,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   }
   output.mining = roundDown(mined, unit);
   useMetals(state, c);
+  buildForces(state, c);
   if (possible.industry > 0) {
     const supply = useResources(state, id, industryNeeds, 'industry', { atMost: energyShare * industryCan }).share;
     inputs.industrySupply = supply;

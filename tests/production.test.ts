@@ -82,7 +82,8 @@ test('automatic placement: after the orders, unskilled fill farming up to the wa
   }
   const n = g.calcLog.entries.length;
   workforceStage(g);
-  assert.equal(g.calcLog.entries.length, n, 'nobody left to place: nothing logged');
+  assert.deepEqual(g.calcLog.entries.slice(n).map((e) => e.rule), ['defaultSoldiers'], 'nobody left to place: only the 5 soldiers without forces go back to services');
+  assert.deepEqual([c.jobs.expert.military, c.jobs.expert.services], [0, all.expert]);
 });
 
 test('"wait": unassigned workers stay where they are; unknown settings are refused', () => {

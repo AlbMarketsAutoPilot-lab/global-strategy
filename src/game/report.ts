@@ -3,11 +3,12 @@
 // only from the move record (ledger.ts) and the calculation log (calclog.ts), working back from the values as they
 // are now, so it also works for past turns. It only reads: the game state is never changed.
 import type { GameState } from './state.ts';
-import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, type SubBranchKey } from './world-turn1.ts';
+import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, type SubBranchKey } from './world-turn1.ts';
 import { countries140 } from '../data/countries140.ts';
 import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
+import { upkeepRule } from './force-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
@@ -49,6 +50,11 @@ export interface YearlyReport {
   /** Spying of the year (section 49): its reports, who caught its spies and whose spies it caught. A victim is not told of a success.
    *  stolen and stirred: what its own agents did. unrest: happiness points it lost to foreign agents, without their names. */
   spying: { reports: SpyReport[]; caughtBy: string[]; caught: string[]; stolen: { from: string; subBranch: SubBranchKey; level: number }[]; stirred: { target: string; points: number }[]; unrest: number };
+  /** The army of the year (forces.ts, section 48): power at its end; what was built and disbanded; the upkeep due and paid; money paid for new
+   *  power and what budget efficiency took of it; soldiers at the end and those the power needs; materials used, and for next year bought and
+   *  missing, with their cost; what new power was short of. */
+  army: { power: Record<string, number>; built: Record<string, number>; disbanded: Record<string, number>; upkeepDue: number; upkeepPaid: number; paid: number; lost: number;
+    soldiers: number; soldiersNeeded: number; used: Record<string, number>; bought: Record<string, number>; missing: Record<string, number>; materialsCost: number; shortOf: string };
 }
 
 /** Every value and account address of one country, in a fixed order: accounts first, then the other values. */
@@ -66,6 +72,7 @@ export function countryAddresses(id: string): string[] {
   for (const o of countries140) if (o.id !== id) a.push(`${id}.diplomacyShares.${o.id}`, `${id}.spyingShares.${o.id}`, `${id}.thefts.${o.id}`, `world.relations.${pairKey(id, o.id)}`, `world.agreements.${pairKey(id, o.id)}`);
   for (const k of spyingUses) a.push(`${id}.spyingShares.${k}`);
   for (const what of researchKeys) for (const k of subBranchKeys) a.push(`${id}.research.${what}.${k}`);
+  for (const k of forceKeys) a.push(`${id}.forces.${k}`, `${id}.forceShares.${k}`);
   for (const r of resourceKeys) a.push(`${id}.extractionCapacity.${r}`);
   return a;
 }
@@ -187,7 +194,35 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     if (attempt.spy === countryId && !attempt.success) spying.caughtBy.push(attempt.target);
     if (attempt.target === countryId && !attempt.success) spying.caught.push(attempt.spy);
   }
-  return { turn, countryId, threshold, significant, smallerChanges, spying };
+  const army: YearlyReport['army'] = { power: {}, built: {}, disbanded: {}, upkeepDue: 0, upkeepPaid: 0, paid: 0, lost: 0, soldiers: 0, soldiersNeeded: 0, used: {}, bought: {}, missing: {}, materialsCost: 0, shortOf: '' };
+  for (const k of forceKeys) {
+    const n = end[`${countryId}.forces.${k}`];
+    if (n > 0) army.power[k] = n;
+    army.soldiersNeeded += n * state.settings.forces.kinds[k].soldiers;
+  }
+  for (const k of skillKeys) army.soldiers += end[`${countryId}.workers.${k}.military`];
+  for (const e of entryById.values()) {
+    if (e.subject !== countryId) continue;
+    if (e.rule === upkeepRule) {
+      army.upkeepDue = e.result.due;
+      army.upkeepPaid = e.result.paid;
+      for (const k of forceKeys) if (e.result[`${k}Disbanded`] > 0) army.disbanded[k] = e.result[`${k}Disbanded`];
+    } else if (e.rule === 'forcesBuilt') {
+      for (const k of forceKeys) if (e.result[k] > 0) army.built[k] = e.result[k];
+      army.paid = e.result.effective + e.result.lost;
+      army.lost = e.result.lost;
+      army.shortOf = (e.note ?? '').replace('short of ', '');
+    } else if (e.rule === 'resourceUse' && (e.note ?? '').split(':')[0] === 'forces') {
+      for (const r of resourceKeys) if (e.result[r] > 0) army.used[r] = e.result[r];
+    } else if (e.rule === 'materialPurchase') {
+      for (const r of resourceKeys) {
+        if (e.result[`${r}Bought`] > 0) army.bought[r] = e.result[`${r}Bought`];
+        if (e.inputs[`${r}Asked`] > (e.result[`${r}Bought`] ?? 0)) army.missing[r] = e.inputs[`${r}Asked`] - e.result[`${r}Bought`];
+      }
+    }
+  }
+  for (const m of state.ledger.moves) if (m.turn === turn && m.department === 'defence' && m.from === `${countryId}.money` && entryById.get(m.calcId ?? 0)?.rule === 'trade') army.materialsCost += m.amount;
+  return { turn, countryId, threshold, significant, smallerChanges, spying, army };
 }
 
 function num(n: number): string {
@@ -240,6 +275,11 @@ export function reportText(r: YearlyReport): string[] {
   for (const x of r.spying.stolen) lines.push(`our agents stole ${x.subBranch} level ${x.level} from ${x.from}`);
   for (const x of r.spying.stirred) lines.push(`our agents raised unhappiness in ${x.target}: ${signed(-x.points)} happiness`);
   if (r.spying.unrest > 0) lines.push(`unrest from foreign agents: ${signed(-r.spying.unrest)} happiness`);
+  const a = r.army;
+  if (a.soldiers + a.soldiersNeeded > 0) lines.push(`army: ${namedNumbers(a.power)}; soldiers ${num(a.soldiers)} of ${num(a.soldiersNeeded)} needed`);
+  if (a.upkeepDue > 0) lines.push(`upkeep of the army: ${num(a.upkeepPaid)} paid of ${num(a.upkeepDue)}${Object.keys(a.disbanded).length > 0 ? `; disbanded: ${namedNumbers(a.disbanded)}` : ''}`);
+  if (a.paid > 0 || a.shortOf !== '') lines.push(`new power: ${namedNumbers(a.built)}, for ${num(a.paid)} (${num(a.lost)} lost to budget efficiency); materials used: ${namedNumbers(a.used)}${a.shortOf !== '' ? `; short of ${a.shortOf}` : ''}`);
+  if (Object.keys(a.bought).length + Object.keys(a.missing).length > 0) lines.push(`materials bought for next year's forces: ${namedNumbers(a.bought)}, for ${num(a.materialsCost)}; not found or not paid: ${namedNumbers(a.missing)}`);
   if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
   return lines;
 }

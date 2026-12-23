@@ -27,7 +27,7 @@ function withMoney(money: number, efficiency = 1, id = 'spain'): { g: GameState;
 
 test('the available money is split 40/16/20/15/5/3/1, rounded down, and stays in the national account', () => {
   const { g, c } = withMoney(1003);
-  assert.deepEqual(c.budget, { economy: 401, health: 160, infrastructure: 200, education: 150, science: 50, diplomacy: 30, spying: 10 });
+  assert.deepEqual(c.budget, { economy: 401, health: 160, infrastructure: 200, education: 150, science: 50, diplomacy: 30, spying: 10, defence: 0 });
   assert.equal(c.money, 1003);
   const e = g.calcLog.entries[0];
   assert.deepEqual([e.rule, e.inputs.available, e.result.reserve], ['departmentBudget', 1003, 2]);
@@ -39,7 +39,7 @@ test('what is not spent is reserve and is split again next turn', () => {
   investPublic(g, c, [{ sector: 'trade', amount: 300 }]);
   assert.deepEqual([c.money, c.budget.economy, c.budget.health], [700, 100, 160]);
   departmentStage(g);
-  assert.deepEqual(c.budget, { economy: 280, health: 112, infrastructure: 140, education: 105, science: 35, diplomacy: 21, spying: 7 });
+  assert.deepEqual(c.budget, { economy: 280, health: 112, infrastructure: 140, education: 105, science: 35, diplomacy: 21, spying: 7, defence: 0 });
 });
 
 test('no department spends more than its share, even with money left in the account', () => {
@@ -55,7 +55,8 @@ test('a payment without a department, or above what it may spend, is refused and
   const pay = (amount: number, department?: string) => ({ from: 'spain.money', to: 'outside.economy.money', amount, department });
   const bad: [unknown[], RegExp][] = [
     [[pay(1)], /must name its department/],
-    [[pay(1, 'defence')], /must name its department/],
+    [[pay(1, 'culture')], /must name its department/],
+    [[pay(1, 'defence')], /defence would go below 0/],
     [[pay(401, 'economy')], /economy would go below 0/],
     [[pay(300, 'economy'), pay(101, 'economy')], /economy would go below 0/],
     [[{ from: 'outside.economy.money', to: 'spain.money', amount: 1, department: 'economy' }], /Only a payment from a country's money/],
@@ -73,13 +74,13 @@ test('a share order stands until changed; impossible and closed ones are refused
   assert.equal(setShares(g, c, { economy: 0.5, health: 0.06 }).done, true);
   departmentStage(g);
   departmentStage(g);
-  assert.deepEqual(c.budget, { economy: 500, health: 60, infrastructure: 200, education: 150, science: 50, diplomacy: 30, spying: 10 });
+  assert.deepEqual(c.budget, { economy: 500, health: 60, infrastructure: 200, education: 150, science: 50, diplomacy: 30, spying: 10, defence: 0 });
   assert.equal(g.calcLog.entries.filter((e) => e.rule === 'departmentBudget').at(-1)?.result.reserve, 0);
   const bad: [Record<string, number>, RegExp][] = [
     [{ economy: 0.51 }, /more than 100%: 101%$/], [{ economy: -0.1 }, /must be from 0 to 1/], [{ health: NaN }, /must be from 0 to 1/],
     [{ economy: 1.5 }, /must be from 0 to 1/], [{ circus: 0.1 }, /^unknown department: circus/], [{}, /names no department/]];
-  for (const k of ['defence', 'culture']) bad.push([{ economy: 0.1, [k]: 0.01 }, new RegExp(`^${k} is not open until the .* phase$`)]);
-  assert.equal(Object.keys(closedDepartments).length, 2);
+  for (const k of ['culture']) bad.push([{ economy: 0.1, [k]: 0.01 }, new RegExp(`^${k} is not open until the .* phase$`)]);
+  assert.equal(Object.keys(closedDepartments).length, 1);
   const shares = { ...c.departmentShares };
   for (const [order, why] of bad) {
     const r = setShares(g, c, order as ShareOrder);

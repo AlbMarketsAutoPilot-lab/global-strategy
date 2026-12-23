@@ -42,8 +42,22 @@ export const settings = {
    *  level of Artificial intelligence (section 47), at most 1. */
   budgetEfficiency: { base: 0.80, fromStaff: 0.20, perAiLevel: 0.05 },
   /** OPEN — to test (not in the concept; owner, 22 December 2026, Phase 6 step 3). Share of the available money (tax +
-   *  reserve) each department gets at the start (science since Phase 7 step 2 and diplomacy since Phase 8 step 1 and spying since Phase 11 step 1, all taken from health); a country may change its own shares. Together at most 1. */
-  departmentShares: { economy: 0.40, health: 0.16, infrastructure: 0.20, education: 0.15, science: 0.05, diplomacy: 0.03, spying: 0.01 },
+   *  reserve) each department gets at the start (science since Phase 7 step 2 and diplomacy since Phase 8 step 1 and spying since Phase 11 step 1, all taken from health; defence starts at 0, Phase 12 step 1); a country may change its own shares. Together at most 1. */
+  departmentShares: { economy: 0.40, health: 0.16, infrastructure: 0.20, education: 0.15, science: 0.05, diplomacy: 0.03, spying: 0.01, defence: 0 },
+  /** OPEN — to test (sections 11, 46, 48 and 53, agreed). The five forces (forces.ts), per unit of power: list price in money,
+   *  soldiers and materials. upkeepShare: a year's upkeep as a share of the price; perTransportLevel: more new power for the same
+   *  money per level of Transport, added to the system's militaryProduction. Not in the concept (owner, 23 December 2026, Phase 12
+   *  step 1): the department buys materialMargin × the materials it could use next turn. */
+  forces: {
+    kinds: {
+      ground: { price: 100_000, soldiers: 10, materials: { ironOreKt: 2, oilKbd: 1 } },
+      bombers: { price: 100_000, soldiers: 3, materials: { bauxiteKt: 1, oilKbd: 1 } },
+      drones: { price: 50_000, soldiers: 3, materials: { rareEarthsT: 0.5, bauxiteKt: 0.5 } },
+      airDefence: { price: 100_000, soldiers: 3, materials: { bauxiteKt: 1, oilKbd: 1 } },
+      navy: { price: 100_000, soldiers: 3, materials: { ironOreKt: 2, oilKbd: 1 } },
+    },
+    upkeepShare: 0.10, perTransportLevel: 0.05, materialMargin: 1.25,
+  },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
    *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */
@@ -284,14 +298,14 @@ export const settings = {
   /** OPEN — to test (section 46, agreed there; owner, 22 December 2026). The premade systems of government: highest tax rate;
    *  economic productivity and public services efficiency as a change (0.10 = +10%); score and weight of freedom in
    *  happiness (section 13; high 15, medium 10, low 5); revolt threshold (revolts.ts); research speed as a change
-   *  (science.ts). Military production, declaring war and "My own system" come with their phases. */
+   *  (science.ts); military production as a change (forces.ts). Declaring war and "My own system" come with their phases. */
   systems: {
-    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05 },
-    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05 },
-    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20, researchSpeed: 0 },
-    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30, researchSpeed: 0 },
-    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10, researchSpeed: 0 },
-    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10, researchSpeed: 0.10 },
+    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: 0 },
+    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: -0.05 },
+    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20, researchSpeed: 0, militaryProduction: 0.05 },
+    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30, researchSpeed: 0, militaryProduction: 0.15 },
+    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10, researchSpeed: 0, militaryProduction: 0.05 },
+    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10, researchSpeed: 0.10, militaryProduction: 0 },
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);

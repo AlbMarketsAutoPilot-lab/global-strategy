@@ -14,6 +14,7 @@
 //   <country>.diplomacyShares.<other country>   (Phase 8 step 1; missing = 0, set to 0 removes it)
 //   <country>.spyingShares.<counterSpying|actions|other country>   (Phase 11 step 1; missing = 0, set to 0 removes it)
 //   <country>.thefts.<other country>   (Phase 11 step 4; the turn of the last theft; missing = 0, set to 0 removes it)
+//   <country>.forces.<force>  .forceShares.<force>   (Phase 12 step 1; a missing share = 0, set to 0 removes it)
 //   <country>.research.<level|points|share>.<sub-branch>   (Phase 7 step 1; missing = 0, set to 0 removes it)
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
@@ -27,9 +28,10 @@
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
-import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
-import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
+import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, ForceKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
+import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
 import { earlyPayment, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
+import { totalPower, upkeepPlan, upkeepReason, upkeepRule } from './force-terms.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
@@ -193,6 +195,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     const use = p[2] === 'counterSpying' || p[2] === 'actions' ? p[2] : findCountry(state, p[2]).data.id;
     return { get: () => of[use] ?? 0, set: (v) => { if (v === 0) delete of[use]; else of[use] = v; } };
   }
+  if (p.length === 3 && (p[1] === 'forces' || p[1] === 'forceShares') && (forceKeys as readonly string[]).includes(p[2])) {
+    const k = p[2] as ForceKey;
+    if (p[1] === 'forces') return { get: () => c.forces[k], set: (v) => { c.forces[k] = v; } };
+    return { get: () => c.forceShares[k] ?? 0, set: (v) => { if (v === 0) delete c.forceShares[k]; else c.forceShares[k] = v; } };
+  }
   if (p.length === 3 && p[1] === 'food' && (foodRecordKeys as readonly string[]).includes(p[2])) {
     const k = p[2] as FoodRecordKey;
     return { get: () => c.food[k], set: (v) => { c.food[k] = v; } };
@@ -248,7 +255,7 @@ export interface Calculation {
   inputs: Record<string, number>;
   result: Record<string, number>;
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
-   *  department that pays (except inflation on the reserve and payments of loans); what that department may still spend goes down by the same amount. */
+   *  department that pays (except inflation on the reserve, payments of loans and the upkeep of the forces); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100. */
   sets?: { address: string; value: number }[];
@@ -257,7 +264,7 @@ export interface Calculation {
 }
 
 /** Only these calculations may take money from a country without a department: inflation on the reserve, which is a loss and not a
- *  payment (Phase 6 step 5b, budget.ts), and loans (below). */
+ *  payment (Phase 6 step 5b, budget.ts), loans and the upkeep of the forces (below). */
 export const inflationRule = 'reserveInflation';
 export const inflationReason = 'inflation on the reserve';
 
@@ -307,6 +314,19 @@ function loanSets(state: GameState, calc: Calculation): { address: string; value
   return [...changed.filter(([, now, before], i) => i === 0 || now !== before).map(([a, value]) => ({ address: a, value })), ...(owed === 0 ? [{ address, value: 0 }] : [])];
 }
 
+/** Is this the yearly upkeep (section 11: automatic, before the departments)? Then it must be exactly the one payment that the money of
+ *  the country allows (force-terms.ts). Returns the forces it keeps as values to set, else null. */
+function upkeepSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
+  if (calc.rule !== upkeepRule) return null;
+  const c = findCountry(state, calc.subject);
+  const { paid, kept } = upkeepPlan(c, state.settings, c.money);
+  const m = calc.moves ?? [];
+  const right = paid === 0 ? m.length === 0 : m.length === 1 && m[0].from === `${calc.subject}.money` && m[0].to === 'outside.economy.money' && m[0].amount === paid && m[0].reason === upkeepReason && m[0].department === undefined;
+  if (!right) throw new Error(`${upkeepRule} of ${calc.subject} must be one move of ${paid} from its money to outside.economy.money with the reason "${upkeepReason}"`);
+  const less = forceKeys.filter((k) => kept[k] !== c.forces[k]).map((k) => ({ address: `${calc.subject}.forces.${k}`, value: kept[k] }));
+  return less.length === 0 ? [] : [...less, { address: `${calc.subject}.military`, value: totalPower(kept) }];
+}
+
 /** What the departments have left after these payments, as values to set. Fails if a payment names no department, or more
  *  than its department has left. */
 function departmentSets(state: GameState, moves: NonNullable<Calculation['moves']>): { address: string; value: number }[] {
@@ -342,7 +362,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
   const inflation = isInflation(calc);
-  const loan = inflation ? null : loanSets(state, calc);
+  const loan = inflation ? null : loanSets(state, calc) ?? upkeepSets(state, calc);
   const sets = [...(calc.sets ?? []), ...(loan ?? []), ...(inflation || loan !== null ? [] : departmentSets(state, calc.moves ?? []))];
   const slots: ValueSlot[] = [];
   for (const s of sets) {
@@ -437,6 +457,8 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     }
     for (const [k, n] of Object.entries(c.diplomacyShares)) v[`${id}.diplomacyShares.${k}`] = n;
     for (const [k, n] of Object.entries(c.spyingShares)) v[`${id}.spyingShares.${k}`] = n;
+    for (const k of forceKeys) v[`${id}.forces.${k}`] = c.forces[k];
+    for (const [k, n] of Object.entries(c.forceShares)) v[`${id}.forceShares.${k}`] = n;
     for (const [k, n] of Object.entries(c.thefts)) v[`${id}.thefts.${k}`] = n;
     for (const what of researchKeys) for (const [k, n] of Object.entries(c.research[what])) v[`${id}.research.${what}.${k}`] = n;
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];

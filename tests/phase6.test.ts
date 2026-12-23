@@ -42,6 +42,7 @@ const PURPOSES: Record<DepartmentKey, RegExp> = {
   education: /^(student places|schools|lost to budget efficiency)$/,
   diplomacy: /^(diplomacy|lost to budget efficiency)$/,
   spying: /^(counter-spying|spying|lost to budget efficiency)$/,
+  defence: /^(new power of the forces|lost to budget efficiency)$/, // nobody has a defence share here
   science: /^(scientists|lost to budget efficiency|(rareEarthsT|lithiumT|copperKt) bought from [\w-]+|transport of (rareEarthsT|lithiumT|copperKt) from [\w-]+)$/,
 };
 
@@ -64,7 +65,7 @@ const world = (g: GameState, f: (c: CountryState) => number): number => g.countr
 const staff = (c: CountryState, place: 'administration' | 'health' | 'teaching'): number => c.jobs.skilled[place] + c.jobs.expert[place];
 const clamp = (n: number): number => Math.max(-100, Math.min(100, n));
 
-const closed = ['defence', 'culture'] as const;
+const closed = ['culture'] as const;
 /** One impossible order of each kind per turn. */
 function wrongShares(turn: number): [ShareOrder, RegExp] {
   const list: [Record<string, number>, RegExp][] = [
@@ -486,7 +487,7 @@ test('income = spending + change in reserve, every payment is explained, and ser
   for (const r of runs) {
     assert.deepEqual(r.problems.slice(0, 20), []);
     assert.equal(r.stats.countryTurns, 140 * TURNS);
-    for (const k of ['taxes', 'resource sales', 'tourist fees', ...departmentKeys.filter((k) => k !== 'science'), 'inflation', 'lostToInflation', 'lostToEfficiency', 'belowFullEfficiency']) assert.ok(r.stats[k] > 0, `${k} happened`);
+    for (const k of ['taxes', 'resource sales', 'tourist fees', ...departmentKeys.filter((k) => k !== 'science' && k !== 'defence'), 'inflation', 'lostToInflation', 'lostToEfficiency', 'belowFullEfficiency']) assert.ok(r.stats[k] > 0, `${k} happened`);
     const h = r.game.countries.map((c) => c.happiness);
     t.diagnostic(`world GDP, billions: turn 1 ${(r.gdp[0] / 1e9).toFixed(0)}, 15 ${(r.gdp[14] / 1e9).toFixed(0)}, 20 ${(r.gdp[19] / 1e9).toFixed(0)}; reserve ${(world(r.game, (c) => c.money) / 1e9).toFixed(0)}; happiness ${Math.min(...h).toFixed(1)} to ${Math.max(...h).toFixed(1)}`);
     t.diagnostic(JSON.stringify(Object.fromEntries(Object.entries(r.stats).map(([k, v]) => [k, Math.round(v * 100) / 100]))));
