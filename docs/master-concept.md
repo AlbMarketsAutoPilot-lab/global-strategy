@@ -316,7 +316,7 @@ A higher level can fill a lower job, but its extra productivity is wasted. Every
 
 Example: 6,522,723 working age gives a workforce of 4,565,906: 4,063,656 unskilled, 456,591 skilled, 45,659 expert. Enrolling 100,000 in the skilled course needs 5,000 skilled teachers, so 105,000 stop working; from turn 5 about 25,000 skilled workers graduate each turn.
 
-Personnel per military unit is set in the budget rules (section 11); automation is set in the production formula (section 6).
+Personnel of the forces is set in the budget rules (section 11); automation is set in the production formula (section 6).
 
 ## Part III — Government, budgets, taxes and happiness
 
@@ -365,7 +365,7 @@ Needed = 1 skilled administration worker per 100 people.
 | Science | Funding per sub-branch (section 47) |
 | Infrastructure | Infrastructure value, used by happiness |
 | Health and social services | Services per person, used by happiness |
-| Defense | New units = money ÷ unit cost (section 48) |
+| Defense | New power of the five forces = money ÷ price (section 48) |
 | Culture | Culture points, wonders |
 | Diplomacy, Spying | Money spent per chosen country (section 49) |
 
@@ -373,9 +373,9 @@ Allocations change once per turn; cutting a department is allowed, and its formu
 
 | Military cost | Value |
 | --- | --- |
-| One power unit | 100 × A = 100,000 money units |
-| Upkeep | 10% of unit cost per turn, automatic |
-| Personnel | 10 workers per unit, from the workforce |
+| One unit of power | 100 × A = 100,000 money units, drones 50,000 |
+| Upkeep | 10% of the price per turn, automatic; what cannot be paid is disbanded |
+| Personnel | 10 workers per unit of ground forces, 3 of the others, from the workforce |
 
 Example, a protected vassal: national budget 1,032 million (tax 1,022 + interest received 10); loan instalment −15; vassal fee 25% = −258; reserve +20; available 779 million; 701 million effective at 90% efficiency.
 
@@ -482,9 +482,9 @@ A technology is a permission to build something, not the thing itself. Using a s
 
 ### 15. Military
 
-Military power starts at 0 and is built from money, personnel, training, technology, equipment, industry and logistics. The military builds no units: budget, military science, manpower and resources produce a power value per domain: land, sea, air and space (section 48).
+Military power starts at 0 and is built from money, personnel, training, technology, equipment, industry and logistics. The player is the head of state, not the general: nobody moves single units. The defence budget builds **five forces** (ground forces, bombers, drones, air defence, navy), each held as a power value (section 48).
 
-Military capability is several values, not one: development, defense, offense, ability to attack, to occupy, to hold an occupation, and to integrate captured territory. Combat is resolved mathematically from readiness, personnel, equipment, technology, logistics, geography, attrition and economic support. Winning a battle does not mean holding the territory.
+The player's part in a war is what was built before it, one war plan a year, and spying on the enemy's plan. The war is seen on the map: the enemy country is lost wave by wave, and the last wave is its capital. Winning a battle does not mean holding the territory: a wave is only taken with enough ground forces.
 
 ### 16. Diplomacy
 
@@ -536,7 +536,7 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 - A proposal can be answered in the same turn or the next. A country may propose to several others; the first acceptance ends its other proposals of that type.
 - Two countries have one alliance with each other at a time. A country has at most one alliance of each type.
 - Allies cannot attack or sanction each other; they must end the alliance first, and can sanction from the next turn.
-- Proposal: when a country is conquered, all its alliances, vassal agreements, trade agreements, deals and sanctions end, and a vassal it protected is free.
+- When a country is conquered, all its alliances, vassal agreements, trade agreements, deals and sanctions end, and a vassal it protected is free.
 
 ### 22. Alliance types — Agreed
 
@@ -553,7 +553,7 @@ Research: the 10% is added to the research speed of the system and of artificial
 
 It holds for military allies and for the protector of a vassal. It counts only when the ally or vassal **is attacked**, never when it attacks. It does not pass on: the allies of the country that helps do not have to join. Joining because of this duty is not a declaration of war, so the limits of a system of government (section 46) do not stop it.
 
-Proposal: if your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once, and you defend the country that was attacked.
+If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once, and you defend the country that was attacked.
 
 ### 24. Resources — Agreed
 
@@ -564,7 +564,7 @@ A country never gives its resources away; export always means a sale. Every coun
 - Only by agreement of both. The protector must be a neighbour of the vassal, so that it can really help, and stronger.
 - The relation between the two must be at least 50 first, as for an alliance. **As long as the vassalage lasts it never falls below 50**; it can still rise. When it ends, the relation moves by the normal rules again. So protection has to be prepared in time; it cannot be bought in the middle of a war.
 - A vassal has one protector and cannot have vassals itself.
-- Proposal: a vassal can have Research, Trade and No spying alliances, but no Military alliance, because it could be drawn into a war with its protector.
+- A vassal can have Research, Trade and No spying alliances, but no Military alliance, because it could be drawn into a war with its protector.
 - War between the two is forbidden while it lasts. Either side can end it; then one full turn must pass before one can attack the other.
 - It suits small countries that have no money for an army.
 
@@ -583,7 +583,7 @@ The loan and then a tribute come before the fee. If the rest of a vassal's budge
 
 ### 27. Ways to conquer a country — Agreed (built in the military phase)
 
-1. **War:** the country's units reach 0 (section 48).
+1. **War:** the country's capital falls (section 48).
 2. **Debt:** 3 missed loan instalments in a row; the lender absorbs the borrower (section 31).
 
 ### 28. No other way to lose or win independence — Agreed
@@ -646,7 +646,7 @@ Loan money, interest and repayments are each counted once. A country's debt is a
 
 Loans have nothing to do with war or politics. They continue to be paid under the general rules, even between countries at war.
 
-### 35.2 Loans, alliances and vassals — Proposal
+### 35.2 Loans, alliances and vassals — Agreed
 
 A loan does not hinder an alliance or a vassalage, and neither changes a loan. Only a vassal's fee has to wait for the loan (section 26).
 
@@ -655,8 +655,8 @@ A loan does not hinder an alliance or a vassalage, and neither changes a loan. O
 1. The winner takes over the debt of the conquered country and cannot refuse. It pays the lender by the same terms.
 2. A debt taken over like this is the only exception to the one-open-loan rule.
 3. If the winner misses its instalments, the normal rules hold: after 3 in a row the lender absorbs it.
-4. Proposal: if the conquered country owed money to the winner, that debt is gone.
-5. Proposal: what others owed the conquered country, they now owe the winner.
+4. If the conquered country owed money to the winner, that debt is gone.
+5. What others owed the conquered country, they now owe the winner.
 
 ### 35.4 Loan terms — Agreed
 
@@ -727,9 +727,9 @@ The AI weighs available money, workforce, resources, existing capabilities, cost
 | Protect a vassal (proposal) | If the fee, the first right to its surplus and its value for the Diplomacy victory outweigh the risk of war |
 | Diplomacy money | To neighbours and trade partners, by their trade value and the chance of an alliance |
 | Spying | Only on threatening neighbours or war targets, when estimated spying power beats estimated counter-spying |
-| Declare war | Only if its system allows it; own strength in the domain at least 1.5× the target's with a spy report, 2× without; count the target's allies and protector; no second conquest within 10 turns unless a Military model |
-| Ask for peace | Units below 30% of the war's start and the enemy stronger |
-| Accept peace | If the war would last more than 5 more turns, or cost more than the tribute brings |
+| Declare war | Only if its system allows it; own strength at least 1.5× the target's with a spy report, 2× without; count the target's allies and protector; no second conquest within 10 turns unless a Military model |
+| Ask for peace | Forces below 30% of the war's start and the enemy stronger |
+| Accept peace | If the war would cost more than the tribute brings |
 
 **Randomness:** options scoring within 5% of each other are chosen by the seeded random number. **Fairness:** the AI never sees hidden data; without a spy report it estimates like a player.
 
@@ -755,7 +755,7 @@ Conquest is not required. Proposed rankings: economic power, science, military, 
 2. Taxes and budget allocation to departments and branches.
 3. Workforce allocation.
 4. National development: production, consumption, investment, research, infrastructure, population, happiness.
-5. Absorption after 3 missed instalments in a row (from the military phase). The instalments themselves are paid in stage 2, before the departments share out the money (section 11).
+5. Empty. Absorption after 3 missed instalments in a row happens at the end of the turn, like every conquest (from the military phase). The instalments themselves are paid in stage 2, before the departments share out the money (section 11).
 6. International actions: diplomacy, trade, loans, intelligence, alliances, sanctions, permitted military actions.
 7. AI decisions.
 8. World simulation: trade, diplomacy, military interactions.
@@ -784,12 +784,17 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 2. A popup replaces the KAJ passport: "You are chosen to lead your country", with flag, population and resources, and a short guide to what each means (for example, population is not manpower). The guide covers only what the game starts with. The popup also covers the game's loading time.
 3. The player clicks Begin Game.
 
-**Two maps.**
+**The game screen — Agreed (owner, 23 December 2026; built in Phase 15).**
 
-| Map | Shows | Allows |
+| Part | Shows | Allows |
 | --- | --- | --- |
-| Left (as in KAJ) | Own country and neighbours. Changes as borders change. | Military actions. Only neighbours can be attacked. |
-| Right (as in KAJ) | Whole world | Contact and trade with any country |
+| Left, the big map (as in KAJ) | Own country and neighbours, with their capitals. Changes as borders change. In a war: the waves (section 48). | Click a neighbour: alliance, trade, loan, spying, war. Click the enemy: this year's war plan. Only neighbours can be attacked. |
+| Top right, the world map | Whole world, without capitals; can go full screen | Contact and trade with any country, from stage 3 |
+| Bottom right, the capital | A view of the capital with the palace and a building for each ministry | Click a building: its data and decisions. Palace: budget, taxes, system of government; Defence: the five forces; the others: their departments |
+
+The view of the capital is a menu: the player places no buildings (section 3). On a phone one part is shown at a time.
+
+**Open: the design of the capital.** It is decided in the design step before Phase 15. Ideas to decide on then: ministries that grow and shrink with their results (for example Defence with the strength of the forces); about 7 building styles by region; houses by population and tall buildings by wealth; a palace that follows the system of government; smoke in a war and protesters in a revolt. A test on 23 December 2026 showed that code can draw this without pictures, at no cost.
 
 **Neighbour rules.** A country can attack only a neighbour, and can have alliances only with neighbours, and a vassal's protector must be its neighbour. Conquest changes who the neighbours are. Eight areas have no land neighbours (Iceland, Sri Lanka, Japan, Philippines, Madagascar, Caribbean, Australia, New Zealand), so coastal areas get **sea neighbours** whose nearest coasts are within 800 km across sea (section 2). The Americas connect with the rest of the world from the start through Russia–United States (Bering Strait) and Canada–Denmark & Greenland. A country can borrow only from a neighbour.
 
@@ -868,7 +873,8 @@ Research takes years. Many projects can run at once if the budget allows, but no
 
 | Sub-branch | Effect per level | Trade-off or use |
 | --- | --- | --- |
-| Land, Sea, Air, Space | +10% strength in that domain | Kept at unit level: each is a war domain |
+| Land, Sea, Air | +10% strength of their forces (section 48) | Air counts for bombers, drones and air defence |
+| Space | Missiles (level 3), atomic bombs (level 8, with Air 8) | It has no force of its own |
 | Agriculture, Mining, Energy, Industry, Manufacturing, Services | +10% output of that sector | — |
 | Robotics | +10% output per worker in mining, industry, manufacturing | Fewer jobs, possible unemployment |
 | Semiconductors | +10% manufacturing output, +3% air strength | Needs rare earths |
@@ -877,7 +883,7 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Materials science | Capital wear lowered by 0.2 points per level, wonders 3% cheaper | Slow but lasting |
 | Renewable energy | +10% energy output from lithium and capital, no oil, gas or coal needed | Frees countries without oil; needs lithium |
 | Space and satellites | +5% spying power, +5% space strength, −3% transport cost per km | Expensive early levels |
-| Transport and logistics | −5% transport cost per km, +5% new military units per budget | Favours far-trading countries |
+| Transport and logistics | −5% transport cost per km, +5% new military power per budget | Favours far-trading countries |
 | Medicine | −10% deaths in all age groups | Faster population growth |
 | Public health | −10% child deaths, +1.5 points to the services input of happiness | Happier, younger population |
 | Biotechnology | +10% food per farmland | For countries short of farmland |
@@ -914,67 +920,78 @@ Example: Land from level 5 to 6 (cost 1,857, minimum 5 turns, cap 371 points per
 
 ### 48. Military power and war
 
-The military builds no units. Each year's military budget, with military science level, manpower and resources, gives a power value per domain (land, sea, air, space). Every country has the same kinds of forces; only the investment differs.
+Changed by the owner on 23 December 2026: five forces, war plans and a front in waves replace the war of units per domain. All values are to be tested.
 
-- Power is held as **power units** per domain (land, sea, air, space), produced from budget, not built one by one.
-- **Strength = units × military science level** in that domain.
-- War is declared through diplomacy ("Declare war"). An attack happens in one domain: land needs a land border, sea needs both sides to have a coast, air and space work for any neighbour. The defender fights in the same domain.
-- **Each turn, each side loses units in proportion to the enemy's strength.** Example: 10 land units against 8 with more advanced land science can give losses of 2 to 1, so 8 against 7 the next turn. Each turn's military budget adds new units. If one side is much stronger, the war can end in a single turn.
-- **A side at 0 units loses** and is conquered (section 29). If both reach 0 in the same turn, the defender wins.
-- **Peace:** a side can ask for peace at any time, which admits defeat. The winner can accept or refuse and keep fighting. If accepted, the loser pays **tribute of 10% of its budget each turn for 10 turns**. The loan is paid first, then the tribute. A country that cannot pay the full tribute pays what it has left, and that turn does not count towards the 10. After 3 such turns in a row the peace ends, and the winner may attack again at once. A missed tribute alone never conquers a country. Tribute is not a loan and does not count toward the one-loan limit.
-- Every country fights with its own units. Military allies and the protector of a vassal must join when the ally or vassal is attacked (section 23). If it loses, only it is conquered.
-- No dice: uncertainty comes from not knowing the enemy's strength, which only spying reveals.
+**Forces — Agreed.** The defence budget is split between five forces. They are power numbers, not units that are built or moved one by one. Every country has the same kinds of forces; only the investment differs.
 
-**War loss formula — Agreed (values to test).**
-
-```latex
-\text{Strength} = \text{Units} \times \left(1 + \frac{\text{Science level}}{10}\right)
-```
-
-```latex
-\text{Loss}_A = 0.1 \times \text{Strength}_B \qquad \text{Loss}_B = 0.1 \times \text{Strength}_A
-```
-
-Each science level adds 10% strength; level 0 still fights at full unit value. 0.1 is the war speed, set by testing.
-
-Each turn, in order:
-
-1. Both sides lose units at the same time by the formula.
-2. Each side adds new units from that turn's military budget (cost per unit open).
-3. A side at 0 units or fewer loses; if both, the defender wins.
-4. Either side can ask for peace before the next turn.
-
-Example without new units: A has 10 units at level 0 (strength 10); B has 8 units at level 15 (strength 20).
-
-| Turn | A loses | B loses | A units left | B units left |
+| Force | Good against | Weak against | Science | Price of one unit of power |
 | --- | --- | --- | --- | --- |
-| 1 | 2.0 | 1.0 | 8.0 | 7.0 |
-| 2 | 1.75 | 0.8 | 6.25 | 6.2 |
-| 3 | 1.55 | 0.62 | 4.7 | 5.58 |
-| 4 | 1.39 | 0.47 | 3.31 | 5.11 |
-| 5 | 1.28 | 0.33 | 2.03 | 4.77 |
-| 6 | 1.19 | 0.2 | 0.84 | 4.57 |
-| 7 | 1.14 | 0.08 | 0 | 4.49 |
+| Ground forces | Take and hold land | Bombers, drones | Land | 100,000 |
+| Bombers | Ground forces, economy | Air defence | Air | 100,000 |
+| Drones | Ground forces | Air defence | Air | 50,000 |
+| Air defence (jets, anti-aircraft, anti-drone) | Bombers, drones | Does nothing on the ground | Air | 100,000 |
+| Navy | Coasts; ground forces can cross the sea only with a navy | Useless without a coast | Sea | 100,000 |
 
-A loses in turn 7. A much stronger side can end a war in one turn: strength 200 against 15 units destroys 20 units in turn 1.
+Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, one of the others 3. Space level 3 opens missiles: bombers do 50% more damage, for extra money.
 
-**Conquest and peace — Agreed.** A country is conquered only when its units reach 0, so it has no units left to transfer. A war settled by a peace agreement means no conquest: the loser stays independent and pays tribute.
+**Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home.
 
-**Conquest penalty.** A country that conquers another through war gets −5% relations with every other country for 10 turns. Two or more conquests within 10 turns make the penalty permanent. Absorption after missed loan instalments is not war and carries no penalty.
+**Morale:** +3% per military science level (at most 60%), happiness from −20% to +20%, culture up to +10%, and +10% for one year for the side that won the last year.
+
+**War plan — Agreed.** Each side secretly chooses one plan a year; there are no dice. The better plan gives +25% strength, the worse −20%, the same plan nothing. A successful spy sees the enemy's forces and its plan. A country without orders chooses strong defence.
+
+| Plan | What it does | Beats |
+| --- | --- | --- |
+| Fast attack | The front moves far, high own losses | Bombing campaign |
+| Bombing campaign | Destroys forces or economy first, the front moves little | Strong defence |
+| Strong defence | Holds the front, low losses | Fast attack |
+
+**The front and the waves — Agreed.** Every country is divided into four waves. The first three go from the attacker's border across the country; the fourth is always the area around the capital. A lost wave turns red on the map, and green again when it is won back.
+
+1. War is declared in one turn; the first battle is a turn later. The first war is possible from turn 11, because no country can have allies or protection earlier.
+2. Each year air defence hits bombers and drones, the survivors hit the ground forces, then the ground forces push the front. New forces join after the battle.
+3. The front moves by 4 × (own share of the strength of both sides − 50%) of the country, so a strong army takes several waves in a year. If both sides have nothing, it does not move.
+4. To hold a wave the winner needs ground forces: 1 unit per 2,000 people for the whole country, a quarter of that per wave.
+5. If the attacked side pushes the front back over the border, the waves of the attacker's own country fall.
+6. **When the fourth wave falls, the capital is lost and the country is conquered** (section 29).
+7. Each lost wave costs the country 10% of its output while it is red.
+8. With several enemies each has its own front, and a country's forces are split in proportion to theirs. A country falls when their waves together reach four; the one that took most gets it.
+9. Between sea neighbours the front starts at the nearest coast.
+
+With twice the strength an attacker wins in about 2 years, with three times in 1 or 2.
+
+**Length and peace — Agreed.** A war lasts at most 5 years. Then a side that has lost two or more waves pays tribute; otherwise nobody pays. A side can ask for peace at any time, which admits defeat; the winner can accept or refuse. Peace without tribute is possible if both agree. In every peace all waves go back.
+
+**Tribute:** 10% of the loser's budget each turn for 10 turns. The loan is paid first, then the tribute. A country that cannot pay the full tribute pays what it has left, and that turn does not count towards the 10. After 3 such turns in a row the peace ends, and the winner may attack again at once; before that neither may attack the other. A missed tribute alone never conquers a country. Tribute is not a loan and does not count toward the one-loan limit.
+
+**During a war** the two do not trade, and their trade agreement and deals end. Loans go on. The people behind lost forces die. A war and a sanction together lower the relation target by 50, not by 100.
+
+**Who fights:** every country fights with its own forces. Military allies and the protector of a vassal must join when the ally or vassal is attacked (section 23). If a helper loses, only it is conquered.
+
+**Atomic bombs — Agreed (a deterrent; values to test).**
+
+- Needs Air level 8 and Space level 8, uranium, bombers, 50 million per bomb and a yearly upkeep. Others learn of them only by spying.
+- No dice: the share of bombers shot down is the share of bombs that do not arrive.
+- Each bomb that arrives destroys 30% of the enemy's forces, kills 3% of its people, destroys 10% of its machines, mines and infrastructure, and lowers its food by 20% for 10 turns. A conqueror inherits the ruins.
+- A country can order automatic retaliation: its bombs start in the same year, even if it is being destroyed.
+- The user pays: −40 in the relation target with every country for 20 turns, all its alliances and vassalages end, −20 happiness for 10 turns, and no Diplomacy victory.
+- From the third bomb within 10 turns, each one lowers food in the whole world by 1% for 5 turns.
+
+**Conquest and peace — Agreed.** A country is conquered only when its capital falls. A war settled by a peace agreement means no conquest: the loser stays independent.
+
+**Conquest penalty.** A country that conquers another through war gets −5 points in the relation target with every other country for 10 turns. Two or more conquests within 10 turns make the penalty permanent. Absorption after missed loan instalments is not war and carries no penalty.
 
 **Uprising in a conquered country — Agreed (values to test; built in the military phase).** A conquered country exists only as a memory (section 29), but its people can rise and fight the conqueror. This is the only way back to independence, and only for countries run by the computer.
 
-- **Region (happiness value: proposal):** the game keeps the numbers of the conquered territory and people separate, so an uprising can free them again. Its happiness is measured separately and is 25 points lower.
+- **Region:** the conquered country is merged into the winner; the game remembers only its territory and its share of the people, so an uprising can free them again. The region is 40 points less happy than the rest, and this lowers the happiness of the whole country.
 - **Start:** happiness of the region below −30 for 2 turns in a row, whatever the system of government.
-- **Fighters:** half of the happiness value is the share of the region's workforce that fights (−40 gives 20%). How many workers make one land unit is open, and is set together with the cost per unit.
-- **War:** land domain, with the war loss formula above. **Morale:** the fighters' strength is multiplied by 2.
+- **Fighters:** half of the happiness value is the share of the region's workforce that fights (−40 gives 20%). 100 fighters make one unit of ground forces.
+- **War:** ground forces only, without bombers and drones, on a front inside the old country. The uprising starts with two of the four waves. **Morale:** the fighters' strength is multiplied by 2 from the start.
 - **Finances:** only the fighters' own output is lost; there is no other damage.
 - **Losses:** fallen fighters are lost from the population.
-- **Victory** (the conqueror's land units in this war reach 0): the country exists again, with its people, territory and resources, and chooses its system of government. The survivors go back to work.
-- **Defeat** (the fighters reach 0): nothing changes, and no new uprising can start for 10 turns.
-- Whether a freed country takes back an old debt is open.
-
-Example without new units: 9 fighter units at science level 0 have strength 18 and narrowly beat 10 units of the conqueror at level 5 (strength 15).
+- **Victory** (the fighters hold all four waves): the country exists again, with its people, territory and resources, and chooses its system of government. The survivors go back to work.
+- **Defeat** (the fighters have no wave left, or 5 years have passed): nothing changes, and no new uprising can start for 10 turns.
+- Old debts stay with the conqueror. The freed country has the science levels of the conqueror.
 
 ### 49. Diplomacy and spying
 
@@ -1017,7 +1034,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 | Result | Effect |
 | --- | --- |
-| Spying power higher than counter-spying | Success: full report on the target (military units per domain, science levels, budget, happiness), and actions can be bought that turn |
+| Spying power higher than counter-spying | Success: full report on the target (the five forces, war plan, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
 | Equal or lower | Caught: the relation with the target drops by 10 at once |
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
@@ -1166,9 +1183,9 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 
 | Other use | Needs |
 | --- | --- |
-| Military unit, land or sea | Iron 2, oil 1 |
-| Military unit, air | Bauxite 1, oil 1 |
-| Military unit, space | Rare earths 0.5, bauxite 0.5 |
+| Unit of ground forces or navy | Iron 2, oil 1 |
+| Unit of bombers or air defence | Bauxite 1, oil 1 |
+| Unit of drones | Rare earths 0.5, bauxite 0.5 |
 | Research, per 100 points | Rare earths 0.1, lithium 0.1, copper 0.2 |
 | One generic wonder | 500 iron or timber |
 
@@ -1245,7 +1262,7 @@ Fifteen phases, each designed, built and tested before the next. The economy is 
 | 9. Alliances (new, 23 December 2026) | Agreements between two countries: Research and Trade alliances | Every country keeps all its own decisions, money and resources; an alliance gives only its bonus |
 | 10. Loans and debt | Lending rules, fixed rate, one open loan, missed instalments, warnings | Every loan, payment and missed instalment resolves consistently |
 | 11. Intelligence | Investment, personnel, accuracy, operations, risk, detection, No spying alliances | Effectiveness depends only on developed capability |
-| 12. Military | Branches, personnel, equipment, logistics, readiness, combat, attrition, conquest (also after 3 missed instalments), uprisings, vassals, Military alliances | No starting military; every action has a measurable cost |
+| 12. Military | Five forces, personnel, equipment, war plans, the front in waves, atomic bombs, conquest (also after 3 missed instalments), uprisings, vassals, Military alliances | No starting military; every action has a measurable cost |
 | 13. AI | Same rules as player, random models, decisions on budget, taxes, workforce, trade, loans, alliances, vassals, war | Identical treatment, varied outcomes, reproducible by seed |
 | 14. Rankings and victory | Ranking formulas, periods, tie-breaks, history | Every ranking comes from game data |
 | 15. Interface and balancing | Map modes, dashboards, annual reports; full AI-only and one-human simulations over decades | No broken calculations or unexplained advantages over decades |
@@ -1270,15 +1287,16 @@ These must be decided before the system they belong to is built. Most urgent fir
 | 10 | Loans | Decided (section 35.4) |
 | 11 | Debt and conquest | Decided (sections 31 and 35.3); built in the military phase |
 | 12 | Research | Decided (section 47); values to set by testing |
-| 13 | Military | Decided (sections 11 and 48); a conquered country becomes part of the winner (section 29). Open: how much poor and unhappy new regions slow the winner down |
+| 13 | Military | Decided (sections 11 and 48); a conquered country becomes part of the winner (section 29); values to set by testing |
 | 14 | AI algorithm | Decided (Part IX); values to set by testing |
 | 15 | Alliances | Decided (Part VII); length, bonus and the relation needed to set by testing |
 | 16 | Vassals | Decided (sections 25 and 26); values to set by testing |
 | 17 | Independence | Only by an uprising (section 48); values to set by testing |
-| 18 | War | Decided (section 48); war speed and cost per unit to set by testing |
+| 18 | War | Decided (section 48); strength of the forces, plans and front to set by testing |
 | 19 | Victory | Decided (section 54); turn limit, percentages and project thresholds to set by testing |
 | 20 | Randomness | Decided (section 53.1) |
 | 21 | Elections | Decided (section 46). Open: the three thresholds and how economy and culture are measured, the budget limits, the damage of riots when happiness is not below 0, elections in "My own system", and the phase (culture has none yet) |
+| 22 | View of the capital | Open: decided in the design step before Phase 15; ideas in section 44 |
 
 Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 
@@ -1308,6 +1326,8 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Decisions | Sanctions, war, spying, diplomacy and trade stay with each single country |
 | Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war; the relation must be 50 first and never falls below 50 while it lasts |
 | Duty to defend | Only when the ally or vassal is attacked; it does not pass on |
+| War | Five forces, one secret war plan a year, a front in four waves with the capital last, at most 5 years; atomic bombs as a deterrent (23 December 2026) |
+| Game screen | Neighbours on the big map, the world map and a view of the capital beside it; the design of the capital is open (section 44) |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
 | Independence | Only by an uprising, only for countries run by the computer |
 | Loans | Only between neighbouring countries; fixed rate; one open loan per country; paid before everything else |
@@ -1318,7 +1338,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 
 Also agreed (Part VIII): loans run independently of war and politics; the winner takes over a conquered country's debt and cannot refuse.
 
-Also agreed on 16 December 2026 (Part XII-B, sections 43–54): Year 1 neutral present day, 100 turns; KAJ-style start popup with guide; left map for military, right map for world trade; attack only neighbours, sea neighbours for islands; borrowing only from neighbours; all tasks done before ending a turn; step-by-step unlock by budget; graphs and data; ministers; premade systems or My own system, open to all from the start; science by investment with announced discoveries, no tree, no speed-up; military power per domain, defender wins ties; spying and counter-spying; wonders and great people; golden and dark ages; conquest penalty; resources with yearly output limits, farmland and food, scarcity prices and distance costs; final score as the average of six rankings.
+Also agreed on 16 December 2026 (Part XII-B, sections 43–54): Year 1 neutral present day, 100 turns; KAJ-style start popup with guide; left map for military, right map for world trade; attack only neighbours, sea neighbours for islands; borrowing only from neighbours; all tasks done before ending a turn; step-by-step unlock by budget; graphs and data; ministers; premade systems or My own system, open to all from the start; science by investment with announced discoveries, no tree, no speed-up; five forces (23 December 2026); spying and counter-spying; wonders and great people; golden and dark ages; conquest penalty; resources with yearly output limits, farmland and food, scarcity prices and distance costs; final score as the average of six rankings.
 
 Also agreed: one turn = one year; a vassal pays 25% of its national budget.
 
@@ -1326,7 +1346,7 @@ Also agreed: AI uses seven development models (A to G) combined with a random sy
 
 Also agreed: victory model of section 54 (domination 90% with conquered countries and vassals, diplomacy a relation of 50 with two thirds of the countries, economy 30% of world GDP by own country, science "Discovery of eternal life", culture World Wonder, score at the turn limit); the winner is always a country; generic wonders only, no KAJ wonders.
 
-Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP); resources never given free; war by turn-by-turn attrition of power units, peace with 10-turn tribute; premade system rules; 13 resources; randomness rules.
+Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP); resources never given free; war on a front in four waves for at most 5 years, peace with 10-turn tribute (23 December 2026); premade system rules; 13 resources; randomness rules.
 
 ### Proposals (not final)
 

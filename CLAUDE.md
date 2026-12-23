@@ -321,9 +321,52 @@ Waiting: military units in reports, theft of military science, spying in war, va
 
 Update this table when a step is done.
 
+## 6l. Phase 12 — Military, vassals, conquest (approved plan, 23 December 2026)
+
+Acceptance test (Part XIII): no starting military; every action has a measurable cost. All rules are approved by the owner as to test; ★ = not in the first concept. The owner replaced "power units per domain" with five forces, war plans and a front in waves (section 48, already rewritten).
+
+| Step | Task | Doc sections | Values to test | Effort | Status |
+|---|---|---|---|---|---|
+| 1 | Defence department, the five forces, soldiers, materials, upkeep | 8, 9, 11, 46, 48, 53 | prices, upkeep, soldiers | medium | |
+| 2 | Land, Sea, Air and Space sciences; forces and war plan in spy reports; theft | 47, 49 | — | medium | |
+| 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | |
+| 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | |
+| 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | |
+| 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
+| 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
+| 8 | Atomic bombs | 47 to 49 | all | high | |
+| 9 | Military alliance, duty to defend, several enemies | 21 to 23, 48 | research bonus | high | |
+| 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | |
+| 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | |
+| 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | |
+| 13 | Acceptance check, trial 4, `docs/phase12-summary.md` | Part XIII | — | medium | |
+
+One new session per step. Only the touched test files while working, the full suite once at the end of each step.
+
+Rules (the war itself is in section 48 and not repeated here):
+- **Army:** ★ the defence share starts at 0%, so nobody has an army without an order. ★ An order splits the money over the five forces and stands until changed; budget efficiency applies. Military production of the system and +5% per Transport level are added. ★ Soldiers are placed like scientists: unassigned workers first, then services, within the 20% limit; power without soldiers does not fight. ★ The department buys missing materials in stage 8, right after the science metals; the forces take them before the factories. ★ Upkeep that cannot be paid disbands power, equally in all forces. ★ Military sciences get no points without an order, not even points left over from other sciences.
+- **War:** ★ none before turn 11; ★ first battle one turn after the declaration. ★ A caught spy still costs 10 in a war. ★ Without its own orders a country never declares war, chooses strong defence and accepts every peace. Trade stops as with a sanction (reuse `blocked`).
+- **Payment order:** loan, tribute, vassal fee, upkeep. ★ Tribute and fees received count in the next national income, like interest.
+- **Conquest:** ★ everything is merged into the winner; only a small record stays (territory, share of the people). ★ One place for every conquest: the end of the turn, absorptions first. ★ The winner keeps its own science levels. Alliances, agreements, deals, sanctions, missions, reports and wars of the loser end; its vassals are free. ★ A winner can have several debts, also two to the same lender and to countries that are not neighbours; debts between winner and loser are gone; what others owed the loser, they owe the winner.
+- **Military alliance:** ★ the ally that is behind in a military science gets +50% research points there until it catches up; no free levels. ★ The duty to defend cannot be refused and lasts until that war ends, even if the alliance ends. ★ A helper needs no border with the attacker; without forces it does not fight and cannot be conquered. ★ An ally that attacks another ally or vassal of yours loses its alliance with you, and you defend the victim.
+- **Vassals:** ★ "stronger" = greater military strength, checked only at the start. ★ No start during a war; a Military alliance ends when a country becomes a vassal. ★ The protector buys before a trade ally. ★ Alliances and vassalages go on when the two stop being neighbours; renewing an alliance needs a border. One-way reports are read in `knowledge.ts`, nothing is stored twice.
+- **Uprisings:** ★ only ground forces fight; old debts stay with the conqueror; the freed country gets the conqueror's science levels.
+
+Known games (seed 12345, turn 20) must keep the same money and GDP without military orders: 8,916 / 313 with the plan (742b3a3885c2dd03), 5,975 / 899 without orders (b4ae696a8b95f70f), 8,888 / 306 with loans (845564d194c1ad2c), 8,728 / 317 with disasters (d3f67c9b2e1e487f). After each step compare the fingerprints with the new settings and empty new fields taken out. A game of 20 turns takes about 16 seconds; run the four at the same time.
+
+Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong, effect of plans; the mix of the five forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
+
+Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the income on one side; pairs with a relation of 50: 0 on turn 5, 16 on turn 10, 31 on turn 20. With 5% of all budgets the forces need about 0.4% of the world's iron limit. The front formula, one power number per side and no single forces, attacker 1.5, 2 or 3 times stronger: wins in 4, 2 and 2 years.
+
+For step 5 (tried in a scratch copy): capitals come from Natural Earth `ne_10m_populated_places_simple` v5.1.1 (public domain; class "Admin-0 capital"), of the member with most people; all 140 lie inside their shapes. Four countries have several: take Pretoria, Sucre, Naypyidaw, Yamoussoukro. Three names differ there: Guinea Bissau, Congo (Brazzaville), Congo (Kinshasa). Waves: the 20% of the area nearest to the capital is the fourth; the rest is cut into three equal parts by distance to the attacker's border. Not tried: attacks across the sea, two attackers. World view: only a war sign.
+
+Waiting: when the AI makes war (Phase 13); the full game screen and the design of the capital, which the owner decides in a design step before Phase 15 (section 44); elections, dark ages, national heroes, culture.
+
+Update this table when a step is done.
+
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12 (Military, vassals, conquest; its plan is not written yet).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 1 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
