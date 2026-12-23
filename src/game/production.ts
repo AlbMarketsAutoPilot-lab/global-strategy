@@ -16,6 +16,7 @@
 // The materials a sector gets are always enough for the energy it gets, so nothing is used for goods that are not made.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
+import { allianceTradeBonus } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { economicSectorKeys, roundDown, unitOf, type EconomicSectorKey } from './ledger.ts';
 import { extract, extractionStage, minedKeys, type CapacityOrdersOf, type CapacityResult } from './extraction.ts';
@@ -94,6 +95,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     inputs[`${k}Capital`] = c.capital[k];
     inputs[`${k}Jobs`] = jobs;
     if (isLimited(k)) inputs[`${k}Limit`] = limits[k];
+    if (k === 'trade' && allianceTradeBonus(state, id) > 0) inputs.tradeAllianceBonus = allianceTradeBonus(state, id);
   }
   const value = mineValue(state, c, base);
   let staffed = 0;

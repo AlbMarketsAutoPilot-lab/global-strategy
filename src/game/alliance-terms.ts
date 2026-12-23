@@ -1,5 +1,5 @@
-// What an alliance is and who has one (Phase 9, sections 20 to 22). Apart from alliances.ts, because science, trade and sanctions
-// need it too. It imports only types.
+// What an alliance is, who has one and what it gives (Phase 9, sections 20 to 22). Apart from alliances.ts, because science, production,
+// trade and sanctions need it too. It imports only types.
 import type { Alliance, GameState } from './state.ts';
 
 /** Types built so far. No spying comes in Phase 11, Military in Phase 12. */
@@ -29,4 +29,20 @@ export function allianceResearchBonus(state: GameState, id: string): number {
   const bonus: number = state.settings.alliances.researchBonus;
   if (!(Number.isFinite(bonus) && bonus >= 0)) throw new Error(`alliances.researchBonus must be 0 or more: ${bonus}`);
   return bonus;
+}
+
+/** What a Trade alliance adds to the output of the country's trade sector and to its demand limit; 0 without one. */
+export function allianceTradeBonus(state: GameState, id: string): number {
+  if (allyOf(state, id, 'trade') === null) return 0;
+  const bonus: number = state.settings.alliances.tradeBonus;
+  if (!(Number.isFinite(bonus) && bonus >= 0)) throw new Error(`alliances.tradeBonus must be 0 or more: ${bonus}`);
+  return bonus;
+}
+
+/** The share of the transport cost that two countries pay because of a Trade alliance: 1 without one. */
+export function allianceTransportShare(state: GameState, a: string, b: string): number {
+  if (allianceBetween(state, a, b)?.type !== 'trade') return 1;
+  const share: number = state.settings.alliances.tradeTransportShare;
+  if (!(share >= 0 && share <= 1)) throw new Error(`alliances.tradeTransportShare must be from 0 to 1: ${share}`);
+  return share;
 }

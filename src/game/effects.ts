@@ -15,8 +15,10 @@
 // - Artificial intelligence raises budget efficiency (government.ts) and research points (science.ts).
 // A level is reached in stage 4, after production and the wear of the mines: those use it from the next turn; the wear of capital,
 // births, deaths and ageing (stage 4), trade (stage 8) and happiness (stage 9) in the same turn. On turn 1 every level is 0.
+import type { GameState } from './state.ts';
 import type { CountryState, SubBranchKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
+import { allianceTradeBonus } from './alliance-terms.ts';
 import type { EconomicSectorKey } from './ledger.ts';
 import { scienceBoost, type Boosts } from './formula.ts';
 import { productivity } from './systems.ts';
@@ -41,11 +43,18 @@ const roboticSectors: readonly EconomicSectorKey[] = ['mining', 'industry', 'man
 /** The Robotics level that counts in this sector: 0 where Robotics does not help. */
 export const roboticsIn = (c: CountryState, k: EconomicSectorKey): number => (roboticSectors.includes(k) ? levelOf(c, 'robotics') : 0);
 
-/** What raises or lowers the output of one sector of a country: science, Robotics and the system of government. */
+/** What raises or lowers the output of one sector of a country: science, Robotics and the system of government. For the trade sector use
+ *  sectorBoosts, which also counts a Trade alliance. */
 export function boostsOf(c: CountryState, s: Settings, k: EconomicSectorKey): Boosts {
   let scienceLevel = 0;
   for (const b of outputSciences[k]) scienceLevel += levelOf(c, b);
   return { scienceLevel, roboticsLevel: roboticsIn(c, k), productivity: productivity(c, s) };
+}
+
+/** boostsOf, and in the trade sector what a Trade alliance adds (Phase 9 step 2, section 22). */
+export function sectorBoosts(state: GameState, c: CountryState, k: EconomicSectorKey): Boosts {
+  const b = boostsOf(c, state.settings, k);
+  return k === 'trade' ? { ...b, allianceBonus: allianceTradeBonus(state, c.data.id) } : b;
 }
 
 /** What a factory needs of every material per output, against level 0: 1 ÷ (1 + the sector's own level ÷ 10). Industry products

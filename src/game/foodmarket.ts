@@ -1,6 +1,6 @@
 // The world food market (Phase 5 step 4, sections 6 and 53; owner, 22 December 2026). In every country whose people still
 // miss food after the meal at home, the people buy it themselves at the world price plus transport, as the resource
-// market does it (trade.ts): equal shares, then the lowest transport cost.
+// market does it (trade.ts): the trade ally's surplus first, then equal shares, then the lowest transport cost.
 // They pay from their own money, not from the national budget, and the money goes to the farmers of the selling country,
 // not to its budget. So no account changes, only food moves; the money is in the log for GDP (gdp.ts). They can spend what
 // tax left them of last turn's GDP (peopleMoney, budget.ts), so this turn's GDP need not be known yet.
@@ -8,7 +8,7 @@ import type { GameState } from './state.ts';
 import { calculate } from './calclog.ts';
 import { foodMissing } from './food.ts';
 import { unitOf } from './ledger.ts';
-import { checkTradeSettings, planMarket, type Line } from './trade.ts';
+import { allianceNote, checkTradeSettings, planMarket, type Line } from './trade.ts';
 import { roundUp } from './use.ts';
 
 /** Buys the missing food: one logged "foodTrade" calculation per buyer and seller. Returns the food units each country
@@ -32,7 +32,7 @@ export function tradeFood(state: GameState): Map<string, number> {
     const transport = roundUp(paid * t.pair.rate, unitOf(state, 'money'));
     calculate(state, { rule: 'foodTrade', section: '53', subject: id,
       inputs: { price, km: t.pair.km, transportRate: t.pair.rate, peopleMoney: buyer.peopleMoney }, result: { food: t.amount, paid, transport },
-      note: `bought from ${seller} by the people`,
+      note: `bought from ${seller}${allianceNote(state, id, seller)} by the people`,
       moves: [{ from: `${seller}.stocks.food`, to: `${id}.stocks.food`, amount: t.amount, reason: `food sold by ${seller} to ${id}` }] });
     bought.set(id, (bought.get(id) ?? 0) + t.amount);
   }

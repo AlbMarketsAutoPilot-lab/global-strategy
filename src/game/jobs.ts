@@ -14,7 +14,7 @@ import { effective, employed, employedFor, formulaOutput, jobsFromCapital, secto
 import { farmLabourLimit } from './farming.ts';
 import { PER, planEnergy } from './energy.ts';
 import { atWork } from './revolts.ts';
-import { boostsOf, roboticsIn } from './effects.ts';
+import { boostsOf, roboticsIn, sectorBoosts } from './effects.ts';
 import { capitalSectors, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
 
 const people = (w: Skills): number => w.unskilled + w.skilled + w.expert;
@@ -29,13 +29,13 @@ const together = (a: Skills, b: Skills | undefined): Skills =>
 export function withPlace(state: GameState, c: CountryState, k: CapitalSector, w: Skills, limits: DemandLimits): Skills {
   const s = state.settings;
   const placed = employed(w, jobsFromCapital(c.capital[k], roboticsIn(c, k), s));
-  return isLimited(k) ? employedFor(placed, workersNeeded(limits[k], c.capital[k], boostsOf(c, s, k), s), s) : placed;
+  return isLimited(k) ? employedFor(placed, workersNeeded(limits[k], c.capital[k], sectorBoosts(state, c, k), s), s) : placed;
 }
 
 /** What these placed workers of a capital sector could make with all its supplies, at most its demand limit, less the share on strike. */
 export function possibleOutput(state: GameState, c: CountryState, k: CapitalSector, placed: Skills, limits: DemandLimits): number {
   const s = state.settings;
-  const can = formulaOutput({ effective: effective(placed, s), capital: c.capital[k], ...boostsOf(c, s, k), supply: 1 }, s);
+  const can = formulaOutput({ effective: effective(placed, s), capital: c.capital[k], ...sectorBoosts(state, c, k), supply: 1 }, s);
   return atWork(c, s) * (isLimited(k) ? Math.min(can, limits[k]) : can);
 }
 
@@ -74,7 +74,7 @@ export function fillFreeJobs(state: GameState, c: CountryState, k: Exclude<Econo
   if (k === 'mining') return upTo(offered, minersNeeded(mineValue(state, c, base), boostsOf(c, s, 'mining'), s));
   const go = employed(offered, Math.max(0, jobsFromCapital(c.capital[k], roboticsIn(c, k), s) - people(there)));
   if (k === 'energy') return upTo(go, powerWorkersNeeded(c, energy, s));
-  return isLimited(k) ? upTo(go, workersNeeded(demandLimits(state, c)[k], c.capital[k], boostsOf(c, s, k), s)) : go;
+  return isLimited(k) ? upTo(go, workersNeeded(demandLimits(state, c)[k], c.capital[k], sectorBoosts(state, c, k), s)) : go;
 }
 
 /** Counts a country's unemployed after production. One logged "employment" calculation, only when there is or was

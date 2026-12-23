@@ -1,5 +1,7 @@
 // Alliances between two countries (Phase 9 step 1, sections 20 to 22; owner, 23 December 2026). Both stay fully independent; an alliance
-// gives only its bonus: Research adds settings.alliances.researchBonus to the research speed of both (science.ts); Trade is step 2.
+// gives only its bonus: Research adds settings.alliances.researchBonus to the research speed of both (science.ts); Trade (step 2) means
+// no transport cost between the two and first right to the other's surplus (trade.ts, foodmarket.ts), and settings.alliances.tradeBonus
+// more output of the trade sector and its demand limit (effects.ts, demand.ts).
 // Both must agree; only land or sea neighbours with a relation of startRelation or more; one alliance per pair and one of each type
 // per country; `turns` turns, renewable; either side can end it earlier; allies cannot sanction each other (sanctions.ts).
 // Here, in stage 6 after the sanctions and diplomacy, so after cancelling a country can sanction its ally from the next turn on.

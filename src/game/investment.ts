@@ -8,7 +8,7 @@
 // - New capital works from the next turn, before it wears.
 // Mining has no capital of its own: its capital is the extraction capacity (extraction.ts), which has its own orders and
 // wear. Private money for mines buys capacity of resources already mined, up to their yearly limit.
-import { boostsOf, wearRate } from './effects.ts';
+import { boostsOf, sectorBoosts, wearRate } from './effects.ts';
 import type { GameState } from './state.ts';
 import { capitalKeys, resourceKeys, type CapitalKey, type CountryState, type ResourceKey } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -134,13 +134,14 @@ function yearOf(state: GameState): Map<string, Year> {
 
 /** The most money a sector can use next turn, on top of the capital it has: 0 if it is at a limit or short of supplies, Infinity if
  *  nothing holds it back. */
-function sectorRoom(c: CountryState, k: CapitalKey, production: CalcEntry, unsold: (good: string) => boolean, limits: DemandLimits, s: Settings): number {
+function sectorRoom(state: GameState, c: CountryState, k: CapitalKey, production: CalcEntry, unsold: (good: string) => boolean, limits: DemandLimits): number {
+  const s = state.settings;
   const p = production.inputs;
   const near = 1 - s.privateInvestment.margin;
   const energyShort = (p.energyShare ?? 1) < near;
   /** Capital still missing for the sector's workers to make this much. */
   const upTo = (target: number): number => {
-    const needed = capitalNeeded(target, p[`${k}EffectiveWorkers`] ?? 0, boostsOf(c, s, k), s);
+    const needed = capitalNeeded(target, p[`${k}EffectiveWorkers`] ?? 0, sectorBoosts(state, c, k), s);
     return Math.max(0, Math.ceil(needed) - c.capital[k]);
   };
   if (k === 'agriculture') {
@@ -219,7 +220,7 @@ export function privateInvestmentStage(state: GameState): void {
     const items: { key: CapitalKey | ResourceKey; weight: number; room: number }[] = [];
     for (const k of capitalKeys) {
       const weight = g.result[k] ?? 0;
-      if (weight > 0) items.push({ key: k, weight, room: sectorRoom(c, k, y.production, unsold, limits, s) });
+      if (weight > 0) items.push({ key: k, weight, room: sectorRoom(state, c, k, y.production, unsold, limits) });
     }
     for (const r of resourceKeys) {
       const used = (g.inputs[`${r}Made`] ?? 0) - (g.inputs[`${r}Returned`] ?? 0);

@@ -23,7 +23,7 @@ import { fuelMines, isFuelMine, minersNeeded, mineValue } from '../game/mining.t
 import type { ShareOrder } from '../game/departments.ts';
 import { basePrices, pricedKeys, type Prices } from '../game/prices.ts';
 import { yearlyLimit } from '../game/resources.ts';
-import { boostsOf, hasRenewables, lithiumPerFuel, materialsPerOutput, roboticsIn, wearRate } from '../game/effects.ts';
+import { boostsOf, hasRenewables, lithiumPerFuel, materialsPerOutput, roboticsIn, sectorBoosts, wearRate } from '../game/effects.ts';
 import type { TradeOrder, TradeOrderResult } from '../game/trade.ts';
 import type { WorkforceOrder } from '../game/workforce.ts';
 
@@ -121,7 +121,7 @@ export function developmentPlan(): DevelopmentPlan {
   /** Output with every job of this capital filled, science included. */
   const fullOutput = (state: GameState, c: CountryState, k: EconomicSectorKey, capital: number): number => {
     const s = state.settings;
-    return formulaOutput({ effective: (capital / capitalPerJob(state, c, k)) * skill(state, c, k), capital, ...boostsOf(c, s, k), supply: 1 }, s);
+    return formulaOutput({ effective: (capital / capitalPerJob(state, c, k)) * skill(state, c, k), capital, ...sectorBoosts(state, c, k), supply: 1 }, s);
   };
   /** People who may leave services this turn. */
   const movers = (state: GameState, c: CountryState): number => state.settings.sectorMoveLimit * people(c, 'services');
@@ -303,7 +303,7 @@ export function developmentPlan(): DevelopmentPlan {
     const limits = demandLimits(state, c);
     const { energy } = needsOf(state, c, c.capital);
     const want = {} as Record<Exclude<EconomicSectorKey, 'services'>, number>;
-    const jobsFor = (k: Growing | 'energy', output: number): number => Math.ceil(workersNeeded(output, c.capital[k], boostsOf(c, s, k), s) / skill(state, c, k));
+    const jobsFor = (k: Growing | 'energy', output: number): number => Math.ceil(workersNeeded(output, c.capital[k], sectorBoosts(state, c, k), s) / skill(state, c, k));
     for (const k of ['manufacturing', 'finance', 'energy', 'industry', 'tourism', 'trade'] as const) {
       want[k] = jobsFromCapital(c.capital[k], roboticsIn(c, k), s);
       if (isLimited(k)) want[k] = Math.min(want[k], jobsFor(k, limits[k]));
