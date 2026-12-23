@@ -230,7 +230,7 @@ Acceptance test (Part XIII): every loan, payment and missed instalment resolves 
 |---|---|---|---|
 | 1 | Loans between countries: offer, answer, payout, instalments, early repayment, yearly report | 11, 30, 35, 35.4 | Done |
 | 2 | Missed instalments: the country pays all it has, the rest stays owed with interest, warnings, count of 3 in a row | 11, 31 to 34 | Done |
-| 3 | Acceptance check and `docs/phase10-summary.md`. Absorption after 3 missed instalments comes with conquest (Phase 12) | Part XIII | |
+| 3 | Acceptance check in `tests/phase10.test.ts` and `docs/phase10-summary.md`; no game rule changed. Trials: at 5% tax or more nobody misses an instalment, below about 4% nearly all do; a country back at 20% tax pays in full the same turn. Recommended: keep 7% and 30%. Absorption after 3 missed instalments comes with conquest (Phase 12) | Part XIII | Done |
 
 (The old steps 2 to 4, loans from alliances, forced membership and withheld money, are erased.)
 
@@ -244,7 +244,7 @@ Rules:
 
 Code: terms and moves in `src/game/loan-terms.ts` (`paymentOf`, `earlyPayment`, `repayMoves`; no imports of `calclog.ts`), orders and stages in `src/game/loans.ts` (`loanPaymentStage` in stage 2, `loanStage` last in stage 6, `checkLoans` at the end of every turn); setting `loans` (`absorbAfter` 3). Stored in `state.loans` by `<lender>\|<borrower>` (1 = offer or request, 2 = agreed, 3 = running) with `owed`, `interest` (the unpaid interest inside `owed`) and `missed` (in a row); value addresses `world.loans.<key>`, `.owed`, `.interest`, `.missed`. `calculate` accepts loan money without a department only by the rules `loanPayout`, `loanInstalment`, `loanMissed` and `loanRepayment`, if the moves are exactly those of the terms, and sets the three values itself. The instalment has its own rounding up, because `roundUp` in `use.ts` ignores small parts of amounts above about a billion.
 
-Tests: `src/dev/loan-plan.ts` gives random orders; `playedGame(seed, true, keep, true)` plays with them (turn 20: 8,888 / 306, nothing missed), `playedGame(seed, true, keep, 'disasters')` also takes most of the money of random borrowers (8,728 / 317; 67 loans, 113 missed instalments, up to 9 in a row). `tests/loans-game.ts` checks both with formulas written separately.
+Tests: `src/dev/loan-plan.ts` gives random orders; `playedGame(seed, true, keep, true)` plays with them (turn 20: 8,888 / 306, nothing missed), `playedGame(seed, true, keep, 'disasters')` also takes most of the money of random borrowers (8,728 / 317; 67 loans, 113 missed instalments, up to 9 in a row). `tests/loans-game.ts` checks both with formulas written separately, taxes and GDP included; `tests/phase10.test.ts` adds a game with sanctions, low taxes, countries without orders and impossible orders (`TestOrders` in `planned-turn.ts`).
 
 Waiting (Phase 12): absorption, the winner taking over a debt; after the loan come tribute, vassal fee and upkeep, in this order. Phase 13: when the AI lends, borrows and repays early (its limit of 10% of the budget means loans of about 14% of GDP). Also the dark age after a missed instalment (section 52) and the financial crisis without new loans (53.2). A loan does not raise GDP with the test plan; keep 7% and look again when armies and the AI exist.
 
@@ -252,7 +252,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 10 step 3, the acceptance check (section 6j), then the plan for Research and Trade alliances (section 6i).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: the plan for Research and Trade alliances (section 6i).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

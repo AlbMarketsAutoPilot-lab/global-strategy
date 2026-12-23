@@ -199,6 +199,21 @@ test('the loan lapses if the lender no longer has the money; money of the same p
   assert.equal(last(g, 'loanLapse')?.note, `spain no longer has the money: spain lends ${billion} to morocco`);
 });
 
+test('a lender with two agreed loans and money for one pays out the first; the second lapses', () => {
+  const g = start();
+  rich(g, 'italy', 5 * billion, 10 * billion, 5 * billion);
+  const offers = [{ to: 'spain', amount: billion }, { to: 'italy', amount: billion }];
+  meet(g, { france: { offer: offers }, spain: {}, italy: {} });
+  g.turn = 3;
+  meet(g, { spain: { accept: ['france'] }, italy: { accept: ['france'] }, france: {} });
+  assert.deepEqual(Object.values(g.loans).map((l) => l.status), [2, 2]);
+  leave(g, 'france', 2 * billion - 1);
+  g.turn = 4;
+  pay(g);
+  assert.deepEqual([loan(g).status, g.loans['france|italy'], get(g, 'france').money, get(g, 'italy').debt], [3, undefined, billion - 1, 0]);
+  assert.deepEqual([last(g, 'loanLapse')?.subject, last(g, 'loanLapse')?.inputs.lenderMoney], ['italy', billion - 1]);
+});
+
 test('an early repayment lowers the debt without interest; the instalment stays and the loan ends sooner', () => {
   const g = lent(billion);
   assert.deepEqual(pay(g, { spain: 300_000_000 }), ['spain repay france']);
