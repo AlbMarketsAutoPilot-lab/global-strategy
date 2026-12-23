@@ -8,7 +8,7 @@ import { calcSnapshot, calculate, checkCalcLog, type CalcEntry } from '../src/ga
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
 import { tradeResources, transportRate, type TradeOrder } from '../src/game/trade.ts';
 import { tradeFood } from '../src/game/foodmarket.ts';
-import { foodMissing } from '../src/game/food.ts';
+import { eatAtHome, foodMissing } from '../src/game/food.ts';
 import { demandLimits } from '../src/game/demand.ts';
 import { formulaOutput, workersNeeded } from '../src/game/formula.ts';
 import { boostsOf, sectorBoosts } from '../src/game/effects.ts';
@@ -90,7 +90,7 @@ test('the example of the plan: the ally buys first, then shares equally for the 
     const res = checked(g, () => tradeResources(g, [buy('japan', 450), buy('spain', 150)]));
     assert.equal(g.countries.reduce((n, c) => n + c.stocks.ironOreKt, 0), 300);
     const own = g.calcLog.entries.filter((e) => e.rule === 'trade' && e.subject === 'spain' && String(e.note).startsWith('bought from france'));
-    if (allied) assert.deepEqual([own[0].note, own[0].result.transport], ['bought from france, its trade ally', 0]);
+    if (allied) assert.deepEqual([own[0].note, own[0].result.transport], ['bought from france (trade ally)', 0]);
     else assert.ok(own.every((e) => e.note === 'bought from france' && e.result.transport > 0));
     return res;
   };
@@ -147,27 +147,26 @@ test('deals between trade allies pay no transport', () => {
   dealStage(g, (id) => (id === 'spain' ? { offers: [{ side: 'buy', with: 'france', resource: 'copperKt', amount: 30, percent: 120 }] } : null));
   const [d] = checked(g, () => tradeResources(g, [], [], Object.values(g.deals))).deals;
   assert.deepEqual([d.amount, d.transport, d.paid > 0], [30, 0, true]);
-  assert.match(g.calcLog.entries[d.calcId - 1].note as string, /^bought from france, its trade ally by one-time deal/);
+  assert.match(g.calcLog.entries[d.calcId - 1].note as string, /^bought from france \(trade ally\) by one-time deal/);
 });
 
-test('an ally short of money: all its orders are cut alike, its ally\'s goods stay first, and the rest goes to the others', () => {
+test('an ally short of money: all its orders are cut alike, it keeps its ally\'s goods first, and the rest goes to the others', () => {
   const g = allies();
-  give(g, 'france', 'ironOreKt', 1000);
-  give(g, 'brazil', 'ironOreKt', 1000);
+  give(g, 'france', 'ironOreKt', 600);
+  give(g, 'portugal', 'ironOreKt', 1000); // as near as France
   give(g, 'chile', 'copperKt', 1000);
   const iron = g.prices.ironOreKt as number;
   const copper = g.prices.copperKt as number;
-  const full = 1000 * iron + 1000 * copper;
-  pay(g, 'spain', Math.floor(full / 2));
+  // It is offered 600 + 400 ÷ 1,900 of the other 1,000 = 811 iron, and 1,000 copper.
+  const cost = (811 + 211 * 0.02) * iron + 1000 * copper * (1 + transportRate(g, get(g, 'spain'), get(g, 'chile')));
+  pay(g, 'spain', Math.floor(cost / 2));
   pay(g, 'japan', 1e12);
   const res = checked(g, () => tradeResources(g, [buy('spain', 1000), buy('spain', 1000, 'copperKt'), buy('japan', 1500)]));
   const bought = from(res, 'spain');
   assert.deepEqual(Object.keys(bought), ['france']);
-  const copperBought = total(from(res, 'spain', 'copperKt'));
-  const money = Math.floor(full / 2);
-  near(bought.france, (1000 * money) / (full + 1000 * copper * transportRate(g, get(g, 'spain'), get(g, 'chile'))), 1, 'iron');
-  near(copperBought / bought.france, 1, 0.01, 'both cut alike');
-  assert.equal(total(from(res, 'japan')), 1500); // 1,000 from Brazil and what Spain gave up in France
+  near(bought.france, 405, 3, 'iron');
+  near(total(from(res, 'spain', 'copperKt')), 500, 3, 'copper');
+  assert.equal(total(from(res, 'japan')), 1600 - bought.france); // also what Spain gave up
   assert.ok(get(g, 'spain').money >= 0 && get(g, 'spain').money < copper * 2);
 });
 
@@ -182,27 +181,24 @@ test('sanctions of others change nothing between allies; the ally goes before a 
 });
 
 test('food: the ally\'s people buy its surplus first, up to what they miss, without transport', () => {
-  const play = (allied: boolean): { g: GameState; bought: number; missing: number; trades: CalcEntry[]; surplus: number } => {
-    const g = newGame(1);
-    economyStage(g);
-    const buyer = get(g, 'egypt');
-    const around = [...buyer.landNeighbours, ...buyer.seaNeighbours].map((n) => n.id).sort((a, b) => get(g, b).stocks.food - get(g, a).stocks.food);
-    const seller = around[0]; // the neighbour with the most food left
-    if (allied) ally(g, 'egypt', seller);
-    if (get(g, seller).stocks.food < 1000) give(g, seller, 'food', 1000);
+  /** Nobody has food yet, so every country wants far more than there is. */
+  const play = (allied: boolean, amount: number): { bought: number; missing: number; trades: CalcEntry[]; others: number } => {
+    const g = allies(allied ? 'trade' : 'research');
+    for (const c of g.countries) eatAtHome(g, c);
+    give(g, 'france', 'food', amount);
     for (const c of g.countries) c.peopleMoney = 1e15;
-    const surplus = get(g, seller).stocks.food;
-    const missing = foodMissing(buyer);
-    const bought = checked(g, () => tradeFood(g)).get('egypt') as number;
-    const trades = g.calcLog.entries.filter((e) => e.rule === 'foodTrade' && String(e.note).startsWith(`bought from ${seller}`));
-    return { g, bought, missing, trades, surplus };
+    const missing = foodMissing(get(g, 'spain'));
+    const all = checked(g, () => tradeFood(g));
+    const bought = all.get('spain') ?? 0;
+    return { bought, missing, trades: g.calcLog.entries.filter((e) => e.rule === 'foodTrade' && e.subject === 'spain'), others: [...all.values()].reduce((a, b) => a + b, 0) - bought };
   };
-  const { bought, missing, trades, surplus } = play(true);
-  assert.ok(missing > surplus && bought <= missing);
-  assert.equal(trades.length, 1);
-  assert.deepEqual([trades[0].subject, trades[0].result.food, trades[0].result.transport], ['egypt', surplus, 0]);
-  assert.match(String(trades[0].note), /, its trade ally by the people$/);
-  assert.ok(play(false).trades.every((e) => e.result.transport > 0));
+  const few = play(true, 1000);
+  assert.deepEqual([few.bought, few.others, few.trades.length, few.trades[0].result.transport], [1000, 0, 1, 0]);
+  assert.equal(few.trades[0].note, 'bought from france (trade ally) by the people');
+  const plenty = play(true, few.missing + 1000);
+  assert.deepEqual([plenty.bought, plenty.others], [few.missing, 1000]);
+  const plain = play(false, 100000);
+  assert.ok(plain.bought < 2000 && plain.trades[0].result.transport > 0);
 });
 
 /** Australia with coal, power and a trade sector bigger than its limit; allied to New Zealand or not. */

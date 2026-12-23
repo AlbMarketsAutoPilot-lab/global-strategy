@@ -295,7 +295,7 @@ function cutToMoney<T extends { keep: number }>(own: readonly T[], total: () => 
 }
 
 /** Added to the note of a trade between trade allies. */
-export const allianceNote = (state: GameState, buyer: string, seller: string): string => (allyOf(state, buyer, 'trade') === seller ? ', its trade ally' : '');
+export const allianceNote = (state: GameState, buyer: string, seller: string): string => (allyOf(state, buyer, 'trade') === seller ? ' (trade ally)' : '');
 
 /** Units one country sells to another. */
 export interface Sale {
