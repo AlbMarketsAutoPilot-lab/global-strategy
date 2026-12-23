@@ -131,7 +131,7 @@ export interface CountryState {
   unhappyTurns: number;
   /** 0 = no revolt, 1 = revolt, 2 = its extra turn (revolts.ts), set at the end of a turn for the next one. */
   revolt: number;
-  /** Share of every economic sector that was on strike in the last turn played, 0 to 1: it belongs to `output`. */
+  /** Share of every economic sector that stood still in the last turn played, by a strike or in the hands of an enemy, 0 to 1: it belongs to `output`. */
   strike: number;
   /** Share of last turn's GDP taken as tax, 0 to 1 (section 12). It stands until an order changes it. */
   taxRate: number;

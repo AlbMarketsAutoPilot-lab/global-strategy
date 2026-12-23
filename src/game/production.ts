@@ -12,7 +12,7 @@
 //    manufacturing need this turn;
 // 4. energy share = energy made ÷ energy needed, the same for every sector;
 // 5. other mines, the metals of research (metals.ts), the new power of the forces (forces.ts), industry, manufacturing (industry products of the same country and turn), then tourism, trade, finance.
-// In a revolt a strike closes the same share of every sector (revolts.ts): output, energy and materials fall by it.
+// In a revolt a strike closes the same share of every sector (revolts.ts): output, energy and materials fall by it. So does every wave lost in a war (Phase 12 step 4).
 // The materials a sector gets are always enough for the energy it gets, so nothing is used for goods that are not made.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
@@ -29,7 +29,7 @@ import { capitalSectors, fuelMinesOf, isFuelMine, mineCapital, minersNeeded, min
 import { buildForces } from './forces.ts';
 import { researchClaim, useMetals } from './metals.ts';
 import { basePrices, type Prices } from './prices.ts';
-import { atWork } from './revolts.ts';
+import { atWork, occupiedShare, strikeShare } from './revolts.ts';
 import { productivity } from './systems.ts';
 import { boostsOf, foodPerHectare, lithiumPerFuel, materialsPerOutput, roboticsIn } from './effects.ts';
 import { roundUp, useResources, type Needs } from './use.ts';
@@ -57,9 +57,10 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const id = c.data.id;
   const unit = unitOf(state, 'money');
   const needs = s.sectorNeeds;
-  const work = atWork(c, s);
+  const work = atWork(state, c);
   const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: productivity(c, s) };
-  if (work < 1) inputs.strike = 1 - work;
+  if (strikeShare(c, s) > 0) inputs.strike = strikeShare(c, s);
+  if (occupiedShare(state, c) > 0) inputs.occupied = occupiedShare(state, c);
   // Science, in the log only where it counts.
   for (const k of economicSectorKeys) {
     const level = boostsOf(c, s, k).scienceLevel;
@@ -143,7 +144,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     inputs.energyNeeded = energyNeeded;
     inputs.energyShare = energyShare;
     inputs.energyPossible = possible.energy;
-    if (c.capital.energy > 0) inputs.energyWorkersNeeded = powerWorkersNeeded(c, energyNeeded, s);
+    if (c.capital.energy > 0) inputs.energyWorkersNeeded = powerWorkersNeeded(state, c, energyNeeded, s);
   }
 
   // 5. Other mines, industry, manufacturing, then the rest.

@@ -16,6 +16,14 @@ import { relationsStage } from '../src/game/relations.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { blocked } from '../src/game/sanctions.ts';
 import { tradeStage } from '../src/game/trade.ts';
+import { economyStage } from '../src/game/production.ts';
+import { capitalKeys, resourceKeys } from '../src/game/world-turn1.ts';
+import { economicSectorKeys } from '../src/game/ledger.ts';
+import { happinessStage, securityScore } from '../src/game/happiness.ts';
+import { settings } from '../src/game/settings.ts';
+import { fight, type Side } from '../src/game/war-terms.ts';
+import { playedGame } from '../src/dev/planned-turn.ts';
+import { stages } from '../src/game/turn.ts';
 import { battleStage, declareRefusal, declareStage, warOrderStage } from '../src/game/wars.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
@@ -224,6 +232,18 @@ test('tribute: after the loan, before the upkeep; the oldest first; received mon
   assert.deepEqual([g.peaces['chile|peru'].left, g.peaces['chile|bolivia'].left, g.peaces['chile|bolivia'].missed], [9, 4, 2]);
   assert.equal(chile.money, 0); assert.equal(chile.forces.ground, 0, 'nothing is left for the upkeep');
   assert.deepEqual([g.peaces['peru|bolivia'].missed, peru.money, get(g, 'bolivia').money], [1, 100, 30]);
+  // In a ring only one has money: whoever comes first in the list, the other two miss theirs.
+  for (const rich of ['peru', 'chile', 'bolivia']) {
+    const h = newGame(1);
+    h.turn = 14;
+    for (const [first, second] of [['peru', 'chile'], ['chile', 'bolivia'], ['bolivia', 'peru']]) {
+      h.peaces[`${first}|${second}`] = { first, second, tribute: 1, sinceTurn: 13, left: 5, missed: 0 };
+      get(h, first).nationalIncome = 1000;
+    }
+    give(h, rich, 500);
+    tributeStage(h);
+    assert.deepEqual(Object.values(h.peaces).map((p) => p.missed), Object.values(h.peaces).map((p) => (p.first === rich ? 0 : 1)), rich);
+  }
 });
 
 test('calculate accepts tribute only with exactly the moves of the terms', () => {
@@ -286,4 +306,84 @@ test('relations: −50 for a war, once, also beside a sanction, and only while i
   peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: true }] } }));
   relationsStage(g);
   assert.equal(g.relations['chile|peru'], undefined);
+});
+
+test('happiness: security +20 in peace, −50 in a war, 30 less for a tribute, once', () => {
+  const g = war();
+  assert.deepEqual(['peru', 'chile', 'bolivia'].map((id) => securityScore(g, id)), [-50, -50, 20]);
+  g.peaces['chile|bolivia'] = { first: 'chile', second: 'bolivia', tribute: 1, sinceTurn: 13, left: 4, missed: 0 };
+  g.peaces['chile|brazil'] = { first: 'chile', second: 'brazil', tribute: 1, sinceTurn: 13, left: 4, missed: 0 };
+  g.peaces['ecuador|colombia'] = { first: 'ecuador', second: 'colombia', tribute: 0, sinceTurn: 13, left: 4, missed: 0 };
+  assert.deepEqual(['chile', 'bolivia', 'ecuador'].map((id) => securityScore(g, id)), [-80, 20, 20]);
+  happinessStage(g);
+  const calm = structuredClone(g);
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] } }));
+  assert.equal(securityScore(g, 'chile'), -10);
+  happinessStage(g);
+  const weights = 20 + 15 + 15 + 10 + 10 + 10 + 10 + 5 + 10; // freedom medium
+  const d = get(g, 'chile').happiness - get(calm, 'chile').happiness;
+  assert.ok(Math.abs(d - (10 * 70) / weights) < 0.4, `${d}`); // the weight of freedom may be 5 or 15
+});
+
+test('every lost wave closes 10% of every sector; nobody is unemployed for it; it comes back with the peace', () => {
+  const game = playedGame(12345, true);
+  for (let i = 0; i < 6; i++) game.play();
+  const base = game.state;
+  const run = (front: number, id: string): CountryState => {
+    const g = structuredClone(base);
+    g.wars['peru|chile'] = { attacker: 'peru', defender: 'chile', sinceTurn: 5, status: 1, front, winner: 0, offer: 0 };
+    const c = get(g, id);
+    for (const r of resourceKeys) if (r !== 'farmlandHa' && r !== 'waterKm3') c.stocks[r] += 1e8; // short of nothing, so that every sector loses exactly the share
+    economyStage(g);
+    return c;
+  };
+  for (const [front, id, share] of [[0.74, 'chile', 0.2], [1, 'chile', 0.4], [-0.25, 'peru', 0.1], [0.74, 'peru', 0], [0.24, 'chile', 0]] as const) {
+    const [there, normal] = [run(front, id), run(0, id)];
+    assert.ok(Math.abs(there.strike - share) < 1e-12);
+    for (const k of economicSectorKeys) {
+      assert.ok(Math.abs(there.output[k] - normal.output[k] * (1 - share)) <= 0.001 * normal.output[k], `${front} ${id} ${k}: ${there.output[k]} of ${normal.output[k]}`);
+    }
+    assert.ok(there.unemploymentRate <= normal.unemploymentRate + 0.002);
+  }
+});
+
+test('only a bombing campaign hits the economy, with the bombers left after the air defence, from both sides', () => {
+  const side = (units: Partial<Side['units']>, plan: Side['plan'], more: Partial<Side> = {}): Side =>
+    ({ units: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0, ...units }, strength: { ground: 1, air: 1, sea: 1 }, plan, missiles: 0, ...more });
+  const raid = (a: Side, d: Side): number[] => { const r = fight(a, d, 0, null, { attacker: 1, defender: 1 }, settings); return [r.attacker.raiders, r.defender.raiders]; };
+  const shield = side({ airDefence: 100 }, 'strongDefence');
+  assert.deepEqual(raid(side({ bombers: 100, drones: 50 }, 'bombing'), side({}, 'fastAttack')), [100, 0], 'drones do not count');
+  assert.deepEqual(raid(side({ bombers: 100 }, 'bombing'), shield), [70, 0]);
+  assert.deepEqual(raid(side({ bombers: 100 }, 'fastAttack'), shield), [0, 0]);
+  assert.deepEqual(raid(side({ bombers: 100 }, 'strongDefence'), shield), [0, 0]);
+  assert.deepEqual(raid(side({ bombers: 100 }, 'bombing', { missiles: 0.5, strength: { ground: 1, air: 2, sea: 1 } }), side({ bombers: 10 }, 'bombing')), [250, 10]);
+  // In the game: Peru's bombers take the same share of everything Chile has, and the report says so.
+  const g = war();
+  const [peru, chile] = [get(g, 'peru'), get(g, 'chile')];
+  Object.assign(chile, { infrastructure: 3_000_000_000 });
+  chile.capital.industry = 1_000_000_000;
+  chile.extractionCapacity.copperKt = 0;
+  peru.forces.bombers = peru.military = 1000;
+  peru.jobs.unskilled.military = 3000;
+  warOrderStage(g, (id) => (id === 'peru' ? { plan: 'bombing' } : null));
+  const own = capitalKeys.reduce((n, k) => n + chile.capital[k], 0);
+  battleStage(g);
+  const e = last(g, 'bombingDamage');
+  const share = e?.result.share as number;
+  const strength = g.calcLog.entries.find((x) => x.rule === 'battleLosses' && x.subject === 'peru')?.inputs.airStrength as number;
+  assert.ok(Math.abs(share - (1000 * strength * 100_000) / (own + 3_000_000_000)) < 1e-12, `${share}`);
+  assert.equal(chile.infrastructure, 3_000_000_000 - Math.round(3_000_000_000 * share));
+  assert.equal(chile.capital.industry, 1_000_000_000 - Math.round(1_000_000_000 * share));
+  assert.match(reportText(yearlyReport(g, 13, 'chile')).join('\n'), /enemy bombers destroyed \d.*% of our machines/);
+  assert.match(reportText(yearlyReport(g, 13, 'peru')).join('\n'), /our bombers destroyed \d.*% of theirs/);
+  assert.deepEqual(Object.keys(e?.inputs ?? {}).sort(), ['capital', 'highest', 'infrastructure', 'mines'], 'the victim is not told how many came');
+});
+
+test('the real turn: taxes, then the tribute, then the upkeep', () => {
+  const g = defeated();
+  const chile = get(g, 'chile');
+  Object.assign(chile, { gdp: 1_050_000, resourceSales: 0, military: 21 });
+  chile.forces.ground = 21; // its upkeep alone would take the whole tax of 210,000
+  stages.taxesAndBudget(g);
+  assert.deepEqual([g.peaces['chile|peru'].left, g.peaces['chile|peru'].missed, chile.forces.ground], [9, 0, 18]);
 });

@@ -2,7 +2,7 @@
 // capital-made services a country can sell in a year, as a share of its goods output (agriculture, mining, energy,
 // industry, manufacturing). It is the goods output of the last turn, because this turn's depends on energy and energy
 // depends on these sectors. At the limit a sector's output stops and only the workers it needs have a job (jobs.ts).
-// After a strike (revolts.ts) the limit counts the goods output there would have been without it, so that one strike does not
+// After a strike (revolts.ts) or with land lost in a war the limit counts the goods output there would have been without it, so that one loss does not
 // lower these sectors twice.
 // A Trade alliance raises the limit of the trade sector as much as its output (Phase 9 step 2, section 22), so at the limit the same
 // workers and capital make more.

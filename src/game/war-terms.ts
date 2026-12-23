@@ -36,6 +36,14 @@ export function offerIn(w: Pick<War, 'attacker' | 'defender' | 'offer'>): { by: 
 /** How many of the four waves are lost at this front: the defender's, or the attacker's when it is below 0. */
 export const wavesLost = (front: number): number => Math.floor(4 * Math.abs(front) + 1e-9);
 
+/** The waves of this country that are lost now. */
+export function ownWavesLost(state: GameState, id: string): number {
+  const w = warOf(state, id);
+  if (w === null) return 0;
+  const front = w.attacker === id ? -w.front : w.front;
+  return front > 0 ? wavesLost(front) : 0;
+}
+
 /** Whether a country may choose this plan: a bombing campaign needs enough bombers and drones. Returns why not, or ''. */
 export function planProblem(p: WarPlan, f: Forces, s: Settings): string {
   const total = totalPower(f);
@@ -66,6 +74,8 @@ export interface SideResult {
   landed: number;
   planes: number;
   guns: number;
+  /** What hits the enemy's economy: in a bombing campaign the surviving bombers × their air strength, more with missiles; else 0. */
+  raiders: number;
 }
 
 export interface BattleResult {
@@ -154,6 +164,7 @@ export function fight(a: Side, d: Side, front: number, sea: Crossing | null, nee
     const bombs = (o.bombers * (1 + w.missiles.damage * e.missiles) + o.drones) * e.strength.air * (e.plan === 'bombing' ? w.plans.bombingDamage : 1);
     return loss(ground[i], Math.min(1, w.bombingLoss * part(power, ground[i] * sides[i].strength.ground) * ((bombs + shells) / power) * ownLoss[i]));
   });
+  const raiders = sides.map((x, i) => (x.plan === 'bombing' ? fly[i].bombers * (1 + w.missiles.damage * x.missiles) * x.strength.air : 0));
   for (const i of [0, 1]) if (ground[1 - i] > 0) down(i, 'drones', loss(fly[i].drones, w.dronesUsed));
   for (const i of [0, 1]) { ground[i] -= hits[i]; left[i].ground -= hits[i]; }
   // The ground forces push the front.
@@ -177,5 +188,5 @@ export function fight(a: Side, d: Side, front: number, sea: Crossing | null, nee
   if (to < 0) to = -Math.min(-to, holds(1, needed.attacker));
   const lost = (i: number): Forces => ({ ground: sides[i].units.ground - left[i].ground, bombers: sides[i].units.bombers - left[i].bombers, drones: sides[i].units.drones - left[i].drones,
     airDefence: 0, destroyers: sides[i].units.destroyers - left[i].destroyers, battleships: sides[i].units.battleships - left[i].battleships, carriers: sides[i].units.carriers - left[i].carriers });
-  return { attacker: { lost: lost(0), ...took[0] }, defender: { lost: lost(1), ...took[1] }, share, winner, front: to === 0 ? 0 : to };
+  return { attacker: { lost: lost(0), ...took[0], raiders: raiders[0] }, defender: { lost: lost(1), ...took[1], raiders: raiders[1] }, share, winner, front: to === 0 ? 0 : to };
 }

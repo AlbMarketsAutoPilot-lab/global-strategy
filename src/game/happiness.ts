@@ -3,8 +3,8 @@
 // - Nine inputs, each scored from −100 to +100; happiness = sum of weight × score ÷ sum of weights, from −100 to +100.
 // - Income (GDP), services and infrastructure (which stands for housing too) and culture, all per person, are compared with
 //   the world average = world total ÷ world population: 100 × (ratio − 1) ÷ (ratio + 1), and 0 when that average is 0.
-// - Food, jobs and taxes fall in a straight line (settings.happiness). Security is +20 until war and tribute
-//   exist. Score and weight of freedom come from the system of government (settings.systems).
+// - Food, jobs and taxes fall in a straight line (settings.happiness). Security is +20 in peace and −50 in a war, 30 less
+//   for a country that pays tribute (Phase 12 step 4; together: −10 and −80). Score and weight of freedom come from the system of government (settings.systems).
 // - A food shortage of foodCapFrom or more keeps happiness at 0 or below; it never raises a negative value.
 // - Science (Phase 7 step 6): Public health adds 3 points per level to the services score, at most +100; Wellbeing adds 2 per
 //   level to the total, at most +100 and before the food cap, so a hungry country stays at 0 or below. Neither is compared
@@ -18,7 +18,9 @@ import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
+import { tributesOf } from './peace-terms.ts';
 import { systemRules } from './systems.ts';
+import { warOf } from './war-terms.ts';
 
 export const happinessKeys = ['food', 'income', 'jobs', 'taxes', 'services', 'infrastructure', 'security', 'culture', 'freedom'] as const;
 export type HappinessKey = (typeof happinessKeys)[number];
@@ -56,8 +58,14 @@ export function worldAverages(state: GameState): WorldAverages {
   return { income: total.income / people, services: total.services / people, infrastructure: total.infrastructure / people, culture: total.culture / people };
 }
 
+/** The security score now: at peace or at war, less while the country pays tribute, once whatever the number of tributes. */
+export function securityScore(state: GameState, id: string): number {
+  const h = state.settings.happiness;
+  return limited((warOf(state, id) === null ? h.peace : h.war) - (tributesOf(state, id).length > 0 ? h.tribute : 0));
+}
+
 /** The nine scores of a country. */
-export function happinessScores(c: CountryState, world: WorldAverages, s: Settings): Scores {
+export function happinessScores(c: CountryState, world: WorldAverages, s: Settings, security: number = s.happiness.peace): Scores {
   const h = s.happiness;
   const people = population(c);
   const each = (total: number): number => (people > 0 ? total / people : 0);
@@ -68,7 +76,7 @@ export function happinessScores(c: CountryState, world: WorldAverages, s: Settin
     taxes: limited(h.taxes.none - h.taxes.perShare * c.taxRate),
     services: limited(ratioScore(c.servicesPerPerson, world.services) + servicesPoints(c, s)),
     infrastructure: ratioScore(each(c.infrastructure), world.infrastructure),
-    security: h.peace,
+    security,
     culture: ratioScore(each(c.culture), world.culture),
     freedom: systemRules(c, s).freedomScore,
   };
@@ -96,7 +104,7 @@ export function happinessStage(state: GameState): void {
   const unrest = unrestNow(state);
   for (const c of state.countries) {
     const id = c.data.id;
-    const scores = happinessScores(c, world, s);
+    const scores = happinessScores(c, world, s, securityScore(state, id));
     const { freedomWeight } = systemRules(c, s);
     const wellbeing = wellbeingPoints(c, s);
     const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing);

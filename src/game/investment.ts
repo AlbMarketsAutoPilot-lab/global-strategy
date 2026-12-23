@@ -153,7 +153,7 @@ function sectorRoom(state: GameState, c: CountryState, k: CapitalKey, production
   /** Capital = output gives every worker needed a job, so more is never useful. */
   const jobsFor = (target: number): number => Math.min(upTo(target), Math.max(0, Math.ceil(target) - c.capital[k]));
   if (k === 'energy') {
-    const work = 1 - c.strike; // investors look at a year without a strike
+    const work = 1 - c.strike; // investors look at a year without a strike or lost land
     const needed = ((p.energyNeeded ?? 0) * 1000) / work; // energy units → output of the energy sector
     const possible = (p.energyPossible ?? 0) / work;
     const target = needed * (1 + s.privateInvestment.energyReserve);

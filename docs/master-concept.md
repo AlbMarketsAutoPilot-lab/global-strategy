@@ -443,7 +443,7 @@ Equal to the world average gives 0; 1.5× gives +20; 2× gives +33; 3× gives +5
 | Taxes | 50 − 2.5 × tax rate in % (0% = +50, 20% = 0, 60% = −100) | 10 |
 | Health & education services | Ratio to world average | 10 |
 | Housing & infrastructure | Ratio to world average | 10 |
-| Security | Peace +20, war −50, paying tribute −30, added together | 10 |
+| Security | Peace +20, or war −50; paying tribute 30 less (−10 in peace, −80 in a war) | 10 |
 | Culture | Ratio to world average | 5 |
 | Freedom | Market or Social Democracy +50, Autocracy 0, Single-Party State, Military Rule, AI Technocracy −50; My own system follows its rules | High 15, Medium 10, Low 5 |
 
@@ -959,6 +959,7 @@ An order is for one year. It may say "adapt to my spies": if the country's spies
 - Air defence shoots down 60% × its share of the bombers and drones.
 - The survivors destroy 50% × their share of the ground forces, and half of the drones used are gone.
 - Ground forces lose 30% × the enemy's share.
+- **Economy (value to test):** only a bombing campaign hits it. Every bomber that survives the air defence destroys 100,000 (its own price) × its air strength of machines, mines and infrastructure, missiles add 50%; at most 10% of the enemy's a year.
 
 Across the sea (ships do nothing in a war on land):
 
@@ -977,7 +978,7 @@ Across the sea (ships do nothing in a war on land):
 4. To hold a wave the winner needs ground forces: 1 unit per 2,000 people for the whole country, a quarter of that per wave.
 5. If the attacked side pushes the front back over the border, the waves of the attacker's own country fall.
 6. **When the fourth wave falls, the capital is lost and the country is conquered** (section 29).
-7. Each lost wave costs the country 10% of its output while it is red.
+7. Each lost wave costs the country 10% of its output while it is red. It works like a strike: every sector stands still by that share from the next year, and those workers are not unemployed.
 8. With several enemies each has its own front, and a country's forces are split in proportion to theirs. A country falls when their waves together reach four; the one that took most gets it.
 9. Between sea neighbours the front starts at the nearest coast.
 
@@ -985,7 +986,10 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 **Length and peace — Agreed.** A war lasts at most 5 years. Then a side that has lost two or more waves pays tribute; otherwise nobody pays. A side can ask for peace at any time, which admits defeat; the winner can accept or refuse. Peace without tribute is possible if both agree. In every peace all waves go back.
 
-**Tribute:** 10% of the loser's budget each turn for 10 turns. The loan is paid first, then the tribute. A country that cannot pay the full tribute pays what it has left, and that turn does not count towards the 10. After 3 such turns in a row the peace ends, and the winner may attack again at once; before that neither may attack the other. A missed tribute alone never conquers a country. Tribute is not a loan and does not count toward the one-loan limit.
+- An offer says "I pay tribute" or "nobody pays"; nobody can demand tribute. It comes before the year's battle, so an agreed peace stops that battle, and it lapses after the next turn. If both sides offer peace, nobody pays.
+- After every peace neither may attack the other for 10 turns, or until the tribute is paid if that takes longer.
+
+**Tribute:** 10% of the loser's budget each turn for 10 turns. The loan is paid first, then the tribute. A country that cannot pay the full tribute pays what it has left, and that turn does not count towards the 10. After 3 such turns in a row the peace ends, and the winner may attack again at once; before that neither may attack the other. A missed tribute alone never conquers a country. Tribute is not a loan and does not count toward the one-loan limit. The budget is the national income of the turn, without the reserve; a year without income counts as missed; missed money is not owed later. The winner can spend it at once, and it counts in its national budget of the next turn. Of several tributes the oldest is paid first.
 
 **During a war** the two do not trade, and their trade agreement and deals end. Loans go on. The people behind lost forces die. A war and a sanction together lower the relation target by 50, not by 100.
 

@@ -15,6 +15,7 @@ import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
 import { systemRules } from './systems.ts';
+import { ownWavesLost } from './war-terms.ts';
 
 /** country.revolt: none, in revolt, or in the extra turn after happiness came back. */
 export const revoltPhases = { none: 0, revolt: 1, extraTurn: 2 } as const;
@@ -26,8 +27,17 @@ export function strikeShare(c: CountryState, s: Settings): number {
   return c.revolt === revoltPhases.none ? 0 : (damageShare * Math.max(0, -c.happiness)) / 100;
 }
 
-/** The share that works. */
-export const atWork = (c: CountryState, s: Settings): number => 1 - strikeShare(c, s);
+/** Share of every economic sector that stands still because the enemy holds that part of the country (Phase 12 step 4, section 48):
+ *  settings.war.outputPerWave for every lost wave, from the front after the last battle. ★ It works like a strike: those workers are not
+ *  unemployed, and nobody takes their place. Government, military, research and students go on. */
+export function occupiedShare(state: GameState, c: CountryState): number {
+  const { outputPerWave } = state.settings.war;
+  if (!(outputPerWave >= 0 && outputPerWave < 0.25)) throw new Error(`war.outputPerWave must be a number from 0 to below 0.25: ${outputPerWave}`);
+  return outputPerWave * ownWavesLost(state, c.data.id);
+}
+
+/** The share that works: neither on strike nor in the hands of the enemy. */
+export const atWork = (state: GameState, c: CountryState): number => (1 - strikeShare(c, state.settings)) * (1 - occupiedShare(state, c));
 
 /** End of stage 9, after happinessStage: starts and ends revolts and counts down the turns in which a system may be changed.
  *  One logged "revolt" calculation per country for which something changes. */

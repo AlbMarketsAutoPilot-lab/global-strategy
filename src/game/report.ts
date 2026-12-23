@@ -79,6 +79,8 @@ export interface WarReport {
   enemyLost: number;
   ownWaves: number;
   enemyWaves: number;
+  /** The share of the machines, mines and infrastructure that bombing campaigns destroyed this year, and what it was worth. */
+  bombed: { own: number; ownWorth: number; enemy: number; enemyWorth: number };
   /** The offer of peace that waits for an answer next year. */
   offer: { by: string; to: string; pays: boolean } | null;
   /** How the war ended this year; empty when it goes on. After a peace all waves go back; the numbers above are those before it. */
@@ -310,7 +312,9 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
         if (own.result[`${k}Lost`] > 0) battle.lost[k] = own.result[`${k}Lost`];
       }
     }
-    wars.push({ enemy, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0,
+    const raid = (on: string, by: string) => all.find((e) => e.rule === 'bombingDamage' && e.subject === on && e.note === `by ${by}`)?.result;
+    const [here, there] = [raid(countryId, enemy), raid(enemy, countryId)];
+    wars.push({ enemy, bombed: { own: here?.share ?? 0, ownWorth: here?.destroyed ?? 0, enemy: there?.share ?? 0, enemyWorth: there?.destroyed ?? 0 }, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0,
       offer: offerIn({ attacker: w.attacker, defender: w.defender, offer: end[`world.wars.${key}.offer`] }), end: over ? w.end : '' });
   }
   const peaces: PeaceReport[] = [];
@@ -400,6 +404,8 @@ export function reportText(r: YearlyReport): string[] {
     lines.push(`war with ${w.enemy}, declared by ${w.declaredBy} in year ${w.sinceTurn}: ${w.ownWaves} of our waves and ${w.enemyWaves} of theirs are lost (${Math.round(w.ownLost * 100)}% and ${Math.round(w.enemyLost * 100)}% of the country)`);
     const b = w.battle;
     if (b !== null) lines.push(`  battle ${b.won === null ? 'without a winner' : b.won ? 'won' : 'lost'}: our plan ${b.ownPlan}, theirs ${b.enemyPlan}; fought with ${namedNumbers(b.fought)}${b.crossed === null ? '' : `; across the sea came ${num(b.crossed.ground)} ground forces and ${num(b.crossed.planes)} bombers and drones`}; lost ${namedNumbers(b.lost)} and ${num(b.dead)} soldiers`);
+    if (w.bombed.own > 0) lines.push(`  enemy bombers destroyed ${(w.bombed.own * 100).toFixed(1)}% of our machines, mines and infrastructure, worth ${num(w.bombed.ownWorth)}`);
+    if (w.bombed.enemy > 0) lines.push(`  our bombers destroyed ${(w.bombed.enemy * 100).toFixed(1)}% of theirs, worth ${num(w.bombed.enemyWorth)}`);
     if (w.offer !== null) lines.push(`  ${w.offer.by} offers peace: ${w.offer.pays ? `${w.offer.by} pays tribute` : 'nobody pays'}`);
     if (w.end !== '') lines.push(`  peace: ${w.end}; all waves go back`);
     if (w.ownLost === 1) lines.push('  our capital is lost');

@@ -71,9 +71,10 @@ export const settings = {
    *  coasts up to planeRangeKm away; guns = what a battleship is worth against ground forces until the first wave has fallen; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
    *  bombers and drones; missiles: money per bomber and year, more bomber damage, and the Space level they need.
    *  Step 4 (agreed): a war ends after longestYears battles; a side that then has lost tributeFromWaves waves or more pays tribute;
-   *  relationPenalty is taken from the relation target of the two, not added to that of a sanction. peace: tributeShare of the payer's
+   *  relationPenalty is taken from the relation target of the two, not added to that of a sanction; every lost wave closes outputPerWave of the output. peace: tributeShare of the payer's
    *  national income for `turns` turns, over after breaksAfter missed ones in a row. Not in the concept (owner, 23 December 2026): after
-   *  a peace without tribute neither attacks the other for `turns` turns. */
+   *  a peace without tribute neither attacks the other for `turns` turns; economy: in a bombing campaign every bomber that survives
+   *  the air defence destroys perBomber of capital, mines and infrastructure, together at most `highest` of the enemy's a year. */
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10 },
@@ -81,7 +82,7 @@ export const settings = {
     bombingNeeds: 0.10, airDefenceLoss: 0.60, bombingLoss: 0.50, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
     ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
-    longestYears: 5, tributeFromWaves: 2, relationPenalty: 50, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
+    longestYears: 5, tributeFromWaves: 2, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
   },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
@@ -340,7 +341,7 @@ export const settings = {
    *  (22 December 2026), because by turn 40 half of the world was above +20. */
   happiness: {
     weights: { food: 20, income: 15, jobs: 15, taxes: 10, services: 10, infrastructure: 10, security: 10, culture: 5 },
-    food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, foodCapFrom: 0.01,
+    food: { fed: 20, perShare: 500 }, jobs: { none: 50, perShare: 1000 }, taxes: { none: 50, perShare: 250 }, peace: 20, war: -50, tribute: 30, foodCapFrom: 0.01,
     publicHealthPoints: 1.5, wellbeingPoints: 1,
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Revolts (revolts.ts): turns in a row below the revolt

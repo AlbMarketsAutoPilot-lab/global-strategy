@@ -11,22 +11,26 @@
 //   a strong defence;
 // - one war per country at a time until step 9; no alliance between countries at war; an ally cannot be attacked;
 // - only power with soldiers fights, all forces cut alike; what was built this year does not fight;
+// - only a bombing campaign hits the economy: every bomber that survives the air defence destroys settings.war.economy.perBomber (its own
+//   price) × its air strength of machines, mines and infrastructure, at most `highest` of the enemy's a year;
 // - missiles cost settings.war.missiles.price per bomber and year ÷ budget efficiency; too little money = fewer bombers with missiles.
 // A war ends by an offer of peace (peace.ts) or after its settings.war.longestYears-th battle: then a side that has lost tributeFromWaves waves or
 // more pays tribute, otherwise nobody. When the capital falls the front stays at the end and the war goes on (conquest: step 6).
 // Countries without their own orders never declare war, so real games have none until players and the AI exist.
 // What a country may not see of the other is never in the "battle" entry, only in the other's own "battleLosses".
 import type { GameState, War } from './state.ts';
-import { forceKeys, shipKeys, type CountryState } from './world-turn1.ts';
+import { capitalKeys, forceKeys, shipKeys, type CountryState } from './world-turn1.ts';
 import { coastKm } from '../maps/coasts.ts';
 import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
+import { capacityUnitCost, minedKeys } from './extraction.ts';
 import { soldiersFor, soldiersOf, totalPower, type Forces } from './force-terms.ts';
 import { attemptIn } from './knowledge.ts';
 import { roundDown, skillKeys, splitAmount, unitOf } from './ledger.ts';
 import { makePeace } from './peace.ts';
 import { peaceBetween } from './peace-terms.ts';
+import { basePrices } from './prices.ts';
 import { systemRules } from './systems.ts';
 import { areNeighbours, countryOf } from './trade.ts';
 import { roundUp } from './use.ts';
@@ -203,11 +207,30 @@ function lose(state: GameState, c: CountryState, enemy: string, inputs: Record<s
   const dead = Math.min(all, soldiersFor(lost, state.settings));
   const byLevel = dead > 0 ? splitAmount(dead, there.map((n) => n / all), 1) : [0, 0, 0];
   const result: Record<string, number> = { landed, planes, guns, dead };
+  if (done.raiders > 0) result.raiders = done.raiders;
   for (const k of forceKeys) if (lost[k] > 0) result[`${k}Lost`] = lost[k];
   calculate(state, { rule: 'battleLosses', section: '48', subject: id, inputs, result, note: `against ${enemy}`,
     moves: skillKeys.map((k, i) => ({ from: `${id}.workers.${k}.military`, to: 'outside.population.workers', amount: byLevel[i], reason: 'soldiers killed in war' })).filter((m) => m.amount > 0),
     sets: [...forceKeys.filter((k) => lost[k] > 0).map((k) => ({ address: `${id}.forces.${k}`, value: c.forces[k] - lost[k] })),
       ...(units > 0 ? [{ address: `${id}.military`, value: c.military - units }] : []), ...(dead > 0 ? [{ address: `${id}.people.workingAge`, value: c.people.workingAge - dead }] : [])] });
+}
+
+/** What the enemy's bombing campaign destroys of a country: the same share of all machines, mines and infrastructure, never more than
+ *  settings.war.economy.highest a year. One logged "bombingDamage" calculation, none without raiders. */
+function bombEconomy(state: GameState, c: CountryState, enemy: string, raiders: number): void {
+  if (raiders === 0) return;
+  const { perBomber, highest } = state.settings.war.economy;
+  if (!(perBomber >= 0 && highest >= 0 && highest <= 1)) throw new Error('war.economy.perBomber must be 0 or more and war.economy.highest from 0 to 1');
+  const id = c.data.id;
+  const base = basePrices(state);
+  const mines = minedKeys(state.settings).filter((r) => c.extractionCapacity[r] > 0);
+  const worth = { capital: capitalKeys.reduce((n, k) => n + c.capital[k], 0), mines: mines.reduce((n, r) => n + c.extractionCapacity[r] * capacityUnitCost(state.settings, r, base), 0), infrastructure: c.infrastructure };
+  const total = worth.capital + worth.mines + worth.infrastructure;
+  if (total === 0) return;
+  const share = Math.min(highest, (raiders * perBomber) / total);
+  const hit = [...capitalKeys.map((k) => [`${id}.capital.${k}`, c.capital[k]] as const), ...mines.map((r) => [`${id}.extractionCapacity.${r}`, c.extractionCapacity[r]] as const), [`${id}.infrastructure`, c.infrastructure] as const];
+  const sets = hit.map(([address, now]) => ({ address, value: now - Math.round(now * share), now })).filter((x) => x.value !== x.now);
+  calculate(state, { rule: 'bombingDamage', section: '48', subject: id, inputs: { ...worth, highest }, result: { share, destroyed: share * total }, note: `by ${enemy}`, sets: sets.map(({ address, value }) => ({ address, value })) });
 }
 
 /** The battle of one war. Two "battleLosses" calculations, one per side with its own numbers, and one public "battle". */
@@ -242,6 +265,8 @@ function battle(state: GameState, war: War, log: TurnLog): void {
   const before = { front: war.front, people: [people(a), people(d)] };
   lose(state, a, war.defender, sides[0].inputs, done.attacker);
   lose(state, d, war.attacker, sides[1].inputs, done.defender);
+  bombEconomy(state, d, war.attacker, done.attacker.raiders);
+  bombEconomy(state, a, war.defender, done.defender.raiders);
   const address = `world.wars.${war.attacker}|${war.defender}`;
   const capital = Math.abs(done.front) === 1;
   calculate(state, { rule: 'battle', section: '48', subject: 'world', inputs: { frontBefore: before.front, bySea: bySea ? 1 : 0, ...(bySea ? { coastKm: km, abroad: abroad + 1 } : {}), attackerPlan: planNumber(plans[0]), defenderPlan: planNumber(plans[1]), attackerPeople: before.people[0], defenderPeople: before.people[1] },
