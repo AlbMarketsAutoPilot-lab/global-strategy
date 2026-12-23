@@ -14,7 +14,7 @@ test('the numbers of the test page come unchanged from the game', () => {
   const game = playedGame(testSeed, true);
   game.play();
   const views = countryViews(game.state);
-  const w = worldView(views);
+  const w = worldView(game.state);
   let [gdp, money, people] = [0, 0, 0];
   game.state.countries.forEach((c, i) => {
     const v = views[i];
@@ -22,7 +22,7 @@ test('the numbers of the test page come unchanged from the game', () => {
     gdp += c.gdp;
     money += c.money;
     people += population;
-    assert.deepEqual([v.id, v.population, v.gdp, v.gdpPerPerson, v.reserve, v.happiness, v.unemployment, v.foodMissing, v.output],
+    assert.deepEqual([v.id, v.population, v.gdp, v.gdpPerPerson, v.own?.reserve, v.own?.happiness, v.own?.unemployment, v.own?.foodMissing, v.own?.output],
       [c.data.id, population, c.gdp, c.gdp / population, c.money, c.happiness, c.unemploymentRate, c.food.shortage, c.output]);
   });
   assert.deepEqual([w.gdp, w.reserve, w.population], [gdp, money, people]);

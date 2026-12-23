@@ -1,8 +1,15 @@
 // What the test page and the game beside it say to each other (Phase 8b).
+import type { PlayerOrders } from '../dev/player.ts';
+import type { PublicData, SpyReport } from '../game/knowledge.ts';
 import type { EconomicSectorKey } from '../game/ledger.ts';
-import type { SubBranchKey, SystemKey } from '../game/world-turn1.ts';
+import type { YearlyReport } from '../game/report.ts';
+import type { WarPlan } from '../game/war-terms.ts';
+import type { ForceKey, SubBranchKey, SystemKey } from '../game/world-turn1.ts';
 
-export type ToGame = { type: 'start'; withPlan: boolean } | { type: 'play' };
+/** With the test plan, with the plan and a defence budget for every country, or without orders (nobody can play then). */
+export type GameKind = 'plan' | 'armies' | 'none';
+/** `player`: the country the person plays, null = nobody; then every number of every country is shown. */
+export type ToGame = { type: 'start'; game: GameKind; player: string | null } | { type: 'play'; orders: PlayerOrders } | { type: 'player'; player: string | null };
 
 export interface WorldView {
   gdp: number;
@@ -18,19 +25,53 @@ export interface CountryView {
   population: number;
   gdp: number;
   gdpPerPerson: number;
-  reserve: number;
-  /** Shares from 0 to 1: tax rate, unemployment and food missing. */
   taxRate: number;
+  system: SystemKey;
+  known: Pick<PublicData, 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces'>;
+  /** Only of the played country, or of all when nobody plays. */
+  own: OwnView | null;
+  /** The player's valid spy report on it. */
+  report: SpyReport | null;
+}
+
+/** What a country does not tell others. */
+export interface OwnView {
+  reserve: number;
+  happiness: number;
+  /** Shares from 0 to 1. */
   unemployment: number;
   foodMissing: number;
-  happiness: number;
   servicesPerPerson: number;
-  system: SystemKey;
   /** Sum of all science levels. */
   science: number;
   /** Sub-branches with a level, highest first. */
   levels: { name: SubBranchKey; level: number }[];
   output: Record<EconomicSectorKey, number>;
+}
+
+/** What the person needs to give orders for the played country, and what became of the last ones. */
+export interface PlayerView {
+  id: string;
+  defenceShare: number;
+  /** The split of the defence money now, together 1; a force that cannot be used is missing. */
+  forceSplit: Partial<Record<ForceKey, number>>;
+  forces: Record<ForceKey, number>;
+  /** False for ships without a coast. */
+  usable: Record<ForceKey, boolean>;
+  soldiers: number;
+  soldiersNeeded: number;
+  /** Countries its agents spy on. */
+  spiesOn: string[];
+  /** Why war cannot be declared next turn on each neighbour, '' = it can; other countries cannot be attacked. */
+  declare: Record<string, string>;
+  /** Why a plan or missiles cannot be ordered next turn; '' = they can. */
+  plans: Record<WarPlan, string>;
+  missiles: string;
+  /** The enemy, and the open offer of peace. */
+  war: { enemy: string; offer: { by: string; to: string; pays: boolean } | null } | null;
+  /** Orders of the last turn that were refused. */
+  refused: string[];
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying'> | null;
 }
 
 /** A war, as everyone sees it. */
@@ -53,6 +94,9 @@ export interface PositionView {
   world: WorldView;
   countries: CountryView[];
   wars: WarView[];
+  player: PlayerView | null;
+  /** False once the person has given an order: the game is then no longer the one of the tests. */
+  comparable: boolean;
   /** By pair, "france|spain"; a missing pair is 0. */
   relations: Record<string, number>;
 }

@@ -1,14 +1,17 @@
 // The test page (Phase 8b): the map, the "next turn" button and each country's numbers. It is not the real interface
 // (Phase 15). The game itself runs in worker.ts.
-import type { CountryView, FromGame, KnownFingerprints, PositionView, ToGame } from './messages.ts';
+import type { CountryView, FromGame, GameKind, KnownFingerprints, PositionView, ToGame } from './messages.ts';
+import { clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
 import { mapBox, shapes } from './shapes.ts';
-import { drawOver } from './warmap.ts';
+import { change, heading, percent, plain, short, table, words } from './text.ts';
+import { closeWidth, drawOver, waveColours } from './warmap.ts';
 
 const el = <T extends Element = HTMLElement>(id: string): T => document.getElementById(id) as unknown as T;
 const next = el<HTMLButtonElement>('next');
 const restart = el<HTMLButtonElement>('restart');
 const gameChoice = el<HTMLSelectElement>('game');
 const colours = el<HTMLSelectElement>('colours');
+const playerChoice = el<HTMLSelectElement>('player');
 const countryChoice = el<HTMLSelectElement>('country');
 const svg = el<SVGSVGElement>('map');
 const tip = el('tip');
@@ -18,34 +21,11 @@ let now: PositionView | null = null;
 let before: PositionView | null = null;
 let selected = 'usa';
 let withPlan = true;
+const played = (): string | null => playerChoice.value || null;
 let known: KnownFingerprints | null = null;
 /** The first turn that differed from Node; 0 = none. */
 let differed = 0;
 
-// ---- Numbers ----
-
-const minus = (text: string): string => text.replace('-', '−');
-const plain = (n: number, digits = 0): string => minus(n.toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
-/** 1,234 billion, 12.3 billion, 45.6 million. */
-function short(n: number): string {
-  const size = Math.abs(n);
-  if (size >= 1e9) return `${plain(n / 1e9, size >= 1e11 ? 0 : 1)} bn`;
-  if (size >= 1e6) return `${plain(n / 1e6, size >= 1e8 ? 0 : 1)} m`;
-  return plain(n);
-}
-const percent = (share: number): string => `${plain(share * 100, 1)}%`;
-const signed = (n: number, text: string): string => (n > 0 ? `+${text}` : text);
-/** Change since last turn in %, or in points for shares and scores; '' when there is nothing to compare. */
-function change(is: number, was: number | undefined, kind: 'percent' | 'points' | 'share'): string {
-  if (was === undefined || (kind === 'percent' && was <= 0)) return '';
-  const by = kind === 'percent' ? (is / was - 1) * 100 : kind === 'share' ? (is - was) * 100 : is - was;
-  const rounded = Math.round(by * 10) / 10 || 0;
-  return `${signed(rounded, plain(rounded, 1))}${kind === 'percent' ? '%' : ''}`;
-}
-const words = (key: string): string => {
-  const text = key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
-  return text[0].toUpperCase() + text.slice(1);
-};
 const relation = (a: string, b: string): number => now?.relations[a < b ? `${a}|${b}` : `${b}|${a}`] ?? 0;
 
 // ---- Map colours: each class starts at `from` ----
@@ -66,7 +46,7 @@ const scales: Record<string, Scale> = {
       { from: -100, colour: '#b3261e', label: 'under −20' }, { from: -20, colour: '#ef9a95', label: '−20 to 0' }, { from: 0, colour: '#cce3fd', label: '0 to 5' },
       { from: 5, colour: '#9dc8f7', label: '5 to 10' }, { from: 10, colour: '#519ced', label: '10 to 15' }, { from: 15, colour: '#2370cd', label: '15 to 20' }, { from: 20, colour: '#0e3d7e', label: '20 or more' },
     ],
-    value: (c) => (now?.played ? c.happiness : null),
+    value: (c) => (now?.played ? c.own?.happiness ?? c.report?.happiness ?? null : null),
     text: (n) => plain(n, 1),
   },
   relations: {
@@ -78,7 +58,7 @@ const scales: Record<string, Scale> = {
     text: (n) => plain(n, 1),
   },
 };
-const noValue = (): string => (colours.value === 'relations' ? 'no relation' : 'no turn played yet');
+const noValue = (): string => (colours.value === 'relations' ? 'no relation' : now?.played && colours.value === 'happiness' && now.player ? 'not known without a spy report' : 'no turn played yet');
 
 // ---- Map ----
 
@@ -173,6 +153,16 @@ svg.addEventListener('pointermove', (e) => {
 });
 svg.addEventListener('pointerleave', () => { tip.hidden = true; });
 
+/** Brings these countries onto the whole map picture. */
+function showLand(ids: readonly string[]): void {
+  const boxes = ids.map((id) => (paths.get(id) as SVGPathElement).getBBox());
+  const [left, top] = [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y))];
+  const [right, bottom] = [Math.max(...boxes.map((b) => b.x + b.width)), Math.max(...boxes.map((b) => b.y + b.height))];
+  const w = Math.min(closeWidth, 1.1 * Math.max(right - left, ((bottom - top) * mapBox[2]) / mapBox[3]));
+  setView((left + right - w) / 2, (top + bottom - heightOf(w)) / 2, w);
+  svg.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 /** Chooses a country; from the list, a country too small to see is brought closer. */
 function choose(id: string, fromList = false): void {
   selected = id;
@@ -191,28 +181,6 @@ function choose(id: string, fromList = false): void {
 }
 
 // ---- Drawing ----
-
-function table(rows: [string, string, string?][]): HTMLTableElement {
-  const t = document.createElement('table');
-  for (const [name, value, changed] of rows) {
-    const r = t.insertRow();
-    const th = document.createElement('th');
-    th.textContent = name;
-    r.append(th);
-    r.insertCell().textContent = value;
-    if (changed !== undefined) {
-      const c = r.insertCell();
-      c.className = 'change';
-      c.textContent = changed;
-    }
-  }
-  return t;
-}
-const heading = (text: string): HTMLElement => {
-  const h = document.createElement('h3');
-  h.textContent = text;
-  return h;
-};
 
 function drawWorld(p: PositionView): void {
   const w = p.world;
@@ -241,10 +209,13 @@ function drawWorld(p: PositionView): void {
 
 function drawCheck(p: PositionView): void {
   const list = known ? (withPlan ? known.withPlan : known.withoutOrders) : null;
-  if (list && differed === 0 && p.played >= 1 && p.played <= list.length && list[p.played - 1] !== p.fingerprint) differed = p.played;
+  if (p.comparable && list && differed === 0 && p.played >= 1 && p.played <= list.length && list[p.played - 1] !== p.fingerprint) differed = p.played;
   const line = el('check');
   line.className = differed > 0 ? 'bad' : '';
-  if (!list) line.textContent = 'Same game as the tests: cannot be checked, the known values did not load.';
+  if (!p.comparable) {
+    line.className = '';
+    line.textContent = gameChoice.value === 'armies' ? 'Not compared with the tests: every country has an army in this game.' : 'No longer compared with the tests: you have given orders.';
+  } else if (!list) line.textContent = 'Same game as the tests: cannot be checked, the known values did not load.';
   else if (differed > 0) line.textContent = `✗ Different from the tests since turn ${differed}.`;
   else if (p.played === 0) line.textContent = `Every turn up to ${list.length} is compared with the tests.`;
   else line.textContent = `✓ Same game as the tests: ${Math.min(p.played, list.length)} of ${Math.min(p.played, list.length)} turns match${p.played > list.length ? ' (later turns are not compared)' : ''}.`;
@@ -260,13 +231,52 @@ function drawMap(p: PositionView): void {
     path.setAttribute('fill', colour);
     path.classList.toggle('selected', c.id === selected);
   }
-  el('legend').replaceChildren(...[...scale.classes, { colour: none, label: noValue() }].map((k) => {
+  el('legend').replaceChildren(...[...scale.classes, { colour: none, label: noValue() },
+    ...(p.wars.length > 0 ? [{ colour: waveColours.held, label: 'at war: held' }, { colour: waveColours.taken, label: 'ground taken' }, { colour: waveColours.lost, label: 'wave lost' }] : [])].map((k) => {
     const s = document.createElement('span');
     const i = document.createElement('i');
     i.style.background = k.colour;
     s.append(i, k.label);
     return s;
   }));
+}
+
+const nameOf = (id: string): string => now?.countries.find((x) => x.id === id)?.name ?? id;
+const names = (ids: readonly string[]): string => ids.map(nameOf).join(', ');
+
+/** Its wars and what ties it to others: public for everyone. */
+function drawKnown(c: CountryView): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  const { wars, peaces, alliances, tradeAgreements, sanctions, sanctionedBy } = c.known;
+  for (const w of wars) {
+    const show = document.createElement('button');
+    show.textContent = 'Show the war on the map';
+    show.onclick = () => showLand([c.id, w.with]);
+    out.push(heading(`War with ${nameOf(w.with)}`), table([
+      ['Declared by', `${nameOf(w.declaredBy)}, turn ${w.sinceTurn}`],
+      ['Lost by this country', `${percent(w.ownLost)}, ${Math.floor(4 * w.ownLost + 1e-9)} of 4 waves`],
+      [`Lost by ${nameOf(w.with)}`, `${percent(w.enemyLost)}, ${Math.floor(4 * w.enemyLost + 1e-9)} of 4 waves`],
+    ]), show);
+  }
+  const ties: [string, string][] = [
+    ...peaces.map((x): [string, string] => [`Peace with ${nameOf(x.with)}`, `${x.left} turns left, ${x.payer === null ? 'no tribute' : `${nameOf(x.payer)} pays tribute`}`]),
+    ...alliances.map((x): [string, string] => [`${words(x.type)} alliance`, nameOf(x.with)]),
+  ];
+  for (const [what, ids] of [['Trade agreements', tradeAgreements], ['Sanctions', sanctions], ['Sanctioned by', sanctionedBy]] as const) if (ids.length > 0) ties.push([what, names(ids)]);
+  if (ties.length > 0) out.push(heading('Agreements'), table(ties));
+  return out;
+}
+
+/** What the player's spies found. */
+function drawReport(c: CountryView): HTMLElement[] {
+  const r = c.report;
+  if (r === null) return [];
+  const above = (all: Record<string, number>): [string, string][] => Object.entries(all).filter(([, n]) => n > 0).map(([k, n]) => [words(k), plain(n)]);
+  return [heading(`Spy report of turn ${r.turn}`), table([
+    ['Happiness', plain(r.happiness, 1)], ['National income', short(r.nationalIncome)], ['Reserve', short(r.money)], ['Debt', short(r.debt)],
+    ['Defence share', percent(r.departmentShares.defence)], ...above(r.forces), ['Soldiers', short(r.soldiers)],
+    ['War plan', r.warPlan === null ? 'at peace' : words(r.warPlan)],
+  ]), ...(above(r.levels).length > 0 ? [heading('Science in the report'), table(above(r.levels))] : [])];
 }
 
 function drawCountry(p: PositionView): void {
@@ -277,23 +287,29 @@ function drawCountry(p: PositionView): void {
   const turnBefore = p.played > 1 ? b : undefined;
   const h = document.createElement('h2');
   h.textContent = c.name;
-  const parts: HTMLElement[] = [h, table([
+  const parts: HTMLElement[] = [h];
+  if (p.player) parts.push(...(p.player.id === selected ? drawOwn(p.player, nameOf, p.played) : drawTarget(p.player, selected, nameOf)));
+  const own = c.own;
+  const was = turnBefore?.own;
+  parts.push(...drawKnown(c), heading(own ? 'Numbers' : 'Public numbers'), table([
     ['Population', short(c.population), change(c.population, b?.population, 'percent')],
     ['GDP', seen ? short(c.gdp) : '–', change(c.gdp, turnBefore?.gdp, 'percent')],
     ['GDP per person', seen ? plain(c.gdpPerPerson) : '–', change(c.gdpPerPerson, turnBefore?.gdpPerPerson, 'percent')],
-    ['Reserve', short(c.reserve), change(c.reserve, turnBefore?.reserve, 'percent')],
-    ['Happiness', seen ? plain(c.happiness, 1) : '–', change(c.happiness, turnBefore?.happiness, 'points')],
-    ['Unemployment', seen ? percent(c.unemployment) : '–', change(c.unemployment, turnBefore?.unemployment, 'share')],
-    ['Food missing', seen ? percent(c.foodMissing) : '–', change(c.foodMissing, turnBefore?.foodMissing, 'share')],
-    ['Services per person', seen ? plain(c.servicesPerPerson) : '–', change(c.servicesPerPerson, turnBefore?.servicesPerPerson, 'percent')],
+    ...(own ? [
+      ['Reserve', short(own.reserve), change(own.reserve, was?.reserve, 'percent')],
+      ['Happiness', seen ? plain(own.happiness, 1) : '–', change(own.happiness, was?.happiness, 'points')],
+      ['Unemployment', seen ? percent(own.unemployment) : '–', change(own.unemployment, was?.unemployment, 'share')],
+      ['Food missing', seen ? percent(own.foodMissing) : '–', change(own.foodMissing, was?.foodMissing, 'share')],
+      ['Services per person', seen ? plain(own.servicesPerPerson) : '–', change(own.servicesPerPerson, was?.servicesPerPerson, 'percent')],
+      ['Science levels, sum', plain(own.science), change(own.science, b?.own?.science, 'points')],
+    ] as [string, string, string][] : []),
     ['Tax rate', percent(c.taxRate), ''],
     ['Government', words(c.system), ''],
-    ['Science levels, sum', plain(c.science), change(c.science, b?.science, 'points')],
-  ])];
+  ]), ...drawReport(c));
   const friends = p.countries.filter((x) => x.id !== selected && relation(x.id, selected) !== 0).sort((x, y) => Math.abs(relation(y.id, selected)) - Math.abs(relation(x.id, selected))).slice(0, 5);
   if (friends.length > 0) parts.push(heading('Strongest relations'), table(friends.map((x) => [x.name, plain(relation(x.id, selected), 1)])));
-  if (seen) parts.push(heading('Output by sector'), table(Object.entries(c.output).sort((x, y) => y[1] - x[1]).map(([k, n]) => [words(k), short(n), change(n, turnBefore?.output[k as keyof CountryView['output']], 'percent')])));
-  if (c.levels.length > 0) parts.push(heading('Science'), table(c.levels.map((l) => [words(l.name), `level ${l.level}`])));
+  if (seen && own) parts.push(heading('Output by sector'), table(Object.entries(own.output).sort((x, y) => y[1] - x[1]).map(([k, n]) => [words(k), short(n), change(n, was?.output[k as keyof typeof own.output], 'percent')])));
+  if (own && own.levels.length > 0) parts.push(heading('Science'), table(own.levels.map((l) => [words(l.name), `level ${l.level}`])));
   el('details').replaceChildren(...parts);
 }
 
@@ -303,21 +319,25 @@ function draw(): void {
   drawMap(now);
   drawWars();
   drawCountry(now);
+  drawOrders(now.player, nameOf, draw);
 }
 
 // ---- The game ----
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 function ask(m: ToGame): void {
-  next.disabled = restart.disabled = gameChoice.disabled = true;
+  next.disabled = restart.disabled = gameChoice.disabled = playerChoice.disabled = true;
   next.textContent = m.type === 'play' ? 'Playing…' : 'Loading…';
   worker.postMessage(m);
 }
 function start(): void {
-  withPlan = gameChoice.value === 'plan';
+  const game = gameChoice.value as GameKind;
+  withPlan = game !== 'none';
+  if (!withPlan) playerChoice.value = '';
+  clearOrders();
   now = before = null;
   differed = 0;
-  ask({ type: 'start', withPlan });
+  ask({ type: 'start', game, player: played() });
 }
 function problem(text: string): void {
   el('check').className = 'bad';
@@ -328,22 +348,30 @@ function problem(text: string): void {
 worker.onmessage = (e: MessageEvent<FromGame>) => {
   const m = e.data;
   if (m.type === 'problem') return problem(m.text);
-  before = now;
+  // Choosing another country to play is no new turn.
+  before = m.played === 0 || m.player?.id !== now?.player?.id ? null : now;
   now = m;
+  clearOrders();
   if (countryChoice.options.length === 0) {
     const sorted = [...m.countries].sort((a, b) => a.name.localeCompare(b.name, 'en'));
     countryChoice.append(...sorted.map((c) => new Option(c.name, c.id)));
+    playerChoice.append(...sorted.map((c) => new Option(c.name, c.id)));
     choose(selected);
   }
   draw();
   drawCheck(m);
   next.disabled = restart.disabled = gameChoice.disabled = false;
+  playerChoice.disabled = !withPlan;
   next.textContent = 'Next turn';
 };
 worker.onerror = (e) => problem(e.message || 'the game could not be loaded');
-next.onclick = () => ask({ type: 'play' });
+next.onclick = () => ask({ type: 'play', orders: orders() });
 restart.onclick = start;
 gameChoice.onchange = start;
+playerChoice.onchange = () => {
+  if (playerChoice.value) choose(playerChoice.value, true);
+  ask({ type: 'player', player: played() });
+};
 colours.onchange = draw;
 countryChoice.onchange = () => choose(countryChoice.value, true);
 

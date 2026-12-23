@@ -46,6 +46,20 @@
   th, td { padding: 4px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
   th { text-align: left; color: var(--soft); }
   td.change { color: var(--soft); font-size: 13px; padding-left: 10px; }
+  #orders { background: #eef4fc; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+  #orders h3 { margin-top: 0; }
+  #orders ul { margin: 0; padding: 0; list-style: none; }
+  #orders li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #orders li button { min-width: 40px; padding: 0; border: 0; background: none; }
+  .do { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  .do button { width: 100%; }
+  .do small, .hint { color: var(--soft); font-size: 13px; }
+  .bad { color: #b3261e; }
+  .field { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0; }
+  .field input[type=number] { font: inherit; width: 84px; min-height: 36px; padding: 4px 8px; border: 1px solid #c2c2c2; border-radius: 8px; text-align: right; }
+  .field input[type=checkbox] { width: 22px; height: 22px; }
+  .bar label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .bar select { min-width: 0; max-width: 100%; }
   @media (max-width: 900px) { .columns { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 520px) {
     main { padding: 10px 10px 24px; }
@@ -64,8 +78,10 @@
     <h1>Global Strategy</h1>
     <select id="game" aria-label="Which game">
       <option value="plan">Game with the test plan</option>
+      <option value="armies">Test plan, with armies</option>
       <option value="none">Game without orders</option>
     </select>
+    <label>I play <select id="player"><option value="">nobody (show all numbers)</option></select></label>
     <button id="restart">New game</button>
     <button id="next" class="main" disabled>Loading…</button>
   </div>
@@ -88,6 +104,7 @@
     </section>
     <section class="card">
       <select id="country" aria-label="Country" style="width:100%;margin-bottom:8px"></select>
+      <div id="orders" hidden></div>
       <div id="details"></div>
     </section>
   </div>

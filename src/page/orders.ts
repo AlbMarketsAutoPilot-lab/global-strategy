@@ -1,0 +1,222 @@
+// The orders of the person at the test page for the next turn (Phase 12 step 5). They wait here until "Next turn"; the game checks
+// them again and says why it refuses one.
+import type { PlayerOrders } from '../dev/player.ts';
+import type { ForceOrder } from '../game/forces.ts';
+import type { WarPlan } from '../game/war-terms.ts';
+import type { PlayerView } from './messages.ts';
+import { heading, percent, plain, short, table, words } from './text.ts';
+
+type NameOf = (id: string) => string;
+
+let waiting: PlayerOrders = {};
+/** Draws the page again after an order. */
+let redraw = (): void => {};
+export const orders = (): PlayerOrders => waiting;
+export const clearOrders = (): void => { waiting = {}; };
+
+const highestDefence = 50;
+
+// ---- Small parts ----
+
+function button(text: string, chosen: boolean, problem: string, press: () => void): HTMLElement[] {
+  const b = document.createElement('button');
+  b.textContent = chosen ? `✓ ${text}` : text;
+  b.setAttribute('aria-pressed', String(chosen));
+  b.disabled = problem !== '';
+  b.onclick = () => { press(); redraw(); };
+  if (problem === '') return [b];
+  const why = document.createElement('small');
+  why.textContent = problem[0].toUpperCase() + problem.slice(1);
+  return [b, why];
+}
+function group(...parts: HTMLElement[]): HTMLElement {
+  const d = document.createElement('div');
+  d.className = 'do';
+  d.append(...parts);
+  return d;
+}
+function hint(text: string, bad = false): HTMLElement {
+  const p = document.createElement('div');
+  p.className = bad ? 'hint bad' : 'hint';
+  p.textContent = text;
+  return p;
+}
+function field(text: string, input: HTMLElement): HTMLElement {
+  const l = document.createElement('label');
+  l.className = 'field';
+  l.append(text, input);
+  return l;
+}
+function numberInput(value: number, highest: number, typed: (n: number) => void): HTMLInputElement {
+  const i = document.createElement('input');
+  Object.assign(i, { type: 'number', min: '0', max: String(highest), step: '1', inputMode: 'numeric', value: String(Math.round(value * 10) / 10) });
+  i.oninput = () => {
+    const n = Number(i.value);
+    if (i.value !== '' && Number.isFinite(n)) typed(Math.min(highest, Math.max(0, n)));
+    drawList();
+  };
+  return i;
+}
+function tick(on: boolean, problem: string, change: (on: boolean) => void): HTMLInputElement {
+  const i = document.createElement('input');
+  i.type = 'checkbox';
+  i.checked = on;
+  i.disabled = problem !== '';
+  i.onchange = () => { change(i.checked); redraw(); };
+  return i;
+}
+/** Sets an order, or takes it back when it is already there. */
+function toggle<K extends keyof PlayerOrders>(what: K, order: PlayerOrders[K], chosen: boolean): void {
+  if (chosen) delete waiting[what];
+  else waiting[what] = order;
+}
+
+// ---- The list of waiting orders ----
+
+let shown: PlayerView | null = null;
+let nameOf: NameOf = (id) => id;
+
+const planText = (): string => {
+  const w = waiting.war;
+  if (!w) return '';
+  return `${words(w.plan)}${w.adapt ? ', adapted to my spies' : ''}${w.missiles ? ', with missiles' : ''}`;
+};
+function drawList(): void {
+  const box = document.getElementById('orders') as HTMLElement;
+  box.hidden = shown === null;
+  if (shown === null) return;
+  const lines: [keyof PlayerOrders, string][] = [];
+  if (waiting.declare) lines.push(['declare', `Declare war on ${nameOf(waiting.declare)}`]);
+  if (waiting.war) lines.push(['war', `War plan: ${planText()}`]);
+  if (waiting.peace?.offer) lines.push(['peace', waiting.peace.offer[0].pays ? 'Offer peace: I pay tribute' : 'Offer peace: nobody pays']);
+  if (waiting.peace?.accept) lines.push(['peace', 'Accept the peace']);
+  if (waiting.peace?.refuse) lines.push(['peace', 'Refuse the peace']);
+  if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
+  if (waiting.forces) lines.push(['forces', 'New split of the defence money']);
+  if (waiting.spying) {
+    const targets = Object.keys(waiting.spying).filter((k) => k !== 'counterSpying');
+    lines.push(['spying', targets.length > 0 ? `Spy on ${targets.map(nameOf).join(', ')}` : 'Stop spying']);
+  }
+  const list = document.createElement('ul');
+  for (const [what, text] of lines) {
+    const li = document.createElement('li');
+    const x = document.createElement('button');
+    x.textContent = '✕';
+    x.setAttribute('aria-label', `Take back: ${text}`);
+    x.onclick = () => { delete waiting[what]; redraw(); };
+    li.append(text, x);
+    list.append(li);
+  }
+  box.replaceChildren(heading('Orders for the next turn'), lines.length > 0 ? list : hint('None yet.'));
+}
+export function drawOrders(p: PlayerView | null, names: NameOf, again?: () => void): void {
+  shown = p;
+  nameOf = names;
+  if (again) redraw = again;
+  drawList();
+}
+
+// ---- The played country ----
+
+function peaceButtons(p: PlayerView): HTMLElement[] {
+  if (p.war === null) return [];
+  const { enemy, offer } = p.war;
+  const { peace } = waiting;
+  const out: HTMLElement[] = [];
+  if (offer?.to === p.id) {
+    out.push(hint(`${nameOf(offer.by)} offers peace: ${offer.pays ? 'it pays you tribute' : 'nobody pays'}. Without an answer the offer lapses.`),
+      ...button('Accept the peace', !!peace?.accept, '', () => toggle('peace', { accept: [enemy] }, !!peace?.accept)),
+      ...button('Refuse the peace', !!peace?.refuse, '', () => toggle('peace', { refuse: [enemy] }, !!peace?.refuse)));
+  } else {
+    if (offer !== null) out.push(hint(`Your offer waits for an answer: ${offer.pays ? 'you pay tribute' : 'nobody pays'}.`));
+    for (const pays of [false, true]) {
+      const chosen = peace?.offer?.[0].pays === pays;
+      out.push(...button(pays ? 'Offer peace: I pay tribute' : 'Offer peace: nobody pays', chosen, '', () => toggle('peace', { offer: [{ to: enemy, pays }] }, chosen)));
+    }
+  }
+  return out;
+}
+
+function warPlan(p: PlayerView): HTMLElement[] {
+  if (p.war === null) return [];
+  const choice = document.createElement('select');
+  choice.append(new Option('no order (strong defence)', ''));
+  for (const [plan, problem] of Object.entries(p.plans)) {
+    const o = new Option(words(plan), plan);
+    o.disabled = problem !== '';
+    choice.append(o);
+  }
+  choice.value = waiting.war?.plan ?? '';
+  choice.onchange = () => {
+    if (choice.value === '') delete waiting.war;
+    else waiting.war = { ...waiting.war, plan: choice.value as WarPlan };
+    redraw();
+  };
+  const set = (part: { adapt?: boolean; missiles?: boolean }): void => { waiting.war = { plan: 'strongDefence', ...waiting.war, ...part }; };
+  const problems = [p.plans.bombing, p.missiles].filter((x) => x !== '').map((x) => hint(x[0].toUpperCase() + x.slice(1)));
+  return [heading(`War plan against ${nameOf(p.war.enemy)}`), field('Plan for next year', choice),
+    field('Adapt to my spies', tick(waiting.war?.adapt === true, '', (adapt) => set({ adapt }))),
+    field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems];
+}
+
+function lastYear(p: PlayerView): HTMLElement[] {
+  const out = p.refused.map((why) => hint(`Refused: ${why}`, true));
+  const y = p.year;
+  if (y === null) return out;
+  const some = (n: Record<string, number>): string => Object.entries(n).filter(([, v]) => v > 0).map(([k, v]) => `${words(k).toLowerCase()} ${plain(v)}`).join(', ') || 'nothing';
+  const rows: [string, string][] = [];
+  if (y.army.paid > 0) rows.push(['New forces', some(y.army.built)]);
+  if (y.army.shortOf !== '') rows.push(['Short of', y.army.shortOf]);
+  if (y.army.upkeepDue > 0) rows.push(['Upkeep paid', `${short(y.army.upkeepPaid)} of ${short(y.army.upkeepDue)}`]);
+  for (const w of y.wars) {
+    const b = w.battle;
+    if (b === null) rows.push([`War with ${nameOf(w.enemy)}`, w.end || 'no battle yet']);
+    else {
+      rows.push([`Battle against ${nameOf(w.enemy)}`, b.won === null ? 'no winner' : b.won ? 'won' : 'lost'], ['Our plan', words(b.ownPlan)], ['Their plan', words(b.enemyPlan)],
+        ['We lost', some(b.lost)], ['Our dead', plain(b.dead)]);
+      if (b.crossed) rows.push(['Crossed the sea', `${plain(b.crossed.ground)} ground forces, ${plain(b.crossed.planes)} planes`]);
+      if (w.end !== '') rows.push(['The war is over', w.end]);
+    }
+    if (w.bombed.own > 0) rows.push(['Our economy bombed', percent(w.bombed.own)]);
+    if (w.bombed.enemy > 0) rows.push(['Their economy bombed', percent(w.bombed.enemy)]);
+  }
+  for (const x of y.peaces) if (x.tribute !== null) rows.push([x.tribute === 'we pay' ? `Tribute to ${nameOf(x.with)}` : `Tribute from ${nameOf(x.with)}`, short(x.paid)]);
+  if (y.warOrder.bombersWithMissiles > 0) rows.push(['Bombers with missiles', plain(y.warOrder.bombersWithMissiles)]);
+  if (y.spying.caught.length > 0) rows.push(['Foreign spies caught', y.spying.caught.map(nameOf).join(', ')]);
+  if (y.spying.caughtBy.length > 0) rows.push(['Our spies were caught by', y.spying.caughtBy.map(nameOf).join(', ')]);
+  if (rows.length > 0) out.push(table(rows));
+  return out.length > 0 ? [heading('Last year'), ...out] : [];
+}
+
+/** What the played country can order, and its last year. */
+export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTMLElement[] {
+  nameOf = names;
+  const split: ForceOrder = waiting.forces ?? Object.fromEntries(Object.entries(p.forceSplit).map(([k, v]) => [k, v * 100]));
+  const weight = (k: string): number => (split as Record<string, number>)[k] ?? 0;
+  const usable = Object.keys(p.forces).filter((k) => p.usable[k as keyof typeof p.usable]) as (keyof ForceOrder)[];
+  const rows = usable.map((k) => field(`${words(k)} (${plain(p.forces[k])})`, numberInput(weight(k), 100, (n) => {
+    const all: ForceOrder = { ...(waiting.forces ?? Object.fromEntries(usable.map((u) => [u, weight(u)]))), [k]: n };
+    waiting.forces = all;
+  })));
+  return [...lastYear(p), ...warPlan(p), ...(p.war ? [group(...peaceButtons(p))] : []),
+    heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
+    hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
+    heading('Split of the defence money, % (forces now)'), ...rows,
+    ...(p.war === null && turnsPlayed < 10 ? [hint('The first war can be declared on turn 11. Click a neighbour to declare it.')] : [])];
+}
+
+/** What the played country can order against another. */
+export function drawTarget(p: PlayerView, target: string, names: NameOf): HTMLElement[] {
+  nameOf = names;
+  const problem = p.declare[target] ?? 'only a neighbour can be attacked';
+  const atWar = p.war?.enemy === target;
+  const declared = waiting.declare === target;
+  const now = waiting.spying ? Object.keys(waiting.spying).filter((k) => k !== 'counterSpying') : p.spiesOn;
+  const spied = now.includes(target);
+  // Half of the spying money goes to all targets together, the rest stays for counter-spying.
+  const next = spied ? now.filter((k) => k !== target) : [...now, target];
+  const order = { counterSpying: next.length > 0 ? 0.5 : 1, ...Object.fromEntries(next.map((k) => [k, 0.5 / next.length])) };
+  const same = next.length === p.spiesOn.length && next.every((k) => p.spiesOn.includes(k));
+  return [group(...(atWar ? peaceButtons(p) : button('Declare war', declared, problem, () => toggle('declare', target, declared))),
+    ...button(spied ? 'Stop spying on this country' : 'Spy on this country', false, '', () => { if (same) delete waiting.spying; else waiting.spying = order; }))];
+}

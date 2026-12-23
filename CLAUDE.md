@@ -332,7 +332,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 3 | War 1: declaration, secret yearly plan, battle, front, morale | 46, 48 | damage, losses, plan effect | high | Done |
 | 3b | Three kinds of ships instead of the navy (added by the owner, 23 December 2026) | 48 | prices, sea strength, places, 400 km | high | Done |
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | Done |
-| 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | |
+| 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | Done |
 | 5b | Armies on the big map (added by the owner, 23 December 2026); starts with a test picture | 44, 48 | look of the icons, stars, numbers | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
@@ -422,7 +422,14 @@ Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4
 
 Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the income on one side; pairs with a relation of 50: 0 on turn 5, 16 on turn 10, 31 on turn 20. With 5% of all budgets the forces need about 0.4% of the world's iron limit. The front formula, one power number per side and no single forces, attacker 1.5, 2 or 3 times stronger: wins in 4, 2 and 2 years.
 
-For step 5 (tried in a scratch copy): capitals come from Natural Earth `ne_10m_populated_places_simple` v5.1.1 (public domain; class "Admin-0 capital"), of the member with most people; all 140 lie inside their shapes. Four countries have several: take Pretoria, Sucre, Naypyidaw, Yamoussoukro. Three names differ there: Guinea Bissau, Congo (Brazzaville), Congo (Kinshasa). Waves: the 20% of the area nearest to the capital is the fourth; the rest is cut into three equal parts by distance to the attacker's border. Not tried: attacks across the sea, two attackers. World view: only a war sign.
+**Step 5 (built):** no rule in `src/game` changed; the four known games have the fingerprints of step 4. Owner, 23 December 2026:
+- Capitals: `src/page/capitals.ts`, made by `scripts/capitals-build.ts` (Natural Earth populated places; the member with most people; Pretoria, Sucre, Naypyidaw, Yamoussoukro). `scripts/projection.ts` is shared with `shapes-build.ts`.
+- `src/page/waves.ts` (`wavesOf(id, enemy)`) calculates the waves in the browser on 2,500 points: a circle around the capital with 20% of the area, the rest in three equal parts by the distance to the enemy's nearest land, so across the sea they start at the nearest coast. ★ Drawn as wide lines around the enemy's land inside the country's shape. Russia and the United States meet over the edge of the map (`edgeWidth`).
+- `src/page/warmap.ts` (`drawOver`): above a width of 1,600 of 4,000 only a war sign, below it capitals, waves (green held, light red taken, red lost) and the front as a dark line. For step 5b: `meet` in `wavesOf` is the place at the border on the way between the two capitals; `reach(share)` gives how far the front is from the enemy's land.
+- `src/page/orders.ts`: waiting orders and the forms. `src/page/view.ts` gives the page only `publicData` and valid reports of the other countries when somebody plays; with "nobody" it shows all numbers as before.
+- `src/dev/player.ts` (never used by `src/game`): the person's orders as `TestOrders`, and the test opponent of the game "with armies": 5% defence for every other country, a plan per year by a fixed calculation, an offer of tribute after two lost waves; it never attacks. ★ At war the played country counts as having its own orders, so offers wait for its answer. ★ "Spy on this country" takes half of the spying money, shared by all targets. The page allows at most 50% defence.
+- The page stops comparing fingerprints at the first order. A country can be played only in games with the test plan.
+- Tests: `tests/waves.test.ts` (`ALL_PAIRS=1` checks all neighbours) and `tests/player.test.ts`.
 
 For step 5b (direction agreed by the owner, 23 December 2026; everything is decided in the step, no code before the owner has approved the test picture):
 - First a picture of a real war on our map, on a computer and a phone size, to judge whether it is too busy.
@@ -439,7 +446,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5b (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

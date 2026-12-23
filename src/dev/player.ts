@@ -1,0 +1,71 @@
+// The orders of the person at the test page, and a simple test opponent (Phase 12 step 5; owner, 23 December 2026). It is not a game rule
+// and not the AI (Phase 13): the files in src/game never import it.
+// - The played country follows the test plan and, beside it, the person's orders for one turn. While it is at war it has its own orders, so
+//   an offer of peace waits for its answer instead of being accepted at once.
+// - With `armed`, every other country spends 5% of its money on defence from turn 1. When it is attacked it chooses one of the three plans
+//   each year and offers tribute once it has lost two waves. It accepts every peace and never declares war.
+import type { ForceOrder } from '../game/forces.ts';
+import type { PeaceOrder } from '../game/peace.ts';
+import type { SpyingOrder } from '../game/spying.ts';
+import type { GameState } from '../game/state.ts';
+import { offerIn, ownWavesLost, planProblem, warOf, warPlans } from '../game/war-terms.ts';
+import type { WarOrder } from '../game/wars.ts';
+import type { TestOrders } from './planned-turn.ts';
+
+/** What the person orders for the next turn; a missing part = no order. */
+export interface PlayerOrders {
+  declare?: string;
+  war?: WarOrder;
+  /** Share of the money for defence, 0 to 0.5. */
+  defence?: number;
+  forces?: ForceOrder;
+  peace?: PeaceOrder;
+  spying?: SpyingOrder;
+}
+
+export interface Player {
+  /** The played country, null = nobody. */
+  id: string | null;
+  orders: PlayerOrders;
+  /** Orders of the last turn that the game refused, with the reason. */
+  refused: string[];
+}
+
+/** Defence share of the other countries in a game with armies. */
+export const armedShare = 0.05;
+const wavesToGiveUp = 2;
+
+function opponentPlan(state: GameState, id: string): WarOrder {
+  let n = state.seed + state.turn * 7919;
+  for (const letter of id) n = (n * 31 + letter.charCodeAt(0)) % 1_000_003;
+  const plan = warPlans[n % warPlans.length];
+  const forces = (state.countries.find((c) => c.data.id === id) as GameState['countries'][number]).forces;
+  return { plan: planProblem(plan, forces, state.settings) === '' ? plan : 'strongDefence' };
+}
+
+/** The orders for planned-turn.ts; they read `player` anew every turn. */
+export function playerOrders(player: Player, armed: boolean): TestOrders {
+  const mine = <T>(id: string, order: T | undefined): T | null => (id === player.id ? order ?? null : null);
+  const note = (results: readonly { countryId: string; refusal: string }[]): void => {
+    for (const r of results) if (r.countryId === player.id && r.refusal !== '') player.refused.push(r.refusal);
+  };
+  return {
+    repay: () => () => null,
+    orders: () => () => null,
+    defence: (s) => (id) => (id === player.id ? player.orders.defence ?? null : armed && s.turn === 1 ? armedShare : null),
+    forces: () => (id) => mine(id, player.orders.forces),
+    afterForces: (_s, results) => note(results.map((r) => ({ countryId: r.countryId, refusal: r.reason }))),
+    spying: () => (id) => mine(id, player.orders.spying),
+    war: (s) => (id) => (id === player.id ? player.orders.war ?? null : armed && warOf(s, id) !== null ? opponentPlan(s, id) : null),
+    afterWarOrders: (_s, results) => note(results),
+    peace: (s) => (id) => {
+      const war = warOf(s, id);
+      if (id === player.id) return player.orders.peace ?? (war === null ? null : {});
+      if (!armed || war === null || ownWavesLost(s, id) < wavesToGiveUp || offerIn(war) !== null) return null;
+      return { offer: [{ to: war.attacker === id ? war.defender : war.attacker, pays: true }] };
+    },
+    afterPeace: (_s, results) => note(results),
+    declare: () => (id) => mine(id, player.orders.declare),
+    afterDeclare: (_s, results) => note(results),
+  };
+}
