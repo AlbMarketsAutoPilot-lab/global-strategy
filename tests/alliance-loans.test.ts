@@ -231,7 +231,7 @@ test('inflation takes only the reserve; a loan and what is repaid are no income,
   assert.equal(own(k).budget, 10_724 - Math.floor((10_724 * 10_724) / 300_000));
 });
 
-test('until step 3 a missed payment is only logged', () => {
+test('a missed payment to an alliance takes nothing in stage 2; what follows is in default.test.ts', () => {
   const g = lent({ france: 4000 });
   sets(g, 'france.nationalIncome', 0);
   get(g, 'france').money = 569;

@@ -1,10 +1,12 @@
-// What a loan costs and how it moves (Phase 10 steps 1 and 2, sections 35 and 35.4; owner, 23 December 2026). Only calculations: calclog.ts
+// What a loan costs and how it moves (Phase 10 steps 1 to 3, sections 33, 35 and 35.4; owner, 23 December 2026). Only calculations: calclog.ts
 // uses them to check every loan payment, loans.ts to make it.
 // - Every year costs settings.loans.rate of what is still owed, rounded down.
 // - The instalment is the same every year: amount × rate × g ÷ (g − 1), with g = (1 + rate) multiplied by itself settings.loans.turns
 //   times, rounded up (exactly, unlike roundUp in use.ts, which lets go of small parts of large amounts: that would leave a rest
 //   after the last turn). Repeated multiplication and not **, so a browser and Node always agree.
 // - A payment is the instalment, or all that is still owed with this year's interest if that is less: so the last one settles the rest.
+// - After a default the debt is what was owed and that year's interest, and it does not grow any more. Every payment goes to that
+//   interest first (duePart).
 import type { AllianceState, GameState, Loan } from './state.ts';
 import type { Settings } from './settings.ts';
 import { roundDown } from './ledger.ts';
@@ -13,6 +15,8 @@ import { roundDown } from './ledger.ts';
 export const loanReason = 'loan';
 export const interestReason = 'loan interest';
 export const repaidReason = 'loan repaid';
+/** The reason of the debt that a default adds: the interest that was not paid. */
+export const unpaidInterestReason = 'unpaid loan interest';
 
 const allianceMark = 'alliance:';
 /** How an alliance stands in a loan as the lender; a country stands there with its id. */
@@ -57,6 +61,12 @@ export function paymentOf(l: Loan, s: Settings): { interest: number; repaid: num
   return { interest, repaid: Math.min(instalmentOf(l.amount, s) - interest, l.owed) };
 }
 
+/** How much of a payment beside the instalment is interest: in a default the interest comes first, before it there is none. */
+export function duePart(l: Loan, amount: number): { interest: number; repaid: number } {
+  const interest = Math.min(amount, l.interest);
+  return { interest, repaid: amount - interest };
+}
+
 export interface LoanMove { from: string; to: string; amount: number; reason: string }
 
 /** The moves that pay out a loan: the money, and the debt it makes. */
@@ -65,9 +75,17 @@ export function payoutMoves(l: Loan): LoanMove[] {
     { from: 'outside.credit.debt', to: `${l.borrower}.debt`, amount: l.amount, reason: loanReason }];
 }
 
-/** The moves that pay interest and repay a part of a loan. */
+/** The move that adds the unpaid interest to the debt in a default. */
+export function defaultMoves(l: Loan, interest: number): LoanMove[] {
+  return [{ from: 'outside.credit.debt', to: `${l.borrower}.debt`, amount: interest, reason: unpaidInterestReason }].filter((m) => m.amount > 0);
+}
+
+/** How much of the debt a payment settles. */
+export const debtPaid = (l: Loan, interest: number, repaid: number): number => (l.status === 4 ? interest + repaid : repaid);
+
+/** The moves that pay interest and repay a part of a loan. In a default the interest is a part of the debt, so it lowers the debt too. */
 export function repayMoves(l: Loan, interest: number, repaid: number): LoanMove[] {
   return [{ from: `${l.borrower}.money`, to: accountOf(l.lender), amount: interest, reason: interestReason },
     { from: `${l.borrower}.money`, to: accountOf(l.lender), amount: repaid, reason: repaidReason },
-    { from: `${l.borrower}.debt`, to: 'outside.credit.debt', amount: repaid, reason: repaidReason }].filter((m) => m.amount > 0);
+    { from: `${l.borrower}.debt`, to: 'outside.credit.debt', amount: debtPaid(l, interest, repaid), reason: repaidReason }].filter((m) => m.amount > 0);
 }

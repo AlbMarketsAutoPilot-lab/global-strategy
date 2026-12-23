@@ -103,10 +103,12 @@ export interface Loan {
   /** The lender, or the borrower that asked for it. */
   offeredBy: string;
   offeredTurn: number;
-  /** 1 = open offer or request, 2 = agreed and paid out next turn, 3 = running; one that is over is removed. */
+  /** 1 = open offer or request, 2 = agreed and paid out next turn, 3 = running, 4 = in default (defaults.ts); one that is over is removed. */
   status: number;
   /** What is still owed without the interest to come; always the same as the borrower's debt (checkLoans). 0 before it is paid out. */
   owed: number;
+  /** The part of owed that is interest nobody paid: above 0 only in default. It is paid first. */
+  interest: number;
 }
 
 /** An open invitation of a leader or request of a country to join (alliances.ts, sections 21 and 37). */
@@ -148,7 +150,7 @@ export interface GameState extends WorldState {
    *  Value addresses world.sanctions.<key> = the status. */
   sanctions: Record<string, Sanction>;
   /** Loans and open offers of loans by "<lender>|<borrower>" (loans.ts). Empty at the start. Value addresses world.loans.<key> = the
-   *  status and world.loans.<key>.owed. */
+   *  status, world.loans.<key>.owed and world.loans.<key>.interest. */
   loans: Record<string, Loan>;
   /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
   prices: Prices;

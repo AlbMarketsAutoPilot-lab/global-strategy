@@ -12,8 +12,8 @@
 // - the alliance keeps, for its forced members and its leader, GDP ÷ last year's GDP of the last 10 years (never below 0, which a
 //   growth could be). The average growth uses the years that both have. A year after a GDP of 0 does not count;
 // - who is no longer a forced member loses its counter and its years; without forced members the leader's years go too.
-// Without forced members nothing happens here. No order makes one: Phases 10 (default) and 12 (capture) will; until then only tests
-// do (src/dev/forced-members.ts).
+// Without forced members nothing happens here. No order makes one: a default on a loan does (defaults.ts) and in Phase 12
+// a capture will; tests also do (src/dev/forced-members.ts).
 import type { AllianceState, GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';

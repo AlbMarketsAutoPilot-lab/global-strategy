@@ -10,7 +10,8 @@
 // Not in the concept:
 // - the relation with the leader must be lowestRelation or more, when it is proposed and when it is accepted;
 // - the leader cannot leave or hand over; an alliance with only its leader left ends at the end of this stage;
-// - a country with an open loan leads no alliance and can join only the one of its lender (Phase 10 step 1, loan-terms.ts);
+// - a country with an open loan leads no alliance and can join only the one of its lender (Phase 10 step 1, loan-terms.ts).
+//   Only a default can make a country lead although it has a loan (defaults.ts); it cannot take new members then;
 // - until Phase 10 step 4 an alliance that somebody owes a loan does not end: its leader cannot dissolve it if nobody would stay, and
 //   it goes on with only its leader. Otherwise the debt would have no lender;
 // - after leaving, expulsion, a refusal or an answer that never came, a country waits waitTurns turns before it can join the same

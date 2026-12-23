@@ -83,7 +83,7 @@ function allianceAddresses(state: GameState, id: string): string[] {
   for (const a of state.alliances) for (const m of a.members) keys.add(`${m.countryId}.membership.${a.id}`);
   for (const k of Object.keys(state.invitations)) keys.add(`world.invitations.${k}`);
   for (const k of Object.keys(state.allianceWaits)) keys.add(`world.allianceWaits.${k}`);
-  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance')) for (const ch of e.changes) keys.add(ch.address);
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance') || e.rule === 'loanDefault') for (const ch of e.changes) keys.add(ch.address);
   const all = [...keys].map((address) => ({ address, p: address.split('.') }));
   const own = new Set(all.filter(({ p }) => p[1] === 'membership' && p[0] === id).map(({ p }) => p[2]));
   const money = [...own].sort().flatMap((a) => [`alliance.${a}.budget`, ...(['shares', 'split'] as const).flatMap((what) => alliancePartKeys.map((k) => `alliance.${a}.${what}.${k}`)),
@@ -96,7 +96,7 @@ function loanAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.loans));
   for (const e of state.calcLog.entries) if (e.rule.startsWith('loan')) for (const ch of e.changes) if (ch.address.startsWith('world.loans.')) keys.add(ch.address.split('.')[2]);
   const own = state.countries.find((c) => c.data.id === id)?.allianceId ?? null;
-  return [...keys].filter((k) => k.split('|').some((x) => x === id || (own !== null && x === allianceParty(own)))).sort().flatMap((k) => [`world.loans.${k}`, `world.loans.${k}.owed`]);
+  return [...keys].filter((k) => k.split('|').some((x) => x === id || (own !== null && x === allianceParty(own)))).sort().flatMap((k) => [`world.loans.${k}`, `world.loans.${k}.owed`, `world.loans.${k}.interest`]);
 }
 
 function isAccount(address: string): boolean {

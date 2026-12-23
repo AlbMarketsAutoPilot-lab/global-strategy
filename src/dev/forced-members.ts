@@ -1,5 +1,5 @@
 // Makes a country a forced member, for tests and trials only (Phase 9 step 5; owner, 22 December 2026). Not a game rule: the files in
-// src/game never import it, so a real game has no forced members until a default (Phase 10) or a capture (Phase 12) makes them.
+// src/game never import it. A real game makes forced members by a default (defaults.ts, Phase 10) and later by a capture (Phase 12).
 import { calculate } from '../game/calclog.ts';
 import { foundSets } from '../game/alliances.ts';
 import type { GameState } from '../game/state.ts';
