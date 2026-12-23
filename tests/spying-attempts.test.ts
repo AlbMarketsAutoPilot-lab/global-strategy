@@ -77,7 +77,7 @@ test('a success changes no value and stays secret; only the spy’s yearly repor
   const [spain, peru, japan] = ['spain', 'peru', 'japan'].map((id) => yearlyReport(g, 1, id));
   assert.deepEqual(spain.spying.reports.map((x) => [x.target, x.turn]), [['peru', 1]]);
   assert.ok(reportText(spain).some((l) => l.startsWith('spy report on peru, year 1: national income 0, money 0, debt 0, happiness 0; department shares: economy 0.4')));
-  for (const r of [peru, japan]) assert.deepEqual(r.spying, { reports: [], caughtBy: [], caught: [] });
+  for (const r of [peru, japan]) assert.deepEqual(r.spying, { reports: [], caughtBy: [], caught: [], stolen: [], stirred: [], unrest: 0 });
   assert.ok(!reportText(peru).some((l) => /spain|spy report/.test(l)), 'the victim sees nothing');
 });
 
@@ -85,7 +85,7 @@ test('a caught spy: both sides see it with the name, but not the other’s power
   const g = attempt(1234, 5678);
   relationsStage(g);
   const [spain, peru, japan] = ['spain', 'peru', 'japan'].map((id) => yearlyReport(g, 1, id));
-  assert.deepEqual([spain.spying, peru.spying], [{ reports: [], caughtBy: ['peru'], caught: [] }, { reports: [], caughtBy: [], caught: ['spain'] }]);
+  assert.deepEqual([spain.spying, peru.spying], [{ reports: [], caughtBy: ['peru'], caught: [], stolen: [], stirred: [], unrest: 0 }, { reports: [], caughtBy: [], caught: ['spain'], stolen: [], stirred: [], unrest: 0 }]);
   assert.ok(reportText(spain).includes('our spies were caught by peru') && reportText(peru).includes('we caught spies of spain'));
   for (const r of [spain, peru]) assert.ok(r.significant.some((l) => l.address === 'world.relations.peru|spain' && l.end === -10));
   assert.ok(!reportText(spain).join().includes('5,678') && !reportText(peru).join().includes('1,234'));

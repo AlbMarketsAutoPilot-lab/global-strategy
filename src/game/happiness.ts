@@ -9,8 +9,11 @@
 // - Science (Phase 7 step 6): Public health adds 3 points per level to the services score, at most +100; Wellbeing adds 2 per
 //   level to the total, at most +100 and before the food cap, so a hungry country stays at 0 or below. Neither is compared
 //   with the world, so all countries can rise together.
-// Later phases add spy actions and events.
+// - Unrest from foreign agents (Phase 11 step 4, spy-actions.ts) is taken off last, after the food cap, for this one turn, down to
+//   −100 at most. The calculation names the points, never the country behind them.
+// Later phases add events.
 import { servicesPoints, wellbeingPoints } from './effects.ts';
+import { unrestNow } from './knowledge.ts';
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -86,19 +89,22 @@ export function weighted(scores: Scores, freedomWeight: number, s: Settings): nu
 }
 
 /** End of stage 9: one logged "happiness" calculation per country, with every score, the freedom weight and the value before
- *  the food cap. The other weights are settings. */
+ *  the food cap and unrest. The other weights are settings. */
 export function happinessStage(state: GameState): void {
   const s = state.settings;
   const world = worldAverages(state);
+  const unrest = unrestNow(state);
   for (const c of state.countries) {
     const id = c.data.id;
     const scores = happinessScores(c, world, s);
     const { freedomWeight } = systemRules(c, s);
     const wellbeing = wellbeingPoints(c, s);
     const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing);
-    const happiness = c.food.shortage >= s.happiness.foodCapFrom ? Math.min(0, uncapped) : uncapped;
+    const capped = c.food.shortage >= s.happiness.foodCapFrom ? Math.min(0, uncapped) : uncapped;
+    const foreignAgents = unrest.get(id) ?? 0;
+    const happiness = limited(capped - foreignAgents);
     calculate(state, { rule: 'happiness', section: '13', subject: id,
-      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
+      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), ...(foreignAgents > 0 ? { foreignAgents } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
         worldIncome: world.income, worldServices: world.services, worldInfrastructure: world.infrastructure, worldCulture: world.culture },
       result: { uncapped, happiness },
       sets: happiness !== c.happiness ? [{ address: `${id}.happiness`, value: happiness }] : [] });

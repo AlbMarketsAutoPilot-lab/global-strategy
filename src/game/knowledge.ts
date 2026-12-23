@@ -66,6 +66,29 @@ export function attemptIn(e: CalcEntry): { spy: string; target: string; success:
   return { spy: e.subject, target, success, report: success ? { target, turn: e.turn, ...secretData(e.result) } : null };
 }
 
+/** A theft that was done, from its log entry; null for any other entry. */
+export function theftIn(e: CalcEntry): { from: string; subBranch: SubBranchKey; level: number } | null {
+  if (e.rule !== 'spyTheft' || e.result.refused === 1) return null;
+  const last = (what: string): string => (e.changes.find((x) => x.address.startsWith(`${e.subject}.${what}.`)) as { address: string }).address.split('.').at(-1) as string;
+  return { from: last('thefts'), subBranch: last('research.level') as SubBranchKey, level: e.result.level };
+}
+
+/** The happiness points that one country's agents took, by target, from its log entry; empty for any other entry. */
+export function unrestIn(e: CalcEntry): [target: string, points: number][] {
+  if (e.rule !== 'spyUnrest') return [];
+  return Object.entries(e.result).filter(([k, v]) => k.startsWith('points.') && v > 0).map(([k, v]) => [k.slice('points.'.length), v]);
+}
+
+/** The happiness points every country loses to foreign agents this turn, from all of them together; the others are missing. */
+export function unrestNow(state: GameState): Map<string, number> {
+  const out = new Map<string, number>();
+  const { entries } = state.calcLog;
+  let i = entries.length;
+  while (i > 0 && entries[i - 1].turn === state.turn) i--;
+  for (; i < entries.length; i++) for (const [target, points] of unrestIn(entries[i])) out.set(target, (out.get(target) ?? 0) + points);
+  return out;
+}
+
 /** All reports of a country that are valid now, by target; only the newest on each. */
 export function reportsOf(state: GameState, spy: string): Map<string, SpyReport> {
   const out = new Map<string, SpyReport>();

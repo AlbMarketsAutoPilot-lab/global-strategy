@@ -7,6 +7,7 @@ import { inflationStage, taxStage } from '../game/budget.ts';
 import { dealStage, type DealOrdersOf } from '../game/deals.ts';
 import { departmentStage } from '../game/departments.ts';
 import { spyingShareStage, spyingStage, type SpyingOrdersOf } from '../game/spying.ts';
+import { spyActionStage, type SpyActionOrdersOf, type SpyActionResult } from '../game/spy-actions.ts';
 import { diplomacyShareStage, diplomacyStage, type DiplomacyOrdersOf } from '../game/diplomacy.ts';
 import { countShortage } from '../game/food.ts';
 import { tradeFood } from '../game/foodmarket.ts';
@@ -48,6 +49,8 @@ export interface TestOrders {
   science?(state: GameState): ScienceOrdersOf;
   diplomacy?(state: GameState): DiplomacyOrdersOf;
   spying?(state: GameState): SpyingOrdersOf;
+  spyActions?(state: GameState): SpyActionOrdersOf;
+  afterSpyActions?(state: GameState, results: SpyActionResult[]): void;
   alliances?(state: GameState): AllianceOrdersOf;
   afterAlliances?(state: GameState, results: AllianceResult[]): void;
   agreements?(state: GameState): AgreementOrdersOf;
@@ -89,6 +92,8 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       const allied = allianceStage(s, own?.alliances?.(s));
       own?.afterAlliances?.(s, allied);
       spyingStage(s);
+      const acted = spyActionStage(s, own?.spyActions?.(s));
+      own?.afterSpyActions?.(s, acted);
       agreementStage(s, own?.agreements?.(s)); dealStage(s, own?.deals?.(s));
       const done = loanStage(s, loans?.orders(s));
       own?.afterLoans?.(s, done);

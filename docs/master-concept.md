@@ -451,7 +451,7 @@ Equal to the world average gives 0; 1.5× gives +20; 2× gives +33; 3× gives +5
 \text{Happiness} = \frac{\sum (\text{weight} \times \text{score})}{\sum \text{weights}}
 ```
 
-Direct modifiers are added afterwards: Wellbeing +1 per level, Public health +1.5 to the services score, spy actions, and events.
+Direct modifiers are added afterwards: Wellbeing +1 per level, Public health +1.5 to the services score, spy actions, and events. Unrest from foreign agents (section 49) is taken off last, after the food cap, for that turn only; happiness never falls below −100.
 
 Turn 1 (everything at world average, fed, no unemployment, 20% tax, peace): Market Democracy +19, Military Rule +11. Later example, Market Democracy with income 1.5×, unemployment 8%, tax 25%, services 1.2×, housing 0.8×, peace and culture 2×: happiness +11.1; the same country under Military Rule +2.2, still safe above its −30 revolt threshold.
 
@@ -1036,6 +1036,11 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 - A caught spy and its victim both learn of the attempt and each other's name, but not each other's power.
 - Without a report, loans, deals and open proposals stay hidden too.
 - Money for actions does not count as spying power and is spent only after a success.
+- **Actions** are ordered for one turn at a time. Without an order the money stays in the reserve. Budget efficiency applies. Thefts are paid first; if the rest is too little for all the unrest ordered, all of it is cut alike.
+- "Target's budget" in the unrest formula is its national income this turn. If all spies together would take more than 10 points, all are cut alike, and the money that saves stays in the reserve.
+- **Price of a theft** = ½ × points of the level (section 47) × own population ÷ 500,000 × own GDP per worker. Research speed does not lower it. A stolen level counts at once.
+- A victim of theft learns nothing. Military science cannot be stolen before the military phase.
+- Actions against allies are allowed, except with a No spying alliance.
 
 Countries with a No spying alliance do not spy on each other (section 22).
 

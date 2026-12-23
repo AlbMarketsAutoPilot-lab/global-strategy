@@ -13,6 +13,7 @@
 //   <country>.departmentShares.<department>  .budget.<department>   (Phase 6 step 3; what the department may still spend)
 //   <country>.diplomacyShares.<other country>   (Phase 8 step 1; missing = 0, set to 0 removes it)
 //   <country>.spyingShares.<counterSpying|actions|other country>   (Phase 11 step 1; missing = 0, set to 0 removes it)
+//   <country>.thefts.<other country>   (Phase 11 step 4; the turn of the last theft; missing = 0, set to 0 removes it)
 //   <country>.research.<level|points|share>.<sub-branch>   (Phase 7 step 1; missing = 0, set to 0 removes it)
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
@@ -179,6 +180,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
   }
   if (p.length === 3 && p[1] === 'diplomacyShares' && p[2] !== p[0]) {
     const of = c.diplomacyShares;
+    const other = findCountry(state, p[2]).data.id;
+    return { get: () => of[other] ?? 0, set: (v) => { if (v === 0) delete of[other]; else of[other] = v; } };
+  }
+  if (p.length === 3 && p[1] === 'thefts' && p[2] !== p[0]) {
+    const of = c.thefts;
     const other = findCountry(state, p[2]).data.id;
     return { get: () => of[other] ?? 0, set: (v) => { if (v === 0) delete of[other]; else of[other] = v; } };
   }
@@ -431,6 +437,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     }
     for (const [k, n] of Object.entries(c.diplomacyShares)) v[`${id}.diplomacyShares.${k}`] = n;
     for (const [k, n] of Object.entries(c.spyingShares)) v[`${id}.spyingShares.${k}`] = n;
+    for (const [k, n] of Object.entries(c.thefts)) v[`${id}.thefts.${k}`] = n;
     for (const what of researchKeys) for (const [k, n] of Object.entries(c.research[what])) v[`${id}.research.${what}.${k}`] = n;
     for (const r of resourceKeys) v[`${id}.extractionCapacity.${r}`] = c.extractionCapacity[r];
     for (const r of resourceKeys) for (const t of Object.keys(c.capacityBuilds[r])) v[`${id}.capacityBuilds.${r}.${t}`] = c.capacityBuilds[r][t];

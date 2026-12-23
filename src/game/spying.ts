@@ -15,7 +15,7 @@
 // - attempts come after all payments of the turn; without counter-spying any power succeeds;
 // - no upper limit: there is no money that counter-spying cannot use;
 // - the budget pays the effective money ÷ budget efficiency and the difference is logged as lost. Not in GDP. Money kept for
-//   actions is not spent here and is no power; what stays unspent at the end of the turn is reserve.
+//   actions is not spent here and is no power (spy-actions.ts spends it, step 4); what stays unspent at the end of the turn is reserve.
 // Paid in stage 6, after the alliances. One logged "spyingPayment" per country holds its counter-spying ("counterSpying") and,
 // for every target, the effective money ("to.<country>") and the power ("power.<country>"). Then one logged "spyingAttempt" per
 // spy and target: both powers, "success.<target>" 1 or 0 and, after a success, the report. The powers are for the log only: neither

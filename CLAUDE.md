@@ -266,7 +266,7 @@ Acceptance test (Part XIII): effectiveness depends only on developed capability.
 | 1 | Spying department, the split (counter-spying, target countries, the rest for actions), payment, spying power and counter-spying | 6, 9, 11, 49 | Done |
 | 2 | Attempts: success or caught, relation penalty, report and how long it lasts, public and hidden data, yearly report | 41, 49, 53.1 | Done |
 | 3 | No spying alliance | 21, 22 | Done |
-| 4 | Actions after a success: raise unhappiness, steal technology | 13, 47, 49 | |
+| 4 | Actions after a success: raise unhappiness, steal technology | 13, 47, 49 | Done |
 | 5 | Acceptance check in `tests/phase11.test.ts`, `docs/phase11-summary.md` | Part XIII | |
 
 Sessions: A = step 1 (medium effort); B = 2 (high) and 3 (medium); C = 4 (high); D = 5 (medium).
@@ -301,6 +301,17 @@ Known games (seed 12345, turn 20): with a share of 0 all four are exactly as bef
 - An order that names the ally is refused in full. Other allies may be spied on.
 - ★ The whole counter-spying × 1.10, on the 10 turns T to T + 9 (`allianceBonus` in `spyingPayment`). ★ An older report stays valid for its normal time. ★ A country without its own orders accepts from R 50.
 - Tests: `tests/no-spying.test.ts`; 9 rules broken on purpose were all caught.
+
+**Step 4 (built):** `src/game/spy-actions.ts` (`spyActionStage`, stage 6 right after `spyingStage`); settings in `spying`: `unrestPerBudget` 1,000, `highestUnrest` 10, `theftPriceShare` 0.5, `turnsBetweenThefts` 5, `theftsPerTurn` 1. Orders of a test game: `spyActions` and `afterSpyActions` in `TestOrders`. Owner, 23 December 2026:
+- An order is for one turn: `{ steal: [{ from, subBranch }], unrest: { <country>: points } }`. `steal` is tried in order; points are from above 0 to 10 and the game works out the price. Without an order nothing happens and the money kept stays in the reserve. Only the part kept for actions is used.
+- ★ Budget efficiency applies. ★ Thefts are paid first; if the rest is too little, all unrest of that spy is cut alike. ★ Above 10 points on one victim all spies are cut alike; the money saved stays in the reserve. ★ Target's budget = its national income this turn.
+- ★ Theft price without research speed. ★ "Ahead" = the level in this turn's report, so the order of countries changes nothing. ★ The level rises in stage 6 (trade and happiness of the same turn, production from the next). ★ Actions on allies of other types are allowed.
+- ★ Unrest is taken off in stage 9 after the food cap, at least −100; input `foreignAgents` of the `happiness` entry, never a name.
+- State: only `country.thefts.<target>` = the turn of the last theft (empty at the start). Unrest lives only in the log of its turn (`unrestNow` in `knowledge.ts`).
+- Log: `spyTheft` (one per theft ordered), `spyUnrest` (one per spy with `money.<target>` and `points.<target>`, one more per refused target). Yearly report: `stolen` and `stirred` for the spy, `unrest` for the victim; a victim of theft learns nothing.
+- Known games without the new settings and the empty `thefts`: exactly as after step 3. With them, after step 4: 742b3a3885c2dd03 with the plan, b4ae696a8b95f70f without orders, 845564d194c1ad2c with loans, d3f67c9b2e1e487f with disasters.
+- Price of a stolen level in the middle country, as a share of 1% of its national income: level 1 0.6, level 3 1.0, level 6 2.2. Ten points on a country of the same income cost all of it.
+- Tests: `tests/spy-actions.test.ts` and `tests/spy-actions-game.test.ts` (20 turns with random orders); 27 rules broken on purpose were all caught.
 
 Trials (6 runs, start taxes 18.75% to 21.25%, turn 20): department share 1, 2 or 3%: no measurable change of world GDP or reserve. 14 countries with 4 more points of budget share for theft: +2.6% ± 0.8 GDP with 1 level a turn, +7.3% with 3, +8.8% without a limit; the same money for science +0.1%. Ten points of unhappiness every turn change nothing in normal play; 30 points give revolts and −6.6%.
 

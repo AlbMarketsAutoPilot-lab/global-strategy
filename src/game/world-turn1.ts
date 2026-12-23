@@ -128,6 +128,9 @@ export interface CountryState {
    *  empty = all to counter-spying. Value addresses <country>.spyingShares.<counterSpying|actions|other country>; a missing
    *  value is 0. */
   spyingShares: Record<string, number>;
+  /** The turn of the last theft of technology from each country (spy-actions.ts). Empty at the start. Value addresses
+   *  <country>.thefts.<other country>; a missing value is 0. */
+  thefts: Record<string, number>;
   /** What each department may still spend this turn, money units: a limit, not an account; the money is in `money`. Set in
    *  stage 2, 0 before turn 1. Value addresses <country>.budget.<department>. */
   budget: Record<DepartmentKey, number>;
@@ -230,7 +233,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
-      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0 }, diplomacyShares: {}, spyingShares: {},
+      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},
       output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
       capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
       extractionCapacity: zeros(),

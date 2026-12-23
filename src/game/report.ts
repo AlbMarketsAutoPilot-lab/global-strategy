@@ -3,12 +3,12 @@
 // only from the move record (ledger.ts) and the calculation log (calclog.ts), working back from the values as they
 // are now, so it also works for past turns. It only reads: the game state is never changed.
 import type { GameState } from './state.ts';
-import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys } from './world-turn1.ts';
+import { capitalKeys, departmentKeys, foodRecordKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, type SubBranchKey } from './world-turn1.ts';
 import { countries140 } from '../data/countries140.ts';
 import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
-import { attemptIn, type SpyReport } from './knowledge.ts';
+import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
 /** One calculation's part in a change. */
@@ -46,8 +46,9 @@ export interface YearlyReport {
   significant: ReportLine[];
   /** How many other values changed by less than the threshold. */
   smallerChanges: number;
-  /** Spying of the year (section 49): its reports, who caught its spies and whose spies it caught. A victim is not told of a success. */
-  spying: { reports: SpyReport[]; caughtBy: string[]; caught: string[] };
+  /** Spying of the year (section 49): its reports, who caught its spies and whose spies it caught. A victim is not told of a success.
+   *  stolen and stirred: what its own agents did. unrest: happiness points it lost to foreign agents, without their names. */
+  spying: { reports: SpyReport[]; caughtBy: string[]; caught: string[]; stolen: { from: string; subBranch: SubBranchKey; level: number }[]; stirred: { target: string; points: number }[]; unrest: number };
 }
 
 /** Every value and account address of one country, in a fixed order: accounts first, then the other values. */
@@ -62,7 +63,7 @@ export function countryAddresses(id: string): string[] {
   for (const k of capitalKeys) a.push(`${id}.capital.${k}`);
   for (const k of foodRecordKeys) a.push(`${id}.food.${k}`);
   for (const k of departmentKeys) a.push(`${id}.departmentShares.${k}`, `${id}.budget.${k}`);
-  for (const o of countries140) if (o.id !== id) a.push(`${id}.diplomacyShares.${o.id}`, `${id}.spyingShares.${o.id}`, `world.relations.${pairKey(id, o.id)}`, `world.agreements.${pairKey(id, o.id)}`);
+  for (const o of countries140) if (o.id !== id) a.push(`${id}.diplomacyShares.${o.id}`, `${id}.spyingShares.${o.id}`, `${id}.thefts.${o.id}`, `world.relations.${pairKey(id, o.id)}`, `world.agreements.${pairKey(id, o.id)}`);
   for (const k of spyingUses) a.push(`${id}.spyingShares.${k}`);
   for (const what of researchKeys) for (const k of subBranchKeys) a.push(`${id}.research.${what}.${k}`);
   for (const r of resourceKeys) a.push(`${id}.extractionCapacity.${r}`);
@@ -172,8 +173,14 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     }
     significant.push({ address: a, start: start[a], end: end[a], change, share: start[a] === 0 ? null : change / start[a], reasons });
   }
-  const spying: YearlyReport['spying'] = { reports: [], caughtBy: [], caught: [] };
+  const spying: YearlyReport['spying'] = { reports: [], caughtBy: [], caught: [], stolen: [], stirred: [], unrest: 0 };
   for (const e of entryById.values()) {
+    const theft = theftIn(e);
+    if (theft !== null && e.subject === countryId) spying.stolen.push(theft);
+    for (const [target, points] of unrestIn(e)) {
+      if (e.subject === countryId) spying.stirred.push({ target, points });
+      if (target === countryId) spying.unrest += points;
+    }
     const attempt = attemptIn(e);
     if (attempt === null) continue;
     if (attempt.spy === countryId && attempt.report !== null) spying.reports.push(attempt.report);
@@ -230,6 +237,9 @@ export function reportText(r: YearlyReport): string[] {
   }
   for (const id of r.spying.caughtBy) lines.push(`our spies were caught by ${id}`);
   for (const id of r.spying.caught) lines.push(`we caught spies of ${id}`);
+  for (const x of r.spying.stolen) lines.push(`our agents stole ${x.subBranch} level ${x.level} from ${x.from}`);
+  for (const x of r.spying.stirred) lines.push(`our agents raised unhappiness in ${x.target}: ${signed(-x.points)} happiness`);
+  if (r.spying.unrest > 0) lines.push(`unrest from foreign agents: ${signed(-r.spying.unrest)} happiness`);
   if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
   return lines;
 }
