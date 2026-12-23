@@ -33,6 +33,15 @@ export interface CountryView {
   output: Record<EconomicSectorKey, number>;
 }
 
+/** A war, as everyone sees it. */
+export interface WarView {
+  attacker: string;
+  defender: string;
+  sinceTurn: number;
+  /** Above 0 the share of the defender that is lost, below 0 of the attacker; 1 = the capital. */
+  front: number;
+}
+
 /** The game after a turn, or at the start. */
 export interface PositionView {
   type: 'position';
@@ -43,6 +52,7 @@ export interface PositionView {
   fingerprint: string;
   world: WorldView;
   countries: CountryView[];
+  wars: WarView[];
   /** By pair, "france|spain"; a missing pair is 0. */
   relations: Record<string, number>;
 }

@@ -1,7 +1,7 @@
 // The numbers of a game position that the test page shows (Phase 8b). It only reads the game.
 import type { GameState } from '../game/state.ts';
 import { subBranchKeys, type CountryState } from '../game/world-turn1.ts';
-import type { CountryView, WorldView } from './messages.ts';
+import type { CountryView, WarView, WorldView } from './messages.ts';
 
 function countryView(c: CountryState): CountryView {
   const population = c.people.children + c.people.workingAge + c.people.elderly;
@@ -30,3 +30,5 @@ export function worldView(countries: readonly CountryView[]): WorldView {
   }
   return w;
 }
+
+export const warViews = (g: GameState): WarView[] => Object.values(g.wars).map((w) => ({ attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, front: w.front }));

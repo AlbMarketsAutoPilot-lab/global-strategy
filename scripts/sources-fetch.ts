@@ -60,6 +60,17 @@ const DOWNLOADS: Download[] = [
     notes: 'Same file as steps 2 and 3',
   },
   {
+    id: 'natural-earth-places',
+    items: ['Capitals'],
+    source: 'Natural Earth 1:10m populated places (simple), v5.1.1',
+    licence: 'Public domain',
+    year: '2022',
+    page: 'https://www.naturalearthdata.com/about/terms-of-use/',
+    file: 'ne_10m_populated_places_simple.geojson',
+    url: 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.1/geojson/ne_10m_populated_places_simple.geojson',
+    notes: 'Only for the map of the test page (Phase 12 step 5, scripts/capitals-build.ts)',
+  },
+  {
     id: 'eia',
     items: ['Oil', 'Natural gas', 'Coal'],
     source: 'EIA International Energy Statistics, bulk file INTL',

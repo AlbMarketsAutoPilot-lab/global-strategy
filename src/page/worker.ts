@@ -2,7 +2,7 @@
 import { fingerprint } from '../dev/fingerprint.ts';
 import { playedGame, testSeed, type PlayedGame } from '../dev/planned-turn.ts';
 import type { FromGame, ToGame } from './messages.ts';
-import { countryViews, worldView } from './view.ts';
+import { countryViews, warViews, worldView } from './view.ts';
 
 let game: PlayedGame | null = null;
 
@@ -21,7 +21,7 @@ self.onmessage = (event: MessageEvent<ToGame>): void => {
     }
     const { state } = game;
     const countries = countryViews(state);
-    send({ type: 'position', played: state.turn - 1, ms, fingerprint: fingerprint(state), world: worldView(countries), countries, relations: state.relations });
+    send({ type: 'position', played: state.turn - 1, ms, fingerprint: fingerprint(state), world: worldView(countries), countries, wars: warViews(state), relations: state.relations });
   } catch (e) {
     game = null; // a turn that failed halfway must not go on
     send({ type: 'problem', text: e instanceof Error ? e.message : String(e) });

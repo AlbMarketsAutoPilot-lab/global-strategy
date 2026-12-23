@@ -2,6 +2,7 @@
 // (Phase 15). The game itself runs in worker.ts.
 import type { CountryView, FromGame, KnownFingerprints, PositionView, ToGame } from './messages.ts';
 import { mapBox, shapes } from './shapes.ts';
+import { drawOver } from './warmap.ts';
 
 const el = <T extends Element = HTMLElement>(id: string): T => document.getElementById(id) as unknown as T;
 const next = el<HTMLButtonElement>('next');
@@ -91,6 +92,12 @@ for (const [id, d] of Object.entries(shapes)) {
   svg.append(p);
   paths.set(id, p);
 }
+/** Capitals, waves and war signs; clicks go through it to the countries. */
+const over = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+over.classList.add('over');
+svg.append(over);
+const drawWars = (): void => drawOver(over, now?.wars ?? [], selected, view.w, svg.clientWidth);
+let drawnWidth = 0;
 svg.style.aspectRatio = `${mapBox[2]} / ${mapBox[3]}`;
 let view = { x: mapBox[0], y: mapBox[1], w: mapBox[2] };
 const heightOf = (w: number): number => (w * mapBox[3]) / mapBox[2];
@@ -102,9 +109,14 @@ function setView(x: number, y: number, w: number): void {
     y: Math.min(mapBox[1] + mapBox[3] - heightOf(width), Math.max(mapBox[1], y)),
   };
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${heightOf(view.w)}`);
+  if (view.w !== drawnWidth) { // lines, dots and signs keep their size on the screen
+    drawnWidth = view.w;
+    drawWars();
+  }
   svg.style.touchAction = width === mapBox[2] ? 'pan-y' : 'none'; // while the whole map shows, a finger on it still scrolls the page
 }
 setView(view.x, view.y, view.w);
+window.addEventListener('resize', drawWars);
 /** Zooms so that the map point under (px, py), shares of the picture, stays where it is. */
 function zoom(factor: number, px = 0.5, py = 0.5): void {
   const w = Math.min(mapBox[2], Math.max(100, view.w / factor));
@@ -166,7 +178,7 @@ function choose(id: string, fromList = false): void {
   selected = id;
   countryChoice.value = id;
   const p = paths.get(id) as SVGPathElement;
-  svg.append(p); // on top, so that its outline is whole
+  over.before(p); // on top, so that its outline is whole
   if (fromList) {
     const b = p.getBBox();
     const size = Math.max(b.width, b.height);
@@ -289,6 +301,7 @@ function draw(): void {
   if (!now) return;
   drawWorld(now);
   drawMap(now);
+  drawWars();
   drawCountry(now);
 }
 

@@ -11,9 +11,9 @@ import { merge } from 'topojson-client';
 import { presimplify, simplify } from 'topojson-simplify';
 import { map140 } from '../src/maps/map140.ts';
 import { ALIASES, EXTRA } from './map-names.ts';
+import { project as exact, WIDTH } from './projection.ts';
 
 const SMALLEST = 0.01; // bends smaller than this (square degrees) are left out
-const WIDTH = 4000;
 
 const at = process.argv.indexOf('--from');
 if (at < 0 || !process.argv[at + 1]) throw new Error('Usage: node scripts/shapes-build.ts --from <ne_10m_admin_0_countries.geojson>');
@@ -28,16 +28,10 @@ for (const f of source.features) {
 }
 const topo = simplify(presimplify(topology({ land: { type: 'FeatureCollection', features } }, 1e5)), SMALLEST);
 
-/** Equal Earth projection (Šavrič, Patterson, Jenny 2018); longitude 180 is at x = 2.7066, the poles at y = ±1.3173. */
-function project(lon: number, lat: number): [number, number] {
-  const t = Math.asin((Math.sqrt(3) / 2) * Math.sin((lat * Math.PI) / 180));
-  const t2 = t * t;
-  const t6 = t2 * t2 * t2;
-  const x = (2 * Math.sqrt(3) * ((lon * Math.PI) / 180) * Math.cos(t)) / (3 * (9 * 0.003796 * t6 * t2 + 7 * 0.000893 * t6 - 3 * 0.081106 * t2 + 1.340264));
-  const y = t * (0.003796 * t6 * t2 + 0.000893 * t6 - 0.081106 * t2 + 1.340264);
-  const scale = WIDTH / 2 / 2.7066;
-  return [Math.round(x * scale + WIDTH / 2), Math.round((1.3173 - y) * scale)];
-}
+const project = (lon: number, lat: number): [number, number] => {
+  const [x, y] = exact(lon, lat);
+  return [Math.round(x), Math.round(y)];
+};
 
 /** One ring as a path; '' if it shrinks to a line or a point. */
 function ringPath(ring: number[][]): string {
