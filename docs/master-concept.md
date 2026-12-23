@@ -346,7 +346,7 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 - Last turn's GDP is used because the budget is set before this turn's production. Turn 1 uses the labour-only GDP.
 - **Loans come first**, after the taxes and before the departments: instalments, early repayments, then new loans are paid out. A loan and its repayment are no income: they are not in GDP, taxes or the national budget. Only the interest is income of the lender; it counts in its national budget of the next turn and is not taxed.
 - **A reserve is optional.** A country may spend all its available money every turn, or keep some, as its strategy decides. Any reserve kept is used first if fixed payments exceed income.
-- **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees, interest received) is not reduced that time.
+- **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees) is not reduced that time. Interest received on loans arrives before the departments, so it can be spent the same turn, and what is left of it is reduced like any other reserve.
 - If income plus any reserve cannot cover the loan instalment, the country pays all it has and gets a warning; after 3 missed instalments in a row the lender absorbs it (section 31). A missed instalment also starts a dark age.
 - No deficit spending: the only way to spend more than is available is a loan (at most one).
 
@@ -609,7 +609,7 @@ Only countries lend and borrow, each for itself. Loans carry a **fixed interest 
 - Lender and borrower are land or sea neighbours.
 - A country with an open loan cannot lend. A country that has lent can still borrow.
 - Either side proposes an amount; the terms are fixed. The other can answer until the next turn, then the offer lapses. There is at most one open offer between two countries, and it can be taken back.
-- A lender can promise at most its national budget of the year, all its open offers together. The loan is paid out at the start of the next turn; if the lender no longer has the full amount, it lapses.
+- A lender can promise at most its national budget of the year, all its open offers together. An offer is measured when it is made: if the lender's budget falls before the other accepts, the loan is still agreed. The loan is paid out at the start of the next turn; if the lender no longer has the full amount, it lapses.
 
 ### 31. When a country cannot pay — Agreed (23 December 2026)
 

@@ -54,14 +54,16 @@ About a third of the countries borrow nearly the maximum on turn 5 and pay from 
 - **Largest loan of 20%, 30% or 40% of GDP:** with 40%, 8% and 15% of the borrowers with 5% tax reach 3 in a row; with 20% and 30% none.
 - **Recommendation: keep 7% and 30%.** Look again when armies, tribute and vassal fees exist, because they make budgets tighter.
 
-## Two points for the owner
+## Two points decided by the owner (23 December 2026)
 
-1. **Interest and inflation.** Section 11 lists interest received among the money that inflation spares, because it could not be spent yet.
+The game stays as it is; sections 11 and 30 of the concept now say the same.
+
+1. **Interest and inflation.** Section 11 listed interest received among the money that inflation spares, because it could not be spent yet.
    In the game interest arrives before the departments, so it can be spent the same turn, and what is left loses value like any other
-   reserve. Recommendation: keep the game and take interest out of that list in the concept.
+   reserve.
 2. **Old offers.** An offer is measured against the lender's income when it is made. If the income falls before the other side accepts, the
    loan is still agreed (in one test game a lender whose income had fallen to 0.4 billion had promised 1.3). No money can be missing: the loan is only
-   paid out if the lender has it. Recommendation: keep it.
+   paid out if the lender has it.
 
 ## What later phases must decide
 
