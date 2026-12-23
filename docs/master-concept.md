@@ -336,7 +336,7 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 
 | Step | What happens |
 | --- | --- |
-| 1. Income | National budget = tax rate × last turn's GDP + alliance income share + tribute received |
+| 1. Income | National budget = tax rate × last turn's GDP + alliance income share + interest received on loans + tribute received |
 | 2. Alliance contribution | 25% (voluntary) or 50% (forced) of the national budget |
 | 3. Fixed payments, automatic | Loan instalment, tribute paid, military upkeep |
 | 4. Available money | National budget − contribution − fixed payments + reserve + any new loan received |
@@ -344,7 +344,8 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 | 6. Unspent money | Kept as reserve for the next turn, without interest; inflation reduces it (see below) |
 
 - Last turn's GDP is used because the budget is set before this turn's production. Turn 1 uses the labour-only GDP.
-- The contribution is calculated before loans, so borrowed money is never counted twice. It comes from the income only: this turn's tax, last turn's resource sales and tourist fees, and the income share; not from the reserve, and not from contributions that came back (section 24).
+- **Loans come after the contribution and before the departments**, in this order: instalments, early repayments, then new loans are paid out. A loan and its repayment are no income: they are not in GDP, taxes, the national budget or contributions. Only the interest is income of the lender; it counts in its national budget of the next turn and is not taxed.
+- The contribution is calculated before loans, so borrowed money is never counted twice. It comes from the income only: this turn's tax, last turn's resource sales, tourist fees and interest received, and the income share; not from the reserve, and not from contributions that came back (section 24).
 - **A reserve is optional.** A country may spend all its available money every turn, or keep some, as its strategy decides. Any reserve kept is used first if fixed payments exceed income.
 - **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees, returned contributions) is not reduced that time. The reserve of an alliance loses in the same way, measured against the GDP of its members.
 - A default happens only if income plus any reserve cannot cover fixed payments. It also starts a dark age.
@@ -651,9 +652,16 @@ All rules in this part are **Agreed**, except the values marked open.
 | Independent country | Another country or an alliance |
 | Alliance member (voluntary or forced) | **Only its own alliance's budget.** Not from other members, other countries or other alliances. To borrow outside, it must leave the alliance first. |
 
-Loans carry a **fixed interest rate** for simplicity. The rate value is open.
+Loans carry a **fixed interest rate** for simplicity: 7% (section 35.4).
 
 **One open loan per country.** No country can take a second loan until the first is fully repaid with interest.
+
+**Rules for loans between countries — Agreed on 23 December 2026 (to test).**
+
+- Lender and borrower are land or sea neighbours. Neither is in an alliance when they agree; a country that joins one later keeps the loans it gave.
+- A country with an open loan cannot lend, cannot found an alliance and can join only the alliance of its lender. A country that has lent can still borrow.
+- Either side proposes an amount; the terms are fixed. The other can answer until the next turn, then the offer lapses. There is at most one open offer between two countries, and it can be taken back.
+- A lender can promise at most its national budget of the year, all its open offers together. The loan is paid out at the start of the next turn; if the lender no longer has the full amount, it lapses.
 
 ### 31. What a default is
 
@@ -682,7 +690,7 @@ If the leader expels a member with an unpaid loan, the unpaid amount is written 
 
 ### 35. Accounting
 
-Loan money, interest, repayments and withheld shares are each counted once. Interest received by an alliance is alliance income and is split equally among members (section 24).
+Loan money, interest, repayments and withheld shares are each counted once. A country's debt is always exactly what it still owes on its loan, without the interest to come. A loan and its repayment are no income; interest is (section 11). Interest received by an alliance is alliance income and is split equally among members (section 24).
 
 ### 35.1 Loans are independent of war and politics — Agreed
 
@@ -705,10 +713,11 @@ No country can leave an alliance while it has an open loan. This applies to volu
 
 | Term | Value |
 | --- | --- |
-| Interest | 7% fixed |
-| Length | 10 turns |
-| Payments | Every turn, equal instalments |
-| Maximum size | 30% of the borrower's GDP |
+| Interest | 7% fixed, every year on what is still owed, rounded down |
+| Length | 10 turns; the first instalment one turn after the loan is paid out |
+| Payments | Every turn, equal instalments of 14.24% of the loan, rounded up (142% in total); the last one settles the rest |
+| Early repayment | At any time, a part or everything, without a penalty; the instalment stays the same and the loan ends sooner |
+| Maximum size | 30% of the borrower's latest GDP, so no loans on turn 1 |
 | Alliance lending outside | Allowed, to countries that border the alliance; a default makes the borrower a forced member of that alliance |
 
 ## Part IX — Artificial intelligence
@@ -801,7 +810,7 @@ Conquest is not required. Proposed rankings: economic power, science, military, 
 2. Taxes and budget allocation to departments and branches.
 3. Workforce allocation.
 4. National development: production, consumption, investment, research, infrastructure, population, happiness.
-5. Loan payments and default check.
+5. Default check. The instalments themselves are paid in stage 2, before the departments share out the money (section 11).
 6. International actions: diplomacy, trade, loans, intelligence, alliance actions, permitted military actions.
 7. AI decisions.
 8. World simulation: trade, alliances, alliance income split, diplomacy, military interactions.

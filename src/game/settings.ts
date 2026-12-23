@@ -68,6 +68,10 @@ export const settings = {
    *  autoRelation, with the chance (relation − lowestRelation) ÷ chanceRange. waitTurns = turns before a country can join the same
    *  leader again after leaving, expulsion or a refusal; offerTurns = turns after an invitation in which it can still be answered. */
   alliances: { lowestRelation: 20, autoRelation: 50, chanceRange: 80, waitTurns: 5, offerTurns: 1 },
+  /** Fixed by the concept (section 35.4): interest of `rate` a year on what is still owed, equal instalments over `turns` turns, at
+   *  most highestShare of the borrower's GDP. Not in the concept (owner, 23 December 2026, Phase 10): offerTurns = turns after an
+   *  offer or request in which it can still be answered. */
+  loans: { rate: 0.07, turns: 10, highestShare: 0.30, offerTurns: 1 },
   /** OPEN — to test (section 28, agreed there). A forced member may leave after `turns` turns in a row in which it won at least `wins`
    *  of the 8 comparisons with the leader's country: happiness by happinessPoints, the average growth of the last growthYears years by
    *  growthPoints (0.01 = 1 percentage point), the other six by this share. */

@@ -10,6 +10,7 @@
 // Not in the concept:
 // - the relation with the leader must be lowestRelation or more, when it is proposed and when it is accepted;
 // - the leader cannot leave or hand over; an alliance with only its leader left ends at the end of this stage;
+// - a country with an open loan leads no alliance and can join only the one of its lender (Phase 10 step 1, loan-terms.ts);
 // - after leaving, expulsion, a refusal or an answer that never came, a country waits waitTurns turns before it can join the same
 //   leader, whatever alliance that one leads then;
 // - in this order: waits that are over, leave, dissolve, expel, refusals, acceptances (the oldest invitation first, then the
@@ -26,6 +27,7 @@ import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { forgetWithout, independenceProblem } from './independence.ts';
 import { chance } from './random.ts';
+import { openLoanOf } from './loan-terms.ts';
 import { relation } from './relations.ts';
 import { countryOf } from './trade.ts';
 
@@ -87,6 +89,9 @@ function joinProblem(state: GameState, leader: CountryState, joiner: CountryStat
   const led = allianceOf(state, leader);
   if (led !== null && led.leaderId !== l) return `${l} does not lead its alliance`;
   if (joiner.allianceId !== null) return joiner.allianceId === leader.allianceId ? `${j} is already a member` : `${j} is in another alliance and must leave it first`;
+  if (openLoanOf(state, l) !== null) return `${l} has an open loan and cannot lead an alliance`;
+  const lender = openLoanOf(state, j)?.lender ?? l;
+  if (lender !== l && (led === null || memberOf(led, lender) === null)) return `${j} has an open loan and can join only the alliance of its lender, ${lender}`;
   if (!bordersAlliance(state, leader, j)) return `${j} borders no member`;
   const until = state.allianceWaits[joinKey(l, j)] ?? 0;
   if (until > state.turn) return `${j} can join ${l} again from turn ${until}`;

@@ -1,6 +1,7 @@
 // Plays a game turn by turn for the test page and its tests (Phase 8b; owner, 22 December 2026). It is not a game rule: the
 // files in src/game never import it. With the plan every country follows dev-plan.ts; without it nobody gives orders. With
-// alliances the countries also follow alliance-plan.ts (Phase 9 step 1), which is off unless asked for.
+// alliances the countries also follow alliance-plan.ts (Phase 9 step 1), with loans loan-plan.ts (Phase 10 step 1); both are off
+// unless asked for.
 import { agreementStage } from '../game/agreements.ts';
 import { allianceBudgetStage, alliancePayoutStage } from '../game/alliance-budget.ts';
 import { allianceScienceShareStage } from '../game/alliance-science.ts';
@@ -11,6 +12,7 @@ import { dealStage } from '../game/deals.ts';
 import { diplomacyShareStage, diplomacyStage } from '../game/diplomacy.ts';
 import { countShortage } from '../game/food.ts';
 import { tradeFood } from '../game/foodmarket.ts';
+import { loanPaymentStage, loanStage } from '../game/loans.ts';
 import { publicInvestmentStage, type InvestmentOrder } from '../game/investment.ts';
 import { lastTurnInputs, populationStage } from '../game/population.ts';
 import { economyStage } from '../game/production.ts';
@@ -24,6 +26,7 @@ import { workforceStage } from '../game/workforce.ts';
 import type { CountryState } from '../game/world-turn1.ts';
 import { alliancePlan } from './alliance-plan.ts';
 import { developmentPlan } from './dev-plan.ts';
+import { loanPlan } from './loan-plan.ts';
 
 /** The seed of the test page and of the known values in the phase summaries. */
 export const testSeed = 12345;
@@ -37,8 +40,9 @@ export interface PlayedGame {
 }
 
 /** The stages with the plan's orders; everything else as in turn.ts. */
-function plannedStages(state: GameState, withAlliances: boolean): Record<StageName, Stage> {
+function plannedStages(state: GameState, withAlliances: boolean, withLoans: boolean): Record<StageName, Stage> {
   const friends = withAlliances ? alliancePlan(state.seed) : null;
+  const loans = withLoans ? loanPlan(state.seed) : null;
   const plan = developmentPlan();
   const byId = new Map(state.countries.map((c) => [c.data.id, c]));
   const country = (id: string): CountryState => byId.get(id) as CountryState;
@@ -46,7 +50,7 @@ function plannedStages(state: GameState, withAlliances: boolean): Record<StageNa
   return {
     ...stages,
     taxesAndBudget: (s) => {
-      inflationStage(s); systemStage(s); taxStage(s); allianceBudgetStage(s);
+      inflationStage(s); systemStage(s); taxStage(s); allianceBudgetStage(s); loanPaymentStage(s, loans?.repay(s));
       departmentStage(s, (id) => plan.shares(s, country(id)));
       scienceShareStage(s); diplomacyShareStage(s); allianceScienceShareStage(s);
     },
@@ -57,7 +61,7 @@ function plannedStages(state: GameState, withAlliances: boolean): Record<StageNa
       publicInvestmentStage(s, (id) => invest.get(id) ?? []);
       populationStage(s, lastTurnInputs(s));
     },
-    internationalActions: (s) => { const orders = friends?.orders(s); allianceStage(s, (id) => orders?.get(id) ?? null); sanctionStage(s); diplomacyStage(s); agreementStage(s); dealStage(s); },
+    internationalActions: (s) => { const orders = friends?.orders(s); allianceStage(s, (id) => orders?.get(id) ?? null); sanctionStage(s); diplomacyStage(s); agreementStage(s); dealStage(s); loanStage(s, loans?.orders(s)); },
     worldSimulation: (s) => { plan.afterTrade(tradeStage(s, plan.purchases(s)).orders); countShortage(s, tradeFood(s)); alliancePayoutStage(s); },
     annualResults: (s) => { stages.annualResults(s); plan.afterYear(s); },
   };
@@ -70,10 +74,11 @@ export function shortenLog(state: GameState, turns: number): void {
   state.calcLog.entries = state.calcLog.entries.filter((e) => e.turn >= first);
 }
 
-/** A new game, with the test plan or without orders; `keep` = turns of the log kept, null = all of them; alliances need the plan. */
-export function playedGame(seed: number, withPlan: boolean, keep: number | null = turnsToKeep, withAlliances = false): PlayedGame {
+/** A new game, with the test plan or without orders; `keep` = turns of the log kept, null = all of them; alliances and
+ *  loans need the plan. */
+export function playedGame(seed: number, withPlan: boolean, keep: number | null = turnsToKeep, withAlliances = false, withLoans = false): PlayedGame {
   const state = newGame(seed);
-  const run = withPlan ? plannedStages(state, withAlliances) : stages;
+  const run = withPlan ? plannedStages(state, withAlliances, withLoans) : stages;
   return {
     state,
     play: () => {

@@ -33,9 +33,14 @@ const sample: Record<StageName, Stage> = {
   ...stages,
   loanPayments: (g) => {
     const c = pickCountry(g);
+    const id = c.data.id;
     const amount = nextInt(g.random, 'aiChoice', 1, 500);
-    calculate(g, { rule: 'sample loan', section: 'test', subject: c.data.id, inputs: { amount }, result: { debt: amount },
-      moves: [{ from: 'outside.credit.debt', to: `${c.data.id}.debt`, amount }] });
+    // Every debt must belong to a loan since Phase 10 step 1 (checkLoans); a country drawn again owes more on the same one.
+    const key = `${g.countries.find((x) => x !== c)?.data.id}|${id}`;
+    const loan = g.loans[key] ??= { lender: key.split('|')[0], borrower: id, amount: 500 * TURNS, offeredBy: id, offeredTurn: g.turn, status: 0, owed: 0 };
+    calculate(g, { rule: 'sample loan', section: 'test', subject: id, inputs: { amount }, result: { debt: amount },
+      moves: [{ from: 'outside.credit.debt', to: `${id}.debt`, amount }],
+      sets: [{ address: `world.loans.${key}`, value: 3 }, { address: `world.loans.${key}.owed`, value: loan.owed + amount }] });
   },
   nationalDevelopment: (g) => {
     for (let i = 0; i < 5; i++) {

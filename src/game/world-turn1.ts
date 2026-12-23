@@ -141,7 +141,7 @@ export interface CountryState {
   timberM3: number;
   /** National money (budget account), money units. 0 at the start (sections 2, 7). */
   money: number;
-  /** Money owed on loans, money units. 0 at the start (Part VIII). */
+  /** Money owed on its loan (state.loans), money units. 0 at the start (Part VIII). */
   debt: number;
   /** Stored resources, one per resource key (forestKm2 = stored timber), in whole game units
    *  (settings.resourceUnits), and food in food units. 0 at the start. */
@@ -151,7 +151,6 @@ export interface CountryState {
   food: Record<FoodRecordKey, number>;
   /** The alliance the country belongs to; at most one (sections 20, 25). None at the start. */
   allianceId: string | null;
-  loans: string[];
 }
 
 export interface WorldState {
@@ -236,7 +235,6 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
       timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
       money: 0, debt: 0, stocks: { ...zeros(), food: 0 }, food: { needed: 0, fish: 0, farmed: 0, imported: 0, shortage: 0 }, allianceId: null,
-      loans: [],
     };
     return country;
   });

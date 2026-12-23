@@ -1,0 +1,59 @@
+// What a loan costs and how it moves (Phase 10 step 1, sections 35 and 35.4; owner, 23 December 2026). Only calculations: calclog.ts
+// uses them to check every loan payment, loans.ts to make it.
+// - Every year costs settings.loans.rate of what is still owed, rounded down.
+// - The instalment is the same every year: amount × rate × g ÷ (g − 1), with g = (1 + rate) multiplied by itself settings.loans.turns
+//   times, rounded up (exactly, unlike roundUp in use.ts, which lets go of small parts of large amounts: that would leave a rest
+//   after the last turn). Repeated multiplication and not **, so a browser and Node always agree.
+// - A payment is the instalment, or all that is still owed with this year's interest if that is less: so the last one settles the rest.
+import type { GameState, Loan } from './state.ts';
+import type { Settings } from './settings.ts';
+import { roundDown } from './ledger.ts';
+
+/** The reasons of the money moves. Interest is income of the lender (budget.ts, alliance-budget.ts); a loan and what is repaid are not. */
+export const loanReason = 'loan';
+export const interestReason = 'loan interest';
+export const repaidReason = 'loan repaid';
+
+export const loanKey = (lenderId: string, borrowerId: string): string => `${lenderId}|${borrowerId}`;
+/** The value addresses of a loan: its status, and what is still owed. */
+export const loanAddress = (l: Loan): string => `world.loans.${loanKey(l.lender, l.borrower)}`;
+
+/** The loan this country has to repay, agreed or paid out, or null; there is never more than one (section 30). */
+export function openLoanOf(state: GameState, borrowerId: string): Loan | null {
+  for (const l of Object.values(state.loans)) if (l.borrower === borrowerId && l.status >= 2) return l;
+  return null;
+}
+
+/** One year's interest on what is still owed. */
+export const interestOf = (owed: number, s: Settings): number => roundDown(owed * s.loans.rate, s.roundingUnit.money);
+
+/** The yearly instalment of a loan of this amount. */
+export function instalmentOf(amount: number, s: Settings): number {
+  const { rate, turns } = s.loans;
+  let growth = 1;
+  for (let i = 0; i < turns; i++) growth *= 1 + rate;
+  const exact = (amount * rate * growth) / (growth - 1);
+  const down = roundDown(exact, s.roundingUnit.money);
+  return exact - down <= 4 * Number.EPSILON * exact ? down : down + s.roundingUnit.money;
+}
+
+/** This year's payment on a running loan. */
+export function paymentOf(l: Loan, s: Settings): { interest: number; repaid: number } {
+  const interest = interestOf(l.owed, s);
+  return { interest, repaid: Math.min(instalmentOf(l.amount, s) - interest, l.owed) };
+}
+
+export interface LoanMove { from: string; to: string; amount: number; reason: string }
+
+/** The moves that pay out a loan: the money, and the debt it makes. */
+export function payoutMoves(l: Loan): LoanMove[] {
+  return [{ from: `${l.lender}.money`, to: `${l.borrower}.money`, amount: l.amount, reason: loanReason },
+    { from: 'outside.credit.debt', to: `${l.borrower}.debt`, amount: l.amount, reason: loanReason }];
+}
+
+/** The moves that pay interest and repay a part of a loan. */
+export function repayMoves(l: Loan, interest: number, repaid: number): LoanMove[] {
+  return [{ from: `${l.borrower}.money`, to: `${l.lender}.money`, amount: interest, reason: interestReason },
+    { from: `${l.borrower}.money`, to: `${l.lender}.money`, amount: repaid, reason: repaidReason },
+    { from: `${l.borrower}.debt`, to: 'outside.credit.debt', amount: repaid, reason: repaidReason }].filter((m) => m.amount > 0);
+}

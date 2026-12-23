@@ -90,6 +90,13 @@ function allianceAddresses(state: GameState, id: string): string[] {
   return [...money, ...all.filter(({ p }) => p[0] !== 'alliance' && (p[1] === 'membership' ? own.has(p[2]) : (p[1] === 'invitations' || p[1] === 'allianceWaits') && p[2].split('|').includes(id))).map(({ address }) => address).sort()];
 }
 
+/** Every loan and offer that concerns this country as lender or borrower, those that are over too. */
+function loanAddresses(state: GameState, id: string): string[] {
+  const keys = new Set(Object.keys(state.loans));
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('loan')) for (const ch of e.changes) if (ch.address.startsWith('world.loans.')) keys.add(ch.address.split('.')[2]);
+  return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.loans.${k}`, `world.loans.${k}.owed`]);
+}
+
 function isAccount(address: string): boolean {
   const p = address.split('.');
   if (p[0] === 'alliance') return p[2] === 'budget';
@@ -128,7 +135,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId), ...allianceAddresses(state, countryId)];
+  const addresses = [...countryAddresses(countryId), ...sanctionAddresses(state, countryId), ...allianceAddresses(state, countryId), ...loanAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 
