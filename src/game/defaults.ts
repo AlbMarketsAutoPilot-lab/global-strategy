@@ -22,14 +22,12 @@ import { calculate, loanRules, missedThisTurn } from './calclog.ts';
 import { allianceNamed, defaultMoves, interestOf, isAllianceParty, openLoanOf } from './loan-terms.ts';
 import { countryOf } from './trade.ts';
 
-/** The country under which a borrower in no alliance is forced: the leader of the lender's alliance, or the lender itself. */
-function leaderOver(state: GameState, lender: string): string {
-  if (isAllianceParty(lender)) {
-    const a = allianceNamed(state, lender);
-    if (a === null) throw new Error(`The lender ${lender} is gone`);
-    return a.leaderId;
-  }
-  return allianceOf(state, countryOf(state, lender) as CountryState)?.leaderId ?? lender;
+/** The country whose alliance a borrower in no alliance is forced into: the lender, or the leader of the alliance that lent. */
+function countryBehind(state: GameState, lender: string): string {
+  if (!isAllianceParty(lender)) return lender;
+  const a = allianceNamed(state, lender);
+  if (a === null) throw new Error(`The lender ${lender} is gone`);
+  return a.leaderId;
 }
 
 /** One default: one logged "loanDefault" calculation. */
@@ -39,7 +37,7 @@ function setDefault(state: GameState, id: string, l: Loan): void {
   const sets: { address: string; value: number }[] = [];
   let note = `did not pay ${l.lender}: `;
   if (own === null) {
-    const { alliance, sets: founding } = foundSets(state, leaderOver(state, l.lender));
+    const { alliance, sets: founding } = foundSets(state, countryBehind(state, l.lender));
     sets.push(...founding, { address: `${id}.membership.${alliance.id}`, value: 2 });
     note += `forced member of the alliance ${alliance.id}`;
   } else if (own.leaderId === id) note += `leads the alliance ${own.id} and goes on leading it`;

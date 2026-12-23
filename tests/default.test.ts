@@ -344,6 +344,20 @@ test('an alliance that pays out in stage 6 withholds too, and the split stays ri
   assert.deepEqual([get(h, 'spain').money, get(h, 'spain').debt, allianceBy(h, 'france').budget], [0, 4700, 24_000]);
 });
 
+test('interest that is shared out in stage 6 is shared once, also when a part of it was withheld', () => {
+  const g = withDefault('own', 10_000);
+  const a = allianceBy(g, 'france');
+  for (const m of a.members) money(g, m.countryId, 10_000);
+  checked(g, () => { contributionStage(g); });
+  calculate(g, { rule: 'testInterest', section: 'test', subject: 'world', inputs: {}, result: {}, moves: [{ from: 'outside.economy.money', to: `alliance.${a.id}.budget`, amount: 4000, reason: 'loan interest' }] });
+  checked(g, () => { allianceBudgetStage(g); });
+  assert.deepEqual(meet(g, { france: { expel: ['italy'] } }), ['']);
+  // 1,000 each; Spain's 1,000 pay 700 of interest, 234 + 233 + 233, and 300 of the loan, 150 + 75 + 75. Italy also gets its fifth of 30,000.
+  assert.deepEqual(['italy', 'germany', 'spain'].map((id) => get(g, id).money), [5000 + 1000 + 233 + 75 + 6000, 5000 + 1000 + 233 + 75, 0]);
+  checked(g, () => alliancePayoutStage(g)); // 24,000 by 40 : 20 : 20; Spain's 6,000 go to France and Germany, 2 : 1
+  assert.deepEqual([get(g, 'germany').money, get(g, 'spain').debt, a.budget], [6308 + 6000 + 2000, 3700, 0]);
+});
+
 test('calculate withholds only from the own alliance, interest first, never more than the debt or than there is', () => {
   const g = withDefault('own', 10_000);
   const id = allianceBy(g, 'france').id;

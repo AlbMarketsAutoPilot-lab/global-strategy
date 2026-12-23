@@ -6,15 +6,19 @@
 //    neighbour of one, a member asks its alliance, both at most what the alliance can still promise;
 // 3. a country with a loan may repay a random part of it early, or all (stage 2).
 // It checks nothing else, so some orders are refused.
+// disasters() makes defaults (step 3): it takes all the money of a few random borrowers just before their instalment.
 import { highestLoan, lenderFor, lendingLeft, type LoanOrder, type LoanOrdersOf, type RepayOrdersOf } from '../game/loans.ts';
+import { calculate, inflationReason, inflationRule } from '../game/calclog.ts';
 import { allianceParty, openLoanOf } from '../game/loan-terms.ts';
 import { chance, newRandomState, nextInt } from '../game/random.ts';
 import type { GameState } from '../game/state.ts';
 
 /** The plan's own numbers; percentages of the most a country may borrow. */
-const plan = { proposes: 0.15, accepts: 0.7, waits: 0.1, withdraws: 0.05, repays: 0.05, repaysAll: 0.5, lowestPercent: 15 };
+const plan = { proposes: 0.15, accepts: 0.7, waits: 0.1, withdraws: 0.05, repays: 0.05, repaysAll: 0.5, lowestPercent: 15, loses: 0.12 };
 
 export interface LoanPlan {
+  /** Stage 2, just before the loans are paid, only in games with defaults. */
+  disasters(state: GameState): void;
   /** Stage 2: early repayments. */
   repay(state: GameState): RepayOrdersOf;
   /** Stage 6: offers, requests and answers. Every country has its own orders, often empty ones. */
@@ -25,6 +29,15 @@ export function loanPlan(seed: number, numbers: typeof plan = plan): LoanPlan {
   const random = newRandomState(seed + 1); // apart from the game's own streams and from alliance-plan.ts
   const yes = (p: number): boolean => chance(random, 'aiChoice', p);
   return {
+    disasters: (state) => {
+      for (const l of Object.values(state.loans)) {
+        if (l.status !== 3 || !yes(numbers.loses)) continue;
+        const amount = (state.countries.find((c) => c.data.id === l.borrower) as GameState['countries'][number]).money;
+        // Inflation is the only loss that calculate allows without a department.
+        if (amount > 0) calculate(state, { rule: inflationRule, section: 'test', subject: l.borrower, inputs: {}, result: { lost: amount }, note: 'a disaster of the test plan',
+          moves: [{ from: `${l.borrower}.money`, to: 'outside.economy.money', amount, reason: inflationReason }] });
+      }
+    },
     repay: (state) => (id) => {
       const loan = openLoanOf(state, id);
       if (loan === null || loan.owed === 0 || !yes(numbers.repays)) return null;

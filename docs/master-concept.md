@@ -345,10 +345,11 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 
 - Last turn's GDP is used because the budget is set before this turn's production. Turn 1 uses the labour-only GDP.
 - **Loans come after the contribution and before the departments**, in this order: instalments, early repayments, then new loans are paid out. Only then do alliances and departments split their money. A loan and its repayment are no income: they are not in GDP, taxes, the national budget or contributions. Only the interest is income of the lender; it counts in its national budget of the next turn and is not taxed. If the lender is an alliance, its members share the interest (section 24).
+- **Money withheld after a default** (section 33) never reaches the borrower: it is not in its national budget, and it pays no contribution on it. A lending country gets it at the end of the turn; only the interest is its income.
 - The contribution is calculated before loans, so borrowed money is never counted twice. It comes from the income only: this turn's tax, last turn's resource sales, tourist fees and interest received, and the income share; not from the reserve, and not from contributions that came back (section 24).
 - **A reserve is optional.** A country may spend all its available money every turn, or keep some, as its strategy decides. Any reserve kept is used first if fixed payments exceed income.
 - **Inflation on the reserve — Agreed (22 December 2026, value to test).** Full spending is the norm; a surplus in some years is allowed. At the start of each turn, before new taxes, the reserve loses reserve ÷ last turn's GDP, at most 50%. A reserve of 10% of GDP loses 10%, one of 40% loses 40%. Money that arrived during the last turn and could not be spent yet (resource sales, tourist fees, returned contributions) is not reduced that time. The reserve of an alliance loses in the same way, measured against the GDP of its members.
-- A default happens only if income plus any reserve cannot cover fixed payments. It also starts a dark age.
+- A default happens only if income plus any reserve, after the contribution, cannot cover fixed payments. Then nothing is taken, and the loan is in default the same turn (section 31). It also starts a dark age.
 - No deficit spending: the only way to spend more than is available is a loan (at most one).
 
 **Budget efficiency** (applies to the player's spending, never to loan, tribute or contribution payments):
@@ -551,6 +552,7 @@ Members contribute a percentage of their national budget. The leader decides how
 - The leader splits the whole budget, an old reserve and repaid loans included: diplomacy 12%, science 0% and reserve 0% until changed. The split stands until the leader changes it.
 - At the end of the turn, what was not spent or kept as reserve goes back to the members in proportion to their national income. It is not income: no tax and no second contribution on it.
 - Only members that paid this turn and are still members get returned money and income shares.
+- A member in default on a loan gets neither until its debt is paid: both go to its lender (section 33).
 - A member that leaves loses what it paid that turn. A member that is expelled gets its part of the whole budget at once.
 - When the leader dissolves the alliance, every country that goes free gets its part of the whole budget. When only the leader is left, it gets all of it.
 
@@ -564,7 +566,7 @@ An alliance has a budget, never a GDP. Its other statistics are derived from mem
 | Manages its own economy | Yes | Yes |
 | Obeys alliance diplomacy | Yes | Yes |
 | Contribution of national budget | 25% (agreed) | 50% (agreed) |
-| Receives breakthroughs and income share | Yes, while contributing | Yes, while contributing |
+| Receives breakthroughs and income share | Yes, while contributing | Yes, while contributing; no income share while in default (section 33) |
 | Can leave freely | Yes | No |
 | Must meet development conditions to leave | No | Yes |
 
@@ -674,24 +676,44 @@ Loans carry a **fixed interest rate** for simplicity: 7% (section 35.4).
 
 ### 31. What a default is
 
-A default is **one missed payment**.
+A default is **one missed payment**: the country's money after the contribution is less than the instalment. Nothing is taken then. The default follows in stage 5 of the same turn; nobody can pay in between.
 
 ### 32. What a default causes
 
 | Borrower | Lender | Result of default |
 | --- | --- | --- |
-| Independent country | A country | Becomes a forced member under that country (that country leads) |
+| Independent country | A country in no alliance | Becomes a forced member under that country, which founds an alliance and leads it |
+| Independent country | A country that has joined an alliance since, as leader or member | Becomes a forced member of that alliance, under its leader |
 | Independent country | An alliance | Becomes a forced member of that alliance, under its leader |
-| Voluntary alliance member | Its own alliance | Becomes a forced member of the same alliance: can no longer leave, contribution rises from 25% to 50% |
-| Forced alliance member | Its own alliance | Stays forced; withholding below applies |
+| Voluntary alliance member | Its own alliance, or a country | Becomes a forced member of the same alliance: can no longer leave, contribution rises from 25% to 50% |
+| Forced alliance member | Its own alliance, or a country | Stays forced; withholding below applies |
+
+**Rules — Agreed on 23 December 2026 (to test).**
+
+- **The debt is fixed:** what is still owed plus the interest of this year. It does not grow any more and there are no more compulsory instalments. Example: 1,000 still owed becomes 1,070.
+- Until all is paid, the country cannot borrow, lend or become independent. After that it stays a forced member until it meets the independence rule (section 28).
+- Neighbours, waiting times and the relation do not matter for this kind of membership. The relation stays as it is.
+- Open invitations, offers, trade agreements, deals between the new allies and sanctions between the two end by their own rules in the same turn.
+- A country that was independent pays its first contribution next turn. A new alliance has no money in its first turn.
+- If a lender is in default in the same turn, it comes first; its borrower then joins the same alliance.
+- A country can lend first and borrow later. If its borrower then defaults, it founds an alliance although it has a loan itself. This is the only way to lead with a loan; it cannot take new members until it has repaid.
+- Until the rules for captors exist (section 35.3), a leader that defaults goes on leading; what its alliance would pay it repays its debt.
 
 ### 33. Withheld income after a default inside an alliance
 
-A member that defaults receives **no alliance income share until its debt, including interest, is fully paid.** Its withheld share is kept by the alliance and **counted automatically as repayment** of the debt.
+A member that defaults receives **no alliance income share and no returned contribution until its debt, including interest, is fully paid.** Both are withheld at the end of each turn and **counted automatically as repayment** of the debt: the income share first, then the returned contribution, and always the unpaid interest before the loan. What is above the debt is paid out as usual.
 
-Example: Greece defaults on an alliance loan of 1 billion plus 250 million interest (the rate here is only an example). Greece receives no income share; each turn its share goes against the 1.25 billion until the debt is covered. Greece can also make payments from its own budget. Greece cannot take a new loan until the 1.25 billion is fully paid.
+- **The alliance is the lender:** the other members get the money in the same turn. The interest is income and is shared equally; the rest is returned money and goes by national income.
+- **A country is the lender:** it gets the money, wherever it is now. Only the interest is its income.
+- Members that are in default themselves get nothing of what is withheld from others. If every member is in default, the leader gets it.
+- A country that was a voluntary member has already paid this turn, so its money is withheld from the same turn on. One that was independent starts next turn.
+- From the next turn on, the country can also pay from its own budget, as much as it wants.
 
-Why automatic repayment: a forced member pays 50% of its budget and receives no share. If the withheld share did not reduce the debt, a weak country could be trapped forever, which breaks the rule that forced membership must never be inescapable.
+Example: Greece defaults on an alliance loan of which 1 billion is still owed. With this year's 7% it owes 1,070 million. Each turn its alliance would pay it 10 million of income and 240 million of returned contribution. In the first turn, 70 million of this pay the interest and 180 million the loan, so 820 million are left. Greece cannot take a new loan until all is paid.
+
+In a trial with 270 countries, a full loan missed at the first instalment was repaid this way in about 4 years, at most 7. If the leader keeps the contributions as a reserve, there is less to withhold and it takes longer; the country can then pay by itself.
+
+Why automatic repayment: a forced member pays 50% of its budget and receives nothing back. If the withheld money did not reduce the debt, a weak country could be trapped forever, which breaks the rule that forced membership must never be inescapable.
 
 ### 34. Expulsion and debt
 
@@ -699,7 +721,7 @@ If the leader expels a member with an unpaid loan, the unpaid amount is written 
 
 ### 35. Accounting
 
-Loan money, interest, repayments and withheld shares are each counted once. A country's debt is always exactly what it still owes on its loan, without the interest to come. A loan and its repayment are no income; interest is (section 11). Interest received by an alliance is alliance income and is split equally among members, a member that borrowed included (section 24); what is repaid is not, and comes back into its budget.
+Loan money, interest, repayments and withheld shares are each counted once. A country's debt is always exactly what it still owes on its loan, without the interest to come; after a default it includes the interest of that year. A loan and its repayment are no income; interest is (section 11). Interest received by an alliance is alliance income and is split equally among members, a member that borrowed included unless it is in default (sections 24 and 33); what is repaid is not, and comes back into its budget.
 
 ### 35.1 Loans are independent of war and politics — Agreed
 
@@ -707,7 +729,7 @@ Loans have nothing to do with war or politics. They continue to be paid under th
 
 ### 35.2 No leaving while a loan is open — Agreed
 
-No country can leave an alliance while it has an open loan. This applies to voluntary members and to forced members that meet the independence conditions: **no independence in any case while a loan is involved.** No country is trapped, because a defaulter's withheld income share pays the debt down automatically (section 33).
+No country can leave an alliance while it has an open loan. This applies to voluntary members and to forced members that meet the independence conditions: **no independence in any case while a loan is involved.** No country is trapped, because a defaulter's withheld income share and returned contribution pay the debt down automatically (section 33).
 
 ### 35.3 Capture of a country with debt — Agreed
 
@@ -726,6 +748,7 @@ No country can leave an alliance while it has an open loan. This applies to volu
 | Length | 10 turns; the first instalment one turn after the loan is paid out |
 | Payments | Every turn, equal instalments of 14.24% of the loan, rounded up (142% in total); the last one settles the rest |
 | Early repayment | At any time, a part or everything, without a penalty; the instalment stays the same and the loan ends sooner |
+| After a default | What is still owed + that year's interest, fixed; no more instalments (sections 32 and 33) |
 | Maximum size | 30% of the borrower's latest GDP, so no loans on turn 1 |
 | Alliance lending outside | Allowed, to independent countries that border any member; a default makes the borrower a forced member of that alliance |
 
@@ -1378,9 +1401,9 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Interest | Fixed rate |
 | Loan limit | One open loan per country |
 | Default | One missed payment |
-| Default by independent | Forced member under the lender (country or alliance) |
-| Default by voluntary member | Forced member of the same alliance; contribution 25% to 50% |
-| After a default in an alliance | No income share until debt plus interest is paid; the withheld share counts as repayment |
+| Default by independent | Forced member under the lender: its alliance, or a new one it leads |
+| Default by voluntary member | Forced member of the same alliance, whoever lent; contribution 25% to 50% |
+| After a default in an alliance | No income share and no returned contribution until debt plus interest is paid; both count as repayment, interest first |
 | AI | Randomized models plus dynamic decisions; creates and joins alliances on calculated advantage |
 | Victory | Multiple measurable rankings |
 | Results | Significant changes are explained |
