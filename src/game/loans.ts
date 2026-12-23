@@ -1,7 +1,7 @@
 // Loans between two countries (Phase 10, sections 11, 30, 31, 35 and 35.4; owner, 23 December 2026). Terms in loan-terms.ts.
 // Stage 6, last (loanStage): one country offers a loan or asks for one, the other accepts or refuses. Only the amount is chosen: at
 // most settings.loans.highestShare of the borrower's latest GDP. One open loan per country.
-// Stage 2, after the contributions and before the departments (loanPaymentStage): instalments, early repayments, then the loans
+// Stage 2, after the taxes and before the departments (loanPaymentStage): instalments, early repayments, then the loans
 // agreed last turn are paid out. So the first instalment comes one turn after the payout. Budget efficiency takes nothing.
 // A loan comes before everything else in the budget. A borrower that cannot pay the full instalment pays everything it has, the rest stays
 // owed and the interest goes on (section 31). That is a missed instalment: a clear warning in the log and the yearly report. After
@@ -224,7 +224,7 @@ function repayProblem(state: GameState, l: Loan | null, amount: number, money: n
 /** How much a country wants to repay early this turn, beside its instalment, or null. More than it owes = everything. */
 export type RepayOrdersOf = (countryId: string) => number | null;
 
-/** Stage 2, after the contributions and before the departments: instalments, early repayments, new loans. Nothing is logged without
+/** Stage 2, after the taxes and before the departments: instalments, early repayments, new loans. Nothing is logged without
  *  loans or orders. Returns what happened to the orders for early repayment. */
 export function loanPaymentStage(state: GameState, ordersOf: RepayOrdersOf = () => null): LoanResult[] {
   checkLoanSettings(state.settings);
