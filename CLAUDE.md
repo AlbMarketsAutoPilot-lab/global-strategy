@@ -575,6 +575,19 @@ Right after the first version of the AI (Phase 13) and before the real interface
 | Half-way: people and resources by the square root of the population | 22% | 2 | 5% | 100 | 10 places |
 | All countries with the same population, resources in proportion | 6% | 20 | 1% | 0 | 77 places |
 
+**From now on (owner, 24 December 2026): every step that changes a game rule is also measured for boredom, excitement and fairness, before and after, as in KAJ, and the numbers are reported to the owner.** Fairness includes the size of a country: small countries must be able to reach the top by good play. The owner refused a second "balanced world" as a start: the main game keeps its real people and resources, and small countries get leverage inside it. Other maps and styles come later.
+
+- Trial of leverage (temporary copy, 2 runs of 40 turns each, test plan; nothing decided or built). Score = average of economy, science, happiness and strong relations, each 0 to 100 against the world's best; "fair score" = economy counts half as total GDP, half as GDP per person. Small-country bonus = output per worker × (57 million ÷ population) ^ 0.1, not for farming, mining and energy (India −28%, Iceland about +65%):
+
+| Who is first is decided by | Turns in which a country keeps its place | Lead changes | Different leaders | Small countries (smaller half) in the top 10 | Link between population and place | Good play gains |
+|---|---|---|---|---|---|---|
+| GDP (as measured so far) | 44% | 4 and 2 | 2 | 0 | 0.99 | 3 to 5 places |
+| Score of section 54, total GDP | 7% | 4 and 4 | 2 | 1 to 2 | 0.26 | 26 to 35 |
+| Fair score | 6% | 4 and 4 | 2 | 3 to 4 | 0.21 | 31 to 38 |
+| Fair score + small-country bonus | 6% | 8 and 7 | 4 | 6 to 7 | about 0 | 38 |
+
+  The bonus alone, ranked by GDP, changes almost nothing (2 lead changes), and world GDP is 3 to 7% lower. With a power of 0.25 there are 8 and 13 lead changes, but world GDP is 15% lower and the smallest countries become the richest per person by far. Not tested: war, conquest and the five victories.
+
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
 A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5f (section 6l).
