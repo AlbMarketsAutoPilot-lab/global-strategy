@@ -5,8 +5,6 @@
 //   that a spy sees this year's plan before the battle.
 // The sums of a battle are in war-terms.ts. Not in the concept:
 // - the order for a plan counts for one year; without one, or with a refused one, the plan is strong defence;
-// - an order may say `adapt`: if the country's spies succeed against the enemy this year, it uses the plan that beats the enemy's
-//   ordered plan, if its forces allow it;
 // - across the sea the front stops at the coast for that year. At the coast the side with the stronger fleet lands next, if it has carriers and did not choose
 //   a strong defence;
 // - one war per country at a time until step 9; no alliance between countries at war; an ally cannot be attacked;
@@ -14,8 +12,11 @@
 // - only a bombing campaign hits the economy: every bomber that survives the air defence destroys settings.war.economy.perBomber (its own
 //   price) × its air strength of machines, mines and infrastructure, at most `highest` of the enemy's a year;
 // - missiles cost settings.war.missiles.price per bomber and year ÷ budget efficiency; too little money = fewer bombers with missiles.
-// A war ends by an offer of peace (peace.ts) or after its settings.war.longestYears-th battle: then a side that has lost tributeFromWaves waves or
-// more pays tribute, otherwise nobody. When the capital falls the front stays at the end and the war goes on (conquest: step 6).
+// A war has no fixed end (step 5c; owner, 24 December 2026): it ends by an offer of peace (peace.ts) or when a capital falls; until conquest
+// exists (step 6) the side that lost its capital then pays tribute.
+// War weariness (settings.war.weariness, wearinessStage): after a battle the side on foreign land, at the border the one that declared the
+// war, gets one year more, at most highestYears; the other keeps its years. A country at peace that fought no battle this year loses
+// `fade` years. What it costs in happiness: wearyPoints in war-terms.ts.
 // Countries without their own orders never declare war, so real games have none until players and the AI exist.
 // What a country may not see of the other is never in the "battle" entry, only in the other's own "battleLosses".
 import type { GameState, War } from './state.ts';
@@ -26,7 +27,6 @@ import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
 import { capacityUnitCost, minedKeys } from './extraction.ts';
 import { soldiersFor, soldiersOf, totalPower, type Forces } from './force-terms.ts';
-import { attemptIn } from './knowledge.ts';
 import { roundDown, skillKeys, splitAmount, unitOf } from './ledger.ts';
 import { makePeace } from './peace.ts';
 import { peaceBetween } from './peace-terms.ts';
@@ -34,7 +34,7 @@ import { basePrices } from './prices.ts';
 import { systemRules } from './systems.ts';
 import { areNeighbours, countryOf } from './trade.ts';
 import { roundUp } from './use.ts';
-import { answerTo, fight, fleetOf, morale, planEffects, planNumber, planOf, planProblem, warOf, warPlans, wavesLost, type Side, type SideResult, type WarPlan } from './war-terms.ts';
+import { fight, fleetOf, isDemand, landHolder, morale, offerIn, planEffects, planNumber, planOf, planProblem, warOf, warPlans, type Side, type SideResult, type WarPlan } from './war-terms.ts';
 
 /** Why a country cannot declare war on another now, or ''. */
 export function declareRefusal(state: GameState, id: string, target: string): string {
@@ -89,8 +89,6 @@ export function declareStage(state: GameState, ordersOf: DeclareOrdersOf = () =>
 /** One country's order for the year. */
 export interface WarOrder {
   plan: WarPlan;
-  /** Use the plan that beats the enemy's if the own spies see it this year. */
-  adapt?: boolean;
   /** Pay missiles for the bombers (Space level 3). */
   missiles?: boolean;
 }
@@ -144,9 +142,8 @@ export function warOrderStage(state: GameState, ordersOf: WarOrdersOf = () => nu
     const refusal = order === null ? '' : warOrderRefusal(state, c, order);
     const done = order !== null && refusal === '';
     const plan: WarPlan = done ? order.plan : 'strongDefence';
-    const adapt = done && order.adapt === true;
-    const e = calculate(state, { rule: 'warPlan', section: '48', subject: id, inputs: { before: c.warPlan }, result: { ...(war === null ? {} : { plan: planNumber(plan), adapt: adapt ? 1 : 0 }), refused: refusal === '' ? 0 : 1 },
-      note: refusal !== '' ? `refused: ${refusal}` : order === null ? `no order: ${plan}` : `${plan}${adapt ? ', or the plan that beats the enemy\'s if our spies see it' : ''}`,
+    const e = calculate(state, { rule: 'warPlan', section: '48', subject: id, inputs: { before: c.warPlan }, result: { ...(war === null ? {} : { plan: planNumber(plan) }), refused: refusal === '' ? 0 : 1 },
+      note: refusal !== '' ? `refused: ${refusal}` : order === null ? `no order: ${plan}` : plan,
       sets: war === null || c.warPlan === planNumber(plan) ? [] : [{ address: `${id}.warPlan`, value: planNumber(plan) }] });
     out.push({ countryId: id, order, refusal, calcId: e.id });
     if (done && order.missiles === true) payMissiles(state, c);
@@ -158,21 +155,15 @@ export function warOrderStage(state: GameState, ordersOf: WarOrdersOf = () => nu
 interface TurnLog {
   built: Map<string, Forces>;
   missiles: Map<string, number>;
-  adapt: Set<string>;
-  /** "<spy>|<target>" of every success. */
-  seen: Set<string>;
 }
 
 function readTurn(state: GameState): TurnLog {
-  const out: TurnLog = { built: new Map(), missiles: new Map(), adapt: new Set(), seen: new Set() };
+  const out: TurnLog = { built: new Map(), missiles: new Map() };
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
     const e = entries[i];
     if (e.rule === 'forcesBuilt') out.built.set(e.subject, Object.fromEntries(forceKeys.map((k) => [k, e.result[k] ?? 0])) as Forces);
     else if (e.rule === 'missiles') out.missiles.set(e.subject, e.result.bombersWithMissiles);
-    else if (e.rule === 'warPlan' && e.result.adapt === 1) out.adapt.add(e.subject);
-    const attempt = attemptIn(e);
-    if (attempt?.success) out.seen.add(`${attempt.spy}|${attempt.target}`);
   }
   return out;
 }
@@ -185,14 +176,6 @@ function fighting(c: CountryState, state: GameState, built: Forces | undefined):
   const there = soldiersOf(c);
   if (there < need) for (const k of forceKeys) out[k] = Math.floor((out[k] * there) / need);
   return out;
-}
-
-/** The war plan a country uses this year: its own, or with `adapt` and a successful spy the one that beats the enemy's. */
-function usedPlan(c: CountryState, enemy: CountryState, state: GameState, log: TurnLog): WarPlan {
-  const own = planOf(c.warPlan) ?? 'strongDefence';
-  if (!log.adapt.has(c.data.id) || !log.seen.has(`${c.data.id}|${enemy.data.id}`)) return own;
-  const better = answerTo(planOf(enemy.warPlan) ?? 'strongDefence');
-  return planProblem(better, c.forces, state.settings) === '' ? better : own;
 }
 
 const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
@@ -239,7 +222,7 @@ function battle(state: GameState, war: War, log: TurnLog): void {
   const [a, d] = [countryOf(state, war.attacker) as CountryState, countryOf(state, war.defender) as CountryState];
   const km = coastKm(war.attacker, war.defender);
   const bySea = !a.landNeighbours.some((n) => n.id === war.defender);
-  const plans = [usedPlan(a, d, state, log), usedPlan(d, a, state, log)] as const;
+  const plans = [planOf(a.warPlan) ?? 'strongDefence', planOf(d.warPlan) ?? 'strongDefence'] as const;
   const effect = planEffects(plans[0], plans[1], s);
   // Who fights abroad: whoever holds land of the other. At the border the one who declared the war; at the coast the one with the
   // stronger fleet, if it has carriers and did not choose a strong defence.
@@ -275,16 +258,47 @@ function battle(state: GameState, war: War, log: TurnLog): void {
     sets: [...(done.front !== war.front ? [{ address: `${address}.front`, value: done.front }] : []), ...(done.winner !== war.winner ? [{ address: `${address}.winner`, value: done.winner }] : [])] });
 }
 
-/** Stage 6, after the spies: one battle in every war that was declared before this turn; the last one ends the war. */
+/** After a battle: an offer that no longer fits the front ends, because the front crossed the border or the side that asks for tribute holds
+ *  no land any more (or the one that offers it now does). One logged "peaceLapse" calculation. */
+function lapse(state: GameState, w: War, frontBefore: number): void {
+  const offer = offerIn(w);
+  if (offer === null) return;
+  const fits = offer.payer === null || isDemand(offer) === (landHolder(w) === offer.by);
+  if (fits && frontBefore * w.front >= 0) return;
+  calculate(state, { rule: 'peaceLapse', section: '48', subject: offer.by, inputs: { offer: w.offer }, result: { lapsed: 1 }, note: `the offer of peace to ${offer.to} no longer fits the front`,
+    sets: [{ address: `world.wars.${w.attacker}|${w.defender}.offer`, value: 0 }] });
+}
+
+/** The years of war weariness after this year's battles. `fought` and `tired`: who was in a battle, and who of them stood on foreign land.
+ *  One logged "warWeariness" calculation per country whose years change. */
+function wearinessStage(state: GameState, fought: ReadonlySet<string>, tired: ReadonlySet<string>): void {
+  const { slowYears, slowPoints, steepPoints, highestYears, fade } = state.settings.war.weariness;
+  for (const [k, v] of Object.entries({ slowYears, slowPoints, steepPoints, highestYears, fade })) if (!(Number.isFinite(v) && v >= 0)) throw new Error(`war.weariness.${k} must be 0 or more: ${v}`);
+  for (const c of state.countries) {
+    const id = c.data.id;
+    const years = tired.has(id) ? Math.min(highestYears, c.warYears + 1) : fought.has(id) || warOf(state, id) !== null ? c.warYears : Math.max(0, c.warYears - fade);
+    if (years === c.warYears) continue;
+    calculate(state, { rule: 'warWeariness', section: '48', subject: id, inputs: { before: c.warYears }, result: { years }, note: years > c.warYears ? 'a year of war on foreign land' : 'a year of peace',
+      sets: [{ address: `${id}.warYears`, value: years }] });
+  }
+}
+
+/** Stage 6, after the spies: one battle in every war that was declared before this turn; a fallen capital ends the war. Then the war
+ *  weariness of every country. */
 export function battleStage(state: GameState): void {
   const wars = Object.values(state.wars).filter((w) => w.sinceTurn < state.turn);
-  if (wars.length === 0) return;
-  const log = readTurn(state);
+  const fought = new Set<string>();
+  const tired = new Set<string>();
+  const log = wars.length > 0 ? readTurn(state) : null;
   for (const w of wars) {
-    battle(state, w, log);
-    const { longestYears, tributeFromWaves } = state.settings.war;
-    if (state.turn < w.sinceTurn + longestYears) continue;
-    const loser = wavesLost(w.front) < tributeFromWaves ? null : w.front > 0 ? w.defender : w.attacker;
-    makePeace(state, w, loser, 'world', `the war is over after ${longestYears} years`);
+    const before = w.front;
+    battle(state, w, log as TurnLog);
+    fought.add(w.attacker).add(w.defender);
+    tired.add(landHolder(w) ?? w.attacker);
+    if (Math.abs(w.front) === 1) {
+      const loser = w.front > 0 ? w.defender : w.attacker;
+      makePeace(state, w, loser, 'world', `the capital of ${loser} has fallen`);
+    } else lapse(state, w, before);
   }
+  wearinessStage(state, fought, tired);
 }

@@ -8,7 +8,7 @@ import { yearlyReport } from '../game/report.ts';
 import { spyingUses } from '../game/spying.ts';
 import type { GameState } from '../game/state.ts';
 import { areNeighbours } from '../game/trade.ts';
-import { morale, offerIn, planNumber, planProblem, warOf } from '../game/war-terms.ts';
+import { landHolder, morale, offerIn, planNumber, planProblem, warOf, wearyPoints } from '../game/war-terms.ts';
 import { declareRefusal, warOrderRefusal } from '../game/wars.ts';
 import { forceKeys, subBranchKeys, type CountryState, type ForceKey } from '../game/world-turn1.ts';
 import type { ArmyView, CountryView, OwnView, PlayerView, WarView, WorldView } from './messages.ts';
@@ -98,7 +98,8 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
     declare: Object.fromEntries(g.countries.filter((x) => x !== c && areNeighbours(c, x)).map((x) => [x.data.id, declareRefusal(g, id, x.data.id)])),
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
     missiles: warOrderRefusal(g, c, { plan: 'strongDefence', missiles: true }),
-    war: war === null ? null : { enemy: war.attacker === id ? war.defender : war.attacker, offer: offerIn(war) },
+    war: war === null ? null : { enemy: war.attacker === id ? war.defender : war.attacker, offer: offerIn(war), abroad: landHolder(war) },
+    weariness: { years: c.warYears, points: wearyPoints(c, g.settings) },
     refused: [...player.refused],
     year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying },
   };

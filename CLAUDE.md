@@ -334,7 +334,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | Done |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | Done |
 | 5b | Armies on the big map (added by the owner, 23 December 2026); starts with a test picture | 44, 48 | look of the icons, stars, numbers | medium | Done |
-| 5c | Length of war, war weariness, peace choices, no "adapt to my spies" | 13, 48 | weariness per year, fading | high | |
+| 5c | Length of war, war weariness, peace choices, no "adapt to my spies" | 13, 48 | weariness per year, fading | high | Done |
 | 5d | Attack or stay home; extra food and oil for attackers; four groups on the map | 8, 48, 53 | supplies per soldier, loss of strength | high | |
 | 5e | Military satellites, an eighth force | 47 to 49 | price, what they see, losses in space | high | |
 | 5f | Yearly report from the generals | 41, 48 | — | medium | |
@@ -445,10 +445,21 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Scene: 2 seconds, only on the big map, only for wars that go on and had a battle. Planes for a bombing campaign, ships for the side that held land across the sea; both are public (`battle` in `WarView`). A click, zoom or move ends it; none with "reduce motion". On a phone size with a processor 4 times slower: about 17 ms a picture.
 - Tests: `tests/armies.test.ts`; 7 rules broken on purpose were all caught.
 
-**Steps 5c to 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
+**Step 5c (built):** peace in `peace.ts`, weariness in `wars.ts` (`wearinessStage`, end of `battleStage`) and `war-terms.ts` (`wearyPoints`, `landHolder`, `offerOf`, `offerIn`, `isDemand`); settings `war.weariness` (slowYears 5, slowPoints 1, steepPoints 4, highestYears 15, fade 0.5) and `warWeariness` per system; `longestYears` and `adapt` are gone. State: `country.warYears`. Rules in section 48. Owner, 24 December 2026:
+- A fallen capital ends the war at once and its country pays tribute (`battleStage`); step 6 must put conquest there.
+- An order is `offer: [{ to, tribute }]`; who would pay follows from the front. `War.offer`: 1, 2 = attacker, defender pays itself; 3, 4 = nobody; 5, 6 = the other side pays. `offerIn` gives `by`, `to`, `payer`.
+- ★ `tributeFromWaves` 2 is now only the rule for countries without own orders: below it they refuse a tribute asked of them. ★ An offer that no longer fits the front lapses right after the battle.
+- ★ Weariness: a country that fought this year or is at war never recovers in that year. It counts before the food cap, like Wellbeing. Changing the system changes the factor at once.
+- Yearly report: `weariness`; log: `warWeariness` (years), input `warWeariness` of `happiness` (points). Others never see it.
+- Test opponent: tribute after two lost waves, asks for tribute when it holds two, peace without conditions after 5 years of weariness.
+- The four known games are exactly as after step 4 with the new settings and `warYears` taken out and `longestYears` put back; now the fingerprints are 5beffdaaf54935bd with the plan, b2abbb9b186a85ed without orders, 374a9b1f2eb50635 with loans, d17cc780749d56a8 with disasters. Compare step 5d with these.
+- Trial, single wars of 30 years (capital fallen after 5 / 10 / 30 years; as in trial 1 for the first 5): on land equal money 4 / 5 / 22%, 1.5 × 52 / 73 / 99%, 2 × 86 / 98 / 100%; 200 km across the sea 1.5 × 0 / 1 / 16%, 2 × 29 / 58 / 84%, 3 × 87 / 98 / 100%.
+- Trial, 6 games of 40 turns with 25 wars each: with the peace offers of the test opponent every war is over within 10 years (35% within 5; 34% with tribute, 1 of 150 by a capital), and the countries that fought have about the same GDP as without wars. If everybody refuses every peace, 47% still fight after 29 years; the first revolts come at 7 to 8 years of weariness in the democracies, 9 in autocracy, 10 in AI technocracy, 13 in the single-party state, none under military rule, and GDP is 21% lower (without weariness: no loss). So the AI (Phase 13) must accept or offer peace. Values kept.
+- Tests: `tests/peace.test.ts`, `tests/wars-game.test.ts` (model with the new offers and weariness); 26 rules broken on purpose were all caught.
+
+**Steps 5d to 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
-- **5c:** a war has no fixed end: it ends when the capital falls or both sides agree on peace. War weariness lowers happiness slowly in years 1 to 5 and steeply after that, most in democracies; it hits the side that fights on foreign land, passes to the other side when the front crosses the border, and fades slowly after a war, so war after war hurts more. The side on foreign land may offer "withdrawal, the defender pays tribute" or "withdrawal without conditions", the other side "end the war and pay tribute" or "end the war without conditions"; the other side must accept. `adapt` is removed. Tribute, truce, vassals and conquest stay the same.
-- **5c, results to keep** (they count only the first 5 years of a war, so a trial of longer wars is needed): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
+- **Results to keep** (first 5 years): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
 - **5d:** the player chooses which forces attack and which stay home; on defence all fight. Attacking soldiers need extra food and oil, more across the sea; missing supplies weaken them. The map shows Land, Sea, Air and Space; the single forces stay in the calculation and in the inventory.
 - **5e:** satellites see the units of a country, not its plan, budget or happiness; they are offensive and defensive and can destroy each other, but only in a war. The names of the sciences `space` (military) and `satellites` (civil) become clearer.
 - **5f:** only what the country knows, with suggestions.
@@ -460,7 +471,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5c (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5d (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

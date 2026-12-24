@@ -3,7 +3,7 @@ import type { PlayerOrders } from '../dev/player.ts';
 import type { PublicData, SpyReport } from '../game/knowledge.ts';
 import type { EconomicSectorKey } from '../game/ledger.ts';
 import type { YearlyReport } from '../game/report.ts';
-import type { WarPlan } from '../game/war-terms.ts';
+import type { PeaceOffer, WarPlan } from '../game/war-terms.ts';
 import type { ForceKey, SubBranchKey, SystemKey } from '../game/world-turn1.ts';
 
 /** With the test plan, with the plan and a defence budget for every country, or without orders (nobody can play then). */
@@ -67,8 +67,10 @@ export interface PlayerView {
   /** Why a plan or missiles cannot be ordered next turn; '' = they can. */
   plans: Record<WarPlan, string>;
   missiles: string;
-  /** The enemy, and the open offer of peace. */
-  war: { enemy: string; offer: { by: string; to: string; pays: boolean } | null } | null;
+  /** The enemy, the open offer of peace, and who stands on foreign land (null = nobody). */
+  war: { enemy: string; offer: PeaceOffer | null; abroad: string | null } | null;
+  /** The own years of war weariness and the happiness points they cost. */
+  weariness: { years: number; points: number };
   /** Orders of the last turn that were refused. */
   refused: string[];
   year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying'> | null;

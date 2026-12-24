@@ -11,6 +11,7 @@
 //   with the world, so all countries can rise together.
 // - Unrest from foreign agents (Phase 11 step 4, spy-actions.ts) is taken off last, after the food cap, for this one turn, down to
 //   −100 at most. The calculation names the points, never the country behind them.
+// - War weariness (Phase 12 step 5c, war-terms.ts) is taken off together with Wellbeing, before the food cap.
 // Later phases add events.
 import { servicesPoints, wellbeingPoints } from './effects.ts';
 import { unrestNow } from './knowledge.ts';
@@ -20,7 +21,7 @@ import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
 import { tributesOf } from './peace-terms.ts';
 import { systemRules } from './systems.ts';
-import { warOf } from './war-terms.ts';
+import { warOf, wearyPoints } from './war-terms.ts';
 
 export const happinessKeys = ['food', 'income', 'jobs', 'taxes', 'services', 'infrastructure', 'security', 'culture', 'freedom'] as const;
 export type HappinessKey = (typeof happinessKeys)[number];
@@ -82,7 +83,7 @@ export function happinessScores(c: CountryState, world: WorldAverages, s: Settin
   };
 }
 
-/** Weighted average of the scores, before Wellbeing and the food cap. */
+/** Weighted average of the scores, before Wellbeing, war weariness and the food cap. */
 export function weighted(scores: Scores, freedomWeight: number, s: Settings): number {
   let sum = 0;
   let weights = 0;
@@ -107,12 +108,13 @@ export function happinessStage(state: GameState): void {
     const scores = happinessScores(c, world, s, securityScore(state, id));
     const { freedomWeight } = systemRules(c, s);
     const wellbeing = wellbeingPoints(c, s);
-    const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing);
+    const warWeariness = wearyPoints(c, s);
+    const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing - warWeariness);
     const capped = c.food.shortage >= s.happiness.foodCapFrom ? Math.min(0, uncapped) : uncapped;
     const foreignAgents = unrest.get(id) ?? 0;
     const happiness = limited(capped - foreignAgents);
     calculate(state, { rule: 'happiness', section: '13', subject: id,
-      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), ...(foreignAgents > 0 ? { foreignAgents } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
+      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), ...(warWeariness > 0 ? { warWeariness } : {}), ...(foreignAgents > 0 ? { foreignAgents } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
         worldIncome: world.income, worldServices: world.services, worldInfrastructure: world.infrastructure, worldCulture: world.culture },
       result: { uncapped, happiness },
       sets: happiness !== c.happiness ? [{ address: `${id}.happiness`, value: happiness }] : [] });

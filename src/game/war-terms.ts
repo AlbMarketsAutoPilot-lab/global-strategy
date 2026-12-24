@@ -13,8 +13,6 @@ export type WarPlan = (typeof warPlans)[number];
 export const planOf = (n: number): WarPlan | null => warPlans[n - 1] ?? null;
 export const planNumber = (p: WarPlan): number => warPlans.indexOf(p) + 1;
 export const beats = (a: WarPlan, b: WarPlan): boolean => warPlans[(warPlans.indexOf(a) + 1) % 3] === b;
-/** The plan that beats this one. */
-export const answerTo = (p: WarPlan): WarPlan => warPlans[(warPlans.indexOf(p) + 2) % 3];
 
 /** The war a country is in, or null; one at a time until step 9. */
 export function warOf(state: GameState, id: string): War | null {
@@ -25,12 +23,37 @@ export function warOf(state: GameState, id: string): War | null {
 /** Whether these two are at war with each other. */
 export const atWar = (state: GameState, a: string, b: string): boolean => state.wars[`${a}|${b}`] !== undefined || state.wars[`${b}|${a}`] !== undefined;
 
-/** war.offer, an open offer of peace, as a number: who offers, and whether that side pays tribute. */
-export const offerNumber = (byAttacker: boolean, pays: boolean): number => (byAttacker ? 1 : 2) + (pays ? 0 : 2);
-export function offerIn(w: Pick<War, 'attacker' | 'defender' | 'offer'>): { by: string; to: string; pays: boolean } | null {
+/** Who stands on the other's land, or null when the front is at the border. */
+export const landHolder = (w: Pick<War, 'attacker' | 'defender' | 'front'>): string | null => (w.front > 0 ? w.attacker : w.front < 0 ? w.defender : null);
+
+/** An open offer of peace: who offers it to whom, and who would pay tribute (null = nobody). */
+export interface PeaceOffer {
+  by: string;
+  to: string;
+  payer: string | null;
+}
+
+/** The offer a country makes now: with tribute the side on foreign land asks for it, everybody else offers to pay it. */
+export const offerOf = (w: Pick<War, 'attacker' | 'defender' | 'front'>, by: string, tribute: boolean): PeaceOffer => {
+  const to = by === w.attacker ? w.defender : w.attacker;
+  return { by, to, payer: !tribute ? null : landHolder(w) === by ? to : by };
+};
+
+/** war.offer as a number: see state.ts. */
+export const offerNumber = (o: PeaceOffer, attacker: string): number => (o.by === attacker ? 1 : 2) + (o.payer === null ? 2 : o.payer === o.by ? 0 : 4);
+export function offerIn(w: Pick<War, 'attacker' | 'defender' | 'offer'>): PeaceOffer | null {
   if (w.offer === 0) return null;
-  const byAttacker = w.offer % 2 === 1;
-  return { by: byAttacker ? w.attacker : w.defender, to: byAttacker ? w.defender : w.attacker, pays: w.offer <= 2 };
+  const [by, to] = w.offer % 2 === 1 ? [w.attacker, w.defender] : [w.defender, w.attacker];
+  return { by, to, payer: w.offer <= 2 ? by : w.offer <= 4 ? null : to };
+}
+
+/** Whether the side that gets this offer is asked to pay tribute. */
+export const isDemand = (o: PeaceOffer): boolean => o.payer === o.to;
+
+/** Happiness points a country loses for its years of war weariness: few in the first slowYears, many after them, × its system. */
+export function wearyPoints(c: Pick<CountryState, 'warYears' | 'system'>, s: Settings): number {
+  const { slowYears, slowPoints, steepPoints } = s.war.weariness;
+  return (slowPoints * Math.min(c.warYears, slowYears) + steepPoints * Math.max(0, c.warYears - slowYears)) * s.systems[c.system].warWeariness;
 }
 
 /** How many of the four waves are lost at this front: the defender's, or the attacker's when it is below 0. */

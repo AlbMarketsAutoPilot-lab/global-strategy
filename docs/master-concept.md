@@ -451,7 +451,7 @@ Equal to the world average gives 0; 1.5× gives +20; 2× gives +33; 3× gives +5
 \text{Happiness} = \frac{\sum (\text{weight} \times \text{score})}{\sum \text{weights}}
 ```
 
-Direct modifiers are added afterwards: Wellbeing +1 per level, Public health +1.5 to the services score, spy actions, and events. Unrest from foreign agents (section 49) is taken off last, after the food cap, for that turn only; happiness never falls below −100.
+Direct modifiers are added afterwards: Wellbeing +1 per level, war weariness (section 48; both before the food cap), Public health +1.5 to the services score, spy actions, and events. Unrest from foreign agents (section 49) is taken off last, after the food cap, for that turn only; happiness never falls below −100.
 
 Turn 1 (everything at world average, fed, no unemployment, 20% tax, peace): Market Democracy +19, Military Rule +11. Later example, Market Democracy with income 1.5×, unemployment 8%, tax 25%, services 1.2×, housing 0.8×, peace and culture 2×: happiness +11.1; the same country under Military Rule +2.2, still safe above its −30 revolt threshold.
 
@@ -952,7 +952,7 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 | Bombing campaign | Bombers also destroy the enemy's economy, the front moves half as far; needs 10% of the power in bombers and drones | Strong defence |
 | Strong defence | Own ground losses × 0.5; wins back lost ground but never crosses the border | Fast attack |
 
-An order is for one year. It may say "adapt to my spies": if the country's spies succeed that year, its army uses the plan that beats the enemy's.
+An order is for one year. Spies only inform: the army always uses the plan that was ordered.
 
 **The battle — Agreed (23 December 2026, values to test).** Only power with soldiers fights. "Share" is a side's part of the two strengths that meet.
 
@@ -984,10 +984,23 @@ Across the sea (ships do nothing in a war on land):
 
 With twice the strength an attacker wins in about 2 years, with three times in 1 or 2.
 
-**Length and peace — Agreed.** A war lasts at most 5 years. Then a side that has lost two or more waves pays tribute; otherwise nobody pays. A side can ask for peace at any time, which admits defeat; the winner can accept or refuse. Peace without tribute is possible if both agree. In every peace all waves go back.
+**Length and peace — Agreed (changed on 24 December 2026).** A war has no fixed end. It ends when a capital falls or when both sides agree on peace. Until conquest is built, the country that lost its capital pays tribute. In every peace all waves go back.
 
-- An offer says "I pay tribute" or "nobody pays"; nobody can demand tribute. It comes before the year's battle, so an agreed peace stops that battle, and it lapses after the next turn. If both sides offer peace, nobody pays.
+| Who | Can offer |
+| --- | --- |
+| The side on foreign land | Withdrawal, the other pays tribute; or withdrawal without conditions |
+| The other side, and at the border both | The end of the war, it pays tribute itself; or the end of the war without conditions |
+
+- An offer comes before the year's battle, so an agreed peace stops that battle. It lapses after the next turn, or when the front crosses the border.
+- If both sides offer peace, the war ends if each would take the other's offer; if the two offers differ, nobody pays. If one side asks for tribute and the other wants no conditions, the newer offer stays, in the same turn the one without conditions.
+- A country without orders accepts every peace, but a tribute that is asked of it only after two lost waves.
 - After every peace neither may attack the other for 10 turns, or until the tribute is paid if that takes longer.
+
+**War weariness — Agreed (24 December 2026, values to test).** Every country counts its years of war weariness.
+
+- One more after each year of battle for the side on foreign land, or, with the front at the border, for the country that declared the war; at most 15. When the front crosses the border the other side starts to count, and the first keeps its years.
+- In peace half a year fades each year, during a war nothing. So one war after another hurts more.
+- Happiness falls by 1 point for each of the first 5 years and by 4 for each year after, × 1.5 in the democracies, 1 in Autocracy and AI Technocracy, 0.75 in a Single-Party State, 0.5 under Military Rule (after 8 years −25.5, −17, −12.75 and −8.5).
 
 **Tribute:** 10% of the loser's budget each turn for 10 turns. The loan is paid first, then the tribute. A country that cannot pay the full tribute pays what it has left, and that turn does not count towards the 10. After 3 such turns in a row the peace ends, and the winner may attack again at once; before that neither may attack the other. A missed tribute alone never conquers a country. Tribute is not a loan and does not count toward the one-loan limit. The budget is the national income of the turn, without the reserve; a year without income counts as missed; missed money is not owed later. The winner can spend it at once, and it counts in its national budget of the next turn. Of several tributes the oldest is paid first.
 
@@ -1354,7 +1367,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Decisions | Sanctions, war, spying, diplomacy and trade stay with each single country |
 | Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war; the relation must be 50 first and never falls below 50 while it lasts |
 | Duty to defend | Only when the ally or vassal is attacked; it does not pass on |
-| War | Five forces, one secret war plan a year, a front in four waves with the capital last, at most 5 years; atomic bombs as a deterrent (23 December 2026) |
+| War | Five forces, one secret war plan a year, a front in four waves with the capital last, no fixed end but war weariness (24 December 2026); atomic bombs as a deterrent (23 December 2026) |
 | Game screen | Neighbours on the big map, the world map and a view of the capital beside it; the design of the capital is open (section 44) |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
 | Independence | Only by an uprising, only for countries run by the computer |
@@ -1374,7 +1387,7 @@ Also agreed: AI uses seven development models (A to G) combined with a random sy
 
 Also agreed: victory model of section 54 (domination 90% with conquered countries and vassals, diplomacy a relation of 50 with two thirds of the countries, economy 30% of world GDP by own country, science "Discovery of eternal life", culture World Wonder, score at the turn limit); the winner is always a country; generic wonders only, no KAJ wonders.
 
-Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP); resources never given free; war on a front in four waves for at most 5 years, peace with 10-turn tribute (23 December 2026); premade system rules; 13 resources; randomness rules.
+Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP); resources never given free; war on a front in four waves without a fixed end, peace with 10-turn tribute (23 December 2026); premade system rules; 13 resources; randomness rules.
 
 ### Proposals (not final)
 

@@ -3,12 +3,13 @@
 // - The played country follows the test plan and, beside it, the person's orders for one turn. While it is at war it has its own orders, so
 //   an offer of peace waits for its answer instead of being accepted at once.
 // - With `armed`, every other country spends 5% of its money on defence from turn 1. When it is attacked it chooses one of the three plans
-//   each year and offers tribute once it has lost two waves. It accepts every peace and never declares war.
+//   each year. It offers tribute once it has lost two waves, peace without conditions after 5 years of war weariness, and withdrawal for tribute
+//   once it holds two waves. It answers like a country without orders (peace.ts) and never declares war.
 import type { ForceOrder } from '../game/forces.ts';
 import type { PeaceOrder } from '../game/peace.ts';
 import type { SpyingOrder } from '../game/spying.ts';
 import type { GameState } from '../game/state.ts';
-import { offerIn, ownWavesLost, planProblem, warOf, warPlans } from '../game/war-terms.ts';
+import { landHolder, offerIn, ownWavesLost, planProblem, warOf, warPlans } from '../game/war-terms.ts';
 import type { WarOrder } from '../game/wars.ts';
 import type { TestOrders } from './planned-turn.ts';
 
@@ -33,7 +34,7 @@ export interface Player {
 
 /** Defence share of the other countries in a game with armies. */
 export const armedShare = 0.05;
-const wavesToGiveUp = 2;
+const wavesForTribute = 2;
 
 function opponentPlan(state: GameState, id: string): WarOrder {
   let n = state.seed + state.turn * 7919;
@@ -61,10 +62,16 @@ export function playerOrders(player: Player, armed: boolean): TestOrders {
     peace: (s) => (id) => {
       const war = warOf(s, id);
       if (id === player.id) return player.orders.peace ?? (war === null ? null : {});
-      if (!armed || war === null || ownWavesLost(s, id) < wavesToGiveUp || offerIn(war) !== null) return null;
-      return { offer: [{ to: war.attacker === id ? war.defender : war.attacker, pays: true }] };
+      if (!armed || war === null || offerIn(war) !== null) return null;
+      const to = war.attacker === id ? war.defender : war.attacker;
+      const weary = (s.countries.find((c) => c.data.id === id) as GameState['countries'][number]).warYears >= s.settings.war.weariness.slowYears;
+      const tribute = ownWavesLost(s, landHolder(war) === id && !weary ? to : id) >= wavesForTribute;
+      return tribute || weary ? { offer: [{ to, tribute }] } : null;
     },
-    afterPeace: (_s, results) => note(results),
+    afterPeace: (s, results) => {
+      note(results);
+      for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${r.countryId} pays tribute only after ${s.settings.war.tributeFromWaves} lost waves`);
+    },
     declare: () => (id) => mine(id, player.orders.declare),
     afterDeclare: (_s, results) => note(results),
   };

@@ -25,18 +25,18 @@ test('a war from the page: orders, what the page may know, the opponent and the 
   };
   const poland = () => state.countries.find((c) => c.data.id === 'poland') as (typeof state.countries)[number];
 
-  let v = turn({ defence: 0.3, forces: { ground: 60, bombers: 30, airDefence: 10 }, declare: 'poland' });
+  let v = turn({ defence: 0.05, forces: { ground: 60, bombers: 30, airDefence: 10 }, declare: 'poland' });
   assert.match(v.refused.join(), /before turn 11/);
   assert.match(v.declare.poland, /before turn 11/);
   assert.equal(v.declare.japan, undefined, 'only neighbours are listed');
-  assert.equal(v.defenceShare, 0.3);
+  assert.equal(v.defenceShare, 0.05);
   assert.deepEqual(v.forceSplit, { ground: 0.6, bombers: 0.3, airDefence: 0.1 });
   assert.equal(poland().departmentShares.defence, armedShare);
 
   for (let i = 0; i < 9; i++) v = turn({});
   assert.equal(v.declare.poland, '');
   v = turn({ declare: 'poland', spying: { counterSpying: 0.5, poland: 0.5 } });
-  assert.deepEqual([v.war, v.spiesOn], [{ enemy: 'poland', offer: null }, ['poland']]);
+  assert.deepEqual([v.war, v.spiesOn], [{ enemy: 'poland', offer: null, abroad: null }, ['poland']]);
   assert.deepEqual(warViews(state).map(({ armies: _a, ...w }) => w), [{ attacker: 'germany', defender: 'poland', sinceTurn: 11, front: 0, bySea: false, battle: null }]);
 
   // Others show only public data, except where a spy report is valid.
@@ -52,13 +52,13 @@ test('a war from the page: orders, what the page may know, the opponent and the 
   assert.match(v.missiles, /Space level/);
   let offered = false;
   for (let year = 0; year < 5 && state.wars['germany|poland'] && !offered; year++) {
-    v = turn({ war: { plan: 'fastAttack', adapt: true } });
+    v = turn({ war: { plan: 'fastAttack' } });
     assert.equal(v.year?.warOrder.plan, 'fastAttack');
     offered = v.war?.offer?.by === 'poland';
   }
   assert.ok(offered, 'the opponent offers tribute after two lost waves');
   assert.ok(state.wars['germany|poland'].front >= 0.5);
-  assert.equal(v.war?.offer?.pays, true);
+  assert.equal(v.war?.offer?.payer, 'poland');
 
   v = turn({ peace: { refuse: ['poland'] } });
   assert.ok(v.war !== null, 'the war goes on after a refusal');
@@ -68,5 +68,5 @@ test('a war from the page: orders, what the page may know, the opponent and the 
   assert.equal(v.war, null);
   const germany = countryViews(state, 'germany').find((c) => c.id === 'germany');
   assert.deepEqual(germany?.known.peaces.map((p) => [p.with, p.payer]), [['poland', 'poland']]);
-  assert.match(turn({ peace: { offer: [{ to: 'poland', pays: false }] } }).refused.join(), /no war with poland/);
+  assert.match(turn({ peace: { offer: [{ to: 'poland', tribute: false }] } }).refused.join(), /no war with poland/);
 });

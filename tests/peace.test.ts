@@ -21,7 +21,7 @@ import { capitalKeys, resourceKeys } from '../src/game/world-turn1.ts';
 import { economicSectorKeys } from '../src/game/ledger.ts';
 import { happinessStage, securityScore } from '../src/game/happiness.ts';
 import { settings } from '../src/game/settings.ts';
-import { fight, type Side } from '../src/game/war-terms.ts';
+import { fight, wearyPoints, type Side } from '../src/game/war-terms.ts';
 import { playedGame } from '../src/dev/planned-turn.ts';
 import { stages } from '../src/game/turn.ts';
 import { battleStage, declareRefusal, declareStage, warOrderStage } from '../src/game/wars.ts';
@@ -51,11 +51,11 @@ const empty = (g: GameState, id: string, keep = 0): void => {
 };
 
 test('peace: a country without orders accepts at once, all waves go back, and the plans end', () => {
-  for (const [by, pays, payer] of [['peru', true, 'peru'], ['peru', false, null], ['chile', true, 'chile'], ['chile', false, null]] as const) {
-    const g = war(0.6);
+  for (const [front, by, tribute, payer] of [[0.6, 'peru', true, 'chile'], [0.6, 'peru', false, null], [0.6, 'chile', true, 'chile'], [0.6, 'chile', false, null], [0, 'peru', true, 'peru'], [0, 'chile', true, 'chile'], [-0.5, 'chile', true, 'peru'], [-0.5, 'peru', true, 'peru']] as const) {
+    const g = war(front);
     const other = by === 'peru' ? 'chile' : 'peru';
     const before = calcSnapshot(g);
-    const r = peaceStage(g, only({ [by]: { offer: [{ to: other, pays }] } }));
+    const r = peaceStage(g, only({ [by]: { offer: [{ to: other, tribute }] } }));
     assert.deepEqual(r.map((x) => [x.countryId, x.what, x.with, x.refusal]), [[by, 'offer', other, ''], [other, 'accept', by, '']]);
     assert.deepEqual(g.wars, {});
     assert.deepEqual([get(g, 'peru').warPlan, get(g, 'chile').warPlan], [0, 0]);
@@ -69,7 +69,7 @@ test('peace: a country without orders accepts at once, all waves go back, and th
 });
 
 test('peace: with own orders the other answers this turn or the next, then the offer lapses', () => {
-  const offer: PeaceOrder = { offer: [{ to: 'chile', pays: true }] };
+  const offer: PeaceOrder = { offer: [{ to: 'chile', tribute: true }] };
   const open = (): GameState => {
     const g = war(-0.3);
     assert.deepEqual(peaceStage(g, only({ peru: offer, chile: {} })).map((r) => r.what), ['offer']);
@@ -88,55 +88,164 @@ test('peace: with own orders the other answers this turn or the next, then the o
   assert.equal(peaceStage(g, only({ peru: {}, chile: { accept: ['peru'] } }))[0].refusal, '');
   assert.equal(g.peaces[KEY].tribute, 1);
   g = open(); // offered again: stays open for another turn
-  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] }, chile: {} }));
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', tribute: false }] }, chile: {} }));
   assert.equal(g.wars[KEY].offer, 3);
-  g = open(); // both offer: nobody pays, whatever they said
-  assert.deepEqual(peaceStage(g, only({ peru: {}, chile: { offer: [{ to: 'peru', pays: true }] } })).map((r) => r.what), ['accept']);
+  g = open(); // the offers differ: nobody pays
+  assert.deepEqual(peaceStage(g, only({ peru: {}, chile: { offer: [{ to: 'peru', tribute: false }] } })).map((r) => r.what), ['accept']);
   assert.equal(g.peaces[KEY].tribute, 0);
   g = war(); // in the same turn too
-  peaceStage(g, only({ peru: offer, chile: { offer: [{ to: 'peru', pays: true }] } }));
+  peaceStage(g, only({ peru: offer, chile: { offer: [{ to: 'peru', tribute: true }] } }));
   assert.equal(g.peaces[KEY].tribute, 0);
 });
 
 test('peace: impossible orders are refused with a reason and change nothing', () => {
   const g = war();
-  const r = peaceStage(g, only({ peru: { accept: ['chile', 'atlantis', 'brazil'], refuse: ['chile'] }, brazil: { offer: [{ to: 'peru', pays: false }] }, chile: {} }));
+  const r = peaceStage(g, only({ peru: { accept: ['chile', 'atlantis', 'brazil'], refuse: ['chile'] }, brazil: { offer: [{ to: 'peru', tribute: false }] }, chile: {} }));
   assert.deepEqual(r.map((x) => x.refusal), ['chile has not offered peace', 'chile has not offered peace', 'unknown country: atlantis', 'there is no war with brazil', 'there is no war with peru']);
   assert.deepEqual([g.wars[KEY].offer, g.peaces], [0, {}]);
-  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: true }] }, chile: {} }));
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', tribute: true }] }, chile: {} }));
   assert.equal(peaceStage(g, only({ peru: { accept: ['chile'] }, chile: {} }))[0].refusal, 'chile has not offered peace', 'nobody answers its own offer');
 });
 
-test('a war ends with its fifth battle; who has then lost two waves pays', () => {
-  const g = newGame(1);
-  g.turn = 11;
-  declareStage(g, (id) => (id === 'peru' ? 'chile' : null));
-  for (let t = 12; t <= 15; t++) { g.turn = t; battleStage(g); assert.ok(g.wars[KEY], `turn ${t}`); }
-  for (const [front, payer] of [[0.49, null], [0.5, 'chile'], [1, 'chile'], [-0.5, 'peru'], [-0.49, null], [0, null]] as const) {
-    const h = structuredClone(g);
-    h.turn = 16;
-    h.wars[KEY].front = front;
-    if (front !== 0) { // nobody else has soldiers, so the front stays where it is only while it can be held
-      const holder = get(h, front > 0 ? 'peru' : 'chile');
-      holder.forces.ground = holder.military = 100_000;
-      holder.jobs.unskilled.military = 1_000_000;
-      const s = structuredClone(h.settings) as { war: { frontSpeed: number } };
-      s.war.frontSpeed = 0;
-      h.settings = s as typeof h.settings;
+test('both offer: agreed if each would take the other\'s offer; otherwise the newer stays, in the same turn the one without conditions', () => {
+  // Peru stands in Chile; whichever country comes first in the list, the result is the same.
+  const offer = (to: string, tribute: boolean): PeaceOrder => ({ offer: [{ to, tribute }] });
+  for (const turned of [false, true]) {
+    const start = (): GameState => { const g = war(0.6); if (turned) g.countries.reverse(); return g; };
+    // Same turn: [Peru asks for tribute, Chile offers it] → who pays, or the offer that stays.
+    for (const [asks, gives, result] of [[true, true, 'chile'], [false, true, null], [false, false, null], [true, false, 'open']] as const) {
+      const g = start();
+      const r = peaceStage(g, only({ peru: offer('chile', asks), chile: offer('peru', gives) }));
+      if (result === 'open') {
+        assert.equal(g.wars[KEY].offer, 4, `Chile, without conditions; turned ${turned}`);
+        const why = r.find((x) => x.countryId === 'peru')?.refusal;
+        assert.ok(why === '' || why === 'chile offered peace without conditions in the same year', why);
+      } else assert.deepEqual(Object.values(g.peaces).map((p) => (p.tribute === 1 ? p.first : null)), [result], `${asks} ${gives} ${turned}`);
     }
+    // One turn after the other: the newer replaces the older.
+    let g = start();
+    peaceStage(g, only({ peru: offer('chile', true), chile: {} }));
+    assert.equal(g.wars[KEY].offer, 5);
+    assert.match(reportText(yearlyReport(g, 13, 'chile')).join('\n'), /peru offers peace: chile pays tribute/);
+    g.turn = 14;
+    peaceStage(g, only({ peru: {}, chile: offer('peru', false) }));
+    assert.equal(g.wars[KEY].offer, 4);
+    g = start();
+    peaceStage(g, only({ peru: {}, chile: offer('peru', false) }));
+    g.turn = 14;
+    peaceStage(g, only({ peru: offer('chile', true), chile: {} }));
+    assert.equal(g.wars[KEY].offer, 5);
+  }
+});
+
+test('a country without its own orders pays a tribute asked of it only after two lost waves', () => {
+  for (const [front, by, agreed] of [[0.49, 'peru', false], [0.5, 'peru', true], [-0.49, 'chile', false], [-0.5, 'chile', true]] as const) {
+    const g = war(front);
+    const other = by === 'peru' ? 'chile' : 'peru';
+    const r = peaceStage(g, only({ [by]: { offer: [{ to: other, tribute: true }] } }));
+    assert.deepEqual(r.map((x) => [x.countryId, x.what]), [[by, 'offer'], [other, agreed ? 'accept' : 'refuse']]);
+    assert.equal(KEY in g.wars, !agreed);
+    if (agreed) assert.equal(Object.values(g.peaces)[0].first, other); else assert.equal(g.wars[KEY].offer, 0);
+  }
+});
+
+/** The war with no movement of the front, and enough forces to hold it; both have soldiers. */
+function still(front: number, frontSpeed = 0): GameState {
+  const g = war(front);
+  for (const id of ['peru', 'chile']) {
+    const c = get(g, id);
+    c.forces.ground = c.military = 100_000;
+    c.jobs.unskilled.military = 1_000_000;
+  }
+  const s = structuredClone(g.settings) as { war: { frontSpeed: number } };
+  s.war.frontSpeed = frontSpeed;
+  g.settings = s as typeof g.settings;
+  return g;
+}
+
+test('a war has no fixed end; only a fallen capital ends it, and its country pays', () => {
+  const g = still(0.99);
+  for (let t = 13; t <= 40; t++) { g.turn = t; battleStage(g); assert.ok(g.wars[KEY], `turn ${t}`); }
+  for (const [front, payer] of [[1, 'chile'], [-1, 'peru']] as const) {
+    const h = still(front);
     battleStage(h);
     assert.deepEqual(h.wars, {});
-    const p = Object.values(h.peaces)[0];
-    assert.deepEqual([p.tribute, p.first], payer === null ? [0, 'peru'] : [1, payer], `front ${front}`);
-    const text = reportText(yearlyReport(h, 16, 'chile')).join('\n');
-    assert.match(text, /peace: the war is over after 5 years: /);
-    assert.match(text, /peace with peru: /);
+    assert.deepEqual(Object.values(h.peaces).map((p) => [p.tribute, p.first, p.left]), [[1, payer, 10]]);
+    assert.deepEqual([get(h, 'peru').warPlan, get(h, 'chile').warPlan], [0, 0]);
+    const text = reportText(yearlyReport(h, 13, 'chile')).join('\n');
+    assert.match(text, new RegExp(`peace: the capital of ${payer} has fallen: ${payer} pays tribute`));
+    assert.match(text, payer === 'chile' ? /our capital is lost/ : /the enemy's capital is lost/);
   }
+});
+
+test('an offer ends when the front crosses the border or tribute no longer fits it', () => {
+  // [front before, front after, offer, stays]: 1 and 2 pay themselves, 3 and 4 nobody, 5 and 6 ask the other.
+  for (const [before, after, offer, stays] of [[0.3, 0.3, 5, true], [0.3, 0.3, 2, true], [0.3, 0.3, 3, true], [0.3, -0.2, 3, false], [0.3, -0.2, 5, false], [0.3, -0.2, 2, false],
+    [0, 0.3, 1, false], [0, 0.3, 2, true], [0, 0.3, 3, true], [0, 0.3, 4, true], [0, -0.3, 1, true], [0, -0.3, 2, false], [-0.3, -0.3, 6, true], [-0.3, 0.2, 4, false]] as const) {
+    const g = still(before, 1);
+    // One side has everything it needs to move the front exactly so far: the share follows from the forces.
+    const share = 0.5 + after - before;
+    const [p, c] = [get(g, 'peru'), get(g, 'chile')];
+    p.happiness = c.happiness = 0; g.wars[KEY].winner = 0;
+    warOrderStage(g, () => ({ plan: 'fastAttack' }));
+    const front = { ...g.settings, war: { ...g.settings.war, homeBonus: 1 as 1.2, plans: { ...g.settings.war.plans, fastFront: 1 as 1.25 } } };
+    g.settings = front;
+    p.forces.ground = p.military = Math.round(100_000 * share); c.forces.ground = c.military = Math.round(100_000 * (1 - share));
+    g.wars[KEY].offer = offer;
+    battleStage(g);
+    assert.ok(Math.abs(g.wars[KEY].front - after) < 0.001, `${g.wars[KEY].front}, expected ${after}`);
+    assert.equal(g.wars[KEY].offer, stays ? offer : 0, `${before} → ${after}, offer ${offer}`);
+  }
+});
+
+test('war weariness: a year for the side on foreign land, at the border for the one that declared the war; it fades only in peace', () => {
+  for (const [front, tired] of [[0.4, 'peru'], [0, 'peru'], [-0.4, 'chile']] as const) {
+    const g = still(front);
+    const other = tired === 'peru' ? 'chile' : 'peru';
+    Object.assign(get(g, tired), { warYears: 4.5 }); Object.assign(get(g, other), { warYears: 3 });
+    get(g, 'brazil').warYears = 3; get(g, 'bolivia').warYears = 0.5;
+    g.wars['france|spain'] = { attacker: 'france', defender: 'spain', sinceTurn: 13, status: 1, front: 0, winner: 0, offer: 0 }; // declared this year
+    get(g, 'france').warYears = 2;
+    const before = calcSnapshot(g);
+    battleStage(g);
+    assert.deepEqual(checkCalcLog(before, g), []);
+    assert.deepEqual([tired, other, 'brazil', 'bolivia', 'france', 'spain'].map((id) => get(g, id).warYears), [5.5, 3, 2.5, 0, 2, 0]);
+  }
+  const g = still(1); // the capital falls: the year still counts, and nobody who fought recovers yet
+  get(g, 'chile').warYears = 2; get(g, 'peru').warYears = 14.5;
+  battleStage(g);
+  assert.deepEqual([get(g, 'peru').warYears, get(g, 'chile').warYears], [15, 2]);
+  g.turn = 14;
+  battleStage(g);
+  assert.deepEqual([get(g, 'peru').warYears, get(g, 'chile').warYears], [14.5, 1.5]);
+});
+
+test('war weariness costs happiness: slowly for five years, then steeply, by system of government, before the food cap', () => {
+  const points = (warYears: number, system: CountryState['system']): number => wearyPoints({ warYears, system }, settings);
+  assert.deepEqual([0, 1, 5, 5.5, 6, 8, 10, 15].map((n) => points(n, 'autocracy')), [0, 1, 5, 7, 9, 17, 25, 45]);
+  assert.deepEqual((['marketDemocracy', 'socialDemocracy', 'aiTechnocracy', 'singlePartyState', 'militaryRule'] as const).map((k) => points(8, k)), [25.5, 25.5, 17, 12.75, 8.5]);
+  const g = newGame(1);
+  happinessStage(g);
+  const calm = structuredClone(g);
+  const peru = get(g, 'peru');
+  peru.warYears = 8;
+  happinessStage(g);
+  assert.ok(Math.abs(get(calm, 'peru').happiness - peru.happiness - 17) < 1e-9);
+  const told = newGame(1);
+  get(told, 'peru').warYears = 8;
+  happinessStage(told);
+  assert.match(reportText(yearlyReport(told, told.turn, 'peru')).join('\n'), /war weariness: 8 years, −17 happiness/);
+  assert.ok(reportText(yearlyReport(g, g.turn, 'chile')).every((l) => !l.includes('weariness')));
+  const before = get(calm, 'peru').happiness;
+  peru.food.shortage = 0.02;
+  happinessStage(g);
+  const drop = (100 * 0.02 * 5 * 20) / 105; // the lower food score; the cap at 0 does not add to it
+  assert.ok(Math.abs(peru.happiness - Math.min(0, before - 17 - drop)) < 0.5, `${peru.happiness}`);
 });
 
 test('after a peace neither attacks the other until its turns are over; others may', () => {
   const g = war();
-  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] } }));
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', tribute: false }] } }));
   assert.match(declareRefusal(g, 'chile', 'peru'), /peace between the two: 10 more turns/);
   assert.match(declareRefusal(g, 'peru', 'chile'), /peace/);
   assert.equal(declareRefusal(g, 'bolivia', 'peru'), '');
@@ -150,7 +259,7 @@ test('after a peace neither attacks the other until its turns are over; others m
 /** Chile pays tribute to Peru; turn 14. */
 function defeated(): GameState {
   const g = war(0.6);
-  peaceStage(g, only({ chile: { offer: [{ to: 'peru', pays: true }] } }));
+  peaceStage(g, only({ chile: { offer: [{ to: 'peru', tribute: true }] } }));
   g.turn = 14;
   for (const id of ['peru', 'chile']) empty(g, id);
   return g;
@@ -287,7 +396,7 @@ test('war stops all trade between the two; the agreement and deals end for good,
   delete g.deals['8'];
   assert.deepEqual(buy(structuredClone(g)), [0, 10]);
   g.turn = 12;
-  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] } }));
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', tribute: false }] } }));
   assert.deepEqual(buy(g), [10, 10]);
 });
 
@@ -303,7 +412,7 @@ test('relations: −50 for a war, once, also beside a sanction, and only while i
   };
   assert.deepEqual([run(false, false), run(true, false), run(true, true), run(false, true)], [0, -10, -10, -10]);
   const g = war();
-  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: true }] } }));
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', tribute: true }] } }));
   relationsStage(g);
   assert.equal(g.relations['chile|peru'], undefined);
 });
@@ -317,7 +426,7 @@ test('happiness: security +20 in peace, −50 in a war, 30 less for a tribute, o
   assert.deepEqual(['chile', 'bolivia', 'ecuador'].map((id) => securityScore(g, id)), [-80, 20, 20]);
   happinessStage(g);
   const calm = structuredClone(g);
-  peaceStage(g, only({ peru: { offer: [{ to: 'chile', pays: false }] } }));
+  peaceStage(g, only({ peru: { offer: [{ to: 'chile', tribute: false }] } }));
   assert.equal(securityScore(g, 'chile'), -10);
   happinessStage(g);
   const weights = 20 + 15 + 15 + 10 + 10 + 10 + 10 + 5 + 10; // freedom medium

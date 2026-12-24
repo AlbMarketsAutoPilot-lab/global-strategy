@@ -70,11 +70,13 @@ export const settings = {
    *  without a destroyer loses loneCarrier × as much; perCarrier units of ground forces or planes on a carrier; from land planes reach
    *  coasts up to planeRangeKm away; guns = what a battleship is worth against ground forces until the first wave has fallen; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
    *  bombers and drones; missiles: money per bomber and year, more bomber damage, and the Space level they need.
-   *  Step 4 (agreed): a war ends after longestYears battles; a side that then has lost tributeFromWaves waves or more pays tribute;
+   *  Step 4 (agreed): a country without its own orders pays a tribute that is asked of it from tributeFromWaves lost waves on;
    *  relationPenalty is taken from the relation target of the two, not added to that of a sanction; every lost wave closes outputPerWave of the output. peace: tributeShare of the payer's
    *  national income for `turns` turns, over after breaksAfter missed ones in a row. Not in the concept (owner, 23 December 2026): after
    *  a peace without tribute neither attacks the other for `turns` turns; economy: in a bombing campaign every bomber that survives
-   *  the air defence destroys perBomber of capital, mines and infrastructure, together at most `highest` of the enemy's a year. */
+   *  the air defence destroys perBomber of capital, mines and infrastructure, together at most `highest` of the enemy's a year.
+   *  weariness (owner, 24 December 2026, step 5c; section 13): a year of battle on foreign land counts one year, at most highestYears; `fade`
+   *  goes each year of peace. Happiness lost = (slowPoints per year up to slowYears + steepPoints per year after) × warWeariness of the system. */
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10 },
@@ -82,7 +84,7 @@ export const settings = {
     bombingNeeds: 0.10, airDefenceLoss: 0.80, bombingLoss: 0.70, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
     ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
-    longestYears: 5, tributeFromWaves: 2, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
+    tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
   },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
@@ -326,12 +328,12 @@ export const settings = {
    *  happiness (section 13; high 15, medium 10, low 5); revolt threshold (revolts.ts); research speed as a change
    *  (science.ts); military production as a change (forces.ts). Declaring war and "My own system" come with their phases. */
   systems: {
-    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: 0, warNeedsHappiness: true },
-    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: -0.05, warNeedsHappiness: true },
-    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20, researchSpeed: 0, militaryProduction: 0.05, warNeedsHappiness: false },
-    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30, researchSpeed: 0, militaryProduction: 0.15, warNeedsHappiness: false },
-    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10, researchSpeed: 0, militaryProduction: 0.05, warNeedsHappiness: false },
-    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10, researchSpeed: 0.10, militaryProduction: 0, warNeedsHappiness: false },
+    marketDemocracy: { highestTaxRate: 0.40, productivity: 0.10, servicesEfficiency: 0, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: 0, warNeedsHappiness: true, warWeariness: 1.5 },
+    socialDemocracy: { highestTaxRate: 0.60, productivity: 0, servicesEfficiency: 0.10, freedomScore: 50, freedomWeight: 15, revoltThreshold: 0, researchSpeed: 0.05, militaryProduction: -0.05, warNeedsHappiness: true, warWeariness: 1.5 },
+    singlePartyState: { highestTaxRate: 0.70, productivity: -0.05, servicesEfficiency: 0, freedomScore: -50, freedomWeight: 5, revoltThreshold: -20, researchSpeed: 0, militaryProduction: 0.05, warNeedsHappiness: false, warWeariness: 0.75 },
+    militaryRule: { highestTaxRate: 0.60, productivity: -0.10, servicesEfficiency: -0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -30, researchSpeed: 0, militaryProduction: 0.15, warNeedsHappiness: false, warWeariness: 0.5 },
+    autocracy: { highestTaxRate: 0.50, productivity: 0, servicesEfficiency: 0, freedomScore: 0, freedomWeight: 10, revoltThreshold: -10, researchSpeed: 0, militaryProduction: 0.05, warNeedsHappiness: false, warWeariness: 1 },
+    aiTechnocracy: { highestTaxRate: 0.50, productivity: 0.05, servicesEfficiency: 0.10, freedomScore: -50, freedomWeight: 5, revoltThreshold: -10, researchSpeed: 0.10, militaryProduction: 0, warNeedsHappiness: false, warWeariness: 1 },
   },
   /** OPEN — to test (section 13, agreed there; owner, 22 December 2026). Happiness (happiness.ts): the weight of each input
    *  (freedom has its own in systems); the scores of food, jobs and taxes = value at 0 − perShare × share (500 = −5 per 1%);

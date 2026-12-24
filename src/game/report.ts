@@ -9,7 +9,7 @@ import { economicSectorKeys, skillKeys, placeKeys, balance } from './ledger.ts';
 import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
 import { upkeepRule } from './force-terms.ts';
-import { offerIn, planOf, wavesLost, type WarPlan } from './war-terms.ts';
+import { offerIn, planOf, wavesLost, type PeaceOffer, type WarPlan } from './war-terms.ts';
 import { tributeRule } from './peace-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
@@ -63,6 +63,8 @@ export interface YearlyReport {
   peaces: PeaceReport[];
   /** The own plan ordered for the year, null at peace, why the order was refused, and what was paid for missiles. */
   warOrder: { plan: WarPlan | null; refused: string; bombersWithMissiles: number; missilesCost: number };
+  /** The own years of war weariness at the end of the year, and the happiness points they cost. */
+  weariness: { years: number; points: number };
 }
 
 /** One war in a country's yearly report. The enemy's forces and losses are not in it: only spies see them. */
@@ -82,7 +84,7 @@ export interface WarReport {
   /** The share of the machines, mines and infrastructure that bombing campaigns destroyed this year, and what it was worth. */
   bombed: { own: number; ownWorth: number; enemy: number; enemyWorth: number };
   /** The offer of peace that waits for an answer next year. */
-  offer: { by: string; to: string; pays: boolean } | null;
+  offer: PeaceOffer | null;
   /** How the war ended this year; empty when it goes on. After a peace all waves go back; the numbers above are those before it. */
   end: string;
 }
@@ -338,7 +340,9 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
       for (const m of state.ledger.moves) if (m.calcId === e.id) warOrder.missilesCost += m.amount;
     }
   }
-  return { turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
+  const mood = [...entryById.values()].find((e) => e.rule === 'happiness' && e.subject === countryId);
+  const weariness = { years: end[`${countryId}.warYears`], points: mood?.inputs.warWeariness ?? 0 };
+  return { weariness, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
 }
 
 function num(n: number): string {
@@ -406,11 +410,12 @@ export function reportText(r: YearlyReport): string[] {
     if (b !== null) lines.push(`  battle ${b.won === null ? 'without a winner' : b.won ? 'won' : 'lost'}: our plan ${b.ownPlan}, theirs ${b.enemyPlan}; fought with ${namedNumbers(b.fought)}${b.crossed === null ? '' : `; across the sea came ${num(b.crossed.ground)} ground forces and ${num(b.crossed.planes)} bombers and drones`}; lost ${namedNumbers(b.lost)} and ${num(b.dead)} soldiers`);
     if (w.bombed.own > 0) lines.push(`  enemy bombers destroyed ${(w.bombed.own * 100).toFixed(1)}% of our machines, mines and infrastructure, worth ${num(w.bombed.ownWorth)}`);
     if (w.bombed.enemy > 0) lines.push(`  our bombers destroyed ${(w.bombed.enemy * 100).toFixed(1)}% of theirs, worth ${num(w.bombed.enemyWorth)}`);
-    if (w.offer !== null) lines.push(`  ${w.offer.by} offers peace: ${w.offer.pays ? `${w.offer.by} pays tribute` : 'nobody pays'}`);
+    if (w.offer !== null) lines.push(`  ${w.offer.by} offers peace: ${w.offer.payer === null ? 'nobody pays' : `${w.offer.payer} pays tribute`}`);
     if (w.end !== '') lines.push(`  peace: ${w.end}; all waves go back`);
     if (w.ownLost === 1) lines.push('  our capital is lost');
     if (w.enemyLost === 1) lines.push('  the enemy\'s capital is lost');
   }
+  if (r.weariness.years > 0) lines.push(`war weariness: ${r.weariness.years} years, ${signed(-r.weariness.points)} happiness`);
   for (const p of r.peaces) {
     const money = p.tribute === null ? 'no tribute' : `${p.tribute === 'we pay' ? 'we paid' : 'they paid'} ${num(p.paid)} of ${num(p.due)} tribute`;
     lines.push(`peace with ${p.with}: ${money}, ${p.broken ? 'broken: too many tributes were missed' : `${p.left} turns left`}${p.missed > 0 ? `, ${p.missed} missed in a row` : ''}`);

@@ -76,10 +76,13 @@ function toggle<K extends keyof PlayerOrders>(what: K, order: PlayerOrders[K], c
 let shown: PlayerView | null = null;
 let nameOf: NameOf = (id) => id;
 
+/** What the played country offers, by where the front is. */
+const offerText = (p: PlayerView, tribute: boolean): string => (p.war?.abroad === p.id
+  ? `Offer withdrawal: ${tribute ? 'they pay tribute' : 'without conditions'}` : `Offer to end the war: ${tribute ? 'I pay tribute' : 'without conditions'}`);
 const planText = (): string => {
   const w = waiting.war;
   if (!w) return '';
-  return `${words(w.plan)}${w.adapt ? ', adapted to my spies' : ''}${w.missiles ? ', with missiles' : ''}`;
+  return `${words(w.plan)}${w.missiles ? ', with missiles' : ''}`;
 };
 function drawList(): void {
   const box = document.getElementById('orders') as HTMLElement;
@@ -88,7 +91,7 @@ function drawList(): void {
   const lines: [keyof PlayerOrders, string][] = [];
   if (waiting.declare) lines.push(['declare', `Declare war on ${nameOf(waiting.declare)}`]);
   if (waiting.war) lines.push(['war', `War plan: ${planText()}`]);
-  if (waiting.peace?.offer) lines.push(['peace', waiting.peace.offer[0].pays ? 'Offer peace: I pay tribute' : 'Offer peace: nobody pays']);
+  if (waiting.peace?.offer) lines.push(['peace', offerText(shown, waiting.peace.offer[0].tribute)]);
   if (waiting.peace?.accept) lines.push(['peace', 'Accept the peace']);
   if (waiting.peace?.refuse) lines.push(['peace', 'Refuse the peace']);
   if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
@@ -124,14 +127,14 @@ function peaceButtons(p: PlayerView): HTMLElement[] {
   const { peace } = waiting;
   const out: HTMLElement[] = [];
   if (offer?.to === p.id) {
-    out.push(hint(`${nameOf(offer.by)} offers peace: ${offer.pays ? 'it pays you tribute' : 'nobody pays'}. Without an answer the offer lapses.`),
+    out.push(hint(`${nameOf(offer.by)} offers peace: ${offer.payer === null ? 'without conditions' : offer.payer === p.id ? 'you pay tribute' : 'it pays you tribute'}. Without an answer the offer lapses.`),
       ...button('Accept the peace', !!peace?.accept, '', () => toggle('peace', { accept: [enemy] }, !!peace?.accept)),
       ...button('Refuse the peace', !!peace?.refuse, '', () => toggle('peace', { refuse: [enemy] }, !!peace?.refuse)));
   } else {
-    if (offer !== null) out.push(hint(`Your offer waits for an answer: ${offer.pays ? 'you pay tribute' : 'nobody pays'}.`));
-    for (const pays of [false, true]) {
-      const chosen = peace?.offer?.[0].pays === pays;
-      out.push(...button(pays ? 'Offer peace: I pay tribute' : 'Offer peace: nobody pays', chosen, '', () => toggle('peace', { offer: [{ to: enemy, pays }] }, chosen)));
+    if (offer !== null) out.push(hint(`Your offer waits for an answer: ${offer.payer === null ? 'without conditions' : offer.payer === p.id ? 'you pay tribute' : 'they pay tribute'}.`));
+    for (const tribute of [false, true]) {
+      const chosen = peace?.offer?.[0].tribute === tribute;
+      out.push(...button(offerText(p, tribute), chosen, '', () => toggle('peace', { offer: [{ to: enemy, tribute }] }, chosen)));
     }
   }
   return out;
@@ -152,10 +155,9 @@ function warPlan(p: PlayerView): HTMLElement[] {
     else waiting.war = { ...waiting.war, plan: choice.value as WarPlan };
     redraw();
   };
-  const set = (part: { adapt?: boolean; missiles?: boolean }): void => { waiting.war = { plan: 'strongDefence', ...waiting.war, ...part }; };
+  const set = (part: { missiles?: boolean }): void => { waiting.war = { plan: 'strongDefence', ...waiting.war, ...part }; };
   const problems = [p.plans.bombing, p.missiles].filter((x) => x !== '').map((x) => hint(x[0].toUpperCase() + x.slice(1)));
   return [heading(`War plan against ${nameOf(p.war.enemy)}`), field('Plan for next year', choice),
-    field('Adapt to my spies', tick(waiting.war?.adapt === true, '', (adapt) => set({ adapt }))),
     field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems];
 }
 
@@ -198,7 +200,10 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
     const all: ForceOrder = { ...(waiting.forces ?? Object.fromEntries(usable.map((u) => [u, weight(u)]))), [k]: n };
     waiting.forces = all;
   })));
-  return [...lastYear(p), ...warPlan(p), ...(p.war ? [group(...peaceButtons(p))] : []),
+  const { years, points } = p.weariness;
+  const one = (n: number): string => plain(n, n % 1 === 0 ? 0 : 1);
+  const weary = years > 0 ? [hint(`War weariness: ${one(years)} ${years === 1 ? 'year' : 'years'}, −${one(points)} happiness. It grows while we stand on foreign land, or at the border in a war that we declared.`)] : [];
+  return [...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
     heading('Split of the defence money, % (forces now)'), ...rows,

@@ -74,7 +74,8 @@ export interface War {
   front: number;
   /** Who won the last battle: 1 = the attacker, 2 = the defender, 0 = nobody. */
   winner: number;
-  /** The open offer of peace (peace.ts): 0 = none; 1 = the attacker, 2 = the defender, who pays tribute; 3 and 4 = the same two, nobody pays. */
+  /** The open offer of peace (peace.ts): 0 = none; 1 = the attacker, 2 = the defender, who pays tribute itself; 3 and 4 = the same two,
+   *  nobody pays; 5 and 6 = the same two, the other side pays. */
   offer: number;
 }
 

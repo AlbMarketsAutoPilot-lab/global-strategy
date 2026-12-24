@@ -111,6 +111,8 @@ export interface CountryState {
   forceShares: Partial<Record<ForceKey, number>>;
   /** This year's secret war plan as its number in warPlans (war-terms.ts), from 1; 0 = not at war (Phase 12 step 3). */
   warPlan: number;
+  /** Years of war weariness (war-terms.ts, section 48): grows on foreign land, fades in peace; may end in a half (Phase 12 step 5c). */
+  warYears: number;
   culture: number;
   diplomaticInfluence: number;
   /** People without a job in the last turn played, and their share of the workforce without students, 0 to 1
@@ -247,7 +249,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, forceShares: {}, warPlan: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, forceShares: {}, warPlan: 0, warYears: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
       departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0, defence: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},

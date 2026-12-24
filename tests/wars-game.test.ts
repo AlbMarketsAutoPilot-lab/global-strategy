@@ -10,7 +10,6 @@ import { calculate, inflationReason, inflationRule } from '../src/game/calclog.t
 import { tradeInTurn } from '../src/game/diplomacy.ts';
 import { basePrices } from '../src/game/prices.ts';
 import { capitalKeys, resourceKeys } from '../src/game/world-turn1.ts';
-import { reportOn } from '../src/game/knowledge.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { sea140 } from '../src/maps/sea140.ts';
 import type { WarOrder } from '../src/game/wars.ts';
@@ -18,7 +17,7 @@ import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.t
 
 type Units = Record<ForceKey, number>;
 interface Before { army: Units; soldiers: number; people: number; workingAge: number; workforce: number; happiness: number; level: Record<string, number>; economy: Record<string, number> }
-interface War { a: string; d: string; since: number; front: number; won: string; offer: { by: string; pays: boolean; turn: number } | null; over: boolean }
+interface War { a: string; d: string; since: number; front: number; won: string; offer: { by: string; payer: string | null; turn: number } | null; over: boolean }
 interface Peace { from: string; to: string; tribute: boolean; left: number; missed: number }
 
 const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 104729 + k * 1299709) % 10007) / 10007;
@@ -32,6 +31,8 @@ const WINS: Record<string, string> = { fastAttack: 'bombing', bombing: 'strongDe
 const near = (x: number, y: number, what: string): void => assert.ok(Math.abs(x - y) <= 1e-9, `${what}: ${x}, expected ${y}`);
 const FIRST = 3;
 const YEARS_OF_PEACE = 4;
+/** Shares of the countries that offer peace in a turn, and with tribute. */
+const [OFFERS, TRIBUTE] = [0.2, 0.12];
 /** Machines, mines and infrastructure, by name. */
 const economyOf = (c: CountryState): Record<string, number> => ({ infrastructure: c.infrastructure, ...c.capital, ...Object.fromEntries(resourceKeys.map((r) => [`mine ${r}`, c.extractionCapacity[r]])) });
 
@@ -55,6 +56,8 @@ test('14 turns of random wars follow a model written here', () => {
     peaces.push({ from: payer ?? w.a, to: payer === w.a || payer === null ? w.d : w.a, tribute: payer !== null, left: YEARS_OF_PEACE, missed: 0 });
     count('peace with tribute', payer !== null); count('peace without tribute', payer === null);
   };
+  const years = new Map<string, number>(); // of war weariness
+  let drawn = new Map<string, number>();
   const raids = new Map<string, number>(); // share of the economy bombed this turn
   let closed = new Map<string, number>(); // share of the output that stands still this turn
   let due: { from: string; to: string; paid: number }[] = [];
@@ -86,34 +89,52 @@ test('14 turns of random wars follow a model written here', () => {
         if (p.left === 0 || p.missed === 3) { peaces.splice(peaces.indexOf(p), 1); count('peace over'); }
       }
     },
-    peace: (g) => (id) => {
+    peace: (g) => {
+      // What each country does about peace; in some wars both sides offer it, and countries without orders are asked for tribute.
+      drawn = new Map(g.countries.map((c, n) => [c.data.id, pick(g.turn, n, 32)]));
+      for (const w of wars) {
+        const [i, j] = [index.get(w.a) as number, index.get(w.d) as number];
+        if (pick(g.turn, i, 40) < 0.12) { drawn.set(w.a, OFFERS * pick(g.turn, i, 41)); drawn.set(w.d, OFFERS * pick(g.turn, j, 42)); }
+        if (w.front !== 0) { if (i % 7 === 6) drawn.set(w.d, 0); if (j % 7 === 6) drawn.set(w.a, 0); }
+      }
+      return (id) => {
       const i = index.get(id) as number;
       if (i % 7 === 6) return null;
       const w = at(id);
       const other = w === undefined ? g.countries[(i + 1) % g.countries.length].data.id : w.a === id ? w.d : w.a;
-      const x = pick(g.turn, i, 32);
-      return x < 0.12 ? { offer: [{ to: other, pays: x < 0.06 }] } : x < 0.35 ? { accept: [other] } : x < 0.45 ? { refuse: [other] } : {};
+      const x = drawn.get(id) as number;
+      return x < OFFERS ? { offer: [{ to: other, tribute: x < TRIBUTE }] } : x < 0.40 ? { accept: [other] } : x < 0.45 ? { refuse: [other] } : {};
+      };
     },
     afterPeace: (g, results) => {
       for (const what of ['refuse', 'accept', 'offer'] as const) for (const c of g.countries) {
         const id = c.data.id;
         const i = index.get(id) as number;
-        const x = pick(g.turn, i, 32);
-        if (i % 7 === 6 || x >= 0.45 || what !== (x < 0.12 ? 'offer' : x < 0.35 ? 'accept' : 'refuse')) continue;
+        const x = drawn.get(id) as number;
+        if (i % 7 === 6 || x >= 0.45 || what !== (x < OFFERS ? 'offer' : x < 0.40 ? 'accept' : 'refuse')) continue;
         const w = at(id);
         const mine = results.find((r) => r.countryId === id) as (typeof results)[number];
         const theirs = w?.offer != null && w.offer.by !== id;
-        const fine = w !== undefined && (what === 'offer' || theirs);
+        // Peace terms by where the front is: who stands abroad asks for tribute, the others offer it.
+        const [abroad, rival] = [w !== undefined && (w.front > 0 ? w.a : w.front < 0 ? w.d : '') === id, w === undefined ? '' : w.a === id ? w.d : w.a];
+        const payer = what !== 'offer' || x >= TRIBUTE ? null : abroad ? rival : id;
+        const clash = theirs && what === 'offer' && ((payer === rival && w.offer?.payer === null) || (payer === null && w.offer?.payer === id));
+        const late = clash && payer === rival && w.offer?.turn === g.turn;
+        const fine = w !== undefined && (what === 'offer' || theirs) && !late;
         assert.equal(mine.refusal === '', fine, `turn ${g.turn} ${id} ${what}: ${mine.refusal}`);
+        count('asked in the same year', late);
         if (!fine) { count('peace order refused'); continue; }
         count(`peace: ${what}`);
         if (what === 'refuse') w.offer = null;
-        else if (what === 'accept') endWar(w, w.offer?.pays ? w.offer.by : null);
-        else if (theirs) { endWar(w, null); count('both offered'); } else w.offer = { by: id, pays: x < 0.06, turn: g.turn };
+        else if (what === 'accept') endWar(w, w.offer?.payer ?? null);
+        else if (theirs && !clash) { count('both offered'); endWar(w, payer === w.offer?.payer ? payer : null); } else { count('offer against offer', clash); count('asked for tribute', payer === rival); w.offer = { by: id, payer, turn: g.turn }; }
       }
       for (const w of [...wars]) if (w.offer !== null) {
         const other = w.offer.by === w.a ? w.d : w.a;
-        if ((index.get(other) as number) % 7 === 6) { endWar(w, w.offer.pays ? w.offer.by : null); count('accepted without orders'); }
+        if ((index.get(other) as number) % 7 === 6) {
+          if (w.offer.payer === other && Math.abs(w.front) < 0.5) { w.offer = null; count('tribute refused without orders'); }
+          else { count('tribute accepted without orders', w.offer.payer === other); endWar(w, w.offer.payer); count('accepted without orders'); }
+        }
         else if (w.offer.turn < g.turn) { w.offer = null; count('offer lapsed'); }
       }
       assert.deepEqual(Object.keys(g.wars).sort(), wars.map((w) => `${w.a}|${w.d}`).sort(), `turn ${g.turn}`);
@@ -137,7 +158,7 @@ test('14 turns of random wars follow a model written here', () => {
       orders = new Map();
       g.countries.forEach((c, i) => {
         if (i % 7 === 6 || (at(c.data.id) === undefined && pick(g.turn, i, 8) < 0.95)) return;
-        orders.set(c.data.id, { plan: PLANS[Math.floor(3 * pick(g.turn, i, 9))], adapt: pick(g.turn, i, 10) < 0.6, missiles: (c.research.level.space ?? 0) >= 2 && pick(g.turn, i, 11) < 0.7 });
+        orders.set(c.data.id, { plan: PLANS[Math.floor(3 * pick(g.turn, i, 9))], missiles: (c.research.level.space ?? 0) >= 2 && pick(g.turn, i, 11) < 0.7 });
       });
       return (id) => orders.get(id) ?? null;
     },
@@ -202,6 +223,8 @@ test('14 turns of random wars follow a model written here', () => {
   function predict(g: GameState): Map<string, Units> {
     before = new Map(g.countries.map((c) => [c.data.id, { army: { ...c.forces }, soldiers: military(c), people: people(c), workingAge: c.people.workingAge, workforce: c.workforce, happiness: c.happiness, level: { ...c.research.level }, economy: economyOf(c) }]));
     raids.clear();
+    const busy = new Set(wars.flatMap((w) => [w.a, w.d]));
+    for (const [id, n] of years) if (n > 0 && !busy.has(id)) { years.set(id, Math.max(0, n - 0.5)); count('weariness fades'); }
     const prices = basePrices(g);
     const out = new Map([...before].map(([id, b]) => [id, { ...b.army }]));
     for (const w of wars) {
@@ -219,14 +242,7 @@ test('14 turns of random wars follow a model written here', () => {
       });
       const start = u.map((x) => ({ ...x }));
       const plan = ids.map((id, i) => {
-        const mine = valid.get(id)?.plan ?? 'strongDefence';
-        if (!valid.get(id)?.adapt || reportOn(g, id, ids[1 - i])?.turn !== g.turn) return mine;
-        const theirs = valid.get(ids[1 - i])?.plan ?? 'strongDefence';
-        const answer = PLANS.find((p) => WINS[p] === theirs) as string;
-        const have = b[i].army;
-        if (answer === 'bombing' && (have.bombers + have.drones === 0 || have.bombers + have.drones < 0.1 * all(have))) return mine;
-        count('adapted', answer !== mine);
-        return answer;
+        return valid.get(id)?.plan ?? 'strongDefence';
       });
       const spirit = ids.map((id, i) => {
         const l = b[i].level;
@@ -304,6 +320,7 @@ test('14 turns of random wars follow a model written here', () => {
       [0, 1].forEach((i) => { front[i] -= bombed[i]; u[i].ground -= bombed[i]; });
       const push = [front[0] * land[0], front[1] * land[1]];
       const total = push[0] + push[1];
+      const old = w.front;
       let to = w.front;
       let winner = -1;
       if (total > 0) {
@@ -325,7 +342,12 @@ test('14 turns of random wars follow a model written here', () => {
       count('front moved', to !== w.front); count('over the border', to < 0); count('capital', Math.abs(to) === 1);
       w.front = to + 0;
       w.won = winner < 0 ? '' : ids[winner];
-      w.over = g.turn >= w.since + 5;
+      w.over = Math.abs(to) === 1;
+      const tired = to < 0 ? w.d : w.a;
+      years.set(tired, Math.min(15, (years.get(tired) as number) + 1));
+      count('the defender is tired', to < 0);
+      const o = w.offer;
+      if (o !== null && !w.over && (old * to < 0 || (o.payer !== null && o.payer !== (to !== 0 && (to > 0) === (o.by === w.a) ? (o.by === w.a ? w.d : w.a) : o.by)))) { w.offer = null; count('offer no longer fits'); }
       count('battle');
       ids.forEach((id, i) => { const m = out.get(id) as Units; for (const k of forceKeys) m[k] -= start[i][k] - u[i][k]; });
     }
@@ -345,14 +367,13 @@ test('14 turns of random wars follow a model written here', () => {
       deadThisTurn += dead;
       const [then, now, raid] = [b.economy, economyOf(c), raids.get(id) ?? 0];
       for (const k of Object.keys(then)) assert.ok(Math.abs(then[k] - now[k] - then[k] * raid) <= 0.5 + 1e-9 * then[k], `${what} ${k}: ${then[k]} → ${now[k]}, bombed ${raid}`);
+      assert.equal(c.warYears, years.get(id), `${what} years of weariness`);
       near(c.strike, closed.get(id) as number, `${what} stands still`);
       count('output lost', wavesOf(id) > 0 && c.strike > 0);
       count('soldiers died', dead > 0);
     }
     for (const w of wars.filter((x) => x.over)) {
-      const lost = Math.floor(4 * Math.abs(w.front) + 1e-9);
-      endWar(w, lost >= 2 ? (w.front > 0 ? w.d : w.a) : null);
-      count('five years');
+      endWar(w, w.front > 0 ? w.d : w.a);
     }
     assert.equal(Object.keys(g.wars).length, wars.length);
     for (const c of g.countries) assert.equal(c.warPlan > 0 && at(c.data.id) === undefined, false, `${c.data.id} has a plan in peace`);
@@ -371,6 +392,8 @@ test('14 turns of random wars follow a model written here', () => {
   g.countries.forEach((c, i) => {
     index.set(c.data.id, i);
     c.system = systemKeys[i % systemKeys.length];
+    c.warYears = i % 4 === 1 ? 15 : i % 4 === 2 ? 7 : 0; // so that a short game reaches the steep part and the limit
+    years.set(c.data.id, c.warYears);
     if (i % 3 !== 0) {
       for (const [n, k] of (['land', 'sea', 'air', 'space', 'semiconductors'] as const).entries()) { const l = Math.floor(6 * pick(2, i, 20 + n)); if (l > 0) c.research.level[k] = l; }
       c.science = Object.values(c.research.level).reduce((n, x) => n + x, 0);
@@ -383,7 +406,12 @@ test('14 turns of random wars follow a model written here', () => {
     const trade = tradeInTurn(g, turn);
     for (const w of wars) { assert.equal(trade.get([w.a, w.d].sort().join('|')), undefined, `${w.a} and ${w.d} traded in turn ${turn}`); count('traded the turn before', tradeInTurn(g, turn - 1).has([w.a, w.d].sort().join('|'))); }
     const mood = new Map(g.calcLog.entries.filter((e) => e.turn === turn && e.rule === 'happiness').map((e) => [e.subject, e.inputs.security]));
+    const moods = new Map(g.calcLog.entries.filter((e) => e.turn === turn && e.rule === 'happiness').map((e) => [e.subject, e.inputs.warWeariness ?? 0]));
     for (const c of g.countries) {
+      const n = years.get(c.data.id) as number;
+      const points = (n > 5 ? 4 * n - 15 : n) * ({ marketDemocracy: 1.5, socialDemocracy: 1.5, singlePartyState: 0.75, militaryRule: 0.5 }[c.system as string] ?? 1);
+      near(moods.get(c.data.id) as number, points, `${c.data.id} weariness in turn ${turn}`);
+      count('steep weariness', n > 5);
       const [fights, pays] = [at(c.data.id) !== undefined, peaces.some((p) => p.tribute && p.from === c.data.id)];
       assert.equal(mood.get(c.data.id), (fights ? -50 : 20) - (pays ? 30 : 0), `${c.data.id} security in turn ${turn}`);
       count('war and tribute', fights && pays); count('tribute in peace', pays && !fights);
@@ -394,6 +422,6 @@ test('14 turns of random wars follow a model written here', () => {
       assert.ok(reportText(r).some((l) => l.startsWith(`war with ${w.d}`)));
     }
   }
-  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'shot down', 'adapted', 'held', 'front moved', 'over the border', 'capital', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands', 'carrier alone', 'planes on carriers', 'planes stay', 'shells', 'coast lost', 'peace with tribute', 'peace without tribute', 'both offered', 'accepted without orders', 'offer lapsed', 'peace: refuse', 'peace: accept', 'peace order refused', 'peace stops a war', 'five years', 'tribute paid', 'tribute missed', 'part of a tribute', 'peace broken', 'peace over', 'economy bombed', 'bombed to the limit', 'output lost', 'traded the turn before', 'war and tribute', 'tribute in peace']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
+  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'shot down', 'held', 'front moved', 'over the border', 'capital', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands', 'carrier alone', 'planes on carriers', 'planes stay', 'shells', 'coast lost', 'peace with tribute', 'peace without tribute', 'both offered', 'accepted without orders', 'offer lapsed', 'peace: refuse', 'peace: accept', 'peace order refused', 'peace stops a war', 'asked in the same year', 'offer against offer', 'asked for tribute', 'tribute refused without orders', 'tribute accepted without orders', 'offer no longer fits', 'the defender is tired', 'weariness fades', 'steep weariness', 'tribute paid', 'tribute missed', 'part of a tribute', 'peace broken', 'peace over', 'economy bombed', 'bombed to the limit', 'output lost', 'traded the turn before', 'war and tribute', 'tribute in peace']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
   if (process.env.SHOW) console.log(JSON.stringify(seen));
 });

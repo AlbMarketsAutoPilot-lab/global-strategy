@@ -11,7 +11,7 @@ import { knownAbout, publicData, reportOn } from '../src/game/knowledge.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { settings } from '../src/game/settings.ts';
 import { setSpyingShares, spyingStage } from '../src/game/spying.ts';
-import { answerTo, beats, fight, morale, planNumber, warPlans, wavesLost, type Side, type WarPlan } from '../src/game/war-terms.ts';
+import { beats, fight, morale, planNumber, warPlans, wavesLost, type Side, type WarPlan } from '../src/game/war-terms.ts';
 import { battleStage, declareRefusal, declareStage, warOrderStage, type WarOrder } from '../src/game/wars.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
@@ -89,7 +89,7 @@ test('no alliance between countries at war; an open proposal ends', () => {
 
 test('plans: each beats one, loses to one; the answer beats it', () => {
   assert.deepEqual(warPlans.map((p) => warPlans.filter((q) => beats(p, q))), [['bombing'], ['strongDefence'], ['fastAttack']]);
-  for (const p of warPlans) assert.ok(beats(answerTo(p), p));
+  for (const p of warPlans) assert.equal(warPlans.filter((q) => beats(q, p)).length, 1);
   assert.deepEqual([0, 0.24, 0.25, 0.5, -0.76, 1, -1].map(wavesLost), [0, 0, 1, 2, 3, 4, 4]);
 });
 
@@ -323,37 +323,28 @@ test('air strength: Air 10% and Semiconductors 3% a level; Land and Sea for thei
   assert.ok(e !== undefined && !('destroyers' in e.inputs) && e.inputs.ground === 10, 'ships are not named in a war on land');
 });
 
-test('spies see this year\'s plan before the battle; "adapt" answers it, but only after a success and if the forces allow it', () => {
-  for (const [spying, adapt, drones, used] of [[true, true, 200, 'bombing'], [false, true, 200, 'fastAttack'], [true, false, 200, 'fastAttack'], [true, true, 0, 'fastAttack']] as const) {
-    const g = atWarGame();
-    const [a, d] = [get(g, 'peru'), get(g, 'chile')];
-    arm(a, { ground: 1000, drones }); arm(d, { ground: 1000 });
-    if (spying) { setSpyingShares(g, a, { chile: 1 }); a.money = 1000; a.budget.spying = 1000; }
-    warOrderStage(g, only({ peru: { plan: 'fastAttack', adapt } }));
-    spyingStage(g);
-    assert.equal(reportOn(g, 'peru', 'chile')?.warPlan, spying ? 'strongDefence' : undefined);
-    battleStage(g);
-    const b = yearlyReport(g, 12, 'peru').wars[0].battle;
-    assert.deepEqual([b?.ownPlan, b?.enemyPlan], [used, 'strongDefence'], `${spying} ${adapt} ${drones}`);
-    assert.equal(planNumber('fastAttack'), a.warPlan);
-  }
+test('spies see this year\'s plan before the battle; the army keeps the plan that was ordered', () => {
+  const g = atWarGame();
+  const [a, d] = [get(g, 'peru'), get(g, 'chile')];
+  arm(a, { ground: 1000, drones: 200 }); arm(d, { ground: 1000 });
+  setSpyingShares(g, a, { chile: 1 }); a.money = 1000; a.budget.spying = 1000;
+  warOrderStage(g, only({ peru: { plan: 'fastAttack' } }));
+  spyingStage(g);
+  assert.equal(reportOn(g, 'peru', 'chile')?.warPlan, 'strongDefence');
+  battleStage(g);
+  const b = yearlyReport(g, 12, 'peru').wars[0].battle;
+  assert.deepEqual([b?.ownPlan, b?.enemyPlan, planNumber('fastAttack')], ['fastAttack', 'strongDefence', a.warPlan]);
   assert.equal(knownAbout(newGame(1), 'peru', 'peru').report?.warPlan, null);
 });
 
-test('a fallen capital: the front stays at the end, the war goes on, the loser can still win ground back', () => {
+test('a fallen capital ends the war, and both reports say so', () => {
   const g = atWarGame();
-  const [a, d] = [get(g, 'peru'), get(g, 'chile')];
-  arm(a, { ground: 40_000 });
+  arm(get(g, 'peru'), { ground: 40_000 });
   warOrderStage(g, only({ peru: { plan: 'fastAttack' } })); battleStage(g);
-  assert.deepEqual([g.wars['peru|chile'].front, g.wars['peru|chile'].status], [1, 1]);
+  assert.deepEqual([g.wars, Object.keys(g.peaces)], [{}, ['chile|peru']]);
   assert.ok(g.calcLog.entries.some((e) => e.rule === 'battle' && e.result.capitalLost === 1 && e.note === 'peru and chile: the capital of chile is lost'));
   assert.ok(reportText(yearlyReport(g, 12, 'chile')).includes('  our capital is lost'));
   assert.ok(reportText(yearlyReport(g, 12, 'peru')).includes("  the enemy's capital is lost"));
-  g.turn = 13;
-  arm(d, { ground: 100_000 });
-  warOrderStage(g); battleStage(g);
-  assert.ok(g.wars['peru|chile'].front < 1);
-  assert.equal(g.wars['peru|chile'].winner, 2);
 });
 
 test('sea neighbours fight across the sea', () => {
