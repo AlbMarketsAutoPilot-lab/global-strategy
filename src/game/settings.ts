@@ -164,7 +164,7 @@ export const settings = {
   /** Fixed by the concept (section 35.4): interest of `rate` a year on what is still owed, equal instalments over `turns` turns, at
    *  most highestShare of the borrower's GDP. Not in the concept (owner, 23 December 2026, Phase 10): offerTurns = turns after an
    *  offer or request in which it can still be answered.
-   *  absorbAfter (owner, 23 December 2026) = missed full instalments in a row after which the lender absorbs the borrower. */
+   *  absorbAfter (owner, 23 December 2026) = missed full instalments in a row after which the lender absorbs the borrower at the end of the turn (conquest.ts). */
   loans: { rate: 0.07, turns: 10, highestShare: 0.30, offerTurns: 1, absorbAfter: 3 },
   /** OPEN — not in the concept (owner, 22 December 2026, Phase 7 step 2). The most of its experts a country makes scientists
    *  without an order of its own. */

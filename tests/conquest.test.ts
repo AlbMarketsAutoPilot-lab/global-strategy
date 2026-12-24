@@ -12,6 +12,7 @@ import { tradeInTurn } from '../src/game/diplomacy.ts';
 import { happinessStage } from '../src/game/happiness.ts';
 import { dugIn } from '../src/game/metals.ts';
 import { battleStage, warOrderStage } from '../src/game/wars.ts';
+import { checkLoans } from '../src/game/loans.ts';
 import { checkLedger, placeKeys, skillKeys, snapshot } from '../src/game/ledger.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
@@ -125,17 +126,29 @@ function conquer(g: GameState, winner: string, loser: string, o: Owners): void {
 
   // Everything others had with the loser ends; everything else stays.
   const without = (o2: object): object => Object.fromEntries(Object.entries(o2).filter(([k]) => !k.split('|').includes(loser)));
-  for (const k of ['relations', 'agreements', 'alliances', 'satelliteShares', 'civilShares', 'sanctions', 'peaces', 'loans', 'wars'] as const) assert.deepEqual(g[k], without(old[k]), `${what}: ${k}`);
+  for (const k of ['relations', 'agreements', 'alliances', 'satelliteShares', 'civilShares', 'sanctions', 'peaces', 'wars'] as const) assert.deepEqual(g[k], without(old[k]), `${what}: ${k}`);
   assert.deepEqual(g.deals, Object.fromEntries(Object.entries(old.deals).filter(([, d]) => d.seller !== loser && d.buyer !== loser)));
-  let debts = 0;
-  for (const x of Object.values(old.loans)) if (x.lender === loser || x.borrower === loser) debts += x.owed;
-  assert.equal(g.calcLog.entries.at(-1)?.result.writtenOff ?? 0, debts);
+  // Loans go on under the same key with the winner in the place of the loser; between the two, or not running yet, they end (section 35.3).
+  const loans: GameState['loans'] = {};
+  const sums = { debts: 0, credits: 0, debtsGone: 0 };
+  for (const [k, x] of Object.entries(old.loans)) {
+    if (x.lender !== loser && x.borrower !== loser) { loans[k] = x; continue; }
+    if (x.status !== 3) continue;
+    const y = { ...x, lender: x.lender === loser ? winner : x.lender, borrower: x.borrower === loser ? winner : x.borrower, missed: x.borrower === loser ? 0 : x.missed };
+    if (y.lender === y.borrower) { sums.debtsGone += x.owed; continue; }
+    loans[k] = y;
+    if (x.borrower === loser) sums.debts += x.owed; else sums.credits += x.owed;
+  }
+  assert.deepEqual(g.loans, loans, `${what}: loans`);
+  assert.deepEqual(checkLoans(g), []);
+  const r = g.calcLog.entries.at(-1)?.result as Record<string, number>;
+  assert.deepEqual({ debts: r.debts ?? 0, credits: r.credits ?? 0, debtsGone: r.debtsGone ?? 0 }, sums);
   for (const c of old.countries) {
     const id = c.data.id;
     if (id === loser) continue;
     const x = get(g, id);
     if (id !== winner) for (const k of [...ADDED, ...OWN, 'jobs', 'happiness', 'strike', 'data', 'food', 'extractionCapacity']) assert.deepEqual((x as unknown as Tree)[k], (c as unknown as Tree)[k], `${id} ${k}`);
-    assert.equal(x.debt, c.debt - Object.values(old.loans).filter((n) => n.borrower === id && n.lender === loser).reduce((n, y) => n + y.owed, 0));
+    assert.equal(x.debt, Object.values(loans).filter((n) => n.borrower === id).reduce((n, y) => n + y.owed, 0));
     assert.deepEqual(x.thefts, without(c.thefts));
     const spies: Record<string, number> = { ...c.spyingShares };
     if (loser in spies) { spies.actions = (spies.actions ?? 0) + spies[loser]; delete spies[loser]; }
@@ -199,14 +212,21 @@ test('one country after the other is conquered: the winner gets everything, noth
 
   const o: Owners = new Map();
   let chains = 0;
+  let [mostDebts, rows] = [0, 0];
   for (let n = 0; n < 60; n++) {
     const from = g.countries[Math.floor(g.countries.length * pick(n, 3, 5))];
     const list = [...from.landNeighbours, ...from.seaNeighbours];
     if (list.length === 0) continue;
     const loser = list[Math.floor(list.length * pick(n, 9, 6))].id;
     if (partsOf(o, loser).length > 1) chains++;
+    for (const x of Object.values(g.loans)) if (x.status === 3 && (x.borrower === loser || x.lender === loser)) x.missed = (n + 1) % 3; // below 3: nobody is absorbed
     conquer(g, from.data.id, loser, o);
+    const count = new Map<string, number>();
+    for (const x of Object.values(g.loans)) if (x.status === 3) count.set(x.borrower, (count.get(x.borrower) ?? 0) + 1);
+    mostDebts = Math.max(mostDebts, ...count.values());
+    if (Object.values(g.loans).some((x) => x.missed > 0)) rows++;
   }
+  assert.ok(mostDebts >= 2 && rows > 0, `${mostDebts} debts of one country`);
   assert.ok(chains >= 5, `${chains} conquerors conquered`);
 });
 

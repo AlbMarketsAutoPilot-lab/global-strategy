@@ -1,9 +1,13 @@
-// What a conquest changes (Phase 12 step 6, sections 27 to 29 and 48; owner, 24 December 2026). Only calculations: conquest.ts makes the
+// What a conquest changes (Phase 12 steps 6 and 7, sections 27 to 29, 35.3 and 48; owner, 24 December 2026). Only calculations: conquest.ts makes the
 // conquest, calclog.ts checks it, happiness.ts and relations.ts read its costs.
 // - Everything of the loser goes to the winner: people, workers in their jobs, money, stocks, machines, mines, infrastructure, satellites, last
 //   year's GDP and output. The winner keeps its own system, tax rate, science, orders and centre for distances.
-// - Not in the concept: the loser's army is disbanded and its soldiers are unassigned workers; captured money is no income; its loans, given
-//   and taken, are written off until step 7 of the phase; money others spent on it is shared out again.
+// - Not in the concept: the loser's army is disbanded and its soldiers are unassigned workers; captured money is no income; money
+//   others spent on it is shared out again.
+// - Loans go on by their terms, only the borrower or the lender is now the winner (section 35.3). Loans between the two are gone; so are offers and
+//   loans not paid out yet. Not in the concept: a debt taken over starts with no missed instalments, because the winner has missed none; a
+//   borrower whose lender is conquered keeps its count.
+// - An absorbed country (after missed instalments) may be in a war with a third one: that war is over, and nobody won it. A war of the lender goes on.
 // - Only a record stays (state.conquered): who has the region, who conquered it and when, and its share of the winner's people. When the winner
 //   is conquered too, its regions go on to the next one.
 import { countries140, type Country140 } from '../data/countries140.ts';
@@ -15,7 +19,7 @@ import { goodsSectors } from './demand.ts';
 import { courseKeys, economicSectorKeys, placeKeys, skillKeys } from './ledger.ts';
 import { loanAddress } from './loan-terms.ts';
 import { yearlyLimit } from './resources.ts';
-import type { GameState } from './state.ts';
+import type { GameState, Loan } from './state.ts';
 import { capitalKeys, goodKeys, resourceKeys, type CountryState, type Neighbour } from './world-turn1.ts';
 
 export const conquestRule = 'conquest';
@@ -94,7 +98,18 @@ const addedKeys = ['gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'ind
 const addedGroups = ['people', 'output', 'capital', 'extractionCapacity', 'capacityBuilds', 'education'];
 export const isAdded = (address: string): boolean => { const p = address.split('.'); return p.length === 2 ? (addedKeys as readonly string[]).includes(p[1]) || p[1] === 'timberM3' : addedGroups.includes(p[1]); };
 
-/** The moves of a conquest: the loser's accounts to the winner, its soldiers without a job, and its loans written off. */
+/** What becomes of the loans of a conquered country: those that go on, as a debt or a credit of the winner, those between the two, and offers
+ *  and loans not paid out yet, which lapse. */
+export function loansAfter(state: GameState, winner: string, loser: string): { debts: Loan[]; credits: Loan[]; gone: Loan[]; lapsed: Loan[] } {
+  const out: ReturnType<typeof loansAfter> = { debts: [], credits: [], gone: [], lapsed: [] };
+  for (const x of Object.values(state.loans)) {
+    if (x.lender !== loser && x.borrower !== loser) continue;
+    (x.status !== 3 ? out.lapsed : x.lender === winner || x.borrower === winner ? out.gone : x.borrower === loser ? out.debts : out.credits).push(x);
+  }
+  return out;
+}
+
+/** The moves of a conquest: the loser's accounts to the winner, its soldiers without a job, its debts to the winner, and the debts between the two gone. */
 export function conquestMoves(state: GameState, winner: string, loser: string): Moves {
   const l = countryIn(state, loser);
   const moves: Moves = [];
@@ -102,12 +117,14 @@ export function conquestMoves(state: GameState, winner: string, loser: string): 
   add(`${loser}.money`, `${winner}.money`, l.money, conquestReason);
   for (const k of goodKeys) add(`${loser}.stocks.${k}`, `${winner}.stocks.${k}`, l.stocks[k], conquestReason);
   for (const k of skillKeys) for (const place of placeKeys) add(`${loser}.workers.${k}.${place}`, `${winner}.workers.${k}.${place === 'military' ? 'unassigned' : place}`, l.jobs[k][place], conquestReason);
-  for (const x of Object.values(state.loans)) if (x.lender === loser || x.borrower === loser) add(`${x.borrower}.debt`, 'outside.credit.debt', x.owed, 'loan written off after a conquest');
+  const { debts, gone } = loansAfter(state, winner, loser);
+  for (const x of debts) add(`${loser}.debt`, `${winner}.debt`, x.owed, 'debt taken over after a conquest');
+  for (const x of gone) add(`${x.borrower}.debt`, 'outside.credit.debt', x.owed, 'debt between winner and loser is gone');
   return moves;
 }
 
-/** All values a conquest changes, and what is worth telling about it. The war `key` between the two ends with it. */
-export function conquestSets(state: GameState, winner: string, loser: string, key: string): { sets: Sets; result: Record<string, number> } {
+/** All values a conquest changes, and what is worth telling about it. The war of the loser ends with it. */
+export function conquestSets(state: GameState, winner: string, loser: string): { sets: Sets; result: Record<string, number> } {
   const s = state.settings;
   const [w, l] = [countryIn(state, winner), countryIn(state, loser)];
   const sets: Sets = [];
@@ -167,10 +184,13 @@ export function conquestSets(state: GameState, winner: string, loser: string, ke
   set(`${winner}.happiness`, happiness, w.happiness);
 
   // The war, and everything others had with the loser.
-  const war = state.wars[key];
-  for (const k of ['front', 'winner', 'offer'] as const) set(`world.wars.${key}.${k}`, 0, war[k]);
-  sets.push({ address: `world.wars.${key}`, value: 0 });
-  set(`${winner}.warPlan`, 0, w.warPlan);
+  for (const [key, war] of Object.entries(state.wars)) {
+    if (war.attacker !== loser && war.defender !== loser) continue;
+    const enemy = war.attacker === loser ? war.defender : war.attacker;
+    for (const k of ['front', 'winner', 'offer'] as const) set(`world.wars.${key}.${k}`, 0, war[k]);
+    sets.push({ address: `world.wars.${key}`, value: 0 });
+    set(`${enemy}.warPlan`, 0, countryIn(state, enemy).warPlan);
+  }
   const its = (pair: string): boolean => pair.split('|').includes(loser);
   for (const [k, r] of Object.entries(state.relations)) if (its(k)) set(`world.relations.${k}`, 0, r);
   for (const [k, d] of Object.entries(state.deals)) if (d.seller === loser || d.buyer === loser) sets.push({ address: `world.deals.${k}`, value: 0 });
@@ -186,13 +206,13 @@ export function conquestSets(state: GameState, winner: string, loser: string, ke
     set(`world.peaces.${k}.missed`, 0, p.missed);
     sets.push({ address: `world.peaces.${k}`, value: 0 });
   }
-  let writtenOff = 0;
-  for (const x of Object.values(state.loans)) {
-    if (x.lender !== loser && x.borrower !== loser) continue;
-    writtenOff += x.owed;
-    for (const k of ['owed', 'interest', 'missed'] as const) set(`${loanAddress(x)}.${k}`, 0, x[k]);
-    sets.push({ address: loanAddress(x), value: 0 });
+  const loans = loansAfter(state, winner, loser);
+  for (const x of loans.debts) set(`${loanAddress(state, x)}.missed`, 0, x.missed);
+  for (const x of [...loans.gone, ...loans.lapsed]) {
+    for (const k of ['owed', 'interest', 'missed'] as const) set(`${loanAddress(state, x)}.${k}`, 0, x[k]);
+    sets.push({ address: loanAddress(state, x), value: 0 });
   }
+  const sum = (list: Loan[]): number => list.reduce((n, x) => n + x.owed, 0);
   for (const c of state.countries) {
     if (c === l) continue;
     const id = c.data.id;
@@ -207,5 +227,5 @@ export function conquestSets(state: GameState, winner: string, loser: string, ke
     const spies = c.spyingShares[loser] ?? 0;
     if (spies > 0) sets.push({ address: `${id}.spyingShares.${loser}`, value: 0 }, { address: `${id}.spyingShares.actions`, value: (c.spyingShares.actions ?? 0) + spies });
   }
-  return { sets, result: { people: pl, workforce: l.workforce, gdp: l.gdp, money: l.money, landKm2: l.data.landKm2, machines: capitalKeys.reduce((n, k) => n + l.capital[k], 0), share: part, happinessBefore: w.happiness, happiness, forcesGone: l.military, ...(writtenOff > 0 ? { writtenOff } : {}) } };
+  return { sets, result: { people: pl, workforce: l.workforce, gdp: l.gdp, money: l.money, landKm2: l.data.landKm2, machines: capitalKeys.reduce((n, k) => n + l.capital[k], 0), share: part, happinessBefore: w.happiness, happiness, forcesGone: l.military, ...(loans.debts.length > 0 ? { debts: sum(loans.debts) } : {}), ...(loans.credits.length > 0 ? { credits: sum(loans.credits) } : {}), ...(loans.gone.length > 0 ? { debtsGone: sum(loans.gone) } : {}) } };
 }

@@ -4,6 +4,7 @@
 // - countries that never have loan orders of their own, and others that stop on turn 9 and must still pay;
 // - countries that sanction all their neighbours from turn 4, and lenders that sanction their borrowers;
 // - borrowers that take no taxes for some turns, so that they miss instalments by the rules of the game alone;
+// - so countries are absorbed after 3 missed instalments (Phase 12 step 7), and their debts go on;
 // - impossible orders every turn. A model written here says what must happen to every order, and why it is refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -135,7 +136,9 @@ function mixedGame(): Run {
       let has: Map<string, number> | null = null;
       return (id) => {
         has ??= new Map(g.countries.map((c) => [c.data.id, c.money])); // right after the instalments
-        const l = Object.values(g.loans).find((x) => x.borrower === id && x.status >= 2);
+        const mine = Object.values(g.loans).filter((x) => x.borrower === id && x.status >= 2).sort((a, b) => a.offeredTurn - b.offeredTurn);
+        const running = mine.filter((x) => x.status === 3);
+        const l = running[0] ?? mine[0]; // several only after an absorption
         if (l !== undefined && l.status === 3 && silent(id, g.turn)) count('silentPays');
         if (silent(id, g.turn)) return null;
         const bad = [5, NaN, -1, 0.5, 9e15][(g.turn + place(id)) % 5];
@@ -144,8 +147,11 @@ function mixedGame(): Run {
         const missed = g.calcLog.entries.some((e) => e.turn === g.turn && e.rule === 'loanMissed' && e.subject === id);
         const why = l === undefined ? 'it has no loan' : l.status === 2 ? 'its loan is not paid out yet' : missed ? 'it could not pay the full instalment of this turn'
           : !(amount > 0 && amount % 1 === 0) ? `the amount must be more than 0 and a whole multiple of 1: ${amount}`
-            : Math.min(amount, l.owed) > (has.get(id) as number) ? `not enough money: it has ${has.get(id)}` : '';
-        repays.push(line(id, 'repay', l?.lender ?? '', why));
+            : Math.min(amount, running.reduce((n, x) => n + x.owed, 0)) > (has.get(id) as number) ? `not enough money: it has ${has.get(id)}` : '';
+        if (why !== '') repays.push(line(id, 'repay', mine[0]?.lender ?? '', why));
+        let left = amount;
+        for (const x of why === '' ? running : []) if (left > 0) { repays.push(line(id, 'repay', x.lender)); left -= Math.min(left, x.owed); }
+        if (running.length > 1) count(why === '' ? 'repaysSeveral' : 'repaysSeveralRefused');
         return amount;
       };
     },
@@ -158,7 +164,7 @@ function mixedGame(): Run {
         if (e.rule === 'loanMissed') count(`row${Math.min(4, e.result.missed)}`);
         const l = Object.values(g.loans).find((x) => x.borrower === e.subject && x.status === 3);
         if (l !== undefined && blocked(g, country(g, l.lender), country(g, l.borrower))) count(`${e.rule} across a sanction`);
-        if (e.rule === 'loanMissed') assert.match(e.note ?? '', e.result.missed < 3 ? new RegExp(`^warning ${e.result.missed} of 3: `) : new RegExp(`^${e.result.missed} missed instalments in a row: .* may absorb ${e.subject}`));
+        if (e.rule === 'loanMissed') assert.match(e.note ?? '', e.result.missed < 3 ? new RegExp(`^warning ${e.result.missed} of 3: `) : new RegExp(`^${e.result.missed} missed instalments in a row to .*: ${e.subject} is absorbed at the end of the turn$`));
       }
     },
     sanctions: (g) => (id) => {
@@ -171,6 +177,7 @@ function mixedGame(): Run {
       const random = plan.orders(g);
       const orders = new Map<string, LoanOrder | null>();
       for (const id of ids) {
+        if (!g.countries.some((c) => c.data.id === id)) continue; // absorbed
         const o = random(id) as LoanOrder;
         orders.set(id, silent(id, g.turn) ? null : wrong(id) ? wrongOrder(g, id, g.turn * 3 + place(id)) : o);
       }
@@ -197,7 +204,7 @@ const again = mixedGame();
 test('the mixed game: every order, payment, warning, debt, tax and GDP follows the formulas', (t) => {
   playChecked({ state: mixed.game, play: mixed.play });
   t.diagnostic(`turn 20: GDP and reserve ${world(mixed.game).join(' / ')}; ${JSON.stringify(mixed.stats)}`);
-  for (const k of ['loanPayout', 'loanInstalment', 'loanMissed', 'row1', 'row2', 'row3', 'row4', 'silentPays', 'refusedByRule', 'agreed across a sanction', 'loanPayout across a sanction', 'loanInstalment across a sanction', 'loanMissed across a sanction']) assert.ok(mixed.stats[k] > 0, `${k} happened`);
+  for (const k of ['loanPayout', 'loanInstalment', 'loanMissed', 'row1', 'row2', 'row3', 'silentPays', 'refusedByRule', 'agreed across a sanction', 'loanPayout across a sanction', 'loanInstalment across a sanction', 'loanMissed across a sanction']) assert.ok(mixed.stats[k] > 0, `${k} happened`);
 });
 
 test('20 turns played twice with one seed are identical, both logs included', () => {

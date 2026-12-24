@@ -36,10 +36,10 @@
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, ForceKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
-import { earlyPayment, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
+import { earlyPayment, loanAddress, loansOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
 import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
 import { totalPower, upkeepPlan, upkeepReason, upkeepRule } from './force-terms.ts';
-import { conquestMoves, conquestRule, isAdded } from './conquest-terms.ts';
+import { conquestMoves, conquestRule, heirOf, isAdded } from './conquest-terms.ts';
 import { satelliteKindKeys, satelliteKinds, satelliteUpkeepPlan } from './satellite-terms.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
@@ -187,7 +187,7 @@ function resolveValue(state: GameState, address: string): ValueSlot {
   if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest' || p[3] === 'missed')))) {
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
-    for (const x of parties) findCountry(state, x);
+    for (const x of parties) findCountry(state, heirOf(state, x)); // the key names the two that made the loan, also after a conquest
     const what = p.length === 4 ? p[3] as 'owed' | 'interest' | 'missed' : 'status';
     return { get: () => state.loans[p[2]]?.[what] ?? 0, set: (v) => {
       if (state.loans[p[2]] === undefined) throw new Error(`No loan or offer to change: ${address}`);
@@ -310,6 +310,8 @@ export interface Calculation {
   sets?: { address: string; value: number }[];
   /** Optional plain-text explanation kept with the entry, for example why an order was refused. */
   note?: string;
+  /** The key of the loan that a loan payment is for; needed only when the country has several (section 35.3). Not kept in the entry: its changes name the loan. */
+  loan?: string;
 }
 
 /** Only these calculations may take money from a country without a department: inflation on the reserve, which is a loss and not a
@@ -335,8 +337,10 @@ export const loanRules = { payout: 'loanPayout', instalment: 'loanInstalment', m
  *  money was not enough for. Returns the new state of the loan as values to set, else null. */
 function loanSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
   if (!(Object.values(loanRules) as string[]).includes(calc.rule)) return null;
-  const loan = openLoanOf(state, calc.subject);
-  if (loan === null || loan.status !== (calc.rule === loanRules.payout ? 2 : 3)) throw new Error(`${calc.subject} has no loan for ${calc.rule}`);
+  const fits = loansOf(state, calc.subject).filter((l) => l.status === (calc.rule === loanRules.payout ? 2 : 3) && (calc.loan === undefined || state.loans[calc.loan] === l));
+  if (fits.length > 1) throw new Error(`${calc.rule} of ${calc.subject} must name the loan: it has ${fits.length}`);
+  const loan = fits[0];
+  if (loan === undefined) throw new Error(`${calc.subject} has no loan for ${calc.rule}`);
   const given = calc.moves ?? [];
   let pay: Payment = { due: 0, accrued: 0, interest: 0, repaid: 0 };
   if (calc.rule === loanRules.repayment) {
@@ -354,7 +358,7 @@ function loanSets(state: GameState, calc: Calculation): { address: string; value
     return m.from === r.from && m.to === r.to && m.amount === r.amount && m.reason === r.reason && m.department === undefined;
   });
   if (!same) throw new Error(`${calc.rule} of ${calc.subject} must make exactly these moves: ${JSON.stringify(right)}`);
-  const address = loanAddress(loan);
+  const address = loanAddress(state, loan);
   if (calc.rule === loanRules.payout) return [{ address, value: 3 }, { address: `${address}.owed`, value: loan.amount }];
   const owed = loan.owed + pay.accrued - pay.interest - pay.repaid;
   const interest = loan.interest + pay.accrued - pay.interest;

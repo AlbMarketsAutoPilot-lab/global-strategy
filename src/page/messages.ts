@@ -9,7 +9,7 @@ import type { PeaceOffer, WarPlan } from '../game/war-terms.ts';
 import type { ForceKey, SubBranchKey, SystemKey } from '../game/world-turn1.ts';
 
 /** With the test plan, with the plan and a defence budget for every country, or without orders (nobody can play then). */
-export type GameKind = 'plan' | 'armies' | 'none';
+export type GameKind = 'plan' | 'armies' | 'loans' | 'none';
 /** `player`: the country the person plays, null = nobody; then every number of every country is shown. */
 export type ToGame = { type: 'start'; game: GameKind; player: string | null } | { type: 'play'; orders: PlayerOrders } | { type: 'player'; player: string | null };
 
@@ -82,6 +82,8 @@ export interface PlayerView {
   /** The enemy, the open offer of peace, and who stands on foreign land (null = nobody). */
   war: { enemy: string; bySea: boolean; offer: PeaceOffer | null; abroad: string | null } | null;
   /** Closed = no immigrants. ask = the minister asks now; freeShare and pointsPerPercent: what fast immigration costs. */
+  /** After how many missed instalments in a row a lender takes the country. */
+  absorbAfter: number;
   borders: { closed: boolean; ask: boolean; freeShare: number; pointsPerPercent: number; highestShare: number };
   /** The own years of war weariness and the happiness points they cost. */
   weariness: { years: number; points: number };
@@ -94,7 +96,7 @@ export interface PlayerView {
   emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'migration' | 'conquests' | 'regions'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
 }
 
 /** A war, as everyone sees it. */
@@ -143,9 +145,9 @@ export interface PositionView {
   countries: CountryView[];
   wars: WarView[];
   /** The conquered countries (public): whose region each is now, and since which turn. */
-  conquered: Record<string, { by: string; turn: number }>;
+  conquered: Record<string, { by: string; turn: number; byWar: boolean }>;
   /** Set once the country the person played was conquered: the game goes on without them. */
-  lost: { id: string; by: string; turn: number } | null;
+  lost: { id: string; by: string; turn: number; byWar: boolean } | null;
   /** The fair score, the best first; empty before turn 1. The parts are null where the played country does not know them. */
   ranking: (Omit<Score, 'parts'> & { parts: Score['parts'] | null })[];
   player: PlayerView | null;

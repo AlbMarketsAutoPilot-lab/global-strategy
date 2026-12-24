@@ -5,8 +5,10 @@
 // agreed last turn are paid out. So the first instalment comes one turn after the payout. Budget efficiency takes nothing.
 // A loan comes before everything else in the budget. A borrower that cannot pay the full instalment pays everything it has, the rest stays
 // owed and the interest goes on (section 31). That is a missed instalment: a clear warning in the log and the yearly report. After
-// settings.loans.absorbAfter of them in a row the lender absorbs the borrower. That comes with conquest in the military phase
-// (Phase 12); until then the log says so and the loan goes on by the same rules.
+// settings.loans.absorbAfter of them in a row the lender absorbs the borrower at the end of the turn (absorbStage in conquest.ts).
+// A conqueror takes over the debts of the conquered country (Phase 12 step 7, section 35.3; owner, 24 December 2026) and can so have several:
+// - each is paid by its own terms, the oldest first; what is left of the money pays the next one. The same for early repayments;
+// - until all are repaid it can neither borrow nor lend.
 // Relations, sanctions and wars do not matter (section 35.1).
 // Not in the concept:
 // - lender and borrower are land or sea neighbours;
@@ -26,7 +28,8 @@ import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate, loanRules } from './calclog.ts';
 import { roundDown, unitOf } from './ledger.ts';
-import { earlyPayment, instalmentOf, loanAddress, loanKey, openLoanOf, paymentOf, payoutMoves, repayMoves } from './loan-terms.ts';
+import { heirOf } from './conquest-terms.ts';
+import { earlyPayment, instalmentOf, keyOf, loanAddress, loanKey, loansOf, openLoanOf, paymentOf, payoutMoves, repayMoves } from './loan-terms.ts';
 import { countryOf } from './trade.ts';
 
 /** One country's orders of a turn; other countries by id. */
@@ -134,7 +137,7 @@ function propose(state: GameState, id: string, what: 'offer' | 'ask', other: str
   state.loans[loanKey(lender, borrower)] = l;
   const e = calculate(state, { rule: 'loanOffer', section: '30', subject: id, inputs: { amount, borrowerGdp: country(state, borrower).gdp },
     result: { highest: highestLoan(state, country(state, borrower)), instalment: instalmentOf(amount, state.settings) },
-    note: `${what === 'offer' ? 'offered' : 'asked for'}: ${terms(l)}`, sets: [{ address: loanAddress(l), value: 1 }] });
+    note: `${what === 'offer' ? 'offered' : 'asked for'}: ${terms(l)}`, sets: [{ address: loanAddress(state, l), value: 1 }] });
   return { countryId: id, what, with: other, refusal: '', calcId: e.id };
 }
 
@@ -146,7 +149,7 @@ function answer(state: GameState, id: string, what: Answer, other: string, why =
   if (refusal !== '') return refused(state, id, what, other, String(other), refusal);
   const l = openOffer(state, id, other) as Loan;
   const e = calculate(state, { rule: 'loanAnswer', section: '30', subject: id, inputs: { amount: l.amount, offeredTurn: l.offeredTurn }, result: { agreed: what === 'accept' ? 1 : 0 },
-    note: `${answerWords[what]}: ${terms(l)}${why === '' ? '' : `: ${why}`}`, sets: [{ address: loanAddress(l), value: what === 'accept' ? 2 : 0 }] });
+    note: `${answerWords[what]}: ${terms(l)}${why === '' ? '' : `: ${why}`}`, sets: [{ address: loanAddress(state, l), value: what === 'accept' ? 2 : 0 }] });
   return { countryId: id, what, with: other, refusal: '', calcId: e.id };
 }
 
@@ -178,7 +181,7 @@ export function loanStage(state: GameState, ordersOf: LoanOrdersOf = () => null)
     if (!own.has(by)) out.push(answer(state, by, 'refuse', l.offeredBy, 'it neither lends nor borrows without its own orders'));
     else if (state.turn >= l.offeredTurn + state.settings.loans.offerTurns) {
       calculate(state, { rule: 'loanLapse', section: '30', subject: l.offeredBy, inputs: { amount: l.amount, offeredTurn: l.offeredTurn }, result: { lapsed: 1 },
-        note: `nobody answered: ${terms(l)}`, sets: [{ address: loanAddress(l), value: 0 }] });
+        note: `nobody answered: ${terms(l)}`, sets: [{ address: loanAddress(state, l), value: 0 }] });
     }
   }
   return out;
@@ -191,10 +194,12 @@ const moneyNow = (state: GameState): Map<string, number> => new Map(state.countr
 function instalments(state: GameState): Set<string> {
   const missed = new Set<string>();
   const has = moneyNow(state);
-  for (const l of all(state)) {
+  for (const l of all(state).sort((a, b) => a.offeredTurn - b.offeredTurn)) {
     if (l.status !== 3) continue;
     const money = has.get(l.borrower) as number;
     const p = paymentOf(l, state.settings, money);
+    has.set(l.borrower, money - p.interest - p.repaid);
+    const loan = keyOf(state, l);
     const short = p.interest + p.repaid < p.due;
     const inputs = { owed: l.owed, rate: state.settings.loans.rate, instalment: instalmentOf(l.amount, state.settings), money, ...(l.interest > 0 ? { unpaidInterest: l.interest } : {}) };
     const result = { interest: p.interest, repaid: p.repaid, stillOwed: l.owed + p.accrued - p.interest - p.repaid };
@@ -203,22 +208,24 @@ function instalments(state: GameState): Set<string> {
       const n = l.missed + 1;
       const last = state.settings.loans.absorbAfter;
       const warning = n < last ? `warning ${n} of ${last}: after ${last} missed instalments in a row ${l.lender} absorbs ${l.borrower}`
-        : `${n} missed instalments in a row: ${l.lender} may absorb ${l.borrower} (from the military phase)`;
-      calculate(state, { rule: loanRules.missed, section: '31', subject: l.borrower, inputs, result: { due: p.due, ...result, missed: n, absorbed: n < last ? 0 : 1 }, note: warning, moves: repayMoves(l, p) });
+        : `${n} missed instalments in a row to ${l.lender}: ${l.borrower} is absorbed at the end of the turn`;
+      calculate(state, { rule: loanRules.missed, loan, section: '31', subject: l.borrower, inputs, result: { due: p.due, ...result, missed: n, absorbed: n < last ? 0 : 1 }, note: warning, moves: repayMoves(l, p) });
       continue;
     }
-    calculate(state, { rule: loanRules.instalment, section: '35.4', subject: l.borrower, inputs, result, note: `to ${l.lender}`, moves: repayMoves(l, p) });
+    calculate(state, { rule: loanRules.instalment, loan, section: '35.4', subject: l.borrower, inputs, result, note: `to ${l.lender}`, moves: repayMoves(l, p) });
   }
   return missed;
 }
 
 /** Why this early repayment must be refused, or ''. */
-function repayProblem(state: GameState, l: Loan | null, amount: number, money: number, missed: boolean): string {
-  if (l === null || l.status !== 3) return l === null ? 'it has no loan' : 'its loan is not paid out yet';
+function repayProblem(state: GameState, id: string, amount: number, money: number, missed: boolean): string {
+  const loans = loansOf(state, id);
+  const running = loans.filter((l) => l.status === 3);
+  if (running.length === 0) return loans.length === 0 ? 'it has no loan' : 'its loan is not paid out yet';
   if (missed) return 'it could not pay the full instalment of this turn';
   const unit = unitOf(state, 'money');
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount % unit !== 0) return `the amount must be more than 0 and a whole multiple of ${unit}: ${String(amount)}`;
-  return Math.min(amount, l.owed) > money ? `not enough money: it has ${money}` : '';
+  return Math.min(amount, running.reduce((n, l) => n + l.owed, 0)) > money ? `not enough money: it has ${money}` : '';
 }
 
 /** How much a country wants to repay early this turn, beside its instalment, or null. More than it owes = everything. */
@@ -235,14 +242,18 @@ export function loanPaymentStage(state: GameState, ordersOf: RepayOrdersOf = () 
     const id = c.data.id;
     const amount = ordersOf(id);
     if (amount === null) continue;
-    const l = openLoanOf(state, id);
-    const refusal = repayProblem(state, l, amount, has.get(id) as number, missed.has(id));
-    if (refusal !== '' || l === null) { out.push(refused(state, id, 'repay', l?.lender ?? '', String(amount), refusal)); continue; }
-    const repaid = Math.min(amount, l.owed);
-    const p = earlyPayment(l, repaid);
-    const e = calculate(state, { rule: loanRules.repayment, section: '35.4', subject: id, inputs: { order: amount, owed: l.owed }, result: { ...(p.interest > 0 ? { interest: p.interest } : {}), repaid: p.repaid, stillOwed: l.owed - repaid },
-      note: `early, to ${l.lender}`, moves: repayMoves(l, p) });
-    out.push({ countryId: id, what: 'repay', with: l.lender, refusal: '', calcId: e.id });
+    const refusal = repayProblem(state, id, amount, has.get(id) as number, missed.has(id));
+    if (refusal !== '') { out.push(refused(state, id, 'repay', openLoanOf(state, id)?.lender ?? '', String(amount), refusal)); continue; }
+    let left = amount;
+    for (const l of loansOf(state, id)) {
+      if (l.status !== 3 || left === 0) continue;
+      const repaid = Math.min(left, l.owed);
+      const p = earlyPayment(l, repaid);
+      const e = calculate(state, { rule: loanRules.repayment, loan: keyOf(state, l), section: '35.4', subject: id, inputs: { order: left, owed: l.owed }, result: { ...(p.interest > 0 ? { interest: p.interest } : {}), repaid: p.repaid, stillOwed: l.owed - repaid },
+        note: `early, to ${l.lender}`, moves: repayMoves(l, p) });
+      left -= repaid;
+      out.push({ countryId: id, what: 'repay', with: l.lender, refusal: '', calcId: e.id });
+    }
   }
   has = moneyNow(state);
   for (const l of all(state)) {
@@ -250,28 +261,31 @@ export function loanPaymentStage(state: GameState, ordersOf: RepayOrdersOf = () 
     const money = has.get(l.lender) as number;
     if (money < l.amount) {
       calculate(state, { rule: 'loanLapse', section: '30', subject: l.borrower, inputs: { amount: l.amount, lenderMoney: money }, result: { lapsed: 1 },
-        note: `${l.lender} no longer has the money: ${terms(l)}`, sets: [{ address: loanAddress(l), value: 0 }] });
+        note: `${l.lender} no longer has the money: ${terms(l)}`, sets: [{ address: loanAddress(state, l), value: 0 }] });
       continue;
     }
     has.set(l.lender, money - l.amount);
-    calculate(state, { rule: loanRules.payout, section: '35.4', subject: l.borrower, inputs: { amount: l.amount, rate: state.settings.loans.rate, turns: state.settings.loans.turns, lenderMoney: money },
+    calculate(state, { rule: loanRules.payout, loan: keyOf(state, l), section: '35.4', subject: l.borrower, inputs: { amount: l.amount, rate: state.settings.loans.rate, turns: state.settings.loans.turns, lenderMoney: money },
       result: { instalment: instalmentOf(l.amount, state.settings) }, note: terms(l), moves: payoutMoves(l) });
   }
   return out;
 }
 
-/** Checks at the end of every turn that each country's debt is exactly what it still owes on its loan, and that nobody has two.
- *  Returns the problems found. */
+/** Checks at the end of every turn that each country's debt is exactly what it still owes on its loan, and that nobody has two of
+ *  its own making. Returns the problems found. */
 export function checkLoans(state: GameState): string[] {
   const problems: string[] = [];
   const owed = new Map<string, number>();
+  const borrowed = new Set<string>();
   for (const [key, l] of Object.entries(state.loans)) {
-    if (key !== loanKey(l.lender, l.borrower)) problems.push(`The loan ${key} is between ${l.lender} and ${l.borrower}`);
+    const [lender, borrower] = key.split('|'); // the two that made it; a conqueror takes the place of either
+    if (heirOf(state, lender) !== l.lender || heirOf(state, borrower) !== l.borrower) problems.push(`The loan ${key} is between ${l.lender} and ${l.borrower}`);
     const right = l.status === 3 ? l.owed > 0 && l.interest >= 0 && l.interest <= l.owed && l.owed - l.interest <= l.amount && l.missed >= 0
       : (l.status === 1 || l.status === 2) && l.owed === 0 && l.interest === 0 && l.missed === 0;
     if (!right) problems.push(`The loan ${key} has the status ${l.status}, ${l.owed} of ${l.amount} is owed, ${l.interest} of it interest, and ${l.missed} instalments are missed`);
     if (l.status < 2) continue;
-    if (owed.has(l.borrower)) problems.push(`${l.borrower} has more than one loan`);
+    if (borrowed.has(borrower)) problems.push(`${borrower} has more than one loan`);
+    borrowed.add(borrower);
     owed.set(l.borrower, (owed.get(l.borrower) ?? 0) + l.owed);
   }
   for (const c of state.countries) {

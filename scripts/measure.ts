@@ -8,6 +8,8 @@
 // - good: 14 countries of all sizes (every tenth by population) play well: market democracy and research on five sub-branches;
 // - mixed: the six systems, half of the countries with the highest tax of their system and half with 5%, so that people migrate;
 // - wars: every country has an army and up to 25 wars begin on turn 11. A conquered country is gone; its years no longer count.
+// - rounds (only when named: --only=rounds --turns=100): the worst case for conquest. Every country has an army and, from war.firstTurn on, whenever it
+//   is free it attacks its weakest neighbour if it has 1.5 times its GDP and 1.5 times its army; random loans too (Phase 12 step 7, trial 2).
 // What the numbers mean, for the ranking by the fair score (score.ts) and, for comparison, by GDP:
 // - boredom: share of all country years, from year 2, in which a country keeps its place; "empty" = and also has no new science level, no
 //   revolt and no food crisis;
@@ -19,6 +21,7 @@
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { loanPlan } from '../src/dev/loan-plan.ts';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 import { playerOrders } from '../src/dev/player.ts';
 import { conquestRule, heirOf, regionsOf } from '../src/game/conquest-terms.ts';
@@ -30,7 +33,7 @@ import { planProblem, warPlans, type WarPlan } from '../src/game/war-terms.ts';
 import { battleStage, declareRefusal, warOrderStage } from '../src/game/wars.ts';
 import { systemKeys, type CountryState, type SubBranchKey } from '../src/game/world-turn1.ts';
 
-const kinds = ['normal', 'good', 'mixed', 'wars'] as const;
+const kinds = ['normal', 'good', 'mixed', 'wars', 'rounds'] as const;
 type Kind = (typeof kinds)[number];
 interface Job { version: string; kind: Kind; run: number; turns: number }
 type Numbers = Record<string, number>;
@@ -149,7 +152,8 @@ function measure(job: Job): Result {
   const good = job.kind === 'good' ? bySize.filter((_, i) => i % 10 === 5) : [];
   const systems = job.kind === 'mixed' ? Object.fromEntries(ids.map((id, i) => [id, systemKeys[i % 6]])) : Object.fromEntries(good.map((id) => [id, 'marketDemocracy' as const]));
   const base = 0.2 - 0.01 * job.run;
-  const armed = job.kind === 'wars' ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
+  const armed = job.kind === 'wars' || job.kind === 'rounds' ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
+  let rounds = 0; // wars declared in `rounds`
   const inWar = new Map<string, string>(); // attacker by attacker and enemy by enemy
   const own: TestOrders = {
     ...armed,
@@ -160,8 +164,28 @@ function measure(job: Job): Result {
   };
   if (armed !== null) {
     own.forces = (g) => (_id) => (g.turn === 1 ? mostGround : null);
+    if (job.kind === 'rounds') {
+      const loans = loanPlan(testSeed + job.run);
+      own.repay = (g) => loans.repay(g);
+      own.orders = (g) => loans.orders(g);
+      own.declare = (g) => {
+        const taken = new Set(Object.values(g.wars).flatMap((w) => [w.attacker, w.defender]));
+        const plan = new Map<string, string>();
+        const roll = dice('rounds', job.run, g.turn);
+        const byId = new Map(g.countries.map((c) => [c.data.id, c]));
+        for (const c of [...g.countries].map((x) => [roll(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x)) {
+          if (taken.has(c.data.id)) continue;
+          const [target] = [...c.landNeighbours, ...c.seaNeighbours].map((n) => byId.get(n.id) as CountryState)
+            .filter((x) => !taken.has(x.data.id) && x.gdp * 1.5 <= c.gdp && x.military * 1.5 <= c.military && declareRefusal(g, c.data.id, x.data.id) === '').sort((a, b) => a.military - b.military || a.gdp - b.gdp);
+          if (target === undefined) continue;
+          plan.set(c.data.id, target.data.id);
+          taken.add(c.data.id).add(target.data.id);
+          rounds++;
+        }
+        return (id) => plan.get(id) ?? null;
+      };
+    } else own.declare = (g) => {
     // The richer neighbour attacks one with at least half of its GDP.
-    own.declare = (g) => {
       const plan = new Map<string, string>();
       if (g.turn === s.war.firstTurn) {
         const taken = new Set<string>();
@@ -182,7 +206,7 @@ function measure(job: Job): Result {
   }
   const game = playedGame(testSeed, true, 2, own, { settings: s, systems });
   const g = game.state;
-  const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0, conquerorRevolts: 0, slowest: 0 };
+  const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0, conquerorRevolts: 0, slowest: 0, absorbed: 0, debts: 0, missedInstalments: 0, left25: 0, left50: 0, left75: 0 };
   let years = 0; // of all countries, from year 2
   const lists = { score: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() }, gdp: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() } };
   const science: number[] = ids.map(() => 0);
@@ -199,6 +223,8 @@ function measure(job: Job): Result {
         n.migrants += e.result.immigrants;
         n.highestArrivals = Math.max(n.highestArrivals, e.result.immigrants / e.inputs.population);
       } else if (e.rule === 'emigration') n.turnedAway += e.result.stayHome ?? 0;
+      else if (e.rule === 'loanMissed') n.missedInstalments++;
+      else if (e.rule === conquestRule && e.inputs.missed !== undefined) n.absorbed++;
       else if (e.rule === 'peace' || e.rule === conquestRule) {
         n.ended++;
         n.warYears += e.turn - e.inputs.sinceTurn;
@@ -206,6 +232,10 @@ function measure(job: Job): Result {
         else if (e.result.tribute === 1) n.tribute++;
       }
     }
+    for (const e of g.calcLog.entries) if (e.turn === g.turn - 1 && e.rule === conquestRule) n.debts += e.result.debts ?? 0;
+    if (t === job.turns >> 2) n.left25 = g.countries.length;
+    if (t === job.turns >> 1) n.left50 = g.countries.length;
+    if (t === (3 * job.turns) >> 2) n.left75 = g.countries.length;
     const ranks = ranking(g);
     const byScore = ids.map(() => 0);
     for (const x of ranks) byScore[ids.indexOf(x.id)] = x.place;
@@ -243,7 +273,7 @@ function measure(job: Job): Result {
   Object.assign(n, { world, population: g.countries.reduce((a, c) => a + people(c), 0), largest: Math.max(...gdp) / world, happy: mood.filter((h) => h > 20).length, lowest: mood[0], middle: (mood[(mood.length - 1) >> 1] + mood[mood.length >> 1]) / 2, highest: mood[mood.length - 1],
     conquerors: conquerors.length, mostRegions: Math.max(0, ...conquerors.map((c) => regionsOf(g, c.data.id).length)), conquerorMood: conquerors.reduce((a, c) => a + c.happiness, 0) / Math.max(1, conquerors.length),
     overshadowed: g.countries.filter((c) => [...c.landNeighbours, ...c.seaNeighbours].some((x) => (g.countries.find((o) => o.data.id === x.id) as CountryState).gdp >= 2 * c.gdp)).length,
-    wars: inWar.size, stillFighting: Object.keys(g.wars).length, foughtGdp: g.countries.filter((c) => fought.includes(c.data.id)).reduce((a, c) => a + c.gdp, 0) / world });
+    wars: inWar.size + rounds, left: g.countries.length, people: Math.max(...g.countries.map(people)) / g.countries.reduce((a, c) => a + people(c), 0), stillFighting: Object.keys(g.wars).length, foughtGdp: g.countries.filter((c) => fought.includes(c.data.id)).reduce((a, c) => a + c.gdp, 0) / world });
   if (job.kind === 'normal') for (const ratio of [1, 1.5, 2]) n[`single${ratio}`] = singleWars(g, ratio);
   return { numbers: n, places: Object.fromEntries(ids.map((id, i) => [id, lists.score.before[i]])) };
 }
@@ -259,7 +289,7 @@ if (process.send !== undefined) {
   if (versions.length === 0) versions.push('now');
   versions.forEach(changed); // stops at a wrong setting before anything is played
   const [turns, runs] = [Number(option('turns', '40')), Number(option('runs', '2'))];
-  const only = option('only', kinds.join(',')).split(',') as Kind[];
+  const only = option('only', 'normal,good,mixed,wars').split(',') as Kind[];
   const jobs: Job[] = versions.flatMap((version) => only.flatMap((kind) => Array.from({ length: runs }, (_, run) => ({ version, kind, run, turns }))));
   const results = new Map<Job, Result>();
   const waiting = [...jobs];
@@ -287,6 +317,12 @@ if (process.send !== undefined) {
     ['wars', 'scoreEmpty', 'wars: empty years', share], ['wars', 'scoreChanges', 'wars: lead changes', whole], ['wars', 'scoreLeaders', 'wars: different leaders', whole], ['wars', 'scoreSmall', 'wars: small countries in the top 10', whole], ['wars', 'scoreLink', 'wars: link population and place', (x) => x.toFixed(2)],
     ['wars', 'largest', 'wars: largest country, share of GDP', share], ['wars', 'mostRegions', 'wars: most regions of one country', whole], ['wars', 'conquerorMood', 'wars: happiness of conquerors at the end', one], ['wars', 'revolts', 'wars: revolts', whole], ['wars', 'conquerorRevolts', 'wars: revolts of conquerors', whole], ['wars', 'slowest', 'wars: slowest turn, ms', whole],
     ['wars', 'wars', 'wars: declared', whole], ['wars', 'byCapital', 'wars: ended by a capital', whole], ['wars', 'tribute', 'wars: with tribute', whole], ['wars', 'ended', 'wars: ended', whole], ['wars', 'stillFighting', 'wars: still fighting', whole], ['wars', 'warYears', 'wars: years, all together', whole], ['wars', 'foughtGdp', 'wars: GDP share of those that fought', share], ['wars', 'world', 'wars: world GDP, billion', (x) => whole(x / 1e9)],
+    ['rounds', 'wars', 'rounds: wars declared', whole], ['rounds', 'byCapital', 'rounds: conquered', whole], ['rounds', 'tribute', 'rounds: peace with tribute', whole], ['rounds', 'missedInstalments', 'rounds: missed instalments', whole], ['rounds', 'absorbed', 'rounds: absorbed', whole],
+    ['rounds', 'debts', 'rounds: debts taken over, billion', (x) => one(x / 1e9)], ['rounds', 'left25', 'rounds: countries left after a quarter', whole], ['rounds', 'left50', 'rounds: after half', whole], ['rounds', 'left75', 'rounds: after three quarters', whole], ['rounds', 'left', 'rounds: at the end', whole],
+    ['rounds', 'largest', 'rounds: largest country, share of GDP', share], ['rounds', 'people', 'rounds: largest country, share of people', share], ['rounds', 'mostRegions', 'rounds: most regions of one country', whole], ['rounds', 'conquerors', 'rounds: conquerors at the end', whole],
+    ['rounds', 'conquerorMood', 'rounds: happiness of conquerors at the end', one], ['rounds', 'revolts', 'rounds: revolts', whole], ['rounds', 'conquerorRevolts', 'rounds: revolts of conquerors', whole], ['rounds', 'scoreEmpty', 'rounds: empty years', share],
+    ['rounds', 'scoreChanges', 'rounds: lead changes', whole], ['rounds', 'scoreLeaders', 'rounds: different leaders', whole], ['rounds', 'scoreSmall', 'rounds: small countries in the top 10', whole], ['rounds', 'scoreLink', 'rounds: link population and place', (x) => x.toFixed(2)],
+    ['rounds', 'world', 'rounds: world GDP, billion', (x) => whole(x / 1e9)], ['rounds', 'population', 'rounds: population, million', (x) => whole(x / 1e6)],
   ];
   const wellPlaced = Object.keys(jobs.length > 0 ? results.get(jobs[0])?.places ?? {} : {});
   const bySize = newGame(testSeed).countries.slice().sort((a, b) => people(b) - people(a)).map((c) => c.data.id).filter((_, i) => i % 10 === 5);

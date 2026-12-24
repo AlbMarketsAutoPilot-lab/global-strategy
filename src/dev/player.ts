@@ -18,6 +18,7 @@ import { defenceEmergencies, type Emergency } from '../game/generals.ts';
 import type { GameState } from '../game/state.ts';
 import { landHolder, offerIn, ownWavesLost, planProblem, warOf, warPlans } from '../game/war-terms.ts';
 import type { WarOrder } from '../game/wars.ts';
+import type { LoanPlan } from './loan-plan.ts';
 import type { TestOrders } from './planned-turn.ts';
 
 /** What the person orders for the next turn; a missing part = no order. */
@@ -119,15 +120,15 @@ function opponentAnswer(state: GameState, player: Player, id: string, civil = fa
   return open.price * 2 <= spying ? { accept: [me] } : { refuse: [me] };
 }
 
-/** The orders for planned-turn.ts; they read `player` anew every turn. */
-export function playerOrders(player: Player, armed: boolean): TestOrders {
+/** The orders for planned-turn.ts; they read `player` anew every turn. With `loans` every country, the played one too (it has no loan orders on the
+ *  page yet), gives the random loan orders of loan-plan.ts and random borrowers lose their money (Phase 12 step 7). */
+export function playerOrders(player: Player, armed: boolean, loans: LoanPlan | null = null): TestOrders {
   const mine = <T>(id: string, order: T | undefined): T | null => (id === player.id ? order ?? null : null);
   const note = (results: readonly { countryId: string; refusal: string }[]): void => {
     for (const r of results) if (r.countryId === player.id && r.refusal !== '') player.refused.push(r.refusal);
   };
   return {
-    repay: () => () => null,
-    orders: () => () => null,
+    ...(loans === null ? { repay: () => () => null, orders: () => () => null } : { disasters: (s) => loans.disasters(s), repay: (s) => loans.repay(s), orders: (s) => loans.orders(s) }),
     defence: (s) => (id) => (id === player.id ? player.orders.defence ?? null : armed && s.turn === 1 ? armedShare : null),
     forces: () => (id) => mine(id, player.orders.forces),
     afterForces: (_s, results) => note(results.map((r) => ({ countryId: r.countryId, refusal: r.reason }))),

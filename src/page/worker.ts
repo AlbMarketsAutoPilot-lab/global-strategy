@@ -2,6 +2,7 @@
 import { fingerprint } from '../dev/fingerprint.ts';
 import { playedGame, testSeed, turnsToKeep, type PlayedGame } from '../dev/planned-turn.ts';
 import type { Emergency } from '../game/generals.ts';
+import { loanPlan } from '../dev/loan-plan.ts';
 import { ministerAsks, newEmergencies, playerOrders, type Player } from '../dev/player.ts';
 import type { FromGame, PositionView, ToGame } from './messages.ts';
 import { conqueredView, countryViews, playerView, rankingView, warViews, worldView } from './view.ts';
@@ -21,9 +22,9 @@ self.onmessage = (event: MessageEvent<ToGame>): void => {
     let emergencies: Emergency[] = [];
     if (m.type === 'start') {
       player = { id: m.game === 'none' ? null : m.player, orders: {}, refused: [] };
-      comparable = m.game !== 'armies';
+      comparable = m.game === 'plan' || m.game === 'none';
       lost = null;
-      game = playedGame(testSeed, m.game !== 'none', turnsToKeep, m.game === 'none' ? false : playerOrders(player, m.game === 'armies'));
+      game = playedGame(testSeed, m.game !== 'none', turnsToKeep, m.game === 'none' ? false : playerOrders(player, m.game === 'armies', m.game === 'loans' ? loanPlan(testSeed) : null));
     } else if (game === null) throw new Error('No game has been started');
     else if (m.type === 'player') {
       if (lost !== null) throw new Error('This game is lost');
@@ -40,7 +41,7 @@ self.onmessage = (event: MessageEvent<ToGame>): void => {
       ms = performance.now() - before;
       const end = player.id === null ? undefined : game.state.conquered[player.id];
       if (end !== undefined) { // conquered: from now on the person only watches
-        lost = { id: player.id as string, by: end.by, turn: end.turn };
+        lost = { id: player.id as string, by: end.by, turn: end.turn, byWar: end.byWar === 1 };
         Object.assign(player, { id: null, orders: {} }); // the same object: the orders of the game read it
         delete player.asked;
         delete player.emergencies;

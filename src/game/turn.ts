@@ -8,7 +8,7 @@
 // Phase 12 step 5e-2 (sharing.ts): stage 6 pays for, answers and ends shared satellites between the alliances and the spies, and counts the satellites again after the battles; none without satellites.
 // Phase 12 step 5e-3 (civil-satellites.ts): stage 2 pays for and counts the civil satellites that help this year, right after the departments; the rest as for the military ones.
 // Phase 12 step 5e-4: stage 1 works out the quality of life of the year (quality.ts), stage 2 takes orders for the borders after the systems (borders.ts); none until players and the AI exist.
-// Phase 12 step 6 (conquest.ts): stage 9 ends with the conquests of the year; none without wars.
+// Phase 12 steps 6 and 7 (conquest.ts): stage 9 ends with the countries absorbed after missed instalments, then the conquests by war of the year; none without loans and wars.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';

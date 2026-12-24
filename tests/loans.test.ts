@@ -265,7 +265,7 @@ test('a borrower that cannot pay the full instalment pays all it has; the rest s
   g.turn = 6;
   pay(g); // nothing at all: interest on the unpaid interest too
   assert.deepEqual([loan(g).owed, loan(g).interest, loan(g).missed, get(g, 'spain').debt], [1_102_100_000, 132_100_000, 3, 1_102_100_000]);
-  assert.deepEqual([last(g, 'loanMissed')?.result.absorbed, last(g, 'loanMissed')?.note], [1, '3 missed instalments in a row: france may absorb spain (from the military phase)']);
+  assert.deepEqual([last(g, 'loanMissed')?.result.absorbed, last(g, 'loanMissed')?.note], [1, '3 missed instalments in a row to france: spain is absorbed at the end of the turn']);
   g.turn = 7; // until then the loan goes on by the same rules; what is paid covers the interest first
   leave(g, 'spain', 5 * billion);
   pay(g);

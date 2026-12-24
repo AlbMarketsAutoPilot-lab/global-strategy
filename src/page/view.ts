@@ -50,7 +50,7 @@ export function countryViews(g: GameState, viewer: string | null = null): Countr
 export const rankingView = (g: GameState, viewer: string | null): PositionView['ranking'] => (g.turn === 1 ? [] : ranking(g).map((x) => (viewer === null || viewer === x.id ? x : { ...x, parts: null })));
 
 /** Who has the land of the conquered countries now. */
-export const conqueredView = (g: GameState): PositionView['conquered'] => Object.fromEntries(Object.entries(g.conquered).map(([id, x]) => [id, { by: x.by, turn: x.turn }]));
+export const conqueredView = (g: GameState): PositionView['conquered'] => Object.fromEntries(Object.entries(g.conquered).map(([id, x]) => [id, { by: x.by, turn: x.turn, byWar: x.byWar === 1 }]));
 
 export function worldView(g: GameState): WorldView {
   const w: WorldView = { gdp: 0, population: 0, reserve: 0, happiness: 0 };
@@ -133,12 +133,13 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
     missiles: warOrderRefusal(g, c, { plan: 'strongDefence', missiles: true }),
     war: war === null ? null : { enemy: war.attacker === id ? war.defender : war.attacker, bySea: bySea(c, war.attacker === id ? war.defender : war.attacker), offer: offerIn(war), abroad: landHolder(war) },
+    absorbAfter: g.settings.loans.absorbAfter,
     borders: { closed: c.bordersClosed === 1, ask, ...g.settings.immigration },
     weariness: { years: c.warYears, points: wearyPoints(c, g.settings) },
     attackShares: lastShares(g, id),
     attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
     defence: last === null ? null : defenceReport(g, id, last), emergencies,
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, migration: last.migration, conquests: last.conquests, regions: last.regions },
+    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, migration: last.migration, conquests: last.conquests, loans: last.loans, regions: last.regions },
   };
 }

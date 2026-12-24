@@ -53,6 +53,8 @@ export interface TestOrders {
   rules?(state: GameState): (countryId: string) => RuleOrders;
   borders?(state: GameState): BorderOrdersOf;
   afterBorders?(state: GameState, results: BorderResult[]): void;
+  /** Stage 2, before the loan payments: random borrowers lose their money (loan-plan.ts). */
+  disasters?(state: GameState): void;
   repay(state: GameState): RepayOrdersOf;
   afterPayments?(state: GameState, results: LoanResult[]): void;
   /** The share of the money for defence, or null for no change; the plan's other shares get the rest in proportion. */
@@ -115,6 +117,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       own?.afterBorders?.(s, doors);
       taxStage(s);
       if (withLoans === 'disasters') random?.disasters(s);
+      own?.disasters?.(s);
       const paid = loanPaymentStage(s, loans?.repay(s));
       own?.afterPayments?.(s, paid);
       tributeStage(s);

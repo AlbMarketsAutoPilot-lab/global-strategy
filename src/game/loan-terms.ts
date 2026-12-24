@@ -8,6 +8,8 @@
 // - A borrower without the money for the full payment pays everything it has (owner, 23 December 2026). What it does not pay stays owed:
 //   unpaid interest joins the debt and costs interest too. A later payment covers interest first. Not in the concept: the instalment
 //   stays the same, so the loan runs longer; it is never less than the year's interest.
+// A loan goes on when its borrower or lender is conquered (Phase 12 step 7, section 35.3; conquest-terms.ts): the new owner of the country
+// takes its place, so a conqueror can have several debts. The key "<lender>|<borrower>" stays: it names the two that made the loan.
 import type { GameState, Loan } from './state.ts';
 import type { Settings } from './settings.ts';
 import { roundDown } from './ledger.ts';
@@ -19,14 +21,19 @@ export const repaidReason = 'loan repaid';
 export const unpaidInterestReason = 'loan interest not paid';
 
 export const loanKey = (lenderId: string, borrowerId: string): string => `${lenderId}|${borrowerId}`;
-/** The value addresses of a loan: its status, and what is still owed. */
-export const loanAddress = (l: Loan): string => `world.loans.${loanKey(l.lender, l.borrower)}`;
-
-/** The loan this country has to repay, agreed or paid out, or null; there is never more than one (section 30). */
-export function openLoanOf(state: GameState, borrowerId: string): Loan | null {
-  for (const l of Object.values(state.loans)) if (l.borrower === borrowerId && l.status >= 2) return l;
-  return null;
+/** The key of a loan in state.loans. */
+export function keyOf(state: GameState, l: Loan): string {
+  for (const [key, x] of Object.entries(state.loans)) if (x === l) return key;
+  throw new Error(`No such loan: ${l.lender} to ${l.borrower}`);
 }
+/** The value address of a loan: its status; .owed, .interest and .missed below it. */
+export const loanAddress = (state: GameState, l: Loan): string => `world.loans.${keyOf(state, l)}`;
+
+/** The loans this country has to repay, agreed or paid out, the oldest first. More than one only after a conquest (section 35.3). */
+export const loansOf = (state: GameState, borrowerId: string): Loan[] => Object.values(state.loans).filter((l) => l.borrower === borrowerId && l.status >= 2).sort((a, b) => a.offeredTurn - b.offeredTurn);
+
+/** The oldest of them, or null. */
+export const openLoanOf = (state: GameState, borrowerId: string): Loan | null => loansOf(state, borrowerId)[0] ?? null;
 
 /** One year's interest on what is still owed. */
 export const interestOf = (owed: number, s: Settings): number => roundDown(owed * s.loans.rate, s.roundingUnit.money);

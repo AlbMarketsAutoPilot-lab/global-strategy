@@ -265,7 +265,7 @@ function drawCheck(p: PositionView): void {
   line.className = differed > 0 ? 'bad' : '';
   if (!p.comparable) {
     line.className = '';
-    line.textContent = gameChoice.value === 'armies' ? 'Not compared with the tests: every country has an army in this game.' : 'No longer compared with the tests: you have given orders.';
+    line.textContent = gameChoice.value === 'armies' ? 'Not compared with the tests: every country has an army in this game.' : gameChoice.value === 'loans' ? 'Not compared with the tests: random loans, also for your country, and random borrowers lose their money.' : 'No longer compared with the tests: you have given orders.';
   } else if (!list) line.textContent = 'Same game as the tests: cannot be checked, the known values did not load.';
   else if (differed > 0) line.textContent = `✗ Different from the tests since turn ${differed}.`;
   else if (p.played === 0) line.textContent = `Every turn up to ${list.length} is compared with the tests.`;
@@ -318,7 +318,7 @@ function drawKnown(c: CountryView): HTMLElement[] {
   for (const [what, ids] of [['Trade agreements', tradeAgreements], ['Sanctions', sanctions], ['Sanctioned by', sanctionedBy]] as const) if (ids.length > 0) ties.push([what, names(ids)]);
   if (ties.length > 0) out.push(heading('Agreements'), table(ties));
   const taken = Object.entries(now?.conquered ?? {}).filter(([, x]) => x.by === c.id);
-  if (taken.length > 0 && now?.player?.id !== c.id) out.push(heading('Conquered countries'), table(taken.map(([id, x]): [string, string] => [nameOf(id), `since turn ${x.turn}`])));
+  if (taken.length > 0 && now?.player?.id !== c.id) out.push(heading('Conquered countries'), table(taken.map(([id, x]): [string, string] => [nameOf(id), `${x.byWar ? 'since' : 'after missed loan payments, since'} turn ${x.turn}`])));
   return out;
 }
 
@@ -461,10 +461,11 @@ worker.onmessage = (e: MessageEvent<FromGame>) => {
   draw();
   startScene();
   const { lost } = m;
-  const text = lost === null ? '' : `${nameOf(lost.id)} was conquered by ${nameOf(lost.by)} in turn ${lost.turn}.`;
+  const text = lost === null ? '' : lost.byWar ? `${nameOf(lost.id)} was conquered by ${nameOf(lost.by)} in turn ${lost.turn}.`
+    : `${nameOf(lost.id)} missed too many loan payments in a row and became part of ${nameOf(lost.by)} in turn ${lost.turn}.`;
   el('lost').hidden = lost === null;
   el('lost').textContent = `You have lost: ${text} You can go on watching, or start a new game.`;
-  showPopups(m.player, nameOf, () => { if (m.player) choose(m.player.id, true); }, lost?.turn === m.played ? ['Your capital has fallen.', text] : null);
+  showPopups(m.player, nameOf, () => { if (m.player) choose(m.player.id, true); }, lost?.turn === m.played ? [lost.byWar ? 'Your capital has fallen.' : 'Your country could not pay its loan.', text] : null);
   drawCheck(m);
   checkAnswer();
   restart.disabled = gameChoice.disabled = false;

@@ -12,7 +12,7 @@ import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
 import { upkeepRule } from './force-terms.ts';
 import { type MoraleParts, offerIn, planOf, wavesLost, type PeaceOffer, type WarPlan } from './war-terms.ts';
-import { conquestPenalty, conquestRule, regionsOf } from './conquest-terms.ts';
+import { conquestPenalty, conquestRule, heirOf, regionsOf } from './conquest-terms.ts';
 import { tributeRule } from './peace-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
@@ -65,7 +65,12 @@ export interface YearlyReport {
   /** The peaces of the year after a war (peace.ts, section 48), with those that ended in it. */
   peaces: PeaceReport[];
   /** The conquests of the year (conquest.ts, section 29): what came with each country. */
-  conquests: { country: string; people: number; gdp: number; money: number; landKm2: number; writtenOff: number }[];
+  conquests: { country: string; people: number; gdp: number; money: number; landKm2: number;
+    /** By war, or after missed instalments; its debts and what others owed it, now ours; and what the two owed each other, which is gone (section 35.3). */
+    byWar: boolean; debts: number; credits: number; debtsGone: number }[];
+  /** The loans running at the end of the year (section 35.4): owes = we are the borrower; missed = instalments missed in a row; from = the conquered
+   *  country that made it, empty = we did; paid = this year, with interest and early repayments. */
+  loans: { with: string; owes: boolean; amount: number; owed: number; missed: number; from: string; paid: number }[];
   /** All regions at the end of the year with their share of the people, the happiness points they cost together, and the conquest penalty of next year. */
   regions: { list: { id: string; conqueror: string; turn: number; share: number }[]; points: number; penalty: { points: number; permanent: number; left: number } };
   /** The own plan ordered for the year, null at peace, why the order was refused, and what was paid for missiles. */
@@ -177,7 +182,7 @@ function satelliteShares(state: GameState, id: string, store: 'satelliteShares' 
 function loanAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.loans));
   for (const e of state.calcLog.entries) if (e.rule.startsWith('loan') || e.rule === conquestRule) for (const ch of e.changes) if (ch.address.startsWith('world.loans.')) keys.add(ch.address.split('.')[2]);
-  return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.loans.${k}`, ...['owed', 'interest', 'missed'].map((what) => `world.loans.${k}.${what}`)]);
+  return [...keys].filter((k) => k.split('|').some((x) => x === id || heirOf(state, x) === id)).sort().flatMap((k) => [`world.loans.${k}`, ...['owed', 'interest', 'missed'].map((what) => `world.loans.${k}.${what}`)]);
 }
 
 interface PastWar { attacker: string; defender: string; sinceTurn: number; endTurn: number; front: number; end: string }
@@ -187,7 +192,9 @@ function warsOf(state: GameState, id: string): PastWar[] {
   const out: PastWar[] = [];
   for (const e of state.calcLog.entries) {
     if (e.rule !== 'peace' && e.rule !== conquestRule) continue;
-    const [attacker, defender] = (e.changes.find((x) => /^world\.wars\.[^.]+$/.test(x.address)) as { address: string }).address.slice('world.wars.'.length).split('|');
+    const war = e.changes.find((x) => /^world\.wars\.[^.]+$/.test(x.address));
+    if (war === undefined) continue; // absorbed in peace
+    const [attacker, defender] = war.address.slice('world.wars.'.length).split('|');
     out.push({ attacker, defender, sinceTurn: e.inputs.sinceTurn, endTurn: e.turn, front: e.inputs.front, end: (e.note as string).split(': ').slice(1).join(': ') });
   }
   for (const w of Object.values(state.wars)) out.push({ attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, endTurn: 0, front: w.front, end: '' });
@@ -422,7 +429,16 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   for (const e of mine) {
     if (e.rule !== conquestRule) continue;
     const country = (e.changes.find((x) => x.address.startsWith('world.conquered.') && x.before === 0) as { address: string }).address.split('.')[2];
-    conquests.push({ country, people: e.result.people, gdp: e.result.gdp, money: e.result.money, landKm2: e.result.landKm2, writtenOff: e.result.writtenOff ?? 0 });
+    conquests.push({ country, people: e.result.people, gdp: e.result.gdp, money: e.result.money, landKm2: e.result.landKm2, byWar: e.inputs.missed === undefined, debts: e.result.debts ?? 0, credits: e.result.credits ?? 0, debtsGone: e.result.debtsGone ?? 0 });
+  }
+  const loans: YearlyReport['loans'] = [];
+  for (const [key, l] of Object.entries(state.loans)) {
+    if (l.status !== 3 || (l.lender !== countryId && l.borrower !== countryId)) continue;
+    const owes = l.borrower === countryId;
+    const maker = key.split('|')[owes ? 1 : 0];
+    let paid = 0;
+    for (const e of entryById.values()) if (e.rule.startsWith('loan') && e.changes.some((x) => x.address === `world.loans.${key}.owed`)) paid += (e.result.interest ?? 0) + (e.result.repaid ?? 0);
+    loans.push({ with: owes ? l.lender : l.borrower, owes, amount: l.amount, owed: l.owed, missed: l.missed, from: maker === countryId ? '' : maker, paid });
   }
   const regions: YearlyReport['regions'] = { list: regionsOf(state, countryId).filter((id) => state.conquered[id].turn <= turn).map((id) => ({ id, conqueror: state.conquered[id].conqueror, turn: state.conquered[id].turn, share: end[`world.conquered.${id}`] })),
     points: 0, penalty: conquestPenalty(state, countryId, turn + 1) };
@@ -431,7 +447,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   const oil = mine.find((e) => e.rule === 'supplyPurchase');
   const supplies = used === undefined ? null : { soldiers: used.inputs.soldiers, food: used.inputs.food, oil: used.inputs.oil, oilShare: used.result.oilShare, foodShare: used.result.foodShare };
   const oilForAttack = { bought: oil?.result.oilKbdBought ?? 0, missing: oil === undefined ? 0 : oil.inputs.oilKbdAsked - oil.result.oilKbdBought };
-  return { satellites, civilSatellites, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, conquests, regions, warOrder };
+  return { satellites, civilSatellites, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, conquests, loans, regions, warOrder };
 }
 
 function num(n: number): string {
@@ -528,7 +544,8 @@ export function reportText(r: YearlyReport): string[] {
   if (m.closed) lines.push('the country takes no immigrants');
   if (m.refused !== '') lines.push(`order for the borders ${m.refused}`);
   if (r.weariness.years > 0) lines.push(`war weariness: ${r.weariness.years} years, ${signed(-r.weariness.points)} happiness`);
-  for (const x of r.conquests) lines.push(`conquered ${x.country}: ${num(x.people)} people, GDP ${num(x.gdp)}, money ${num(x.money)}, land ${num(Math.round(x.landKm2))} km²${x.writtenOff > 0 ? `; its loans of ${num(x.writtenOff)} are written off` : ''}`);
+  for (const x of r.conquests) lines.push(`${x.byWar ? 'conquered' : 'absorbed after missed instalments:'} ${x.country}: ${num(x.people)} people, GDP ${num(x.gdp)}, money ${num(x.money)}, land ${num(Math.round(x.landKm2))} km²${x.debts > 0 ? `; its debts, now ours: ${num(x.debts)}` : ''}${x.credits > 0 ? `; what others owed it, now owed to us: ${num(x.credits)}` : ''}${x.debtsGone > 0 ? `; debts between us, gone: ${num(x.debtsGone)}` : ''}`);
+  for (const x of r.loans) lines.push(`${x.owes ? `loan from ${x.with}` : `loan to ${x.with}`}: ${num(x.owed)} still owed, ${num(x.paid)} paid this year${x.missed > 0 ? `, warning: ${x.missed} instalments missed in a row` : ''}${x.from === '' ? '' : `, taken over from ${x.from}`}`);
   if (r.regions.list.length > 0) lines.push(`regions: ${r.regions.list.map((x) => `${x.id} (since year ${x.turn}, ${num(Math.round(x.share * 1000) / 10)}% of our people)`).join(', ')}: ${signed(-Math.round(r.regions.points * 100) / 100)} happiness`);
   if (r.regions.penalty.points > 0) lines.push(`conquest penalty: ${signed(-r.regions.penalty.points)} in the relation target with every country${r.regions.penalty.permanent > 0 ? `, ${num(r.regions.penalty.permanent)} of it for ever` : ''}${r.regions.penalty.left > 0 ? `, the rest ends first in ${r.regions.penalty.left} turns` : ''}`);
   for (const p of r.peaces) {

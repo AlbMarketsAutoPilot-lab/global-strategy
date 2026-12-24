@@ -312,13 +312,22 @@ function borders(p: PlayerView): HTMLElement[] {
     hint(`People come when our happiness is above 20, at most ${percent(highestShare)} of our people a year. Each percent above ${percent(freeShare)} costs ${pointsPerPercent} happiness in that year. Our people can always leave.`)];
 }
 
+/** Its running loans, with those it took over from conquered countries, and the warnings (sections 31 and 35.3). */
+function loans(p: PlayerView): HTMLElement[] {
+  const all = p.year?.loans ?? [];
+  if (all.length === 0) return [];
+  const row = (x: (typeof all)[number]): [string, string] => [`${x.owes ? 'We owe' : 'Owed to us by'} ${nameOf(x.with)}${x.from === '' ? '' : `, taken over from ${nameOf(x.from)}`}`, `${short(x.owed)}; ${x.paid > 0 ? `${short(x.paid)} ${x.owes ? 'paid' : 'received'} last year` : 'nothing paid last year'}`];
+  const warnings = all.filter((x) => x.owes && x.missed > 0).map((x) => hint(`Warning ${x.missed} of ${p.absorbAfter}: we could not pay the full instalment to ${nameOf(x.with)}. After ${p.absorbAfter} in a row a lender takes our country. One full payment ends the row.`, true));
+  return [heading('Loans'), table(all.map(row)), ...warnings];
+}
+
 /** What it conquered last year, its regions and what they cost. */
 function regions(p: PlayerView): HTMLElement[] {
   const y = p.year;
   if (y === null || y.regions.list.length === 0) return [];
   const { list, points, penalty } = y.regions;
-  return [...y.conquests.flatMap((x) => [heading(`Conquered: ${nameOf(x.country)}`), table([['People', short(x.people)], ['GDP of its last year', short(x.gdp)], ['Money', short(x.money)], ['Land', `${short(x.landKm2)} km²`],
-    ...(x.writtenOff > 0 ? [['Its loans, written off', short(x.writtenOff)] as [string, string]] : [])])]),
+  return [...y.conquests.flatMap((x) => [heading(`${x.byWar ? 'Conquered' : 'Taken after missed loan payments'}: ${nameOf(x.country)}`), table([['People', short(x.people)], ['GDP of its last year', short(x.gdp)], ['Money', short(x.money)], ['Land', `${short(x.landKm2)} km²`],
+    ...([['Its debts, now ours', x.debts], ['Owed to it, now to us', x.credits], ['Debts between us, gone', x.debtsGone]] as [string, number][]).filter(([, n]) => n > 0).map(([k, n]): [string, string] => [k, short(n)])])]),
     heading('Our regions'), table(list.map((x): [string, string] => [`${nameOf(x.id)}, since turn ${x.turn}`, `${percent(x.share)} of our people`])),
     hint(`Conquered people are unhappy: −${plain(points, 1)} happiness.${penalty.points > 0 ? ` Every country likes us less: −${plain(penalty.points)} in relations${penalty.permanent > 0 ? `, ${plain(penalty.permanent)} of it for ever` : ''}${penalty.left > 0 ? `; ${penalty.permanent > 0 ? 'the rest' : 'it'} ends in ${penalty.left} turns` : ''}.` : ''}`)];
 }
@@ -336,7 +345,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   const { years, points } = p.weariness;
   const one = (n: number): string => plain(n, n % 1 === 0 ? 0 : 1);
   const weary = years > 0 ? [hint(`War weariness: ${one(years)} ${years === 1 ? 'year' : 'years'}, −${one(points)} happiness. It also lowers morale: below 50% the army gives up. It grows while we stand on foreign land, or at the border in a war that we declared.`)] : [];
-  return [...(p.defence ? ministry(p, p.defence, names) : []), ...lastYear(p), ...regions(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
+  return [...(p.defence ? ministry(p, p.defence, names) : []), ...lastYear(p), ...loans(p), ...regions(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
     heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p), ...shared(p), ...civilSatellites(p), ...borders(p),
