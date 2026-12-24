@@ -4,6 +4,7 @@
 // Phase 12 step 1 (forces.ts): stage 2 also pays the upkeep of the forces after the loans and takes orders for the split of the defence money, stage 3 places soldiers, stage 4 builds new power after research has its metals, stage 8 buys its materials; none without a defence share.
 // Phase 12 step 3 (wars.ts): stage 2 ends with the war plans and missiles, stage 6 declares wars after the sanctions and fights the battles after the spies; none without orders.
 // Phase 12 step 4 (peace.ts): stage 2 pays tributes between the loans and the upkeep, stage 6 takes offers of peace and their answers between the sanctions and new wars; none without wars.
+// Phase 12 step 5d (supplies.ts): stage 4 takes the oil of an attack after the new forces and adds its food to what the people eat, stage 8 buys the oil for the next year after the materials of the forces; none without wars.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';

@@ -211,7 +211,7 @@ Turn 1 example: no capital, so everyone works in agriculture and services. Effec
 
 Later example (industry): 500,000 effective workers, capital 750 million (k = 1.5, boost 2.2), science level 5 (boost 1.5), supply 0.8 from an oil shortage. Output = 500 million × 2.2 × 1.5 × 0.8 = 1.32 billion; 1.65 billion without the shortage.
 
-**Food — Agreed (values to test).** Every person needs 1 food unit per turn, whatever their age.
+**Food — Agreed (values to test).** Every person needs 1 food unit per turn, whatever their age. A soldier on the attack needs 1 more, 2 more across the sea (section 48).
 
 ```latex
 \text{Food units} = \frac{\text{Agriculture output}}{250}
@@ -788,7 +788,7 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 
 | Part | Shows | Allows |
 | --- | --- | --- |
-| Left, the big map (as in KAJ) | Own country and neighbours, with their capitals. Changes as borders change. In a war: the waves (section 48) and one army marker per side at the front line, which moves when the turn ends; the enemy's numbers only with a spy report (look: to be decided in Phase 12, step 5b). | Click a neighbour: alliance, trade, loan, spying, war. Click the enemy: this year's war plan. Only neighbours can be attacked. |
+| Left, the big map (as in KAJ) | Own country and neighbours, with their capitals. Changes as borders change. In a war: the waves (section 48) and one army marker per side at the front line, which moves when the turn ends; the marker shows Land, Air, Sea and Space, of an attacking army only the forces at the front; the enemy's numbers only with a spy report. | Click a neighbour: alliance, trade, loan, spying, war. Click the enemy: this year's war plan. Only neighbours can be attacked. |
 | Top right, the world map | Whole world, without capitals; can go full screen | Contact and trade with any country, from stage 3 |
 | Bottom right, the capital | A view of the capital with the palace and a building for each ministry | Click a building: its data and decisions. Palace: budget, taxes, system of government; Defence: the five forces; the others: their departments |
 
@@ -958,7 +958,16 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 
 **Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home.
 
-**Morale:** +3% per military science level (at most 60%), happiness from −20% to +20%, culture up to +10%, and +10% for one year for the side that won the last year.
+**Morale (changed on 24 December 2026, values to test)** starts at 100%, and these points are added; it never falls below 10%:
+
+| Part | Points |
+| --- | --- |
+| Military science | +3 per level, at most +60 |
+| Happiness | −20 to +20 |
+| Culture | up to +10 |
+| Won the last year's battle | +10 for one year |
+| War weariness | −2 for each of the first 4 years, −15 for each year after, × the factor of the system (see below) |
+| Missing supplies of an attack | up to −40 (see below) |
 
 **War plan — Agreed.** Each side secretly chooses one plan a year; there are no dice. The better plan gives +25% strength, the worse −20%, the same plan nothing. A successful spy sees the enemy's forces and its plan. A country without orders chooses strong defence.
 
@@ -969,6 +978,24 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 | Strong defence | Own ground losses × 0.5; wins back lost ground but never crosses the border | Fast attack |
 
 An order is for one year. Spies only inform: the army always uses the plan that was ordered.
+
+**Attack or stay home — Agreed (24 December 2026).** The yearly order also says which share of each force attacks; without it, all attack.
+
+- On foreign land, and at the border or the coast, only the forces that attack fight. What stays at home has no losses and needs no supplies. On its own land a country always fights with everything.
+- At the border and the coast a country with a strong defence stays at home. If both stay at home there is no battle that year. If both want to attack across a land border, the country that declared the war does; across the sea, the stronger fleet, the attacked country only with carriers.
+- If all stay at home while a country holds foreign land, its army goes back to the border.
+- A country without orders keeps a strong defence and never attacks.
+
+**Supplies of an attack — Agreed (24 December 2026, values to test).** Every soldier on the attack needs supplies each year; soldiers at home need nothing extra.
+
+| Per attacking soldier | On land | Across the sea |
+| --- | --- | --- |
+| Food, beside the normal food | 1 | 2 |
+| Oil | 5 | 10 |
+
+- **Oil:** the defence department buys it a year ahead, 5% more than the need that the own mines do not cover, before it builds new forces. If its money is not enough, the economy department pays when it has more left; without this the first year of a war could not be supplied. Power plants do not burn this oil.
+- **Food** is added to what the country eats, and its people pay for imports. If the country lacked food last year, the attackers lack the same share.
+- Missing supplies lower morale by up to 40 points, by the shorter of the two.
 
 **The battle — Agreed (23 December 2026, values to test).** Only power with soldiers fights. "Share" is a side's part of the two strengths that meet.
 
@@ -992,7 +1019,7 @@ Across the sea (ships do nothing in a war on land):
 2. Each year air defence hits bombers and drones, the survivors hit the ground forces, then the ground forces push the front. New forces join after the battle.
 3. The front moves by 4 × (own share of the strength of both sides − 50%) of the country, so a strong army takes several waves in a year. If both sides have nothing, it does not move.
 4. To hold a wave the winner needs ground forces: 1 unit per 2,000 people for the whole country, a quarter of that per wave.
-5. If the attacked side pushes the front back over the border, the waves of the attacker's own country fall.
+5. An army that is pushed back stops at the border for that year. The next year the attacked side can cross it, and then the waves of the attacker's own country fall.
 6. **When the fourth wave falls, the capital is lost and the country is conquered** (section 29).
 7. Each lost wave costs the country 10% of its output while it is red. It works like a strike: every sector stands still by that share from the next year, and those workers are not unemployed.
 8. With several enemies each has its own front, and a country's forces are split in proportion to theirs. A country falls when their waves together reach four; the one that took most gets it.
@@ -1000,7 +1027,7 @@ Across the sea (ships do nothing in a war on land):
 
 With twice the strength an attacker wins in about 2 years, with three times in 1 or 2.
 
-**Length and peace — Agreed (changed on 24 December 2026).** A war has no fixed end. It ends when a capital falls or when both sides agree on peace. Until conquest is built, the country that lost its capital pays tribute. In every peace all waves go back.
+**Length and peace — Agreed (changed on 24 December 2026).** A war has no fixed end. It ends when a capital falls, when both sides agree on peace, or when an army gives up. Until conquest is built, the country that lost its capital pays tribute. In every peace all waves go back.
 
 | Who | Can offer |
 | --- | --- |
@@ -1010,6 +1037,7 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 - **One side proposes, the other must answer yes or no.** No means that the war goes on, and either side can propose again. An offer comes before the year's battle, so an agreed peace stops that battle.
 - One proposal a year in each war; if both sides propose in the same year, the one of the attacked country counts.
 - In an alliance only the country that was attacked proposes and answers. When the war ends, it ends for all its allies (built with the Military alliance).
+- **An army gives up** when its morale without science is below 50% after the battle. On foreign land it goes home and nobody pays; otherwise its country pays tribute. If both would give up, the one with the lower morale does. A country in this state cannot declare a war.
 - After every peace neither may attack the other for 10 turns, or until the tribute is paid if that takes longer.
 
 **War weariness — Agreed (24 December 2026, values to test).** Every country counts its years of war weariness.
@@ -1017,6 +1045,7 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 - One more after each year of battle for the side on foreign land, or, with the front at the border, for the country that declared the war; at most 15. When the front crosses the border the other side starts to count, and the first keeps its years.
 - In peace half a year fades each year, during a war nothing. So one war after another hurts more.
 - Happiness falls by 1 point for each of the first 5 years and by 4 for each year after, × 1.5 in the democracies, 1 in Autocracy and AI Technocracy, 0.75 in a Single-Party State, 0.5 under Military Rule (after 8 years −25.5, −17, −12.75 and −8.5).
+- It also lowers morale, by the same factors. Without victories or other losses an army gives up after about 6 years in the democracies, 7 in Autocracy and AI Technocracy, 8 in a Single-Party State and 11 under Military Rule. So a war between equal armies is over after about 10 years.
 
 **Tribute:** 10% of the loser's budget each turn for 10 turns. The loan is paid first, then the tribute. A country that cannot pay the full tribute pays what it has left, and that turn does not count towards the 10. After 3 such turns in a row the peace ends, and the winner may attack again at once; before that neither may attack the other. A missed tribute alone never conquers a country. Tribute is not a loan and does not count toward the one-loan limit. The budget is the national income of the turn, without the reserve; a year without income counts as missed; missed money is not owed later. The winner can spend it at once, and it counts in its national budget of the next turn. Of several tributes the oldest is paid first.
 
@@ -1090,7 +1119,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 | Result | Effect |
 | --- | --- |
-| Spying power higher than counter-spying | Success: full report on the target (the seven forces, soldiers, war plan, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
+| Spying power higher than counter-spying | Success: full report on the target (the seven forces, soldiers, war plan and which forces attack, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
 | Equal or lower | Caught: the relation with the target drops by 10 at once |
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
@@ -1267,6 +1296,7 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 | Battleship or carrier | Iron 4, oil 2 |
 | Unit of bombers or air defence | Bauxite 1, oil 1 |
 | Unit of drones | Rare earths 0.5, bauxite 0.5 |
+| Soldier on the attack, per year | Food 1, oil 5; across the sea twice as much (section 48) |
 | Research, per 100 points | Rare earths 0.1, lithium 0.1, copper 0.2 |
 | One generic wonder | 500 iron or timber |
 
