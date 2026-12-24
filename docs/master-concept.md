@@ -1409,6 +1409,7 @@ Fifteen phases, each designed, built and tested before the next. The economy is 
 | 11. Intelligence | Investment, personnel, accuracy, operations, risk, detection, No spying alliances | Effectiveness depends only on developed capability |
 | 12. Military | Five forces, personnel, equipment, war plans, the front in waves, atomic bombs, conquest (also after 3 missed instalments), uprisings, vassals, Military alliances | No starting military; every action has a measurable cost |
 | 13. AI | Same rules as player, random models, decisions on budget, taxes, workforce, trade, loans, alliances, vassals, war | Identical treatment, varied outcomes, reproducible by seed |
+| 13b. Fun check (added by the owner, 24 December 2026) | Many AI-only games measured with the standards of KAJ: empty turns, lead changes, close finishes, fairness, skill, no stuck countries, every tool used | Every target is met, or the owner accepts the result; a missed target means changing rules before the real interface is built |
 | 14. Rankings and victory | Ranking formulas, periods, tie-breaks, history | Every ranking comes from game data |
 | 15. Interface and balancing | Map modes, dashboards, annual reports; full AI-only and one-human simulations over decades | No broken calculations or unexplained advantages over decades |
 

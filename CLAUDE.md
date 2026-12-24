@@ -549,6 +549,32 @@ Waiting: when the AI makes war (Phase 13); the full game screen and the design o
 
 Update this table when a step is done.
 
+## 6m. Phase 13b — Fun check (added by the owner, 24 December 2026)
+
+Right after the first version of the AI (Phase 13) and before the real interface (Phase 15). It follows KAJ's balance lab (`docs/balance-lab.md` there). Nothing is built yet; the targets are start values, to test. "Now" = test plan without an AI, one seed, 40 turns.
+
+| Standard | KAJ | Target here | Now |
+|---|---|---|---|
+| Boredom: empty turns (nothing gained, nothing to decide) | 25% (100 turns) | at most 25% | about 36% |
+| Excitement: lead changes per 100 turns | 10.5 | at least 10, between more than 2 countries | 4 in 40 turns, only India and China |
+| Close finish | about 50% won by 3 points or less | second place has 95% of the winner's score in at least 40% of games | needs Phase 14 |
+| Fair choices | each of 4 profiles wins 20 to 30% | each of the 6 systems wins 8 to 30%; no kind of victory more than 40% | market democracy +8% GDP |
+| Skill counts | the hard robot beats the easy one in 88 to 95% | the strong AI beats the weak one with the same country in at least 85% | — |
+| Never stuck | stuck-state checker, longest blocked streak 2 turns | every country always has a useful order; at most 2 blocked turns in a row | — |
+| Out of the game | "go home" counted | at most 10% of played countries conquered before turn 50 | needs step 6 |
+| Every tool is used | robots pay for 39 to 59% of trips | each main tool (trade, alliances, loans, spies, satellites, war) used in at least 20% of games | — |
+
+- Method, as in KAJ: on a temporary copy, never in the game itself; every rule change is measured before and after; a good result is confirmed with new seeds. At least 100 games for each line (a share is then accurate to about ±10 points), in the background.
+- Close finish and the kinds of victory are measured again after Phase 14. Robots cannot measure whether people enjoy the game; that needs real players.
+- Trial of other starts (asked for by the owner; nothing changed in the game). Today every country already starts with GDP 0, the same technology, system, tax and output per worker; only people and resources differ. 40 turns, one seed; "good play" = market democracy and focused research in 14 countries:
+
+| Start | Empty turns | Lead changes | Largest country, share of GDP | Countries with a neighbour of twice their GDP | Good play gains |
+|---|---|---|---|---|---|
+| Today | 36% | 4 | 21% | 114 | 5 places |
+| + 20 billion for everyone | 37% | 4 | 19% | 114 | 8 places |
+| Half-way: people and resources by the square root of the population | 22% | 2 | 5% | 100 | 10 places |
+| All countries with the same population, resources in proportion | 6% | 20 | 1% | 0 | 77 places |
+
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
 A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5f (section 6l).
