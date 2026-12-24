@@ -340,6 +340,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5e | Military satellites, rare and expensive single objects, no force | 47 to 49 | price, science, what they see | high | Done |
 | 5e-2 | Sharing and selling what satellites see (added by the owner, 24 December 2026) | 17, 48, 49 | relation gain, limit per satellite | high | Done |
 | 5e-3 | Civil satellites as real objects (added by the owner, 24 December 2026) | 47, 48 | price, benefits | medium | Done |
+| 5e-4 | Balance: quality of life, fair score, border policy, measuring tool (added by the owner, 24 December 2026; trials in section 6m) | 8, 13, 45, 54 | power 0.1, happiness, cost of fast immigration | high | Plan to be approved |
 | 5f | Yearly report from the generals | 41, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
@@ -587,6 +588,16 @@ Right after the first version of the AI (Phase 13) and before the real interface
 | Fair score + small-country bonus | 6% | 8 and 7 | 4 | 6 to 7 | about 0 | 38 |
 
   The bonus alone, ranked by GDP, changes almost nothing (2 lead changes), and world GDP is 3 to 7% lower. With a power of 0.25 there are 8 and 13 lead changes, but world GDP is 15% lower and the smallest countries become the richest per person by far. Not tested: war, conquest and the five victories.
+
+**Quality of life (idea of the owner, 24 December 2026; tested in a copy, plan of step 5e-4 not approved yet, nothing built).** Fewer people = better quality of life = more output per worker: (57.8 million ÷ population of this year) ^ 0.1, a smooth curve, at most +50%, not for farming, mining and energy (India −28%, half of India −22%, Iceland +50%). It replaces the "small-country bonus" above. A density version was dropped: it helps Russia, Canada and the USA, and 32 of the 70 smallest countries are denser than the world. "With happiness" = also 20 × the change in output as happiness points (Iceland +10, India −6). 2 runs of 40 turns each, ranked by the fair score:
+
+| | Lead changes | Different leaders | Small countries in the top 10 | Good play gains | World GDP | Countries above +20 happiness |
+|---|---|---|---|---|---|---|
+| Today's rules | 4 and 4 | 2 | 3 to 4 | 31 to 38 places | — | 12 |
+| Quality of life | 9 and 7 | 4 to 5 | 6 to 7 | 36 to 42 | −5 to −7% | 47 to 53 |
+| With happiness | 16 and 13 | 8 | 7 | 38 to 49 | −5 to −7% | 78 to 89 |
+
+  Border policy (owner's idea: emigration stays, a country can refuse immigrants, and a minister warns), tested with mixed systems and taxes, where people migrate: with happiness 58 and 140 million migrants in 40 turns (today's rules 42 and 37), up to 11% of a small country's people in one year, Estonia 4 times as many people. Open borders were nearly always better: the 30 largest small receivers had +19% and +78% GDP, the same GDP per person and 3 to 4 better places than with closed borders. So closing is no real choice until fast immigration costs something. If only some countries close, the others get up to 41% in one year, so a yearly limit is needed. The rule "closing the borders" in section 46 is something else (tourism and spies).
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
