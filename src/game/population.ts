@@ -3,6 +3,9 @@
 // fixed numbers of the agreed formula (+20 and ÷200 for happiness, ÷10 for health, ×2 for famine) stay here.
 // Science (Phase 7 step 6, section 47; owner, 22 December 2026): Medicine lowers deaths at every age, Public health those of
 // children and Longevity those of the elderly; levels on the same deaths are added. Each Longevity level is one more working year.
+// Borders (Phase 12 step 5e-4; owner, 24 December 2026): a country with closed doors takes nobody in, the others at most
+// settings.immigration.highestShare of their people a year. What does not fit is shared among the other receivers; who finds no place stays
+// home. Fast immigration costs happiness in the same year (arrivalPoints, used in happiness.ts).
 import { settings as defaultSettings, type Settings } from './settings.ts';
 import { levelOf } from './effects.ts';
 import type { GameState } from './state.ts';
@@ -241,10 +244,11 @@ function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: M
     const h = inputsOf(c.data.id).happiness;
     happiness.set(c.data.id, h);
     list.push({ id: c.data.id, population: startPopulation.get(c.data.id) as number, workingAge: c.people.workingAge,
-      happiness: h, workers: { ...c.workers } });
+      happiness: h, workers: { ...c.workers }, closed: c.bordersClosed === 1 });
   }
   const plan = migrationPlan(list, s);
   const before = state.ledger.outside[migrationAccount] ?? 0;
+  const closedDoors: Record<string, number> = plan.closedDoors > 0 ? { closedDoors: plan.closedDoors } : {};
   if (plan.noDestination) {
     for (const m of list) {
       const would = emigrationCount(m.population, m.happiness, m.workingAge, s);
@@ -252,8 +256,8 @@ function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: M
       calculate(state, {
         rule: 'emigration', section: '8', subject: m.id,
         inputs: { population: m.population, happiness: m.happiness, emigrationDivisor: s.emigrationDivisor,
-          wouldLeave: would, countriesAboveThreshold: 0 },
-        result: { emigrants: 0, noDestinationStayHome: 1 },
+          wouldLeave: would, countriesAboveThreshold: plan.closedDoors, ...closedDoors },
+        result: { emigrants: 0, noDestinationStayHome: 1, stayHome: would },
       });
     }
     return;
@@ -267,9 +271,9 @@ function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: M
       rule: 'emigration', section: '8', subject: e.id,
       inputs: { population: startPopulation.get(e.id) as number, happiness: happiness.get(e.id) as number,
         emigrationDivisor: s.emigrationDivisor, workingAge: c.people.workingAge, workforceShare: s.workforceShare,
-        brainDrainSkilled: brainDrainWeights.skilled, brainDrainExpert: brainDrainWeights.expert },
-      result: { emigrants: e.people, workersUnskilled: e.workers.unskilled, workersSkilled: e.workers.skilled, workersExpert: e.workers.expert },
-      sets: [{ address: `${e.id}.people.workingAge`, value: c.people.workingAge - e.people }, ...yearGroupSets(c, moves)],
+        brainDrainSkilled: brainDrainWeights.skilled, brainDrainExpert: brainDrainWeights.expert, ...closedDoors },
+      result: { emigrants: e.people, workersUnskilled: e.workers.unskilled, workersSkilled: e.workers.skilled, workersExpert: e.workers.expert, ...(e.stayHome > 0 ? { stayHome: e.stayHome } : {}) },
+      sets: e.people === 0 ? [] : [{ address: `${e.id}.people.workingAge`, value: c.people.workingAge - e.people }, ...yearGroupSets(c, moves)],
       moves,
     });
   }
@@ -280,7 +284,7 @@ function migrationStage(state: GameState, inputsOf: InputsOf, startPopulation: M
     calculate(state, {
       rule: 'immigration', section: '8', subject: i.id,
       inputs: { worldEmigrants: plan.worldEmigrants, population: startPopulation.get(i.id) as number,
-        happiness: happiness.get(i.id) as number, threshold: immigrationThreshold },
+        happiness: happiness.get(i.id) as number, threshold: immigrationThreshold, highestShare: s.immigration.highestShare, ...closedDoors },
       result: { immigrants: i.people, workersUnskilled: i.workers.unskilled, workersSkilled: i.workers.skilled, workersExpert: i.workers.expert },
       sets: [{ address: `${i.id}.people.workingAge`, value: c.people.workingAge + i.people }],
       moves,
@@ -409,6 +413,8 @@ export interface MigrationCountry {
   happiness: number;
   /** Workers by level now. */
   workers: Workers;
+  /** Takes nobody in (borders.ts); missing = open doors. */
+  closed?: boolean;
 }
 
 export interface MigrationFlow {
@@ -420,22 +426,64 @@ export interface MigrationFlow {
 }
 
 export interface MigrationPlan {
-  emigration: MigrationFlow[];
+  /** stayHome = those who wanted to leave but found no place. */
+  emigration: (MigrationFlow & { stayHome: number })[];
   immigration: MigrationFlow[];
   /** World emigrants this turn (after the no-destination rule). */
   worldEmigrants: number;
   /** True when there were would-be emigrants but no country had H above +20. */
   noDestination: boolean;
-  /** Would-be emigrants before the no-destination rule. */
+  /** Would-be emigrants before the no-destination rule and the yearly limits. */
   wouldBeEmigrants: number;
+  /** Countries with H above +20 that take nobody in. */
+  closedDoors: number;
 }
+
+/** Whole people (at most `total`) for receivers with these weights, none above its limit: who does not fit is shared among the others. */
+export function shareWithLimits(total: number, weights: readonly number[], limits: readonly number[]): number[] {
+  const out = weights.map(() => 0);
+  let open: number[] = [];
+  for (let i = 0; i < weights.length; i++) if (weights[i] > 0) open.push(i);
+  let left = total;
+  while (left > 0 && open.length > 0) {
+    let sum = 0;
+    for (const i of open) sum += weights[i];
+    const parts = splitAmount(left, open.map((i) => weights[i] / sum), 1);
+    const full = open.filter((i, n) => parts[n] >= limits[i]);
+    if (full.length === 0) {
+      open.forEach((i, n) => { out[i] = parts[n]; });
+      break;
+    }
+    for (const i of full) {
+      out[i] = limits[i];
+      left -= limits[i];
+    }
+    open = open.filter((i) => !full.includes(i));
+  }
+  return out;
+}
+
+/** The arrivals of this turn as a share of the people at its start, by country, from the log; the others are missing. */
+export function arrivalsNow(state: GameState): Map<string, number> {
+  const out = new Map<string, number>();
+  const { entries } = state.calcLog;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
+    const e = entries[i];
+    if (e.rule === 'immigration') out.set(e.subject, e.result.immigrants / e.inputs.population);
+  }
+  return out;
+}
+
+/** Happiness points that this share of arrivals costs in its year. */
+export const arrivalPoints = (share: number, s: Settings): number => s.immigration.pointsPerPercent * 100 * Math.max(0, share - s.immigration.freeShare);
 
 /**
  * World migration for one turn (section 8). Countries with H below 0 lose population × |H| ÷ emigrationDivisor
  * working-age people; round(emigrants × workforceShare) of them are workers, taken by level with the brain-drain
  * weights. All the world's emigrants, and each level's emigrant workers, are split in whole people to the countries
- * with H above +20 in proportion to (H − 20) × population. Nobody is created or lost. When no country has H above
- * +20, settings.emigrantsWithNoDestination decides ("stayHome": nobody leaves).
+ * with H above +20 and open doors in proportion to (H − 20) × population, none above its yearly limit. When all are full, every sender
+ * keeps the same share of its would-be emigrants. Nobody is created or lost. When no country has H above
+ * +20 and open doors, settings.emigrantsWithNoDestination decides ("stayHome": nobody leaves).
  */
 export function migrationPlan(countries: readonly MigrationCountry[], s: Settings = defaultSettings): MigrationPlan {
   for (const c of countries) {
@@ -444,28 +492,34 @@ export function migrationPlan(countries: readonly MigrationCountry[], s: Setting
     }
     if (typeof c.happiness !== 'number' || !Number.isFinite(c.happiness)) throw new Error(`${c.id} happiness must be a finite number: ${c.happiness}`);
   }
-  const emigration: MigrationFlow[] = [];
+  const { highestShare } = s.immigration;
+  if (!(highestShare >= 0)) throw new Error(`immigration.highestShare must be 0 or more: ${highestShare}`);
+  const senders: { c: MigrationCountry; would: number }[] = [];
   let wouldBe = 0;
   for (const c of countries) {
-    const people = emigrationCount(c.population, c.happiness, c.workingAge, s);
-    if (people <= 0) continue;
-    const workers = takeWeighted(c.workers, Math.round(people * s.workforceShare), brainDrainWeights);
-    emigration.push({ id: c.id, people, workers });
-    wouldBe += people;
+    const would = emigrationCount(c.population, c.happiness, c.workingAge, s);
+    if (would <= 0) continue;
+    senders.push({ c, would });
+    wouldBe += would;
   }
   const receivers: MigrationCountry[] = [];
-  for (const c of countries) if (c.happiness > immigrationThreshold && c.population > 0) receivers.push(c);
+  let closedDoors = 0;
+  for (const c of countries) {
+    if (!(c.happiness > immigrationThreshold && c.population > 0)) continue;
+    if (c.closed === true) closedDoors++; else receivers.push(c);
+  }
   if (wouldBe > 0 && receivers.length === 0) {
     if (s.emigrantsWithNoDestination !== 'stayHome') throw new Error(`Unknown emigrantsWithNoDestination: ${s.emigrantsWithNoDestination}`);
-    return { emigration: [], immigration: [], worldEmigrants: 0, noDestination: true, wouldBeEmigrants: wouldBe };
+    return { emigration: [], immigration: [], worldEmigrants: 0, noDestination: true, wouldBeEmigrants: wouldBe, closedDoors };
   }
+  const people = shareWithLimits(wouldBe, receivers.map((c) => (c.happiness - immigrationThreshold) * c.population), receivers.map((c) => Math.floor(c.population * highestShare)));
+  let worldEmigrants = 0;
+  for (const n of people) worldEmigrants += n;
+  const leave = worldEmigrants === wouldBe ? senders.map((x) => x.would) : splitAmount(worldEmigrants, senders.map((x) => x.would / wouldBe), 1);
+  const emigration = senders.map(({ c, would }, i) => ({ id: c.id, people: leave[i], stayHome: would - leave[i], workers: takeWeighted(c.workers, Math.round(leave[i] * s.workforceShare), brainDrainWeights) }));
   const immigration: MigrationFlow[] = [];
-  if (wouldBe > 0) {
-    let sum = 0;
-    for (const c of receivers) sum += (c.happiness - immigrationThreshold) * c.population;
-    const shares: number[] = [];
-    for (const c of receivers) shares.push(((c.happiness - immigrationThreshold) * c.population) / sum);
-    const people = splitAmount(wouldBe, shares, 1);
+  if (worldEmigrants > 0) {
+    const shares = people.map((n) => n / worldEmigrants);
     const byLevel: Record<SkillKey, number[]> = { unskilled: [], skilled: [], expert: [] };
     for (const k of skillKeys) {
       let pool = 0;
@@ -478,5 +532,5 @@ export function migrationPlan(countries: readonly MigrationCountry[], s: Setting
         workers: { unskilled: byLevel.unskilled[i], skilled: byLevel.skilled[i], expert: byLevel.expert[i] } });
     }
   }
-  return { emigration, immigration, worldEmigrants: wouldBe, noDestination: false, wouldBeEmigrants: wouldBe };
+  return { emigration, immigration, worldEmigrants, noDestination: false, wouldBeEmigrants: wouldBe, closedDoors };
 }

@@ -20,6 +20,7 @@ test('section 6 turn-1 example: 5,113,815 effective workers give 5.11 billion, h
   for (const farmers of [0, 2500000, 4063656]) {
     const g = newGame(1);
     const c = g.countries[0];
+    c.qualityOfLife = 1; // tests/balance.test.ts
     const w = splitWorkers(4565906);
     c.jobs = {
       unskilled: { ...allUnassigned(0), agriculture: farmers, services: w.unskilled - farmers },
@@ -107,9 +108,10 @@ test('20 turns: output is always the formula with the workers and capital of the
     assert.equal(entries.length, 140);
     for (const e of entries) {
       const i = e.inputs;
-      const make = (effective: number, capital: number): number => roundDown(formulaOutput({ effective, capital, scienceLevel: 0, productivity: 1, supply: 1 }, settings), 1);
-      const most = Math.floor(1000 * i.servicesEffectiveWorkers + i.servicesCapitalLimit); // step 8
-      assert.equal(e.result.services, Math.min(most, make(i.servicesEffectiveWorkers, i.servicesCapital)));
+      const quality = i.qualityOfLife ?? 1;
+      const make = (effective: number, capital: number, qualityOfLife = 1): number => roundDown(formulaOutput({ effective, capital, scienceLevel: 0, productivity: 1, qualityOfLife, supply: 1 }, settings), 1);
+      const most = roundDown(1000 * i.servicesEffectiveWorkers * quality + i.servicesCapitalLimit, 1); // step 8
+      assert.equal(e.result.services, Math.min(most, make(i.servicesEffectiveWorkers, i.servicesCapital, quality)));
       // Farmland and water are used in whole units, so farming may lose a hair.
       const farms = make(i.agricultureEffectiveWorkers, i.agricultureCapital);
       assert.ok(e.result.agriculture <= farms && e.result.agriculture >= farms - 3000, `${e.subject}: ${e.result.agriculture} of ${farms}`);
@@ -165,6 +167,7 @@ test('jobs: capital ÷ 1,000 in whole people, fewer with robotics; the highest s
 test('the stage uses the capital of agriculture and services', () => {
   const g = newGame(1);
   const c = g.countries[0];
+  c.qualityOfLife = 1;
   const w = effectiveWorkers(c, 'services', settings);
   c.capital.services = w * 1000; // k = 1: boost ×2
   c.output.industry = w * 2000; // last turn's goods output: half of it is the most capital may add (step 8)

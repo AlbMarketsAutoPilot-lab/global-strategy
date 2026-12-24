@@ -3,6 +3,7 @@
 // loans the countries also follow loan-plan.ts (Phase 10), off unless asked for.
 import { agreementStage, type AgreementOrdersOf } from '../game/agreements.ts';
 import { allianceStage, type AllianceOrdersOf, type AllianceResult } from '../game/alliances.ts';
+import { borderStage, type BorderOrdersOf, type BorderResult } from '../game/borders.ts';
 import { inflationStage, taxStage } from '../game/budget.ts';
 import { dealStage, type DealOrdersOf } from '../game/deals.ts';
 import { departmentStage, type ShareOrder } from '../game/departments.ts';
@@ -50,6 +51,8 @@ export type LoanChoice = boolean | 'disasters';
 /** A test's own orders beside the plan (Phase 10 step 3, Phase 9 steps 1 and 3); the after... functions get what happened to them. */
 export interface TestOrders {
   rules?(state: GameState): (countryId: string) => RuleOrders;
+  borders?(state: GameState): BorderOrdersOf;
+  afterBorders?(state: GameState, results: BorderResult[]): void;
   repay(state: GameState): RepayOrdersOf;
   afterPayments?(state: GameState, results: LoanResult[]): void;
   /** The share of the money for defence, or null for no change; the plan's other shares get the rest in proportion. */
@@ -107,7 +110,10 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
   return {
     ...stages,
     taxesAndBudget: (s) => {
-      inflationStage(s); systemStage(s, own?.rules?.(s)); taxStage(s);
+      inflationStage(s); systemStage(s, own?.rules?.(s));
+      const doors = borderStage(s, own?.borders?.(s));
+      own?.afterBorders?.(s, doors);
+      taxStage(s);
       if (withLoans === 'disasters') random?.disasters(s);
       const paid = loanPaymentStage(s, loans?.repay(s));
       own?.afterPayments?.(s, paid);

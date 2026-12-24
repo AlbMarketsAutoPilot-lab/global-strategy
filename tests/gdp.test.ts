@@ -31,6 +31,7 @@ const endOfTurn = (g: GameState): void => { carryOverStage(g); gdpStage(g); };
 test('the turn-1 example of section 6: GDP 5.11 billion from labour alone', () => {
   const g = newGame(1);
   const c = g.countries[0];
+  c.qualityOfLife = 1; // quality of life: tests/balance.test.ts
   c.people = { children: 2500000, workingAge: 6500000, elderly: 1000000 }; // 10 million eat what 2.5 million farmers grow
   c.jobs = {
     unskilled: { ...allUnassigned(0), agriculture: 2500000, services: 1563656 },

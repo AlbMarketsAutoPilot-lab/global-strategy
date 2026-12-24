@@ -22,6 +22,7 @@ const get = (g: GameState, id: string): CountryState => g.countries.find((c) => 
 function trader(): { g: GameState; c: CountryState } {
   const g = newGame(1);
   const c = get(g, 'australia');
+  c.qualityOfLife = 1; // quality of life: tests/balance.test.ts
   c.extractionCapacity.coalKt = 1000000;
   c.jobs = { unskilled: allUnassigned(0), skilled: allUnassigned(0), expert: allUnassigned(0) };
   Object.assign(c.jobs.unskilled, { mining: 1000000, energy: 100000, trade: 500000, services: 1000 });
@@ -81,6 +82,7 @@ test('services: capital adds at most half of the goods output, and every worker 
 test('private money: nothing for a sector at its limit, and services get only up to theirs', () => {
   const g = newGame(1);
   const c = get(g, 'spain');
+  c.qualityOfLife = 1;
   c.peopleMoney = 1e12;
   c.output.industry = 1e9;
   c.capital.trade = 2e8;

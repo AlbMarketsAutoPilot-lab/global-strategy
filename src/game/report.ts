@@ -67,6 +67,11 @@ export interface YearlyReport {
   warOrder: { plan: WarPlan | null; refused: string; bombersWithMissiles: number; missilesCost: number };
   /** The own years of war weariness at the end of the year, and the happiness points they cost. */
   weariness: { years: number; points: number };
+  /** Quality of life in the year (quality.ts, section 8): what it does to output per worker, and its happiness points. */
+  quality: { factor: number; points: number };
+  /** People who came and went (section 8): share = arrivals ÷ the people at the start of the year, points = happiness this cost, noPlace = those
+   *  who wanted to leave but found no country with room and open doors, closed = the own doors are closed; refused = why an order for them was. */
+  migration: { arrived: number; share: number; points: number; left: number; noPlace: number; closed: boolean; refused: string };
   /** Military satellites (Phase 12 step 5e) at the end of the year and the number ordered; built, and lost because their upkeep was not paid; paid =
    *  their price and what efficiency took; for how many the materials are bought; shortOf; in the war: used up, lost to the enemy, destroyed. */
   satellites: { now: number; goal: number; built: number; unpaid: number; upkeep: number; paid: number; forNextYear: number; shortOf: string; used: number; lost: number; destroyed: number;
@@ -368,14 +373,18 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
       for (const m of state.ledger.moves) if (m.calcId === e.id) warOrder.missilesCost += m.amount;
     }
   }
-  const mood = [...entryById.values()].find((e) => e.rule === 'happiness' && e.subject === countryId);
-  const weariness = { years: end[`${countryId}.warYears`], points: mood?.inputs.warWeariness ?? 0 };
   const mine = [...entryById.values()].filter((e) => e.subject === countryId);
-  const orbit = (rule: string) => mine.find((e) => e.rule === rule);
-  const fought = orbit('spaceBattle');
+  const own = (rule: string) => mine.find((e) => e.rule === rule);
+  const mood = own('happiness');
+  const weariness = { years: end[`${countryId}.warYears`], points: mood?.inputs.warWeariness ?? 0 };
+  const quality = { factor: end[`${countryId}.qualityOfLife`], points: mood?.inputs.qualityOfLife ?? 0 };
+  const [came, went, doors] = [own('immigration'), own('emigration'), own('borders')];
+  const migration = { arrived: came?.result.immigrants ?? 0, share: came === undefined ? 0 : came.result.immigrants / came.inputs.population, points: mood?.inputs.immigration ?? 0,
+    left: went?.result.emigrants ?? 0, noPlace: went?.result.stayHome ?? 0, closed: end[`${countryId}.bordersClosed`] === 1, refused: doors?.result.refused === 1 ? doors.note ?? '' : '' };
+  const fought = own('spaceBattle');
   const orbitYear = (kind: SatelliteKind) => {
     const { count, goal, builtRule, upkeepRule } = satelliteKinds[kind];
-    const [made, kept] = [orbit(builtRule), orbit(upkeepRule)];
+    const [made, kept] = [own(builtRule), own(upkeepRule)];
     const store = kind === 'civil' ? 'civilShares' : 'satelliteShares';
     const satellites: Omit<YearlyReport['satellites'], 'used' | 'lost' | 'destroyed'> = { now: end[`${countryId}.${count}`], goal: end[`${countryId}.${goal}`], built: made?.result.built ?? 0, unpaid: kept?.result.lost ?? 0, upkeep: kept?.result.paid ?? 0,
       paid: made === undefined ? 0 : made.result.effective + made.result.lost, forNextYear: made?.result.forNextYear ?? 0, shortOf: (made?.note ?? '').replace('short of ', ''),
@@ -402,7 +411,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   const oil = mine.find((e) => e.rule === 'supplyPurchase');
   const supplies = used === undefined ? null : { soldiers: used.inputs.soldiers, food: used.inputs.food, oil: used.inputs.oil, oilShare: used.result.oilShare, foodShare: used.result.foodShare };
   const oilForAttack = { bought: oil?.result.oilKbdBought ?? 0, missing: oil === undefined ? 0 : oil.inputs.oilKbdAsked - oil.result.oilKbdBought };
-  return { satellites, civilSatellites, supplies, oilForAttack, weariness, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
+  return { satellites, civilSatellites, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
 }
 
 function num(n: number): string {
@@ -491,6 +500,13 @@ export function reportText(r: YearlyReport): string[] {
     if (w.ownLost === 1) lines.push('  our capital is lost');
     if (w.enemyLost === 1) lines.push('  the enemy\'s capital is lost');
   }
+  if (r.quality.factor !== 1) lines.push(`quality of life: output per worker ${signed(Math.round((r.quality.factor - 1) * 10_000) / 100)}% outside farms, mines and power plants, ${signed(Math.round(r.quality.points * 100) / 100)} happiness`);
+  const m = r.migration;
+  if (m.arrived > 0) lines.push(`${num(m.arrived)} people arrived, ${num(Math.round(m.share * 10_000) / 100)}% of the country${m.points > 0 ? `: ${signed(-Math.round(m.points * 100) / 100)} happiness this year` : ''}`);
+  if (m.left > 0) lines.push(`${num(m.left)} people left the country`);
+  if (m.noPlace > 0) lines.push(`${num(m.noPlace)} people wanted to leave but found no place`);
+  if (m.closed) lines.push('the country takes no immigrants');
+  if (m.refused !== '') lines.push(`order for the borders ${m.refused}`);
   if (r.weariness.years > 0) lines.push(`war weariness: ${r.weariness.years} years, ${signed(-r.weariness.points)} happiness`);
   for (const p of r.peaces) {
     const money = p.tribute === null ? 'no tribute' : `${p.tribute === 'we pay' ? 'we paid' : 'they paid'} ${num(p.paid)} of ${num(p.due)} tribute`;

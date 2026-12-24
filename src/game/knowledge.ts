@@ -21,6 +21,8 @@ export interface PublicData {
   gdp: number;
   system: SystemKey;
   taxRate: number;
+  /** It takes no immigrants. */
+  bordersClosed: boolean;
   /** By the other country; missing = 0. */
   relations: Record<string, number>;
   alliances: { with: string; type: AllianceType }[];
@@ -156,7 +158,7 @@ export function publicData(state: GameState, id: string): PublicData {
   const c = countryWith(state, id);
   const sanctions = Object.values(state.sanctions);
   return {
-    population: c.people.children + c.people.workingAge + c.people.elderly, gdp: c.gdp, system: c.system, taxRate: c.taxRate,
+    population: c.people.children + c.people.workingAge + c.people.elderly, gdp: c.gdp, system: c.system, taxRate: c.taxRate, bordersClosed: c.bordersClosed === 1,
     relations: Object.fromEntries(partners(state.relations, id)),
     alliances: partners(state.alliances, id).filter(([, a]) => a.status === 2).map(([other, a]) => ({ with: other, type: a.type })),
     sanctions: sanctions.filter((x) => x.by === id).map((x) => x.target),

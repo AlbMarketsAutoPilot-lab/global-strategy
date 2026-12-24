@@ -57,7 +57,7 @@ const SCIENCES: Partial<Record<EconomicSectorKey, SubBranchKey[]>> = { agricultu
   manufacturing: ['manufacturing', 'semiconductors'], services: ['services', 'computing'], trade: ['computing'], finance: ['computing'] };
 const levels = (c: CountryState, ...of: SubBranchKey[]): number => of.reduce((a, k) => a + (c.research.level[k] ?? 0), 0);
 const robots = (c: CountryState, k: EconomicSectorKey): number => (k === 'mining' || k === 'industry' || k === 'manufacturing' ? 1 + levels(c, 'robotics') / 10 : 1);
-const boost = (c: CountryState, k: EconomicSectorKey): number => (1 + levels(c, ...(SCIENCES[k] ?? [])) / 10) * robots(c, k);
+const boost = (c: CountryState, k: EconomicSectorKey): number => (1 + levels(c, ...(SCIENCES[k] ?? [])) / 10) * robots(c, k) * (['agriculture', 'mining', 'energy'].includes(k) ? 1 : c.qualityOfLife);
 /** Section 6: A × workers × (1 + 2k ÷ (k + 1)), k = capital ÷ (A × workers). */
 function formula(workers: number, capital: number): number {
   if (workers === 0) return 0;

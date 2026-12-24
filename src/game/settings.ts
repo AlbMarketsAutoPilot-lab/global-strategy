@@ -20,6 +20,14 @@ export const settings = {
   /** OPEN — not in the concept (owner, 17 December 2026: option "stayHome" until decided). What happens to a turn's
    *  emigrants when no country has H above +20: "stayHome" = nobody leaves that turn, so nobody is created or lost. */
   emigrantsWithNoDestination: 'stayHome',
+  /** OPEN — to test (section 8; owner, 24 December 2026, Phase 12 step 5e-4). A country takes in at most highestShare of its people a year; who
+   *  finds no place in another country with open doors stays home. Every percent of arrivals above freeShare costs pointsPerPercent of happiness
+   *  in that year only (section 13). */
+  immigration: { highestShare: 0.03, freeShare: 0.01, pointsPerPercent: 5 },
+  /** OPEN — to test (section 8; owner, 24 December 2026, Phase 12 step 5e-4). Quality of life = (averagePeople ÷ people of the country) ^ power, at
+   *  most `highest`; averagePeople = the people of the world on turn 1 ÷ 140. It multiplies the output per worker outside agriculture, mining and energy;
+   *  happiness: points for a factor of 2, so 10 × (factor − 1). power 0 switches it off. */
+  qualityOfLife: { averagePeople: 57_842_090, power: 0.1, highest: 1.5, happiness: 10 },
   /** OPEN — not in the concept (section 8; owner, 22 December 2026, Phase 5 steps 1 and 4; "allUnassigned" before). Where
    *  each country's workers are on turn 1: "feedThenServices" = enough unskilled farmers to feed the people, up to the
    *  land, water and labour limits, plus farmers for export (food.farmForExport), government staff (governmentStaff), and everyone else in services; "allUnassigned" = nobody is in a sector. */

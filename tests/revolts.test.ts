@@ -5,7 +5,7 @@ import { newGame, type GameState } from '../src/game/state.ts';
 import { systemKeys, type CountryState, type SystemKey } from '../src/game/world-turn1.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { calcSnapshot, calculate, checkCalcLog } from '../src/game/calclog.ts';
-import { economicSectorKeys } from '../src/game/ledger.ts';
+import { economicSectorKeys, skillKeys } from '../src/game/ledger.ts';
 import { inflationStage, taxStage } from '../src/game/budget.ts';
 import { departmentStage } from '../src/game/departments.ts';
 import { demandLimits } from '../src/game/demand.ts';
@@ -91,6 +91,8 @@ function developed(turns: number): GameState {
 
 test('a strike closes half of |H| of every sector, once, and makes nobody unemployed', () => {
   const calm = developed(6);
+  // Scientists do not strike and take their metals first, so factories short of metals would lose a little more than the strike's share.
+  for (const c of calm.countries) for (const k of skillKeys) { c.jobs[k].services += c.jobs[k].research; c.jobs[k].research = 0; }
   const struck = structuredClone(calm);
   const seen = new Set<string>();
   // Two years with the same strike: the demand limits follow last turn's output, and must not add to the damage.
@@ -134,7 +136,7 @@ test('no revolt: unhappiness alone closes nothing', () => {
 test('a forced revolt in a real game: start, damage, tax, end by a lower tax, then a change of system', () => {
   // Little food of its own: at 70% tax the people cannot buy enough, in a world where everyone else pays 50%.
   const id = 'oman';
-  const taxed50 = { ...settings, taxRate: 0.5 } as unknown as Settings;
+  const taxed50 = { ...settings, taxRate: 0.5, qualityOfLife: { ...settings.qualityOfLife, power: 0 } } as unknown as Settings;
   const g = newGame(12345, taxed50, { [id]: 'singlePartyState' });
   const h = newGame(12345, taxed50, { [id]: 'singlePartyState' });
   const c = get(g, id);
@@ -201,7 +203,7 @@ test('20 turns with all systems and many tax rates: births, migration and strike
       else if (e.rule === 'emigration' && p) {
         assert.ok(x < 0, `${e.subject} loses people only when unhappy`);
         out += e.result.emigrants;
-        if (open) assert.equal(e.result.emigrants, Math.round((p.all * -x) / 2000));
+        if (open) { assert.equal(e.result.emigrants + (e.result.stayHome ?? 0), Math.round((p.all * -x) / 2000)); wouldLeave += e.result.stayHome ?? 0; }
         else { assert.equal(e.result.emigrants, 0); wouldLeave += e.inputs.wouldLeave; }
       } else if (e.rule === 'immigration') {
         assert.ok(x > 20, `${e.subject} takes people in only when happy`);
@@ -217,6 +219,6 @@ test('20 turns with all systems and many tax rates: births, migration and strike
     migrants += out;
     stayed += wouldLeave;
   }
-  assert.ok(migrants > 0 && stayed > 0 && moreBirths > 0, 'every case happened');
+  assert.ok(migrants > 0 && moreBirths > 0, 'both happened'); // staying home: tests/balance.test.ts
   t.diagnostic(`${migrants} migrants, ${stayed} stayed home, ${moreBirths} country-turns with more births`);
 });

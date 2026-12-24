@@ -25,14 +25,15 @@ test('every country starts fully staffed: 1 administrator per 100 people, 1 heal
   }
 });
 
-test('staff make no GDP: turn-1 output is A × the other workers; the turn-1 tax still counts everyone', () => {
+test('staff make no GDP: turn-1 output is A × the other workers (× quality of life in services); the turn-1 tax still counts everyone', () => {
   const g = newGame(1);
   let made = 0, all = 0;
   economyStage(g);
   for (const c of g.countries) {
     const staff = c.jobs.skilled.administration + c.jobs.skilled.health + c.jobs.skilled.teaching;
-    assert.ok(Math.abs(c.output.agriculture + c.output.services - (labourOnlyGdp(c, settings) - staff * 2000)) <= 2, c.data.id);
-    made += c.output.agriculture + c.output.services;
+    const farms = c.output.agriculture;
+    assert.ok(Math.abs(farms + c.output.services - (farms + (labourOnlyGdp(c, settings) - farms - staff * 2000) * c.qualityOfLife)) <= 2, c.data.id);
+    made += c.output.agriculture + c.output.services / c.qualityOfLife;
     all += labourOnlyGdp(c, settings);
     assert.equal(c.unemployed, 0, 'staff always have a job');
   }

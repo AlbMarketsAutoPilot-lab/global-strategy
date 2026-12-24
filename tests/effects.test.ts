@@ -28,6 +28,7 @@ const used = (g: GameState, resource: string, reason: string): number =>
 function factories(level: Levels, change: (c: CountryState) => void = () => {}): { g: GameState; c: CountryState; made: () => Record<string, number> } {
   const g = newGame(1);
   const c = get(g, 'australia');
+  c.qualityOfLife = 1; // quality of life: tests/balance.test.ts
   c.jobs = {
     unskilled: { ...allUnassigned(0), services: 1000000, energy: 900000, industry: 100000, trade: 50000 },
     skilled: { ...allUnassigned(0), manufacturing: 20000 },
@@ -44,6 +45,7 @@ function factories(level: Levels, change: (c: CountryState) => void = () => {}):
 
 test('each level acts on its own sectors only; levels on the same output are added, Robotics is multiplied', () => {
   const c = newGame(1).countries[0];
+  c.qualityOfLife = 1;
   const boosted: Partial<Record<SubBranchKey, Partial<Record<SectorKey, number>>>> = {
     agriculture: { agriculture: 1.3 }, mining: { mining: 1.3 }, energy: { energy: 1.3 }, industry: { industry: 1.3 }, manufacturing: { manufacturing: 1.3 }, services: { services: 1.3 },
     semiconductors: { manufacturing: 1.3 }, computing: { services: 1.3, trade: 1.3, finance: 1.3 }, robotics: { mining: 1.3, industry: 1.3, manufacturing: 1.3 },
@@ -61,6 +63,7 @@ test('each level acts on its own sectors only; levels on the same output are add
 
 test('turn 1: every level is 0, so nothing changes; the labour-only GDP never counts science', () => {
   const c = newGame(1).countries[0];
+  c.qualityOfLife = 1;
   assert.deepEqual(c.research.level, {});
   for (const k of economicSectorKeys) assert.equal(totalBoost(boostsOf(c, settings, k), settings), 1);
   assert.deepEqual([foodPerHectare(c, settings), materialsPerOutput(c, 'industry', settings), administratorsWanted(c, settings)], [10, 1, staffNeeded(c, settings).administration]);
@@ -263,7 +266,7 @@ test('private investment in services counts the science of the services', () => 
   const w = 1000 * entry(g, 'production', 'uk').inputs.servicesEffectiveWorkers;
   const goods = c.output.agriculture + c.output.mining + c.output.energy + c.output.industry + c.output.manufacturing;
   // Capital may add half of the goods output: w × 3 × 2K ÷ (K + w) = goods ÷ 2.
-  const extra = goods / 2 / (3 * w);
+  const extra = goods / 2 / (3 * w * c.qualityOfLife);
   assert.ok(extra < 2);
   const i = entry(g, 'privateInvestment', 'uk');
   near(i.inputs.servicesCanUse, Math.min((w * extra) / (2 - extra) - (c.capital.services - (i.result.services ?? 0)), i.result.planned), 2);

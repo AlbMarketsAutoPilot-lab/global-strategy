@@ -47,13 +47,27 @@ export const roboticsIn = (c: CountryState, k: EconomicSectorKey): number => (ro
 export const satelliteOutput = (c: CountryState, s: Settings, k: EconomicSectorKey): number =>
   (k === 'services' || k === 'trade' || k === 'finance' ? effectSize('civilSatellites.output', s.civilSatellites.output) * c.civilBenefit : 0);
 
-/** What raises or lowers the output of one sector of a country: science, Robotics and the system of government. For the trade sector use
+/** Quality of life for this many people (Phase 12 step 5e-4, section 8): above 1 for a small country. Rounded to a ten-thousandth, because
+ *  browsers and Node differ in the last digits of a power. */
+export function qualityFactor(people: number, s: Settings): number {
+  const q: { averagePeople: number; power: number; highest: number } = s.qualityOfLife;
+  if (!(q.averagePeople > 0 && q.power >= 0 && q.highest >= 1)) throw new Error('qualityOfLife needs averagePeople above 0, power 0 or more and highest 1 or more');
+  return q.power === 0 ? 1 : Math.round(Math.min(q.highest, (q.averagePeople / Math.max(1, people)) ** q.power) * 10_000) / 10_000;
+}
+
+/** Where output comes from land, ore and power plants, the number of people changes nothing. */
+const withoutQuality: readonly EconomicSectorKey[] = ['agriculture', 'mining', 'energy'];
+
+/** Happiness points for the quality of life; below 0 in a large country. */
+export const qualityPoints = (c: CountryState, s: Settings): number => s.qualityOfLife.happiness * (c.qualityOfLife - 1);
+
+/** What raises or lowers the output of one sector of a country: science, Robotics, the system of government and the quality of life. For the trade sector use
  *  sectorBoosts, which also counts a Trade alliance. */
 export function boostsOf(c: CountryState, s: Settings, k: EconomicSectorKey): Boosts {
   let scienceLevel = 0;
   for (const b of outputSciences[k]) scienceLevel += levelOf(c, b);
   const satelliteBonus = satelliteOutput(c, s, k);
-  return { scienceLevel, roboticsLevel: roboticsIn(c, k), productivity: productivity(c, s), ...(satelliteBonus > 0 ? { satelliteBonus } : {}) };
+  return { scienceLevel, roboticsLevel: roboticsIn(c, k), productivity: productivity(c, s), ...(satelliteBonus > 0 ? { satelliteBonus } : {}), ...(c.qualityOfLife !== 1 && !withoutQuality.includes(k) ? { qualityOfLife: c.qualityOfLife } : {}) };
 }
 
 /** boostsOf, and in the trade sector what a Trade alliance adds (Phase 9 step 2, section 22). */

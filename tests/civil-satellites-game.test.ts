@@ -107,7 +107,7 @@ test('14 turns with civil satellites follow a model written here', () => {
         const more = 1 + 0.01 * (help.get(id) as number);
         const people = e.inputs.constantA * e.inputs.servicesEffectiveWorkers;
         const k = e.inputs.servicesCapital / people;
-        const each = people * (1 + (e.inputs.servicesScience ?? 0) / 10) * e.inputs.productivity * more;
+        const each = people * (1 + (e.inputs.servicesScience ?? 0) / 10) * e.inputs.productivity * more * c.qualityOfLife;
         const limit = 0.5 * (goods.get(id) as number) * more;
         const work = c.output.services / Math.min(each * (1 + (2 * k) / (k + 1)), each + limit);
         assert.ok(Math.abs(work - 1) < 1e-6 || c.strike > 0, `services of ${id}: ${work}`);

@@ -130,13 +130,15 @@ test('surplus fish and food can be sold; what nobody buys is not stored', () => 
 });
 
 test('without export farming 48 countries are short on turn 1, Egypt most; with it everyone is fed', () => {
-  const a = newGame(1, homeOnly);
+  // Without quality of life, so that a worker makes the same on a farm and in services.
+  const same = (s: Settings): Settings => ({ ...s, qualityOfLife: { ...s.qualityOfLife, power: 0 } }) as unknown as Settings;
+  const a = newGame(1, same(homeOnly));
   nextTurn(a);
   const short = a.countries.filter((c) => c.food.shortage > 0.001);
   assert.equal(short.length, 48);
   close(get(a, 'egypt').food.shortage, 0.966, 0.001);
   close(a.prices.food as number, 293, 1); // need ÷ grown = 1.17
-  const b = newGame(1);
+  const b = newGame(1, same(settings));
   nextTurn(b);
   for (const c of b.countries) assert.ok(c.food.shortage < 1e-6, c.data.id);
   assert.equal(b.prices.food, 250);

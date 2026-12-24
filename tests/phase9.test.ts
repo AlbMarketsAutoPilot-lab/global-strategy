@@ -25,7 +25,7 @@ import { goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceK
 import { distanceKm } from '../src/maps/distance.ts';
 import { world } from './loans-game.ts';
 
-const TURNS = 25; // the first alliances begin on turn 6 or later, last 10 turns and can be renewed
+const TURNS = 28; // the first alliances begin on turn 6 or later, last 10 turns and can be renewed
 const priced = resourceKeys.filter((r) => r !== 'farmlandHa' && r !== 'waterKm3');
 const pairOf = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const otherOf = (pair: string, id: string): string => pair.split('|').find((x) => x !== id) as string;
@@ -57,6 +57,7 @@ function mixedGame(check: boolean): Run {
   const full: Run['full'] = [];
   const ids: string[] = [];
   let dice = 42;
+  let renewals = 0; // there are few of them, so they are accepted, refused and left open in turn
   const rnd = (n: number): number => { dice = (dice * 1103515245 + 12345) % 2147483648; return Math.floor((dice / 2147483648) * n); };
   const place = (id: string): number => ids.indexOf(id);
   const silent = (id: string): boolean => place(id) % 6 === 1;
@@ -174,7 +175,7 @@ function mixedGame(check: boolean): Run {
     for (const [k, a] of mine) {
       const b = otherOf(k, id);
       if (leave.get(id) === b) continue;
-      if ((a.status === 1 || a.renewal === 1) && a.proposedBy !== id) { const n = rnd(10); if (n < 6) o.accept.push(b); else if (n === 6 || (n === 7 && a.renewal === 1)) o.refuse.push(b); }
+      if ((a.status === 1 || a.renewal === 1) && a.proposedBy !== id) { const n = a.renewal === 1 ? [0, 6, 9][renewals++ % 3] : rnd(10); if (n < 6) o.accept.push(b); else if (n === 6) o.refuse.push(b); }
       else if (a.status === 2 && a.renewal === 0 && a.ends - turn <= (place(id) % 4 === 2 ? 3 : 2) && a.ends > turn && place(id) % 5 !== 0) o.propose.push({ with: b, type: a.type });
       else if (a.status === 1 && a.proposedBy === id && rnd(12) === 0) o.cancel.push(b);
       else if (a.status === 2 && rnd(120) === 0) o.cancel.push(b);
@@ -432,7 +433,7 @@ function mixedGame(check: boolean): Run {
         const limit = (had.goods.get(e.subject) as number) * 0.2 * allied;
         const w = e.inputs.tradeEffectiveWorkers;
         const k = w === 0 ? 0 : e.inputs.tradeCapital / (1000 * w);
-        const can = 1000 * w * (1 + (2 * k) / (k + 1)) * (1 + (at('trade') + at('computing')) / 10) * allied;
+        const can = 1000 * w * (1 + (2 * k) / (k + 1)) * (1 + (at('trade') + at('computing')) / 10) * allied * (e.inputs.qualityOfLife ?? 1);
         const output = Math.min(can, limit) * (e.inputs.energyShare ?? 1);
         assert.ok(Math.abs((e.result.trade ?? 0) - output) <= 1 + 1e-9 * output, `turn ${turn}: ${e.subject} trade sector ${e.result.trade}, ${output} expected`);
         if (allied > 1) count(can > limit * 0.999 ? 'trade bonus at the limit' : 'trade bonus below the limit');
@@ -440,7 +441,7 @@ function mixedGame(check: boolean): Run {
         if (e.inputs.financeCapital !== undefined) {
           const f = e.inputs.financeEffectiveWorkers;
           const q = f === 0 ? 0 : e.inputs.financeCapital / (1000 * f);
-          const finance = Math.min(1000 * f * (1 + (2 * q) / (q + 1)) * (1 + (at('finance') + at('computing')) / 10), (had.goods.get(e.subject) as number) * 0.1) * (e.inputs.energyShare ?? 1);
+          const finance = Math.min(1000 * f * (1 + (2 * q) / (q + 1)) * (1 + (at('finance') + at('computing')) / 10) * (e.inputs.qualityOfLife ?? 1), (had.goods.get(e.subject) as number) * 0.1) * (e.inputs.energyShare ?? 1);
           assert.ok(Math.abs((e.result.finance ?? 0) - finance) <= 1 + 1e-9 * finance, `turn ${turn}: ${e.subject} finance ${e.result.finance}, ${finance} expected`);
         }
       }

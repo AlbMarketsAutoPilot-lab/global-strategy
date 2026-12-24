@@ -55,6 +55,8 @@ export interface Boosts {
   allianceBonus?: number;
   /** What civil satellites add to services, trade and finance (section 48); left out or 0 in all others. */
   satelliteBonus?: number;
+  /** Quality of life by the size of the population (section 8); left out or 1 in agriculture, mining and energy. */
+  qualityOfLife?: number;
 }
 
 /** Robotics boost = 1 + robotics level ÷ 10: it multiplies the output per worker and divides the jobs that capital gives. */
@@ -63,14 +65,16 @@ export function roboticsBoost(level: number, s: Settings): number {
   return 1 + level / s.roboticsLevelsToDouble;
 }
 
-/** Science boost × robotics boost × productivity × (1 + alliance bonus) × (1 + satellite bonus). */
+/** Science boost × robotics boost × productivity × (1 + alliance bonus) × (1 + satellite bonus) × quality of life. */
 export function totalBoost(b: Boosts, s: Settings): number {
   if (!(Number.isFinite(b.productivity) && b.productivity > 0)) throw new Error(`Productivity must be above 0: ${b.productivity}`);
   const allied = b.allianceBonus ?? 0;
   const orbit = b.satelliteBonus ?? 0;
+  const quality = b.qualityOfLife ?? 1;
+  if (!(Number.isFinite(quality) && quality > 0)) throw new Error(`Quality of life must be above 0: ${quality}`);
   if (!(Number.isFinite(orbit) && orbit >= 0)) throw new Error(`Satellite bonus must be 0 or more: ${orbit}`);
   if (!(Number.isFinite(allied) && allied >= 0)) throw new Error(`Alliance bonus must be 0 or more: ${allied}`);
-  return scienceBoost(b.scienceLevel, s) * roboticsBoost(b.roboticsLevel ?? 0, s) * b.productivity * (1 + allied) * (1 + orbit);
+  return scienceBoost(b.scienceLevel, s) * roboticsBoost(b.roboticsLevel ?? 0, s) * b.productivity * (1 + allied) * (1 + orbit) * quality;
 }
 
 /** What goes into the production formula of one sector. */
@@ -106,7 +110,7 @@ export function employed(workers: Skills, jobs: number): Skills {
 
 /**
  * Effective workers needed to make this output: the production formula solved for workers. With y = A × workers, K =
- * capital, g = science boost × robotics boost × productivity and m = capitalBoostMax: g × y × (1 + m × K ÷ (K + y)) = output.
+ * capital, g = totalBoost and m = capitalBoostMax: g × y × (1 + m × K ÷ (K + y)) = output.
  */
 export function workersNeeded(output: number, capital: number, boosts: Boosts, s: Settings): number {
   if (output <= 0) return 0;

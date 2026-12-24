@@ -241,7 +241,7 @@ function play(kind: Kind): Run {
       const full = (k: string, capital = x[`${k}Capital`] ?? 0): number => {
         const y = A * (x[`${k}EffectiveWorkers`] ?? 0);
         const boost = y === 0 ? 1 : 1 + (2 * (capital / y)) / (capital / y + 1);
-        return y * boost * (1 + sum[k] / 10) * (k === 'industry' || k === 'manufacturing' || k === 'mining' ? robots : 1) * system;
+        return y * boost * (1 + sum[k] / 10) * (k === 'industry' || k === 'manufacturing' || k === 'mining' ? robots : 1) * system * (k === 'agriculture' || k === 'mining' || k === 'energy' ? 1 : c.qualityOfLife);
       };
       const at = (k: string, should: number): void => same(`${id} ${k} output`, c.output[k as 'energy'], should, 1.01 + 1e-7 * should);
       if (c.output.agriculture > 0) {
@@ -503,6 +503,7 @@ function play(kind: Kind): Run {
 
   /** Infrastructure wears 5% whatever the science; happiness as in section 13, with Public health on the services score and Wellbeing on the total. */
   function checkEnd(): void {
+    const arrivals = new Map(g.calcLog.entries.filter((e) => e.turn === g.turn && e.rule === 'immigration').map((e) => [e.subject, e.result.immigrants / e.inputs.population]));
     const all = world(g, people);
     const land = world(g, (c) => c.data.landKm2) / all;
     const average = { income: world(g, (c) => c.gdp) / all, services: world(g, (c) => c.servicesPerPerson * people(c)) / all, infrastructure: world(g, (c) => c.infrastructure) / all };
@@ -517,7 +518,8 @@ function play(kind: Kind): Run {
       const parts: [number, number][] = [
         [20, clamp(20 - 500 * c.food.shortage)], [15, against(c.gdp / p, average.income)], [15, clamp(50 - 1000 * c.unemploymentRate)], [10, clamp(50 - 250 * c.taxRate)],
         [10, clamp(against(c.servicesPerPerson, average.services) + 1.5 * lv(id, 'publicHealth'))], [10, against(c.infrastructure / p, average.infrastructure)], [10, 20], [5, 0], [system.freedomWeight, system.freedomScore]];
-      let h = clamp(parts.reduce((a, [w, x]) => a + w * x, 0) / parts.reduce((a, [w]) => a + w, 0) + lv(id, 'wellbeing'));
+      let h = clamp(parts.reduce((a, [w, x]) => a + w * x, 0) / parts.reduce((a, [w]) => a + w, 0) + lv(id, 'wellbeing')
+        + 10 * (c.qualityOfLife - 1) - 5 * Math.max(0, 100 * (arrivals.get(id) ?? 0) - 1)); // tests/balance.test.ts checks these two
       if (c.food.shortage >= 0.01) { if (h > 0) count('foodCap'); h = Math.min(0, h); }
       same(`${id} happiness`, c.happiness, h, 1e-6);
       lastGdp.set(id, c.gdp);

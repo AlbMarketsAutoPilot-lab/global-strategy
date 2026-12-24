@@ -124,17 +124,20 @@ test('20 turns with all systems: every country matches a separate formula, and t
   const clamp = (n: number): number => Math.min(100, Math.max(-100, n));
   for (const c of g.countries) assert.equal(c.happiness, 0);
   for (let t = 1; t <= 20; t++) {
+    const start = g.countries.map(people);
     nextTurn(g);
     let all = 0, gdp = 0, services = 0, stock = 0;
     for (const c of g.countries) { const p = people(c); all += p; gdp += c.gdp; services += p * c.servicesPerPerson; stock += c.infrastructure; }
     near(worldAverages(g).services, services / all, 1e-6);
-    for (const c of g.countries) {
+    for (const [i, c] of g.countries.entries()) {
       const p = people(c);
       const score = (r: number): number => 100 * (r - 1) / (r + 1);
       const [f, w] = freedom[c.system];
       const sum = 20 * clamp(20 - 5 * 100 * c.food.shortage) + 15 * score(c.gdp / p / (gdp / all)) + 15 * clamp(50 - 1000 * c.unemploymentRate)
         + 10 * clamp(50 - 2.5 * 100 * c.taxRate) + 10 * score(c.servicesPerPerson / (services / all)) + 10 * score(c.infrastructure / p / (stock / all)) + 10 * 20 + 5 * 0 + w * f;
-      let h = sum / (95 + w);
+      // Quality of life from the people at the start of the year, and more than 1% arrivals (section 8).
+      const arrived = g.calcLog.entries.find((e) => e.turn === t && e.rule === 'immigration' && e.subject === c.data.id)?.result.immigrants ?? 0;
+      let h = sum / (95 + w) + 10 * (Math.round(1e4 * Math.min(1.5, (57_842_090 / start[i]) ** 0.1)) / 1e4 - 1) - 5 * Math.max(0, (100 * arrived) / start[i] - 1);
       if (c.food.shortage >= 0.01 && h > 0) h = 0;
       near(c.happiness, h, 1e-6);
     }

@@ -170,7 +170,7 @@ test('without a report only public data is known; open proposals and loans are h
   const c = get(g, 'spain');
   const known = knownAbout(g, 'japan', 'spain');
   assert.equal(known.report, null);
-  assert.deepEqual(known.public, { population: c.people.children + c.people.workingAge + c.people.elderly, gdp: c.gdp, system: c.system, taxRate: c.taxRate,
+  assert.deepEqual(known.public, { population: c.people.children + c.people.workingAge + c.people.elderly, gdp: c.gdp, system: c.system, taxRate: c.taxRate, bordersClosed: false,
     relations: { peru: 33 }, alliances: [{ with: 'france', type: 'research' }], sanctions: [], sanctionedBy: [], tradeAgreements: ['italy'], wars: [], peaces: [] });
   assert.deepEqual([knownAbout(g, 'spain', 'spain').report?.target, knownAbout(g, 'spain', 'spain').report?.departmentShares], ['spain', c.departmentShares]);
   assert.throws(() => knownAbout(g, 'spain', 'atlantis'), /Unknown country: atlantis/);

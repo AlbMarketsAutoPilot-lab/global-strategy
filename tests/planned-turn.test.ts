@@ -16,7 +16,7 @@ function world(g: GameState): number[] {
   return [gdp / 1e9, reserve / 1e9, people / 1e6].map(Math.round);
 }
 
-for (const [name, withPlan, known] of [['with the test plan', true, [8916, 313, 8897]], ['without orders', false, [5975, 899, 8790]]] as const) {
+for (const [name, withPlan, known] of [['with the test plan', true, [8512, 311, 8893]], ['without orders', false, [5668, 852, 8791]]] as const) {
   test(`20 turns ${name}: a short log gives the same game as the full log, with the known values`, () => {
     const full = playedGame(testSeed, withPlan, null);
     const short = playedGame(testSeed, withPlan);

@@ -96,11 +96,11 @@ test('14 turns of random wars follow a model written here', () => {
       for (const w of wars) {
         const [i, j] = [index.get(w.a) as number, index.get(w.d) as number];
         if (pick(g.turn, i, 40) < 0.12) { drawn.set(w.a, OFFERS * pick(g.turn, i, 41)); drawn.set(w.d, OFFERS * pick(g.turn, j, 42)); }
-        if (w.front !== 0) { if (i % 7 === 6) drawn.set(w.d, 0); if (j % 7 === 6) drawn.set(w.a, 0); }
+        if (w.front !== 0) { if (i % 7 === 3) drawn.set(w.d, 0); if (j % 7 === 3) drawn.set(w.a, 0); }
       }
       return (id) => {
       const i = index.get(id) as number;
-      if (i % 7 === 6) return null;
+      if (i % 7 === 3) return null;
       const w = at(id);
       const other = w === undefined ? g.countries[(i + 1) % g.countries.length].data.id : w.a === id ? w.d : w.a;
       const x = drawn.get(id) as number;
@@ -108,7 +108,7 @@ test('14 turns of random wars follow a model written here', () => {
       };
     },
     afterPeace: (g, results) => {
-      const robot = (id: string): boolean => (index.get(id) as number) % 7 === 6;
+      const robot = (id: string): boolean => (index.get(id) as number) % 7 === 3;
       const rivalOf = (w: War, id: string): string => (w.a === id ? w.d : w.a);
       const does = (id: string): string => { const x = drawn.get(id) as number; return robot(id) || x >= 0.45 ? '' : x < OFFERS ? 'offer' : x < 0.40 ? 'accept' : 'refuse'; };
       const expected: string[] = []; // "<country> <what> <done>"
@@ -165,7 +165,7 @@ test('14 turns of random wars follow a model written here', () => {
     war: (g) => {
       orders = new Map();
       g.countries.forEach((c, i) => {
-        if (i % 7 === 6 || (at(c.data.id) === undefined && pick(g.turn, i, 8) < 0.95)) return;
+        if (i % 7 === 3 || (at(c.data.id) === undefined && pick(g.turn, i, 8) < 0.95)) return;
         const w = at(c.data.id);
         const leaves = w !== undefined && w.front !== 0 && (w.front > 0) === (w.a === c.data.id) && pick(g.turn, i, 59) < 0.25; // everybody goes home
         orders.set(c.data.id, leaves ? { plan: PLANS[i % 3 === 1 ? 0 : 2], attack: Object.fromEntries(forceKeys.map((k) => [k, 0])) } : { ...(pick(g.turn, i, 50) < 0.5 ? { attack: Object.fromEntries(forceKeys.filter((_, n) => pick(g.turn, i, 51 + n) < 0.6).map((k, n) => [k, pick(g.turn, i, 60) < 0.3 ? 0 : Math.round(4 * pick(g.turn, i, 61 + n)) / 4])) } : {}), plan: PLANS[Math.floor(3 * pick(g.turn, i, 9))], missiles: (c.research.level.space ?? 0) >= 2 && pick(g.turn, i, 11) < 0.7 });
@@ -200,7 +200,7 @@ test('14 turns of random wars follow a model written here', () => {
     declare: (g) => (id) => {
       const i = index.get(id) as number;
       const c = g.countries[i];
-      if (i % 7 === 6 || pick(g.turn, i, 12) > 0.35) return null;
+      if (i % 7 === 3 || pick(g.turn, i, 12) > 0.35) return null;
       const near_ = [...c.landNeighbours, ...c.seaNeighbours];
       return near_.length > 0 ? near_[Math.floor(near_.length * pick(g.turn, i, 13))].id : null;
     },

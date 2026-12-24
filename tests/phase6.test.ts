@@ -367,7 +367,9 @@ function play(kind: Kind): Run {
   }
 
   /** Section 8: births follow last turn's happiness; migrants leave where H < 0, arrive where H > 20 and net to 0. */
+  const arrived = new Map<string, number>();
   function checkPeople(): void {
+    arrived.clear();
     const change = new Map<string, number>(ids.map((id) => [id, 0]));
     let out = 0;
     let into = 0;
@@ -380,12 +382,13 @@ function play(kind: Kind): Run {
       else if (e.rule === 'deaths') add(e.subject, -(e.result.children + e.result.workingAge + e.result.elderly));
       else if (e.rule === 'emigration') {
         add(e.subject, -e.result.emigrants);
-        left.set(e.subject, e.result.emigrants);
+        left.set(e.subject, e.result.emigrants + (open ? e.result.stayHome ?? 0 : 0));
         out += e.result.emigrants;
         if (!open) count('stayedHome', e.inputs.wouldLeave);
       } else if (e.rule === 'immigration') {
         if (!(h > 20)) bad(`${e.subject} took people in at happiness ${h}`);
         add(e.subject, e.result.immigrants);
+        arrived.set(e.subject, e.result.immigrants);
         into += e.result.immigrants;
       }
     }
@@ -431,7 +434,9 @@ function play(kind: Kind): Run {
         [20, clamp(20 - 500 * c.food.shortage)], [15, against(c.gdp / p, average.income)], [15, clamp(50 - 1000 * c.unemploymentRate)], [10, clamp(50 - 250 * c.taxRate)],
         [10, clamp(against(c.servicesPerPerson, average.services) + 1.5 * (c.research.level.publicHealth ?? 0))], [10, against(c.infrastructure / p, average.infrastructure)], [10, 20], [5, 0], [system.freedomWeight, system.freedomScore]];
       let h = parts.reduce((a, [w, x]) => a + w * x, 0) / parts.reduce((a, [w]) => a + w, 0);
-      h = clamp(h + (c.research.level.wellbeing ?? 0));
+      // Quality of life from the people at the start of the turn, and more than 1% arrivals in the turn (Phase 12 step 5e-4).
+      const was = (start.get(c.data.id) as { people: number }).people;
+      h = clamp(h + (c.research.level.wellbeing ?? 0) + 10 * (Math.min(1.5, Math.round(1e4 * (57_842_090 / was) ** 0.1) / 1e4) - 1) - 5 * Math.max(0, (100 * (arrived.get(c.data.id) ?? 0)) / was - 1));
       if (c.food.shortage >= 0.01) {
         if (h > 0) count('foodCap');
         h = Math.min(0, h);

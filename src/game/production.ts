@@ -63,6 +63,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: productivity(c, s) };
   if (strikeShare(c, s) > 0) inputs.strike = strikeShare(c, s);
   if (occupiedShare(state, c) > 0) inputs.occupied = occupiedShare(state, c);
+  if (c.qualityOfLife !== 1) inputs.qualityOfLife = c.qualityOfLife;
   // Science, in the log only where it counts.
   for (const k of economicSectorKeys) {
     const level = boostsOf(c, s, k).scienceLevel;
