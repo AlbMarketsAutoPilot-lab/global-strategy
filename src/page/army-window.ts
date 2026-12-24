@@ -29,7 +29,7 @@ export function drawArmyWindow(box: HTMLElement, id: string | null, p: PositionV
     box.replaceChildren(bar, note);
     return true;
   }
-  const seen = a.sight === null ? '' : `Forces and satellites: seen by our satellites now${a.sight === 'rounded' ? ', rounded' : ''}.`;
+  const seen = a.sight === null ? '' : `Forces and satellites: seen by satellites now${a.sight === 'rounded' ? ', rounded' : ''}.`;
   const report = a.reportTurn === null ? '' : `${a.sight === null ? 'From' : 'The rest is from'} the spy report of turn ${a.reportTurn}, before that year's battle.`;
   note.textContent = [seen, report].filter((t) => t !== '').join(' ') || 'Numbers of now.';
   if (a.levels === null) note.textContent += ' Soldiers, morale, science and the war plan need a spy report.';

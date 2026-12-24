@@ -301,12 +301,12 @@ function drawKnown(c: CountryView): HTMLElement[] {
   return out;
 }
 
-/** What the player's satellites see now. */
+/** What the player sees now by its own satellites or by those of a country that shares. */
 function drawSeen(c: CountryView): HTMLElement[] {
   if (c.seen === null) return [];
   const { exact, forces, satellites } = c.seen;
   const all = Object.entries({ ...forces, milSatellites: satellites }).filter(([, n]) => n > 0).map(([k, n]): [string, string] => [words(k), `${exact ? '' : 'about '}${plain(n)}`]);
-  return [heading('Seen by our satellites now'), table(all.length > 0 ? all : [['Forces', 'none']])];
+  return [heading(c.seen.by === now?.player?.id ? 'Seen by our satellites now' : `Seen by the satellites of ${nameOf(c.seen.by)} now`), table(all.length > 0 ? all : [['Forces', 'none']])];
 }
 
 /** What the player's spies found. */

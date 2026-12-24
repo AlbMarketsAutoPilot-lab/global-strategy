@@ -63,7 +63,9 @@ export interface PlayerView {
   soldiers: number;
   soldiersNeeded: number;
   /** Military satellites: now, ordered, why none can be ordered ('' = they can), and whether research goes towards them. */
-  satellites: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean };
+  satellites: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean;
+    /** Who gets what they see, the price a year (0 = free), and whether it is only offered; the highest price. */
+    shares: { with: string; price: number; open: boolean }[]; highestPrice: number };
   /** Countries its agents spy on. */
   spiesOn: string[];
   /** Why war cannot be declared next turn on each neighbour, '' = it can; other countries cannot be attacked. */

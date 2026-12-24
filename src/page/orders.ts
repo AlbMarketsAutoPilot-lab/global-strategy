@@ -98,6 +98,8 @@ function drawList(): void {
   if (waiting.peace?.refuse) lines.push(['peace', 'No to the peace']);
   if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
   if (waiting.satellites !== undefined) lines.push(['satellites', `Military satellites: ${waiting.satellites}`]);
+  const { cancel = [], offer = [] } = waiting.sharing ?? {};
+  if (cancel.length + offer.length > 0) lines.push(['sharing', `Satellite view: ${[...offer.map((x) => `${x.price > 0 ? `offer to ${nameOf(x.to)} for ${short(x.price)} a year` : `free for ${nameOf(x.to)}`}`), ...cancel.map((id) => `stop for ${nameOf(id)}`)].join(', ')}`]);
   if (waiting.spaceResearch !== undefined) lines.push(['spaceResearch', waiting.spaceResearch ? 'Research towards satellites' : 'Equal research for all civil sciences']);
   if (waiting.forces) lines.push(['forces', 'New split of the defence money']);
   if (waiting.spying) {
@@ -204,6 +206,45 @@ function satellites(p: PlayerView): HTMLElement[] {
     hint(`${short(s.price)} each, paid from the defence money in one year, and ${short(s.upkeep)} upkeep a year. The materials are bought a year ahead. They see forces: 1 of neighbours, rounded; 2 exact; 3 of the whole world, rounded; 5 exact. Each adds 2% strength in a war, at most 10%.`)];
 }
 
+const priceText = (price: number): string => (price > 0 ? `${short(price)} a year` : 'free');
+
+/** Who gets what our satellites see. */
+function shared(p: PlayerView): HTMLElement[] {
+  const { now, shares } = p.satellites;
+  if (now + shares.length === 0) return [];
+  return [heading(`Who sees what our satellites see (${shares.length} of ${now})`), ...(shares.length > 0 ? [table(shares.map((x): [string, string] => [nameOf(x.with), `${priceText(x.price)}${x.open ? ', offered' : ''}`]))] : []),
+    hint('Click a country to share for free, which improves relations, or to sell. Each satellite serves one country; it never sees our own forces.')];
+}
+
+/** The price typed last, in millions. */
+let price = 300;
+
+/** Sharing with this country, or ending it. */
+function shareButtons(p: PlayerView, target: string): HTMLElement[] {
+  const { now, shares, highestPrice } = p.satellites;
+  const there = shares.find((x) => x.with === target);
+  if (p.war?.enemy === target || (now === 0 && !there)) return [];
+  const { cancel = [], offer = [] } = waiting.sharing ?? {};
+  const set = (next: { cancel: readonly string[]; offer: readonly { to: string; price: number }[] }): void => { if (next.cancel.length + next.offer.length > 0) waiting.sharing = next; else delete waiting.sharing; };
+  const others = offer.filter((x) => x.to !== target);
+  const parts = [heading('What our satellites see')];
+  if (there) {
+    const stops = cancel.includes(target);
+    parts.push(hint(there.open ? `Offered: ${priceText(there.price)}. It answers next turn.` : `${nameOf(target)} gets it: ${priceText(there.price)}.`),
+      ...button(there.open ? 'Take back the offer' : 'Stop sharing', stops, '', () => set({ cancel: stops ? cancel.filter((x) => x !== target) : [...cancel, target], offer })));
+    return parts;
+  }
+  const asked = offer.find((x) => x.to === target);
+  const full = asked === undefined && shares.length - cancel.length + offer.length >= now ? 'every satellite already serves another country' : '';
+  const offerFor = (n: number): void => { const same = asked !== undefined && (asked.price > 0) === (n > 0); set({ cancel, offer: same ? others : [...others, { to: target, price: n }] }); };
+  const input = numberInput(price, highestPrice / 1e6, (n) => { // typing changes an offer that already waits
+    price = Math.max(1, Math.round(n));
+    if ((waiting.sharing?.offer?.find((x) => x.to === target)?.price ?? 0) > 0) set({ cancel, offer: [...others, { to: target, price: price * 1e6 }] });
+  });
+  parts.push(...button('Share for free', asked?.price === 0, full, () => offerFor(0)), field('Price, million a year', input), button('Offer for this price', asked !== undefined && asked.price > 0, full, () => offerFor(price * 1e6))[0]); // the reason is above
+  return parts;
+}
+
 function lastYear(p: PlayerView): HTMLElement[] {
   const out = p.refused.map((why) => hint(`Refused: ${why}`, true));
   const y = p.year;
@@ -219,6 +260,8 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (o.used > 0) rows.push(['Satellites used up in the attack', plain(o.used)]);
   if (o.lost > 0) rows.push(['Satellites lost to the enemy', plain(o.lost)]);
   if (o.destroyed > 0) rows.push(['Enemy satellites destroyed', plain(o.destroyed)]);
+  if (o.sold > 0) rows.push(['Satellite images sold for', short(o.sold)]);
+  for (const x of o.ended) if (x.gives) rows.push([`Satellite view for ${nameOf(x.with)}`, x.why]);
   if (y.army.upkeepDue > 0) rows.push(['Upkeep paid', `${short(y.army.upkeepPaid)} of ${short(y.army.upkeepDue)}`]);
   for (const w of y.wars) {
     const b = w.battle;
@@ -259,7 +302,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   return [...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
-    heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p),
+    heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p), ...shared(p),
     ...(p.war === null && turnsPlayed < 10 ? [hint('The first war can be declared on turn 11. Click a neighbour to declare it.')] : [])];
 }
 
@@ -276,5 +319,5 @@ export function drawTarget(p: PlayerView, target: string, names: NameOf): HTMLEl
   const order = { counterSpying: next.length > 0 ? 0.5 : 1, ...Object.fromEntries(next.map((k) => [k, 0.5 / next.length])) };
   const same = next.length === p.spiesOn.length && next.every((k) => p.spiesOn.includes(k));
   return [group(...(atWar ? peaceButtons(p) : button('Declare war', declared, problem, () => toggle('declare', target, declared))),
-    ...button(spied ? 'Stop spying on this country' : 'Spy on this country', false, '', () => { if (same) delete waiting.spying; else waiting.spying = order; }))];
+    ...button(spied ? 'Stop spying on this country' : 'Spy on this country', false, '', () => { if (same) delete waiting.spying; else waiting.spying = order; }), ...shareButtons(p, target))];
 }

@@ -70,7 +70,7 @@ export interface YearlyReport {
    *  their price and what efficiency took; for how many the materials are bought; shortOf; in the war: used up, lost to the enemy, destroyed. */
   satellites: { now: number; goal: number; built: number; unpaid: number; upkeep: number; paid: number; forNextYear: number; shortOf: string; used: number; lost: number; destroyed: number;
     /** Step 5e-2: who gets what our satellites see and from whom we get it, at the end of the year (open = only offered); money from sales and for them; what ended or was refused, and why. */
-    shares: { with: string; gives: boolean; price: number; open: boolean }[]; sold: number; bought: number; ended: string[] };
+    shares: { with: string; gives: boolean; price: number; open: boolean }[]; sold: number; bought: number; ended: { with: string; gives: boolean; why: string }[] };
   /** The supplies of this year's attack, null without one, and the oil bought for next year's (supplies.ts). */
   supplies: { soldiers: number; food: number; oil: number; oilShare: number; foodShare: number } | null;
   oilForAttack: { bought: number; missing: number };
@@ -376,7 +376,9 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     if (status > 0) satellites.shares.push({ with: giver === countryId ? receiver : giver, gives: giver === countryId, price, open: status === 1 });
   }
   for (const e of entryById.values()) {
-    if (e.rule.startsWith('sharing') && (e.result.status === 0 || e.result.ended === 1) && e.changes[0].address.split('.')[2].split('|').includes(countryId)) satellites.ended.push(e.note ?? '');
+    if (!e.rule.startsWith('sharing') || (e.result.status !== 0 && e.result.ended !== 1)) continue;
+    const [giver, receiver] = e.changes[0].address.split('.')[2].split('|');
+    if (giver === countryId || receiver === countryId) satellites.ended.push({ with: giver === countryId ? receiver : giver, gives: giver === countryId, why: (e.note as string).split(': ')[0] });
   }
   for (const m of state.ledger.moves) if (m.turn === turn && m.reason === imagesReason) {
     if (m.to === `${countryId}.money`) satellites.sold += m.amount;
@@ -450,7 +452,7 @@ export function reportText(r: YearlyReport): string[] {
   if (o.now + o.goal + o.unpaid + o.used + o.lost > 0) lines.push(`military satellites: ${o.now} of ${o.goal} ordered; built ${o.built}${o.paid > 0 ? ` for ${num(o.paid)}` : ''}${o.forNextYear > 0 ? `; materials bought for ${o.forNextYear} more` : ''}${o.shortOf !== '' ? `; short of ${o.shortOf}` : ''}; upkeep ${num(o.upkeep)}${o.unpaid > 0 ? `, ${o.unpaid} lost because it was not paid` : ''}`);
   for (const x of o.shares) lines.push(`${x.gives ? 'what our satellites see goes to' : 'we see what the satellites see of'} ${x.with}${x.price === 0 ? ', free' : `, ${num(x.price)} a year`}${x.open ? ' (offered)' : ''}`);
   if (o.sold + o.bought > 0) lines.push(`satellite images: sold for ${num(o.sold)}, bought for ${num(o.bought)}`);
-  for (const x of o.ended) lines.push(`satellite images: ${x}`);
+  for (const x of o.ended) lines.push(`satellite images ${x.gives ? 'for' : 'from'} ${x.with}: ${x.why}`);
   if (o.used + o.lost + o.destroyed > 0) lines.push(`war in space: ${o.used} used up in the attack, ${o.lost} lost to the enemy, ${o.destroyed} of theirs destroyed`);
   if (r.warOrder.plan !== null) lines.push(`war plan of the year: ${r.warOrder.plan}${r.warOrder.refused !== '' ? ` (order refused: ${r.warOrder.refused})` : ''}`);
   if (r.warOrder.bombersWithMissiles > 0) lines.push(`missiles for ${num(r.warOrder.bombersWithMissiles)} bombers, for ${num(r.warOrder.missilesCost)}`);

@@ -71,3 +71,30 @@ test('a war from the page: orders, what the page may know, the opponent and the 
   assert.deepEqual(germany?.known.peaces.map((p) => [p.with, p.payer]), [['poland', 'poland']]);
   assert.match(turn({ peace: { offer: [{ to: 'poland', tribute: false }] } }).refused.join(), /no war with poland/);
 });
+
+test('satellite view from the page: gifts are taken, a rich test opponent buys, others say no, and only the view of the giver is shown', () => {
+  const player: Player = { id: 'germany', orders: {}, refused: [] };
+  const game = playedGame(testSeed, true, turnsToKeep, playerOrders(player, true));
+  const { state } = game;
+  const country = (id: string) => state.countries.find((c) => c.data.id === id) as (typeof state.countries)[number];
+  const turn = (orders: PlayerOrders): NonNullable<ReturnType<typeof playerView>> => {
+    player.orders = orders;
+    player.refused = [];
+    country('germany').milSatellites = 4; // without paying for them here
+    game.play();
+    return playerView(state, player) as NonNullable<ReturnType<typeof playerView>>;
+  };
+  turn({});
+  const million = 1e6;
+  let v = turn({ sharing: { offer: [{ to: 'poland', price: 0 }, { to: 'india', price: 300 * million }, { to: 'china', price: 301 * million }, { to: 'albania', price: 100 * million }] } });
+  const got = (): string => v.satellites.shares.map((x) => `${x.with} ${x.price / million} ${x.open ? 'offered' : 'on'}`).sort().join(', ');
+  assert.equal(got(), 'albania 100 offered, china 301 offered, india 300 offered, poland 0 on');
+  assert.equal(v.satellites.highestPrice, 600 * million);
+  v = turn({ sharing: { cancel: ['poland'] } });
+  assert.equal(got(), 'india 300 on');
+  assert.deepEqual(v.refused.map((x) => x.split(' ')[0]).sort(), ['Albania', 'China']);
+  assert.equal(v.year?.satellites.sold, 300 * million);
+  assert.deepEqual(v.year?.satellites.ended.map((x) => `${x.with}: ${x.why}`).sort(), ['albania: not accepted', 'china: not accepted', 'poland: cancelled']);
+  const seen = countryViews(state, 'germany').find((c) => c.id === 'poland')?.seen;
+  assert.equal(seen?.by, 'germany');
+});

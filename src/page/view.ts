@@ -7,6 +7,7 @@ import { knownAbout, publicData, reportsOf, satelliteView, type SatelliteView, t
 import { yearlyReport } from '../game/report.ts';
 import { spyingUses } from '../game/spying.ts';
 import { needOf } from '../game/supplies.ts';
+import { highestSharePrice, sharesOf } from '../game/sharing.ts';
 import { satelliteProblem, satelliteUpkeep } from '../game/satellite-terms.ts';
 import type { GameState } from '../game/state.ts';
 import { areNeighbours } from '../game/trade.ts';
@@ -111,7 +112,8 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
     id, defenceShare: c.departmentShares.defence, forceSplit: forceSplit(c), forces: { ...c.forces },
     usable: Object.fromEntries(forceKeys.map((k) => [k, forceProblem(c, k) === ''])) as Record<ForceKey, boolean>,
     soldiers: soldiersOf(c), soldiersNeeded: soldiersFor(c.forces, g.settings),
-    satellites: { now: c.milSatellites, goal: c.milSatelliteGoal, problem: satelliteProblem(c, g.settings), price: g.settings.satellites.price, upkeep: satelliteUpkeep(g.settings), researching: (c.research.share.space ?? 0) > 0 },
+    satellites: { now: c.milSatellites, goal: c.milSatelliteGoal, problem: satelliteProblem(c, g.settings), price: g.settings.satellites.price, upkeep: satelliteUpkeep(g.settings), researching: (c.research.share.space ?? 0) > 0,
+      shares: sharesOf(g, id).map((x) => ({ with: x.receiver, price: x.price, open: x.status === 1 })), highestPrice: highestSharePrice(g.settings) },
     spiesOn: Object.keys(c.spyingShares).filter((k) => c.spyingShares[k] > 0 && !(spyingUses as readonly string[]).includes(k)),
     declare: Object.fromEntries(g.countries.filter((x) => x !== c && areNeighbours(c, x)).map((x) => [x.data.id, declareRefusal(g, id, x.data.id)])),
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
