@@ -29,6 +29,7 @@ import { noForces, soldiersFor, soldiersOf, totalPower, upkeepPlan, upkeepReason
 import { roundDown, skillKeys, unitOf, type PlaceKey } from './ledger.ts';
 import { dearestTransport, dugIn, researchClaim, researchStore } from './metals.ts';
 import type { Settings } from './settings.ts';
+import { suppliesMoney, supplyOil } from './supplies.ts';
 import { systemRules } from './systems.ts';
 import type { TradeOrder } from './trade.ts';
 import { roundUp, useResources, type Needs } from './use.ts';
@@ -162,7 +163,9 @@ export function payablePower(state: GameState, c: CountryState): Forces {
     for (const k of forceKeys) p[k] = roundDown((money * (split[k] ?? 0) * boost) / s.forces.kinds[k].price, 1);
     return p;
   };
-  const fits = (money: number): boolean => { const p = powerFor(money); return forcesPrice(state, c, p).paid + materialsMoney(state, c, p) <= budget; };
+  const aside = suppliesMoney(state, c); // next year's oil for the attack comes first (supplies.ts)
+  if (aside >= budget) return none();
+  const fits = (money: number): boolean => { const p = powerFor(money); return forcesPrice(state, c, p).paid + materialsMoney(state, c, p) + aside <= budget; };
   if (fits(budget)) return powerFor(budget);
   let low = 0;
   let high = budget;
@@ -201,13 +204,15 @@ const freeSoldiers = (state: GameState, c: CountryState): number => soldiersOf(c
 
 /** Whole units the forces take this turn before the factories, if `coming` is still dug and research takes its metals first. */
 export function forcesClaim(state: GameState, c: CountryState, coming: Partial<Record<ResourceKey, number>>): Needs {
-  if (c.budget.defence === 0) return {};
   const { power } = possiblePower(state, payablePower(state, c), (r) => c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r), freeSoldiers(state, c));
   const out: Needs = {};
   for (const r of resourceKeys) {
     const n = roundUp(materialNeed(r, power, state.settings), unitOf(state, r));
     if (n > 0) out[r] = n;
   }
+  // Then the oil of this year's attack (supplies.ts), as far as it is there.
+  const forAttack = Math.min(supplyOil(state, c), Math.max(0, c.stocks.oilKbd + (coming.oilKbd ?? 0) - (out.oilKbd ?? 0)));
+  if (forAttack > 0) out.oilKbd = (out.oilKbd ?? 0) + forAttack;
   return out;
 }
 

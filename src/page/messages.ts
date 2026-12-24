@@ -71,9 +71,11 @@ export interface PlayerView {
   war: { enemy: string; offer: PeaceOffer | null; abroad: string | null } | null;
   /** The own years of war weariness and the happiness points they cost. */
   weariness: { years: number; points: number };
+  /** Food and oil that all forces with soldiers would need on the attack next year, and the oil in stock now; null at peace. */
+  attackNeeds: { food: number; oil: number; oilInStock: number } | null;
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack'> | null;
 }
 
 /** A war, as everyone sees it. */
@@ -95,8 +97,11 @@ export interface WarView {
 export interface ArmyView {
   forces: Record<ForceKey, number>;
   soldiers: number;
-  /** For the next battle; 1 = normal. */
+  /** The units at the front of an army on the attack, the rest is at home; null = it defends itself with everything. */
+  attacking: Record<ForceKey, number> | null;
+  /** For the next battle, 1 = normal, and what it is made of. Of an enemy the weariness and the supplies are not known (null). */
   morale: number;
+  parts: { science: number; happiness: number; victory: number; weariness: number | null; supplies: number | null };
   levels: Record<'land' | 'air' | 'sea' | 'space', number>;
   /** The turn of the spy report; null = the numbers of now. */
   reportTurn: number | null;

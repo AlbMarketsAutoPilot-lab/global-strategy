@@ -8,6 +8,7 @@ import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
 import { unitOf } from './ledger.ts';
+import { attackersFood } from './supplies.ts';
 import { roundUp } from './use.ts';
 
 /** Food still missing after the meal at home, whole food units. */
@@ -21,7 +22,8 @@ export function eatAtHome(state: GameState, c: CountryState): void {
   const id = c.data.id;
   const unit = unitOf(state, 'food');
   const people = c.people.children + c.people.workingAge + c.people.elderly;
-  const needed = roundUp(people * s.food.perPerson, unit);
+  const forAttack = attackersFood(state, c); // what soldiers on the attack eat beside their normal food (Phase 12 step 5d)
+  const needed = roundUp(people * s.food.perPerson + forAttack, unit);
   const perFish = s.resourceUnits.fishT * s.food.perFishTonne;
   if (!(perFish > 0)) throw new Error('food.perFishTonne must be above 0');
   const fishUnits = Math.min(c.stocks.fishT, roundUp(needed / perFish, unitOf(state, 'fishT')));
@@ -35,7 +37,7 @@ export function eatAtHome(state: GameState, c: CountryState): void {
     if (v !== c.food[k]) sets.push({ address: `${id}.food.${k}`, value: v });
   }
   calculate(state, { rule: 'homeFood', section: '6', subject: id,
-    inputs: { people, perPerson: s.food.perPerson, fishStock: c.stocks.fishT, foodStock: c.stocks.food },
+    inputs: { people, perPerson: s.food.perPerson, fishStock: c.stocks.fishT, foodStock: c.stocks.food, ...(forAttack > 0 ? { forAttack } : {}) },
     result: { needed, fishT: fishUnits, fish, farmed, surplus: c.stocks.food - farmed, missing: Math.max(0, needed - fish - farmed) }, moves, sets });
 }
 

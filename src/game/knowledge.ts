@@ -1,7 +1,7 @@
 // What a country knows about another (Phase 11 step 2, sections 41 and 49; owner, 23 December 2026). It only reads, nothing here is a
 // rule that changes the game; hiding the rest from the player and the AI comes with Phases 13 and 15.
 // - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force, wars with their front, peace after them with its tribute; not an offer of peace.
-// - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2), this year's war plan (step 3), science
+// - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2), this year's war plan (step 3) and which forces attack (step 5d), science
 //   levels, happiness and the budget. A report is exact, shows the moment of stage 6 in which it was
 //   made (so this year's discoveries and new forces, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
 // Not in the concept: the soldiers, because power without soldiers does not fight; "budget" = this turn's national income, the money in the treasury, the debt and the department shares; a newer
@@ -11,7 +11,7 @@ import type { AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
 import { soldiersOf } from './force-terms.ts';
 import type { GameState } from './state.ts';
-import { planOf, type WarPlan } from './war-terms.ts';
+import { attackShares, planOf, type WarPlan } from './war-terms.ts';
 import { departmentKeys, forceKeys, subBranchKeys, type CountryState, type DepartmentKey, type ForceKey, type SubBranchKey, type SystemKey } from './world-turn1.ts';
 
 export interface PublicData {
@@ -45,6 +45,8 @@ export interface SecretData {
   soldiers: number;
   /** The plan ordered for the year of the report; null = not at war. */
   warPlan: WarPlan | null;
+  /** The share of each force ordered to attack, only those below 1. */
+  attack: Partial<Record<ForceKey, number>>;
 }
 
 export interface SpyReport extends SecretData {
@@ -54,13 +56,17 @@ export interface SpyReport extends SecretData {
 }
 
 /** The secret data as named numbers for the log; levels, forces and soldiers of 0 are left out. */
-export function secretNumbers(c: CountryState): Record<string, number> {
+export function secretNumbers(state: GameState, c: CountryState): Record<string, number> {
   const out: Record<string, number> = { nationalIncome: c.nationalIncome, money: c.money, debt: c.debt, happiness: c.happiness };
   for (const k of departmentKeys) out[`share.${k}`] = c.departmentShares[k];
   for (const k of subBranchKeys) if ((c.research.level[k] ?? 0) > 0) out[`level.${k}`] = c.research.level[k] as number;
   for (const k of forceKeys) if (c.forces[k] > 0) out[`force.${k}`] = c.forces[k];
   if (soldiersOf(c) > 0) out.soldiers = soldiersOf(c);
-  if (c.warPlan > 0) out.warPlan = c.warPlan;
+  if (c.warPlan > 0) {
+    out.warPlan = c.warPlan;
+    const shares = attackShares(state, c.data.id);
+    for (const k of forceKeys) if (shares[k] < 1) out[`attack.${k}`] = shares[k];
+  }
   return out;
 }
 
@@ -71,7 +77,9 @@ function secretData(n: Record<string, number>): SecretData {
   for (const k of departmentKeys) departmentShares[k] = n[`share.${k}`];
   for (const k of subBranchKeys) levels[k] = n[`level.${k}`] ?? 0;
   for (const k of forceKeys) forces[k] = n[`force.${k}`] ?? 0;
-  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, warPlan: planOf(n.warPlan ?? 0) };
+  const attack: SecretData['attack'] = {};
+  for (const k of forceKeys) if (n[`attack.${k}`] !== undefined) attack[k] = n[`attack.${k}`];
+  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
 }
 
 /** One attempt to spy, from its log entry; null for any other entry. */
@@ -159,5 +167,5 @@ export function publicData(state: GameState, id: string): PublicData {
 export function knownAbout(state: GameState, viewer: string, target: string): { public: PublicData; report: SpyReport | null } {
   const [me, other] = [countryWith(state, viewer), countryWith(state, target)];
   return { public: publicData(state, target),
-    report: me === other ? { target, turn: state.turn, ...secretData(secretNumbers(me)) } : reportOn(state, viewer, target) };
+    report: me === other ? { target, turn: state.turn, ...secretData(secretNumbers(state, me)) } : reportOn(state, viewer, target) };
 }

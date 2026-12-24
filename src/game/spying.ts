@@ -176,7 +176,7 @@ export function spyingStage(state: GameState): void {
     const success = power > counterSpying;
     calculate(state, { rule: 'spyingAttempt', section: '49', subject: spy,
       inputs: { [`power.${target}`]: power, [`counterSpying.${target}`]: counterSpying },
-      result: { [`success.${target}`]: success ? 1 : 0, ...(success ? secretNumbers(state.countries.find((x) => x.data.id === target) as CountryState) : {}) },
+      result: { [`success.${target}`]: success ? 1 : 0, ...(success ? secretNumbers(state, state.countries.find((x) => x.data.id === target) as CountryState) : {}) },
       note: `${success ? 'success' : 'caught'}: ${target}` });
   }
 }

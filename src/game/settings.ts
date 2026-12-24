@@ -76,10 +76,15 @@ export const settings = {
    *  a peace without tribute neither attacks the other for `turns` turns; economy: in a bombing campaign every bomber that survives
    *  the air defence destroys perBomber of capital, mines and infrastructure, together at most `highest` of the enemy's a year.
    *  weariness (owner, 24 December 2026, step 5c; section 13): a year of battle on foreign land counts one year, at most highestYears; `fade`
-   *  goes each year of peace. Happiness lost = (slowPoints per year up to slowYears + steepPoints per year after) × warWeariness of the system. */
+   *  goes each year of peace. Happiness lost = (slowPoints per year up to slowYears + steepPoints per year after) × warWeariness of the system.
+   *  Step 5d (owner, 24 December 2026): morale.weary = morale lost per year of weariness, slowCost for each of the first slowYears and steepCost
+   *  after, × the same factor; it never falls below morale.lowest; an army whose morale without science is below givesUpBelow gives up and the
+   *  war ends. supplies, per attacking soldier and year on land, × acrossSea over the sea; moraleCost = morale lost when all are missing;
+   *  margin: this × the oil that is not dug at home is bought, because mines and armies change within a year. */
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
-    morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10 },
+    morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10, weary: { slowYears: 4, slowCost: 0.02, steepCost: 0.15 }, lowest: 0.10, givesUpBelow: 0.50 },
+    supplies: { foodPerSoldier: 1, oilPerSoldier: 5, acrossSea: 2, moraleCost: 0.40, margin: 1.05 },
     plans: { better: 0.25, worse: 0.20, fastFront: 1.25, fastLoss: 1.25, bombingFront: 0.5, bombingDamage: 1, defenceLoss: 0.5 },
     bombingNeeds: 0.10, airDefenceLoss: 0.80, bombingLoss: 0.70, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
     ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },

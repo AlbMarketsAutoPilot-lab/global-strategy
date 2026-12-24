@@ -103,10 +103,11 @@ test('ground forces: the front moves by 4 × (share − 50%), losses by the enem
   }
   near(run('strongDefence', 'fastAttack', 0.3).front, 0.3, 'a strong defence takes nothing more');
   near(run('strongDefence', 'fastAttack', -0.3).front, 0, 'but wins back up to the border');
-  near(run('fastAttack', 'fastAttack', -0.3).front, 0.2);
-  // The defender wins and crosses the border.
-  const back = fight(side({ ground: 200 }), side({ ground: 300 }), 0.1, null, easy, settings);
-  near(back.front, -0.4); assert.equal(back.winner, 2);
+  near(run('fastAttack', 'fastAttack', -0.3).front, 0, 'pushed back, an army stops at the border for the year');
+  // The defender wins: up to the border, or across it if the war stood there.
+  const back = (front: number, more = {}): ReturnType<typeof fight> => fight(side({ ground: 200 }, 'fastAttack', more), side({ ground: 300 }), front, null, easy, settings);
+  near(back(0.1).front, 0); assert.equal(back(0.1).winner, 2);
+  near(back(0).front, -0.5); near(back(0, { atHome: 1 }).front, 0, 'not while others stayed at home');
   near(fight(side({ ground: 200 }), side({ ground: 300 }, 'strongDefence'), 0.1, null, easy, settings).front, 0);
   assert.deepEqual(fight(side({}), side({}), 0.3, null, easy, settings).winner, 0);
 });
@@ -291,9 +292,9 @@ test('a battle in the game: strength, losses, dead soldiers, front, winner, log 
   assert.deepEqual([...checkCalcLog(calc, g), ...checkLedger(ledger, g)], []);
   // Next year: the winner's morale +10%.
   g.turn = 13;
-  warOrderStage(g); battleStage(g);
+  warOrderStage(g, only({ peru: { plan: 'fastAttack' }, chile: { plan: 'fastAttack' } })); battleStage(g);
   const mine = g.calcLog.entries.filter((e) => e.rule === 'battleLosses' && e.turn === 13);
-  assert.deepEqual(mine.map((e) => [e.subject, e.inputs.morale, e.inputs.homeBonus, e.inputs.planEffect]), [['peru', 1 + 0.06 + 0.02 + 0.1, 1, 1], ['chile', 1 - 0.04, 1.2, 1]]);
+  assert.deepEqual(mine.map((e) => [e.subject, e.inputs.morale, e.inputs.homeBonus, e.inputs.planEffect]), [['peru', 1 + 0.06 + 0.02 + 0.1 - 0.02, 1, 1], ['chile', 1 - 0.04, 1.2, 1]]); // and −2% for a year of war
 });
 
 test('without enough soldiers less power fights; what was built this year waits; the skilled die in proportion', () => {
@@ -302,7 +303,7 @@ test('without enough soldiers less power fights; what was built this year waits;
   arm(a, { ground: 1000, bombers: 100 }, 5000); arm(d, { ground: 1100 });
   a.jobs.skilled.services -= 150; a.jobs.skilled.military += 150; // 5,150 of 10,300: half
   calculate(g, { rule: 'forcesBuilt', section: '48', subject: 'chile', inputs: {}, result: { ground: 100 } });
-  warOrderStage(g); battleStage(g);
+  warOrderStage(g, only({ peru: { plan: 'fastAttack' }, chile: { plan: 'fastAttack' } })); battleStage(g);
   const e = g.calcLog.entries.filter((x) => x.rule === 'battleLosses');
   assert.deepEqual([e[0].inputs.ground, e[0].inputs.bombers, e[1].inputs.ground], [500, 50, 1000]);
   const dead = 10 * e[0].result.groundLost;
@@ -316,7 +317,7 @@ test('air strength: Air 10% and Semiconductors 3% a level; Land and Sea for thei
   const a = get(g, 'peru');
   arm(a, { ground: 10, destroyers: 4 });
   a.research.level = { land: 1, sea: 2, air: 3, semiconductors: 4 };
-  warOrderStage(g); battleStage(g);
+  warOrderStage(g, only({ peru: { plan: 'fastAttack' }, chile: { plan: 'fastAttack' } })); battleStage(g);
   const e = g.calcLog.entries.find((x) => x.rule === 'battleLosses' && x.subject === 'peru');
   const m = 1 + 0.18 + 0.002 * a.happiness;
   for (const [k, v] of [['groundStrength', 1.1], ['seaStrength', 1.2], ['airStrength', 1.42]] as const) near(e?.inputs[k] as number, v * m, k);

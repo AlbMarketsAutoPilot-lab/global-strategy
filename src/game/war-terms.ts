@@ -1,10 +1,10 @@
 // The fixed terms of a war (Phase 12 step 3, section 48; owner, 23 December 2026): plans, morale and the sums of one year's battle.
 // Nothing here changes the game (wars.ts does). Its only import with code is force-terms.ts, so that every file can use it.
 // The front is the share of a country that is lost: above 0 the defender's (1 = its capital has fallen), below 0 the attacker's.
-import { totalPower, type Forces } from './force-terms.ts';
+import { manned, totalPower, type Forces } from './force-terms.ts';
 import type { Settings } from './settings.ts';
 import type { GameState, War } from './state.ts';
-import type { CountryState, ShipKey } from './world-turn1.ts';
+import type { CountryState, ForceKey, ShipKey } from './world-turn1.ts';
 
 /** The plans by number from 1, as in country.warPlan (0 = no war). Each beats the next, and the last beats the first. */
 export const warPlans = ['fastAttack', 'bombing', 'strongDefence'] as const;
@@ -71,12 +71,76 @@ export function planProblem(p: WarPlan, f: Forces, s: Settings): string {
   return p !== 'bombing' || (total > 0 && f.bombers + f.drones >= bombingNeeds * total) ? '' : `a bombing campaign needs at least ${bombingNeeds * 100}% of the power in bombers and drones`;
 }
 
-/** Morale (section 48). Culture counts nothing until it exists. */
-export function morale(c: CountryState, wonLastYear: boolean, s: Settings): number {
-  const { perLevel, mostFromLevels, happiness, victory } = s.war.morale;
+/** What morale is made of (sections 48; step 5d), all added to 1: what raises it is above 0, what lowers it below 0. */
+export interface MoraleParts {
+  science: number;
+  happiness: number;
+  victory: number;
+  weariness: number;
+  supplies: number;
+}
+
+/** Culture counts nothing until it exists. `supply` = the share of its supplies an army on the attack has; 1 for all others. */
+export function moraleParts(c: Pick<CountryState, 'research' | 'happiness' | 'warYears' | 'system'>, wonLastYear: boolean, s: Settings, supply = 1): MoraleParts {
+  const { perLevel, mostFromLevels, happiness, victory, weary } = s.war.morale;
   const l = c.research.level;
   const levels = (l.land ?? 0) + (l.sea ?? 0) + (l.air ?? 0) + (l.space ?? 0);
-  return 1 + Math.min(mostFromLevels, perLevel * levels) + (happiness * c.happiness) / 100 + (wonLastYear ? victory : 0);
+  const years = c.warYears;
+  const tired = (weary.slowCost * Math.min(years, weary.slowYears) + weary.steepCost * Math.max(0, years - weary.slowYears)) * s.systems[c.system].warWeariness;
+  return { science: Math.min(mostFromLevels, perLevel * levels), happiness: (happiness * c.happiness) / 100, victory: wonLastYear ? victory : 0, weariness: tired === 0 ? 0 : -tired, supplies: supply === 1 ? 0 : -s.war.supplies.moraleCost * (1 - supply) };
+}
+
+export const moraleOf = (p: MoraleParts, s: Settings): number => Math.max(s.war.morale.lowest, 1 + p.science + p.happiness + p.victory + p.weariness + p.supplies);
+export const morale = (c: CountryState, wonLastYear: boolean, s: Settings, supply = 1): number => moraleOf(moraleParts(c, wonLastYear, s, supply), s);
+
+/** The will to fight on: morale without science. An army gives up below settings.war.morale.givesUpBelow. */
+export const willOf = (p: MoraleParts): number => 1 + p.happiness + p.victory + p.weariness + p.supplies;
+
+/** The share of each force that goes on the attack, by this turn's order (the "warPlan" entry of wars.ts); 1 if the order does not say. */
+export function attackShares(state: GameState, id: string): Forces {
+  const out: Forces = { ground: 1, bombers: 1, drones: 1, airDefence: 1, destroyers: 1, battleships: 1, carriers: 1 };
+  const { entries } = state.calcLog;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
+    const e = entries[i];
+    if (e.rule !== 'warPlan' || e.subject !== id) continue;
+    for (const k of Object.keys(out) as ForceKey[]) out[k] = e.result[`attack.${k}`] ?? 1;
+    break;
+  }
+  return out;
+}
+
+/** Whether the two sides of a war have no land border, so that it is fought across the sea. */
+export const bySea = (c: CountryState, enemy: string): boolean => !c.landNeighbours.some((n) => n.id === enemy);
+
+/** The units that go on the attack: whole units of those that can fight. Ships stay home in a war on land. */
+export function sentUnits(units: Forces, shares: Forces, sea: boolean): Forces {
+  const out = { ...units };
+  for (const k of Object.keys(out) as ForceKey[]) out[k] = !sea && (k === 'destroyers' || k === 'battleships' || k === 'carriers') ? 0 : Math.floor(units[k] * shares[k]);
+  return out;
+}
+
+/** What a country orders on the attack this year: always what stands on foreign land, at the border or the coast only with another plan than
+ *  a strong defence. Null = everybody is at home: at peace, on own land that is partly lost, or because the order says so. `units` = its
+ *  forces that can fight this year. */
+export function attackers(state: GameState, c: CountryState, units: Forces): Forces | null {
+  const id = c.data.id;
+  const w = warOf(state, id);
+  if (w === null) return null;
+  const holder = landHolder(w);
+  if (holder === null ? planOf(c.warPlan) === null || planOf(c.warPlan) === 'strongDefence' : holder !== id) return null;
+  const sent = sentUnits(units, attackShares(state, id), bySea(c, w.attacker === id ? w.defender : w.attacker));
+  return holder === null && totalPower(sent) === 0 ? null : sent;
+}
+
+/** The units of a country that can fight this year: without what was built this year (`built`, else from the log), and only as many as there
+ *  are soldiers for. */
+export function ready(state: GameState, c: CountryState, built?: Partial<Forces>): Forces {
+  const out = { ...c.forces };
+  const { entries } = state.calcLog;
+  let now = built;
+  for (let i = entries.length - 1; now === undefined && i >= 0 && entries[i].turn === state.turn; i--) if (entries[i].rule === 'forcesBuilt' && entries[i].subject === c.data.id) now = entries[i].result as Partial<Forces>;
+  if (now !== undefined) for (const k of Object.keys(out) as ForceKey[]) out[k] -= now[k] ?? 0;
+  return manned(c, out, state.settings);
 }
 
 /** One side of a battle: the units that fight, what one unit is worth, its plan, and the share of its bombers with missiles. */
@@ -85,6 +149,10 @@ export interface Side {
   strength: { ground: number; air: number; sea: number };
   plan: WarPlan;
   missiles: number;
+  /** Of the ground forces, those that may stand on foreign land after the battle; missing = all. */
+  mayCross?: number;
+  /** Ground forces that stayed at home and do not fight this year; missing = none. */
+  atHome?: number;
 }
 
 /** What a year's battle did to one side: `landed` and `planes` = ground forces, and bombers and drones, that took part; `guns` =
@@ -136,7 +204,7 @@ export function fight(a: Side, d: Side, front: number, sea: Crossing | null, nee
   const sides = [a, d];
   const foreign = sea === null ? -1 : sea.abroad === 'attacker' ? 0 : 1; // on land everybody can fight
   // Ground forces that can be abroad, those that take part this year, bombers and drones that fly, and battleships that bombard.
-  const landing = [Infinity, Infinity];
+  const landing = sides.map((x) => x.mayCross ?? Infinity);
   const ground = left.map((x) => x.ground);
   const fly = left.map((x) => ({ bombers: x.bombers, drones: x.drones }));
   const guns = [0, 0];
@@ -154,11 +222,11 @@ export function fight(a: Side, d: Side, front: number, sea: Crossing | null, nee
     const lead = now[foreign] > now[1 - foreign] ? (now[foreign] - now[1 - foreign]) / now[foreign] : 0;
     const places = Math.floor(w.ships.perCarrier * left[foreign].carriers * lead);
     const planes = fly[foreign].bombers + fly[foreign].drones;
-    landing[foreign] = places;
+    landing[foreign] = Math.min(landing[foreign], places);
     if (sea.km > w.ships.planeRangeKm && planes > 0) {
       // Too far for planes from land: they share the places with the ground forces.
       const share = Math.min(1, places / (ground[foreign] + planes));
-      landing[foreign] = Math.floor(ground[foreign] * share);
+      landing[foreign] = Math.min(landing[foreign], Math.floor(ground[foreign] * share));
       fly[foreign] = { bombers: Math.floor(fly[foreign].bombers * share), drones: Math.floor(fly[foreign].drones * share) };
     }
     ground[foreign] = Math.min(ground[foreign], landing[foreign]);
@@ -199,7 +267,10 @@ export function fight(a: Side, d: Side, front: number, sea: Crossing | null, nee
     // A strong defence wins back lost ground but never takes more of the enemy's.
     if (plan === 'strongDefence') to = winner === 1 ? Math.min(to, Math.max(front, 0)) : Math.max(to, Math.min(front, 0));
   }
-  // Across the sea the front stops at the coast: those who stayed at home have not fought yet.
+  // An army that is pushed back stops at the border for this year: those who stayed at home have not fought yet. The same when they stayed
+  // there while the others attacked from the border. Across the sea the front always stops at the coast.
+  if (front > 0 || (front === 0 && (sides[0].atHome ?? 0) > 0)) to = Math.max(to, 0);
+  if (front < 0 || (front === 0 && (sides[1].atHome ?? 0) > 0)) to = Math.min(to, 0);
   if (foreign === 0) to = Math.max(to, 0);
   if (foreign === 1) to = Math.min(to, 0);
   // Never further than the ground forces abroad can hold.

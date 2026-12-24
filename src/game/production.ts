@@ -32,6 +32,7 @@ import { basePrices, type Prices } from './prices.ts';
 import { atWork, occupiedShare, strikeShare } from './revolts.ts';
 import { productivity } from './systems.ts';
 import { boostsOf, foodPerHectare, lithiumPerFuel, materialsPerOutput, roboticsIn } from './effects.ts';
+import { takeSupplies } from './supplies.ts';
 import { roundUp, useResources, type Needs } from './use.ts';
 
 /** Uses the farmland and water that this much agriculture output needs and grows its food (section 6). Returns the
@@ -155,6 +156,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   output.mining = roundDown(mined, unit);
   useMetals(state, c);
   buildForces(state, c);
+  takeSupplies(state, c);
   if (possible.industry > 0) {
     const supply = useResources(state, id, industryNeeds, 'industry', { atMost: energyShare * industryCan }).share;
     inputs.industrySupply = supply;

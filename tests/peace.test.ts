@@ -145,8 +145,11 @@ function still(front: number): GameState {
   return g;
 }
 
-test('a war has no fixed end; only a fallen capital ends it, and its country pays', () => {
+test('a war has no fixed end; a fallen capital ends it, and its country pays', () => {
   const g = still(0.99);
+  const calm = structuredClone(g.settings) as { war: { morale: { givesUpBelow: number } } };
+  calm.war.morale.givesUpBelow = -9; // no army gives up here: attack.test.ts
+  g.settings = calm as unknown as typeof g.settings;
   for (let t = 13; t <= 40; t++) { g.turn = t; battleStage(g); assert.ok(g.wars[KEY], `turn ${t}`); }
   for (const [front, payer] of [[1, 'chile'], [-1, 'peru']] as const) {
     const h = still(front);

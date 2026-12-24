@@ -6,6 +6,7 @@
 // The economy department pays, transport included, and budget efficiency takes nothing (Phase 6 step 3, departments.ts).
 // The science departments buy their metals first (Phase 7 step 3, metals.ts), from their own money, by the same rules.
 // Right after them the defence departments buy the materials of the forces (Phase 12 step 1, forces.ts), from theirs.
+// Then they buy the oil for the next year of an attack (Phase 12 step 5d, supplies.ts).
 // Deals at an own price (Phase 8 step 3, deals.ts) come after the science departments and before the world market.
 // Countries under a sanction (Phase 8 step 5, sanctions.ts) never trade with each other. For a good with such a pair matching.ts finds
 // the largest equal share that the open sellers can deliver.
@@ -25,6 +26,7 @@ import { mostAlong, openShares, route } from './matching.ts';
 import { materialOrders } from './forces.ts';
 import { metalOrders } from './metals.ts';
 import { blocked, blockedPairs } from './sanctions.ts';
+import { supplyOrders, type SupplyOrder } from './supplies.ts';
 import { roundUp } from './use.ts';
 import { distanceKm } from '../maps/distance.ts';
 
@@ -533,7 +535,7 @@ function carryOutDeal(state: GameState, p: DealPlan): DealDelivery {
  * logged as "metalPurchase"; what they buy is not on offer to the others. `agreed` are the agreed deals; those between two countries under a sanction pause ("dealPaused", sanctions.ts). The other deals
  * come next, then trade allies buy from each other and the world market shares out the rest (planMarket). Purchases are not demand or supply for the price formula (prices.ts).
  */
-export function tradeResources(state: GameState, orders: readonly TradeOrder[], scienceOrders: readonly TradeOrder[] = [], agreed: readonly Deal[] = [], forceOrders: readonly TradeOrder[] = []): { orders: TradeOrderResult[]; trades: Trade[]; deals: DealDelivery[] } {
+export function tradeResources(state: GameState, orders: readonly TradeOrder[], scienceOrders: readonly TradeOrder[] = [], agreed: readonly Deal[] = [], forceOrders: readonly TradeOrder[] = [], armyOil: readonly SupplyOrder[] = []): { orders: TradeOrderResult[]; trades: Trade[]; deals: DealDelivery[] } {
   const s = state.settings;
   checkTradeSettings(s);
   const lineOf: (Line | null)[] = [];
@@ -553,8 +555,26 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
   const forceLines = forceOrders.map(lineFor);
   const forScience = scienceLines.length === 0 ? [] : planMarket(state, scienceLines, state.countries.map((c) => c.budget.science), [], false);
   const forForces = forceLines.length === 0 ? [] : planMarket(state, forceLines, state.countries.map((c) => c.budget.defence), forScience, false);
-  const bySelf = [...forScience, ...forForces];
-  const purses = state.countries.map((c) => c.budget.economy);
+  // Oil for next year's attacks (Phase 12 step 5d): the defence department pays, or the economy department if it has more left (supplies.ts).
+  const spentOn = (sales: readonly Sale[]): number[] => {
+    const out = state.countries.map(() => 0);
+    for (const t of sales) { const paid = t.amount * (state.prices[t.resource] as number); out[t.pair.buyer] += paid + roundUp(paid * t.pair.rate, unitOf(state, 'money')); }
+    return out;
+  };
+  const oilLines = armyOil.map(lineFor);
+  const spentOnPower = spentOn(forForces);
+  const oilFrom = new Map<number, 'defence' | 'economy'>();
+  const oilPurses = state.countries.map((c, i) => {
+    const left = c.budget.defence - spentOnPower[i];
+    const asked = oilLines.find((l) => l.buyer === i)?.asked ?? 0;
+    const enough = asked * (state.prices.oilKbd as number) * (armyOil.find((o) => o.countryId === c.data.id)?.dearest ?? 1);
+    oilFrom.set(i, left >= enough || left >= c.budget.economy ? 'defence' : 'economy');
+    return oilFrom.get(i) === 'defence' ? left : c.budget.economy;
+  });
+  const forAttack = oilLines.length === 0 ? [] : planMarket(state, oilLines, oilPurses, [...forScience, ...forForces], false);
+  const bySelf = [...forScience, ...forForces, ...forAttack];
+  const spentOnOil = spentOn(forAttack);
+  const purses = state.countries.map((c, i) => c.budget.economy - (oilFrom.get(i) === 'economy' ? spentOnOil[i] : 0));
   const isPaused = (d: Deal): boolean => blocked(state, countryOf(state, d.buyer) as CountryState, countryOf(state, d.seller) as CountryState);
   const deals = agreed.filter((d) => !isPaused(d));
   const dealPlans = planDeals(state, deals, purses, bySelf);
@@ -577,6 +597,11 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
     calculate(state, { rule: 'materialPurchase', section: '53', subject: c.data.id,
       inputs: { [`${l.resource}Asked`]: l.asked, price: state.prices[l.resource] as number, defenceBudget: c.budget.defence },
       result: { [`${l.resource}Bought`]: l.bought, cutForMoney: l.cutForMoney, notAvailable: l.asked - l.bought - l.cutForMoney }, note: 'materials for next turn\'s forces' });
+  }
+  for (const l of oilLines) {
+    calculate(state, { rule: 'supplyPurchase', section: '48', subject: state.countries[l.buyer].data.id,
+      inputs: { oilKbdAsked: l.asked, price: state.prices.oilKbd as number, budget: oilPurses[l.buyer] },
+      result: { oilKbdBought: l.bought, cutForMoney: l.cutForMoney, notAvailable: l.asked - l.bought - l.cutForMoney }, note: `oil for next year's attack, paid by ${oilFrom.get(l.buyer)}` });
   }
 
   const results: TradeOrderResult[] = [];
@@ -622,6 +647,7 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
   };
   for (const t of forScience) trade(t, 'science');
   for (const t of forForces) trade(t, 'defence');
+  for (const t of forAttack) trade(t, oilFrom.get(t.pair.buyer) as 'defence' | 'economy');
   const delivered = dealPlans.map((p) => carryOutDeal(state, p));
   for (const d of agreed) {
     if (!isPaused(d)) continue;
@@ -638,5 +664,5 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
  * agreed deals are delivered; no other orders until players and the AI exist.
  */
 export function tradeStage(state: GameState, orders: readonly TradeOrder[] = []): ReturnType<typeof tradeResources> {
-  return tradeResources(state, orders, metalOrders(state), Object.values(state.deals).filter((d) => d.status === 2), materialOrders(state));
+  return tradeResources(state, orders, metalOrders(state), Object.values(state.deals).filter((d) => d.status === 2), materialOrders(state), supplyOrders(state));
 }

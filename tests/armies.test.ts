@@ -12,7 +12,7 @@ import { countryViews, playerView, warViews } from '../src/page/view.ts';
 import { wavesOf } from '../src/page/waves.ts';
 
 const forces = { ground: 1, bombers: 2, drones: 4, airDefence: 8, destroyers: 16, battleships: 32, carriers: 64 };
-const army = (land = 0, air = 0, sea = 0): ArmyView => ({ forces, soldiers: 0, morale: 1, levels: { land, air, sea, space: 20 }, reportTurn: null });
+const army = (land = 0, air = 0, sea = 0): ArmyView => ({ forces, attacking: null, soldiers: 0, morale: 1, parts: { science: 0, happiness: 0, victory: 0, weariness: 0, supplies: 0 }, levels: { land, air, sea, space: 20 }, reportTurn: null });
 const war = (attacker: string, defender: string, front: number, bySea = false): WarView => ({ attacker, defender, sinceTurn: 11, front, bySea, armies: { attacker: army(), defender: null }, battle: null });
 
 test('icons hold every force once, short numbers, and stars from the average level', () => {
@@ -81,7 +81,7 @@ test('the page gets the enemy army only with a valid spy report, and nothing hid
     assert.ok(w);
     assert.equal(w.armies.defender, null);
     assert.deepEqual(w.armies.attacker?.forces, seen.forces);
-    assert.equal(w.armies.attacker?.morale, morale(seen, state.wars['japan|korea'].winner === 1, state.settings));
+    assert.equal(w.armies.attacker?.morale, morale(seen, state.wars['japan|korea'].winner === 1, state.settings, state.calcLog.entries.find((e) => e.rule === 'warSupplies' && e.subject === 'japan' && e.turn === state.turn - 1)?.result.supply ?? 1));
     if (plan !== null) assert.equal(w.battle?.bombing.includes('japan'), plan === 'bombing');
     // Everything the page gets, as text: none of the enemy's large hidden numbers is in it.
     const all = JSON.stringify([warViews(state, 'japan'), countryViews(state, 'japan'), playerView(state, player)]);

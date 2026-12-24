@@ -35,7 +35,7 @@ test('a turn with no changes gives an empty report', () => {
   const r = yearlyReport(g, 1, id);
   assert.deepEqual(r, { turn: 1, countryId: id, threshold: 0, significant: [], smallerChanges: 0, spying: { reports: [], caughtBy: [], caught: [], stolen: [], stirred: [], unrest: 0 },
     army: { levels: {}, power: {}, built: {}, disbanded: {}, upkeepDue: 0, upkeepPaid: 0, paid: 0, lost: 0, soldiers: 0, soldiersNeeded: 0, used: {}, bought: {}, missing: {}, materialsCost: 0, shortOf: '' },
-    wars: [], peaces: [], warOrder: { plan: null, refused: '', bombersWithMissiles: 0, missilesCost: 0 }, weariness: { years: 0, points: 0 } });
+    wars: [], peaces: [], warOrder: { plan: null, refused: '', bombersWithMissiles: 0, missilesCost: 0 }, weariness: { years: 0, points: 0 }, supplies: null, oilForAttack: { bought: 0, missing: 0 } });
   assert.deepEqual(yearlyReport(g, 2, id).significant, []); // the current turn, not played yet
 });
 

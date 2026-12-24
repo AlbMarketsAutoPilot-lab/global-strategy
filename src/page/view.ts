@@ -1,14 +1,15 @@
 // The numbers of a game position that the test page shows (Phase 8b; Phase 12 step 5). It only reads the game. When a country is
 // played, the page gets of the others only what that country knows (knowledge.ts): nothing else leaves this file.
 import type { Player } from '../dev/player.ts';
-import { soldiersFor, soldiersOf } from '../game/force-terms.ts';
+import { soldiersFor, soldiersOf, type Forces } from '../game/force-terms.ts';
 import { forceProblem, forceSplit } from '../game/forces.ts';
 import { knownAbout, publicData, reportsOf, type SpyReport } from '../game/knowledge.ts';
 import { yearlyReport } from '../game/report.ts';
 import { spyingUses } from '../game/spying.ts';
+import { needOf } from '../game/supplies.ts';
 import type { GameState } from '../game/state.ts';
 import { areNeighbours } from '../game/trade.ts';
-import { landHolder, morale, offerIn, planNumber, planProblem, warOf, wearyPoints } from '../game/war-terms.ts';
+import { bySea, landHolder, moraleOf, moraleParts, offerIn, planNumber, planProblem, ready, sentUnits, warOf, wearyPoints } from '../game/war-terms.ts';
 import { declareRefusal, warOrderRefusal } from '../game/wars.ts';
 import { forceKeys, subBranchKeys, type CountryState, type ForceKey } from '../game/world-turn1.ts';
 import type { ArmyView, CountryView, OwnView, PlayerView, WarView, WorldView } from './messages.ts';
@@ -52,11 +53,20 @@ export function worldView(g: GameState): WorldView {
   return w;
 }
 
-/** An army from the numbers a country knows. Morale is the rule of the game, with the levels and the happiness of the report. */
-function armyView(g: GameState, known: Pick<SpyReport, 'forces' | 'soldiers' | 'levels' | 'happiness'>, won: boolean, reportTurn: number | null): ArmyView {
-  const { land, air, sea, space } = known.levels;
-  return { forces: { ...known.forces }, soldiers: known.soldiers, levels: { land, air, sea, space }, reportTurn,
-    morale: morale({ research: { level: known.levels }, happiness: known.happiness } as unknown as CountryState, won, g.settings) };
+/** The attack order in last turn's log: the shares of the forces that attack. */
+function lastShares(g: GameState, id: string): Forces {
+  const e = g.calcLog.entries.find((x) => x.rule === 'warPlan' && x.subject === id && x.turn === g.turn - 1);
+  return Object.fromEntries(forceKeys.map((k) => [k, e?.result[`attack.${k}`] ?? 1])) as Forces;
+}
+
+/** An army from the numbers a country knows. Morale is the rule of the game; of an enemy only what the report shows is in it. `shares` = what
+ *  attacks of its forces, null = it defends itself. */
+function armyView(g: GameState, known: Pick<SpyReport, 'forces' | 'soldiers' | 'levels' | 'happiness'>, c: CountryState, won: boolean, own: boolean, shares: Forces | null, sea: boolean, reportTurn: number | null): ArmyView {
+  const { land, air, sea: ships, space } = known.levels;
+  const supply = own && shares !== null ? g.calcLog.entries.find((x) => x.rule === 'warSupplies' && x.subject === c.data.id && x.turn === g.turn - 1)?.result.supply ?? 1 : 1;
+  const parts = moraleParts({ research: { ...c.research, level: known.levels }, happiness: known.happiness, warYears: own ? c.warYears : 0, system: c.system }, won, g.settings, supply);
+  return { forces: { ...known.forces }, attacking: shares === null ? null : sentUnits(known.forces, shares, sea), soldiers: known.soldiers, levels: { land, air, sea: ships, space }, reportTurn,
+    morale: moraleOf(parts, g.settings), parts: own ? parts : { ...parts, weariness: null, supplies: null } };
 }
 
 /** All wars as `viewer` knows them; null = everything. Its own army is known in full, others only by a valid spy report. */
@@ -66,13 +76,17 @@ export function warViews(g: GameState, viewer: string | null = null): WarView[] 
     const army = (id: string, number: number): ArmyView | null => {
       const all = reports === null || id === viewer;
       const report = all ? knownAbout(g, id, id).report : reports.get(id);
-      return report ? armyView(g, report, w.winner === number, all ? null : report.turn) : null;
+      if (!report) return null;
+      const c = g.countries.find((x) => x.data.id === id) as CountryState;
+      const attacks = (landHolder(w) ?? w.attacker) === id;
+      const shares = !attacks ? null : all ? lastShares(g, id) : { ...lastShares(g, ''), ...(report as SpyReport).attack };
+      return armyView(g, report, c, w.winner === number, all, shares, overSea, all ? null : (report as SpyReport).turn);
     };
-    const attacker = g.countries.find((c) => c.data.id === w.attacker) as CountryState;
+    const overSea = bySea(g.countries.find((c) => c.data.id === w.attacker) as CountryState, w.defender);
     const e = g.calcLog.entries.find((x) => x.rule === 'battle' && x.turn === g.turn - 1 && x.note?.split(':')[0] === `${w.attacker} and ${w.defender}`);
     const abroad = e?.inputs.abroad === 2 ? w.defender : w.attacker;
     return {
-      attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, front: w.front, bySea: !attacker.landNeighbours.some((n) => n.id === w.defender),
+      attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, front: w.front, bySea: overSea,
       armies: { attacker: army(w.attacker, 1), defender: army(w.defender, 2) },
       battle: e === undefined ? null : {
         bombing: [[w.attacker, e.inputs.attackerPlan], [w.defender, e.inputs.defenderPlan]].filter(([, plan]) => plan === planNumber('bombing')).map(([id]) => id as string),
@@ -100,7 +114,8 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
     missiles: warOrderRefusal(g, c, { plan: 'strongDefence', missiles: true }),
     war: war === null ? null : { enemy: war.attacker === id ? war.defender : war.attacker, offer: offerIn(war), abroad: landHolder(war) },
     weariness: { years: c.warYears, points: wearyPoints(c, g.settings) },
+    attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying },
+    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack },
   };
 }

@@ -37,5 +37,14 @@ export function upkeepPlan(c: CountryState, s: Settings, money: number): { due: 
   return { due, paid: upkeepOf(kept, s), kept };
 }
 
+/** Of these forces, the units that there are soldiers for: all forces cut alike. */
+export function manned(c: CountryState, f: Forces, s: Settings): Forces {
+  const out = { ...f };
+  const need = soldiersFor(out, s);
+  const there = soldiersOf(c);
+  if (there < need) for (const k of keys(out)) out[k] = Math.floor((out[k] * there) / need);
+  return out;
+}
+
 /** People in the military, all skill levels. */
 export const soldiersOf = (c: CountryState): number => c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military;
