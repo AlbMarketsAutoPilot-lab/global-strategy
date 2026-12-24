@@ -592,7 +592,7 @@ A country never gives its resources away; export always means a sale. Every coun
 
 The loan and then a tribute come before the fee. If the rest of a vassal's budget is not enough for the full 25%, the protection ends. A vassal sets its own taxes, like every country.
 
-### 27. Ways to conquer a country — Agreed (built in the military phase)
+### 27. Ways to conquer a country — Agreed (war is built; debt follows)
 
 1. **War:** the country's capital falls (section 48).
 2. **Debt:** 3 missed loan instalments in a row; the lender absorbs the borrower (section 31).
@@ -601,13 +601,24 @@ The loan and then a tribute come before the fee. If the rest of a vassal's budge
 
 There is no forced membership and no independence by better indicators. A conquered country can become free again only by winning an uprising (section 48).
 
-### 29. What conquest means — Agreed (built in the military phase)
+### 29. What conquest means — Agreed (built on 24 December 2026, except the debts)
 
 - The conquered country **no longer exists as a country**. Its people, territory, resources, taxes, output and everything else become part of the winner.
 - Only its memory stays: its culture, its territory and its share of the people. It is a possible country, nothing more. Under certain conditions an uprising brings it back; this is only for countries run by the computer.
 - **For a human player the game is lost.**
 - The winner takes over its debt (section 35.3).
 - Every conquest makes the winner stronger, so one country could swallow the world. Poor and unhappy new regions and uprisings must slow this down; the values are set in the military phase.
+
+**How it works — Agreed (24 December 2026, to test).**
+
+- The country is conquered at the end of the year in which its capital falls, after its last trade and taxes. Either side can be conquered, also the one that declared the war.
+- **The winner gets** all people, workers in their jobs, students, money, stocks, machines, mines, infrastructure, satellites and the land with its yearly limits. It taxes the last year's output of the conquered country once. Captured money is no income.
+- **The winner keeps** its own system of government, tax rate, science and orders.
+- **The army** of the conquered country is disbanded; its soldiers become workers without a job.
+- **Neighbours:** the winner now borders on all neighbours of the conquered country. Across the sea the nearest coast of all its parts counts.
+- **What ends:** all alliances, trade agreements, deals, sanctions, tributes, relations, spying and shared satellites of the conquered country.
+- **When a conqueror is conquered,** its regions go on to the new winner, with all the rest.
+- Until the rules of section 35.3 are built, all loans of a conquered country, given and taken, are written off.
 
 ## Part VIII — Loans and debt
 
@@ -633,7 +644,7 @@ Only countries lend and borrow, each for itself. Loans carry a **fixed interest 
 - It gets a clear warning: "warning 1 of 3". It can save itself by raising its taxes or spending less.
 - One full instalment ends the row, and the count starts again at 0.
 - After **3 missed instalments in a row** the lender **absorbs** the country (section 29). For a human player the game is lost.
-- Absorption is built together with conquest in the military phase. Until then such a country goes on paying all it has.
+- Absorption is built in the military phase, after conquest by war. Until then such a country goes on paying all it has.
 
 Example: 1,000 are owed, the instalment is 143 and the country has only 100. It pays 100: 70 of interest and 30 of the loan. It still owes 970, and this is warning 1 of 3.
 
@@ -1081,7 +1092,7 @@ Across the sea (ships do nothing in a war on land):
 
 With twice the strength an attacker wins in about 2 years, with three times in 1 or 2.
 
-**Length and peace — Agreed (changed on 24 December 2026).** A war has no fixed end. It ends when a capital falls, when both sides agree on peace, or when an army gives up. Until conquest is built, the country that lost its capital pays tribute. In every peace all waves go back.
+**Length and peace — Agreed (changed on 24 December 2026).** A war has no fixed end. It ends when a capital falls, when both sides agree on peace, or when an army gives up. When a capital falls the country is conquered at the end of that year. In every peace all waves go back.
 
 | Who | Can offer |
 | --- | --- |
@@ -1118,11 +1129,11 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 **Conquest and peace — Agreed.** A country is conquered only when its capital falls. A war settled by a peace agreement means no conquest: the loser stays independent.
 
-**Conquest penalty.** A country that conquers another through war gets −5 points in the relation target with every other country for 10 turns. Two or more conquests within 10 turns make the penalty permanent. Absorption after missed loan instalments is not war and carries no penalty.
+**Conquest penalty.** A country that conquers another through war gets −5 points in the relation target with every other country for 10 turns. Two or more conquests within 10 turns make the penalty permanent. Each conquest adds its own −5, also on top of the −50 for a war or a sanction (24 December 2026, to test). Absorption after missed loan instalments is not war and carries no penalty.
 
 **Uprising in a conquered country — Agreed (values to test; built in the military phase).** A conquered country exists only as a memory (section 29), but its people can rise and fight the conqueror. This is the only way back to independence, and only for countries run by the computer.
 
-- **Region:** the conquered country is merged into the winner; the game remembers only its territory and its share of the people, so an uprising can free them again. The region is 40 points less happy than the rest, and this lowers the happiness of the whole country.
+- **Region:** the conquered country is merged into the winner; the game remembers only its territory and its share of the people, so an uprising can free them again. The region is 40 points less happy than the rest, and this lowers the happiness of the whole country: by 40 × the region's share of all people, at once and without fading (until culture is built). A region with a tenth of the people costs 4 points, one with half of them 20.
 - **Start:** happiness of the region below −30 for 2 turns in a row, whatever the system of government.
 - **Fighters:** half of the happiness value is the share of the region's workforce that fights (−40 gives 20%). 100 fighters make one unit of ground forces.
 - **War:** ground forces only, without bombers and drones, on a front inside the old country. The uprising starts with two of the four waves. **Morale:** the fighters' strength is multiplied by 2 from the start.

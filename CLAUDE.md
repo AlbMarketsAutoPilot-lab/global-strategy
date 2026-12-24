@@ -342,7 +342,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5e-3 | Civil satellites as real objects (added by the owner, 24 December 2026) | 47, 48 | price, benefits | medium | Done |
 | 5e-4 | Balance: quality of life, fair score, border policy, measuring tool (added by the owner, 24 December 2026; trials in section 6m) | 8, 13, 45, 54 | power 0.1, happiness, cost of fast immigration | high | Done |
 | 5f | Yearly report of the Minister of Defence in years of war, and his emergencies | 41, 45, 48 | limits of the advice | medium | Done |
-| 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
+| 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | Done |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
 | 8 | Atomic bombs | 47 to 49 | all | high | |
 | 9 | Military alliance, duty to defend, several enemies | 21 to 23, 48 | research bonus | high | |
@@ -544,7 +544,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 
 **Changes the owner asked for after step 5c (24 December 2026; 5c-2 to 5f are built; the others are planned and approved in their step):**
 - **5c-2, peace (built):** one side proposes, the other must answer yes or no; no = the war goes on. `peaceStage` in `peace.ts`: first the answers to last turn's offers (no answer = no), then new offers. ★ One offer a year in each war; if both offer in the same year, the attacked country's counts. ★ The payer is fixed when the offer is made and stays when the front moves. This replaces what step 5c says about offers that meet, conflict or lapse. A country without its own orders answers at once by `automaticAnswer`, which is behaviour, no rule (the AI replaces it in Phase 13): pays a tribute from 2 lost waves on; says no to peace without tribute while it holds 2 waves and has less than 5 years of weariness. On the page "Next turn" waits for the answer. The fingerprints are those of step 5c. 12 rules broken on purpose were all caught. Trial as in step 5c, with the peace proposals of the test opponent: again every war is over within 10 years (34% within 5); 10 of 150 end by a fallen capital, 47 with tribute, 93 without.
-- **6, conquest:** as soon as the capital falls the waves disappear and the two countries have one border on the map.
+- **6, conquest (built):** as soon as the capital falls the waves disappear and the two countries have one border on the map.
 - **9, alliances:** in an alliance only the attacked country proposes and answers peace; its allies have no say, and when the war ends it ends for all of them.
 - **Ministers (section 45) and culture (section 51):** the owner's new ideas are noted there: popups only in a crisis, with proposed limits; popularity as a second condition of the World Wonder; union with a neighbour by referendum; cultural revolts in non-democracies, as a balance to the limits of democracies; countries won by culture never count for Domination. Culture still has no phase; it should come before the AI (Phase 13), after a design talk with the owner.
 
@@ -568,6 +568,34 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 | Sea, 2 ×: won | 44% | 53% | 55% |
 
   So the advice helps most the side that is not clearly stronger; spies add little to the plan, because the plan itself stays secret for next year.
+
+**Step 6 (built):** `src/game/conquest-terms.ts` (what changes and what it costs; only calculations) and `conquest.ts` (`conquestStage`, the very last part of stage 9); setting `war.conquest` (`regionUnhappiness` 40, `relationPenalty` 5, `penaltyTurns` 10). Rules in sections 29 and 48. Owner, 24 December 2026:
+- `battleStage` leaves a war with the front at ±1 (no more battles, nobody gives up); at the end of the same turn `conquestStage` makes one country of two. Absorption (step 7) must come to the same place, before the wars.
+- State: `state.conquered` by country id: `by` (owner now), `conqueror`, `turn`, `byWar`, `share` of the owner's people without its own former regions; value address `world.conquered.<id>` = the share. Conquered countries are gone from `state.countries`: never use an index or 140, and read an id from last turn's log through `heirOf(state, id)`.
+- One `calculate` call, rule `conquest`, subject = the winner. `calclog.ts` accepts its money without a department only if the moves are exactly `conquestMoves`, and `checkCalcLog` demands that every amount of the loser (`isAdded`) went to 0; its choices and rates end with it.
+- ★ No garrison: the ground forces needed are those of the waves (1 unit per 2,000 people). ★ The unhappiness comes at once and does not fade until culture is built. ★ Penalties add up, also with −50 for a war or a sanction; only own conquests by war count (`conquestPenalty`), not regions that came along. ★ The army is disbanded, satellites go to the winner. ★ Until step 7 all loans of the loser are written off ("loan written off after a conquest").
+- Strike, unemployment, services and missing food are averages of both; the winner's data are added up from `countries140` (`dataWith`), neighbours are worked out again (`neighboursOf`), across the sea with the nearest coast of all parts (`coastBetween`).
+- Others: spying shares on the loser move to `actions`, own diplomacy shares are split over the other targets, thefts are forgotten.
+- Yearly report: `conquests`, `regions` (with the penalty of next year), the end of the war; input `regions` of `happiness`, `conquest` of `relation`. `valueAt` gives 0 for a conquered country.
+- Page: `src/page/lands.ts` joins the shapes (a line drawn by both parts disappears) and is the only place to ask for a country's outline; conquered capitals are not shown; a click on the old land chooses the owner. The conquered player gets "You have lost" and only watches, with all numbers, until a new game.
+- The four known games are exactly as after step 5f with `war.conquest` and `state.conquered` taken out; now the fingerprints are f978bbc275ad9c9c with the plan, bce2647dc7ee96ce without orders, a061893899a294a0 with loans, 78c5791a8ee91f85 with disasters. Compare step 7 with these.
+- Tests: `tests/conquest.test.ts` (up to 60 conquests in a row and a 19-turn game against a separate model, conquerors conquered too), `tests/lands.test.ts`, `tests/wars-game.test.ts` (17 turns); 34 rules broken on purpose were all caught, six of them only after the tests were made stricter.
+- Measured with `scripts/measure.ts` (new lines for the games with wars; 40 turns, 2 runs, 25 wars from turn 11):
+
+| | Before | With step 6 |
+|---|---|---|
+| Games without wars, all numbers | — | the same |
+| Lead changes / different leaders | 21 and 6 / 12 and 5 | 21 and 6 / 12 and 5 |
+| Empty turns | 6.4 and 6.5% | 7.0 and 7.2% |
+| Small countries in the top 10 | 7 and 5 | 6 and 5 |
+| Link between population and place | −0.28 and −0.08 | −0.20 and −0.11 |
+| Largest country, share of GDP | 19.1 and 17.6% | 18.9 and 17.7% |
+| Countries conquered | 0 | 9 and 6, at most 1 by the same country |
+| Happiness of conquerors at the end | — | 4.6 and 4.1 |
+| Revolts | 0 | 0 and 1 (a conqueror) |
+| World GDP, billion | 10,674 and 10,985 | 10,794 and 10,967 |
+
+  Conquest changes little, because these games have only one round of wars. How fast one country swallows others is trial 2, after step 7.
 
 **Satellite requests (owner, 24 December 2026): not built, look again in Phase 13.** Today only the owner of satellites can offer its view. The idea: any country may ask an owner for it, as a gift or for a price. The owner's two concerns: the AI could flood the market with information, and a human player could get 50 or more requests a turn. Possible limits, not approved and only testable with the AI: one open request per country in the whole world; no popup, only the best three in the satellite window, an automatic no for the rest; the AI asks only at war or with a much stronger neighbour. Also open: the minister's report says "our satellites" even when the view comes from another country.
 
@@ -657,7 +685,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 6 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 7 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

@@ -18,7 +18,7 @@ function conquer(state: GameState, winner: string, loser: string, key: string): 
   for (const c of state.countries) {
     const id = c.data.id;
     if (id === winner) c.data = dataWith(id, regionsOf(state, id));
-    else if (![...c.landNeighbours, ...c.seaNeighbours].some((n) => n.id === loser || n.id === winner)) continue;
+    else if (![...c.landNeighbours, ...c.seaNeighbours].some((n) => n.id === loser)) continue;
     const { land, sea } = neighboursOf(state, id);
     c.landNeighbours = land;
     c.seaNeighbours = sea;

@@ -320,7 +320,7 @@ function regions(p: PlayerView): HTMLElement[] {
   return [...y.conquests.flatMap((x) => [heading(`Conquered: ${nameOf(x.country)}`), table([['People', short(x.people)], ['GDP of its last year', short(x.gdp)], ['Money', short(x.money)], ['Land', `${short(x.landKm2)} km²`],
     ...(x.writtenOff > 0 ? [['Its loans, written off', short(x.writtenOff)] as [string, string]] : [])])]),
     heading('Our regions'), table(list.map((x): [string, string] => [`${nameOf(x.id)}, since turn ${x.turn}`, `${percent(x.share)} of our people`])),
-    hint(`Conquered people are unhappy: −${plain(points, 1)} happiness.${penalty.points > 0 ? ` Every country likes us less: −${plain(penalty.points)} in relations${penalty.permanent > 0 ? `, ${plain(penalty.permanent)} of it for ever` : ''}${penalty.left > 0 ? `; ${penalty.permanent > 0 ? 'the rest' : 'it'} starts to end in ${penalty.left} turns` : ''}.` : ''}`)];
+    hint(`Conquered people are unhappy: −${plain(points, 1)} happiness.${penalty.points > 0 ? ` Every country likes us less: −${plain(penalty.points)} in relations${penalty.permanent > 0 ? `, ${plain(penalty.permanent)} of it for ever` : ''}${penalty.left > 0 ? `; ${penalty.permanent > 0 ? 'the rest' : 'it'} ends in ${penalty.left} turns` : ''}.` : ''}`)];
 }
 
 /** What the played country can order, and its last year. */

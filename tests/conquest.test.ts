@@ -8,6 +8,10 @@ import { sea140 } from '../src/maps/sea140.ts';
 import { calcSnapshot, checkCalcLog, valueAt } from '../src/game/calclog.ts';
 import { conquestStage } from '../src/game/conquest.ts';
 import { coastBetween, conquestPenalty, heirOf } from '../src/game/conquest-terms.ts';
+import { tradeInTurn } from '../src/game/diplomacy.ts';
+import { happinessStage } from '../src/game/happiness.ts';
+import { dugIn } from '../src/game/metals.ts';
+import { battleStage, warOrderStage } from '../src/game/wars.ts';
 import { checkLedger, placeKeys, skillKeys, snapshot } from '../src/game/ledger.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { yearlyLimit } from '../src/game/resources.ts';
@@ -58,6 +62,7 @@ function conquer(g: GameState, winner: string, loser: string, o: Owners): void {
   get(g, winner).warPlan = 1; get(g, loser).warPlan = 3;
   const old = structuredClone({ ...g, ledger: { ...g.ledger, moves: [] }, calcLog: { ...g.calcLog, entries: [] } }) as GameState;
   const [ledger, log] = [snapshot(g), calcSnapshot(g)];
+  const [traded, dug] = [tradeInTurn(g, g.turn - 1), dugIn(g, g.turn - 1)];
   conquestStage(g);
   assert.deepEqual(checkLedger(ledger, g), [], what);
   assert.deepEqual(checkCalcLog(log, g), [], what);
@@ -93,6 +98,19 @@ function conquer(g: GameState, winner: string, loser: string, o: Owners): void {
   const goods = (c: CountryState): number => c.output.agriculture + c.output.mining + c.output.energy + c.output.industry + c.output.manufacturing;
   if (goods(now) > 0) near(goods(now) / (1 - now.strike), goods(w) / (1 - w.strike) + goods(l) / (1 - l.strike), 'output without strikes');
   assert.equal(now.warPlan, 0);
+
+  // Last year's trade and mines of the loser count for the winner; what the two sold each other is no trade any more.
+  const trade = new Map<string, number>();
+  for (const [pair, n] of traded) {
+    const [x, y] = pair.split('|').map((id) => (id === loser ? winner : id)).sort();
+    if (x !== y) trade.set(`${x}|${y}`, (trade.get(`${x}|${y}`) ?? 0) + n);
+  }
+  const tradeNow = tradeInTurn(g, g.turn - 1);
+  assert.deepEqual([...tradeNow.keys()].sort(), [...trade.keys()].sort());
+  for (const [k, n] of trade) near(tradeNow.get(k) as number, n, `trade of ${k}`);
+  const dugNow = dugIn(g, g.turn - 1);
+  assert.equal(dugNow.has(loser), false);
+  for (const r of resourceKeys) near(dugNow.get(winner)?.[r] ?? 0, (dug.get(winner)?.[r] ?? 0) + (dug.get(loser)?.[r] ?? 0), `${what}: ${r} dug`);
 
   // The record, and what the regions cost at once.
   const shareOf = (h: GameState, id: string): number => Object.values(h.conquered).filter((x) => x.by === id).reduce((n, x) => n + x.share, 0);
@@ -288,6 +306,28 @@ test('across the sea the nearest coast of all parts counts', () => {
   assert.ok(a > 0 && b > 0 && a !== b && km('spain', 'france') === 0);
   g.conquered.algeria = { by: 'italy', conqueror: 'italy', turn: 1, byWar: 1, share: 0.4 };
   assert.deepEqual([km('spain', 'italy'), km('italy', 'spain')], [Math.min(a, b), Math.min(a, b)]);
+  g.conquered = { italy: { by: 'algeria', conqueror: 'algeria', turn: 1, byWar: 1, share: 0.6 } };
+  assert.deepEqual([km('spain', 'algeria'), km('algeria', 'spain')], [Math.min(a, b), Math.min(a, b)]);
+});
+
+test('a war across the sea is fought from the nearest coast, and regions lower happiness every year', () => {
+  for (const [owner, region] of [['italy', 'algeria'], ['algeria', 'italy']]) {
+    const g = newGame(1);
+    const km = Math.min(coastBetween(g, 'spain', 'italy'), coastBetween(g, 'spain', 'algeria'));
+    g.conquered[region] = { by: owner, conqueror: owner, turn: 1, byWar: 1, share: 0.25 };
+    g.turn = 12;
+    g.wars[`spain|${owner}`] = { attacker: 'spain', defender: owner, sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0 };
+    const spain = get(g, 'spain');
+    Object.assign(spain.forces, { ground: 500, carriers: 100, destroyers: 200 });
+    spain.jobs.unskilled.military = 50_000;
+    warOrderStage(g, (id) => (id === 'spain' ? { plan: 'fastAttack' } : null));
+    battleStage(g);
+    assert.equal(g.calcLog.entries.find((e) => e.rule === 'battle')?.inputs.coastKm, km);
+  }
+  const [calm, g] = [newGame(1), newGame(1)];
+  g.conquered.chile = { by: 'peru', conqueror: 'peru', turn: 1, byWar: 1, share: 0.25 };
+  happinessStage(calm); happinessStage(g);
+  near(get(g, 'peru').happiness, get(calm, 'peru').happiness - 10, 'happiness with a region');
 });
 
 test('a conquest that leaves something behind, or makes another payment, is found', () => {

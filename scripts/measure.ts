@@ -7,7 +7,7 @@
 // - normal: every country plays the same way;
 // - good: 14 countries of all sizes (every tenth by population) play well: market democracy and research on five sub-branches;
 // - mixed: the six systems, half of the countries with the highest tax of their system and half with 5%, so that people migrate;
-// - wars: every country has an army and up to 25 wars begin on turn 11.
+// - wars: every country has an army and up to 25 wars begin on turn 11. A conquered country is gone; its years no longer count.
 // What the numbers mean, for the ranking by the fair score (score.ts) and, for comparison, by GDP:
 // - boredom: share of all country years, from year 2, in which a country keeps its place; "empty" = and also has no new science level, no
 //   revolt and no food crisis;
@@ -21,6 +21,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 import { playerOrders } from '../src/dev/player.ts';
+import { conquestRule, heirOf, regionsOf } from '../src/game/conquest-terms.ts';
 import { soldiersFor, totalPower, type Forces } from '../src/game/force-terms.ts';
 import { ranking } from '../src/game/score.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
@@ -181,36 +182,43 @@ function measure(job: Job): Result {
   }
   const game = playedGame(testSeed, true, 2, own, { settings: s, systems });
   const g = game.state;
-  const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0 };
+  const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0, conquerorRevolts: 0, slowest: 0 };
+  let years = 0; // of all countries, from year 2
   const lists = { score: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() }, gdp: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() } };
-  let science: number[] = ids.map(() => 0);
+  const science: number[] = ids.map(() => 0);
   for (let t = 1; t <= job.turns; t++) {
-    const revolts = g.countries.map((c) => c.revolt);
+    const revolts = new Map(g.countries.map((c) => [c.data.id, c.revolt]));
+    const started = performance.now();
     game.play();
-    g.countries.forEach((c, i) => { if (c.revolt === 1 && revolts[i] === 0) n.revolts++; });
+    n.slowest = Math.max(n.slowest, performance.now() - started);
+    for (const c of g.countries) if (c.revolt === 1 && revolts.get(c.data.id) === 0) { n.revolts++; if (regionsOf(g, c.data.id).length > 0) n.conquerorRevolts++; }
+    if (t > 1) years += g.countries.length;
     for (const e of g.calcLog.entries) {
       if (e.turn !== g.turn - 1) continue;
       if (e.rule === 'immigration') {
         n.migrants += e.result.immigrants;
         n.highestArrivals = Math.max(n.highestArrivals, e.result.immigrants / e.inputs.population);
       } else if (e.rule === 'emigration') n.turnedAway += e.result.stayHome ?? 0;
-      else if (e.rule === 'peace') {
+      else if (e.rule === 'peace' || e.rule === conquestRule) {
         n.ended++;
         n.warYears += e.turn - e.inputs.sinceTurn;
-        if ((e.note ?? '').includes('capital')) n.byCapital++;
+        if (e.rule === conquestRule) n.byCapital++;
         else if (e.result.tribute === 1) n.tribute++;
       }
     }
     const ranks = ranking(g);
     const byScore = ids.map(() => 0);
     for (const x of ranks) byScore[ids.indexOf(x.id)] = x.place;
-    const now = { score: byScore, gdp: placesOf(g.countries.map((c) => c.gdp)) };
+    const byGdp = ids.map(() => 0); // 0 = conquered
+    placesOf(g.countries.map((c) => c.gdp)).forEach((place, i) => { byGdp[ids.indexOf(g.countries[i].data.id)] = place; });
+    const now = { score: byScore, gdp: byGdp };
     for (const k of ['score', 'gdp'] as const) {
       const l = lists[k];
       l.leaders.add(now[k].indexOf(1));
       if (t > 1) {
         if (l.before.indexOf(1) !== now[k].indexOf(1)) l.changes++;
-        g.countries.forEach((c, i) => {
+        g.countries.forEach((c) => {
+          const i = ids.indexOf(c.data.id);
           if (l.before[i] !== now[k][i]) return;
           l.kept++;
           if (c.science === science[i] && c.revolt === 0 && c.food.shortage < s.happiness.foodCapFrom) l.empty++;
@@ -218,20 +226,22 @@ function measure(job: Job): Result {
       }
       l.before = now[k];
     }
-    science = g.countries.map((c) => c.science);
+    for (const c of g.countries) science[ids.indexOf(c.data.id)] = c.science;
   }
-  const years = 140 * (job.turns - 1);
-  const sizes = placesOf(start.map(people));
+  const left = g.countries.map((c) => ids.indexOf(c.data.id));
+  const sizes = placesOf(left.map((i) => people(start[i])));
   for (const k of ['score', 'gdp'] as const) {
     const l = lists[k];
     Object.assign(n, { [`${k}Kept`]: l.kept / years, [`${k}Empty`]: l.empty / years, [`${k}Changes`]: l.changes, [`${k}Leaders`]: l.leaders.size,
-      [`${k}Small`]: ids.filter((id, i) => small.has(id) && l.before[i] <= 10).length, [`${k}Link`]: link(sizes, l.before) });
+      [`${k}Small`]: ids.filter((id, i) => small.has(id) && l.before[i] > 0 && l.before[i] <= 10).length, [`${k}Link`]: link(sizes, left.map((i) => l.before[i])) });
   }
   const gdp = g.countries.map((c) => c.gdp);
   const world = gdp.reduce((a, b) => a + b, 0);
   const mood = g.countries.map((c) => c.happiness).sort((a, b) => a - b);
-  const fought = [...inWar].flat();
-  Object.assign(n, { world, population: g.countries.reduce((a, c) => a + people(c), 0), largest: Math.max(...gdp) / world, happy: mood.filter((h) => h > 20).length, lowest: mood[0], middle: (mood[69] + mood[70]) / 2, highest: mood[139],
+  const fought = [...inWar].flat().map((id) => heirOf(g, id));
+  const conquerors = g.countries.filter((c) => regionsOf(g, c.data.id).length > 0);
+  Object.assign(n, { world, population: g.countries.reduce((a, c) => a + people(c), 0), largest: Math.max(...gdp) / world, happy: mood.filter((h) => h > 20).length, lowest: mood[0], middle: (mood[(mood.length - 1) >> 1] + mood[mood.length >> 1]) / 2, highest: mood[mood.length - 1],
+    conquerors: conquerors.length, mostRegions: Math.max(0, ...conquerors.map((c) => regionsOf(g, c.data.id).length)), conquerorMood: conquerors.reduce((a, c) => a + c.happiness, 0) / Math.max(1, conquerors.length),
     overshadowed: g.countries.filter((c) => [...c.landNeighbours, ...c.seaNeighbours].some((x) => (g.countries.find((o) => o.data.id === x.id) as CountryState).gdp >= 2 * c.gdp)).length,
     wars: inWar.size, stillFighting: Object.keys(g.wars).length, foughtGdp: g.countries.filter((c) => fought.includes(c.data.id)).reduce((a, c) => a + c.gdp, 0) / world });
   if (job.kind === 'normal') for (const ratio of [1, 1.5, 2]) n[`single${ratio}`] = singleWars(g, ratio);
@@ -274,6 +284,8 @@ if (process.send !== undefined) {
     ['normal', 'single1', 'single wars won, equal money', share], ['normal', 'single1.5', 'single wars won, 1.5 times', share], ['normal', 'single2', 'single wars won, twice', share],
     ['mixed', 'migrants', 'mixed: migrants, million', (x) => one(x / 1e6)], ['mixed', 'turnedAway', 'mixed: found no place, million', (x) => one(x / 1e6)], ['mixed', 'highestArrivals', 'mixed: most arrivals in a year', share], ['mixed', 'revolts', 'mixed: revolts', whole], ['mixed', 'happy', 'mixed: countries above +20', whole],
     ['mixed', 'scoreEmpty', 'mixed: empty years', share], ['mixed', 'scoreChanges', 'mixed: lead changes', whole], ['mixed', 'world', 'mixed: world GDP, billion', (x) => whole(x / 1e9)],
+    ['wars', 'scoreEmpty', 'wars: empty years', share], ['wars', 'scoreChanges', 'wars: lead changes', whole], ['wars', 'scoreLeaders', 'wars: different leaders', whole], ['wars', 'scoreSmall', 'wars: small countries in the top 10', whole], ['wars', 'scoreLink', 'wars: link population and place', (x) => x.toFixed(2)],
+    ['wars', 'largest', 'wars: largest country, share of GDP', share], ['wars', 'mostRegions', 'wars: most regions of one country', whole], ['wars', 'conquerorMood', 'wars: happiness of conquerors at the end', one], ['wars', 'revolts', 'wars: revolts', whole], ['wars', 'conquerorRevolts', 'wars: revolts of conquerors', whole], ['wars', 'slowest', 'wars: slowest turn, ms', whole],
     ['wars', 'wars', 'wars: declared', whole], ['wars', 'byCapital', 'wars: ended by a capital', whole], ['wars', 'tribute', 'wars: with tribute', whole], ['wars', 'ended', 'wars: ended', whole], ['wars', 'stillFighting', 'wars: still fighting', whole], ['wars', 'warYears', 'wars: years, all together', whole], ['wars', 'foughtGdp', 'wars: GDP share of those that fought', share], ['wars', 'world', 'wars: world GDP, billion', (x) => whole(x / 1e9)],
   ];
   const wellPlaced = Object.keys(jobs.length > 0 ? results.get(jobs[0])?.places ?? {} : {});
