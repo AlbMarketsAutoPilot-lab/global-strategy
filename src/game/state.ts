@@ -116,6 +116,8 @@ export interface Bombing {
   arrived: number;
   /** True = only the answer to a strike of the same year. */
   answer: boolean;
+  /** True = the last stand of an attacked country with only its capital left. Like an answer it has no price. */
+  survival: boolean;
 }
 
 /** A conquered country (conquest-terms.ts, sections 29 and 48): it is a region of another one now, and only this stays of it. */

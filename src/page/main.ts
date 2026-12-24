@@ -315,6 +315,8 @@ function drawKnown(c: CountryView): HTMLElement[] {
     ...peaces.map((x): [string, string] => [`Peace with ${nameOf(x.with)}`, `${x.left} turns left, ${x.payer === null ? 'no tribute' : `${nameOf(x.payer)} pays tribute`}`]),
     ...alliances.map((x): [string, string] => [`${words(x.type)} alliance`, nameOf(x.with)]),
   ];
+  if (c.known.embargo > 0) ties.push(['Used atomic bombs', `nobody trades with it, ${plain(c.known.embargo)} more years`]);
+  if (c.known.uraniumBan) ties.push(['No foreign uranium', 'for ever, because of atomic bombs']);
   for (const [what, ids] of [['Trade agreements', tradeAgreements], ['Sanctions', sanctions], ['Sanctioned by', sanctionedBy]] as const) if (ids.length > 0) ties.push([what, names(ids)]);
   if (ties.length > 0) out.push(heading('Agreements'), table(ties));
   const taken = Object.entries(now?.conquered ?? {}).filter(([, x]) => x.by === c.id);

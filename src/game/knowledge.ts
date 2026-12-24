@@ -32,8 +32,13 @@ export interface PublicData {
   tradeAgreements: string[];
   /** Its wars: the share of itself and of the enemy that is lost now (1 = the capital). */
   wars: { with: string; declaredBy: string; sinceTurn: number; ownLost: number; enemyLost: number }[];
-  /** Every use of atomic bombs, for ever: on whom, when, how many started and arrived, and whether it only answered a strike of the same year. */
-  bombings: { on: string; turn: number; sent: number; arrived: number; answer: boolean }[];
+  /** Every use of atomic bombs, for ever: on whom, when, how many started and arrived, and whether it only answered a strike of the same year or
+   *  was the last stand of an attacked country with only its capital left. */
+  /** Turns left, this one included, of the world's sanctions after atomic bombs. */
+  embargo: number;
+  /** No foreign uranium for ever, because of atomic bombs. */
+  uraniumBan: boolean;
+  bombings: { on: string; turn: number; sent: number; arrived: number; answer: boolean; survival: boolean }[];
   /** Peace after its wars: who pays tribute, null = nobody, and the turns left. */
   peaces: { with: string; payer: string | null; left: number }[];
 }
@@ -183,7 +188,8 @@ export function publicData(state: GameState, id: string): PublicData {
     tradeAgreements: partners(state.agreements, id).filter(([, a]) => a.status === 2).map(([other]) => other),
     wars: Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => ({ with: w.attacker === id ? w.defender : w.attacker, declaredBy: w.attacker, sinceTurn: w.sinceTurn,
       ownLost: Math.max(0, w.attacker === id ? -w.front : w.front), enemyLost: Math.max(0, w.attacker === id ? w.front : -w.front) })),
-    bombings: Object.values(state.bombings).filter((x) => x.by === id).map((x) => ({ on: x.target, turn: x.turn, sent: x.launched, arrived: x.arrived, answer: x.answer })),
+    embargo: Math.max(0, c.embargoUntil - state.turn + 1), uraniumBan: c.uraniumBanSince > 0,
+    bombings: Object.values(state.bombings).filter((x) => x.by === id).map((x) => ({ on: x.target, turn: x.turn, sent: x.launched, arrived: x.arrived, answer: x.answer, survival: x.survival })),
     peaces: partners(state.peaces, id).map(([other, p]) => ({ with: other, payer: p.tribute === 1 ? p.first : null, left: p.left })),
   };
 }

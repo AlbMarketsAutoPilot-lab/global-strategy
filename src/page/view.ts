@@ -13,7 +13,7 @@ import { sharesOf } from '../game/sharing.ts';
 import { satelliteProblem, satelliteUpkeep } from '../game/satellite-terms.ts';
 import type { GameState } from '../game/state.ts';
 import { areNeighbours } from '../game/trade.ts';
-import { bySea, landHolder, moraleOf, moraleParts, offerIn, planNumber, planProblem, ready, sentUnits, warOf, wearyPoints } from '../game/war-terms.ts';
+import { lastStand, bySea, landHolder, moraleOf, moraleParts, offerIn, planNumber, planProblem, ready, sentUnits, warOf, wearyPoints } from '../game/war-terms.ts';
 import { declareRefusal, warOrderRefusal } from '../game/wars.ts';
 import { forceKeys, subBranchKeys, type CountryState, type ForceKey } from '../game/world-turn1.ts';
 import type { ArmyView, CountryView, OwnView, PlayerView, PositionView, WarView, WorldView } from './messages.ts';
@@ -124,8 +124,8 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     soldiers: soldiersOf(c), soldiersNeeded: soldiersFor(c.forces, g.settings),
     satellites: { now: c.milSatellites, goal: c.milSatelliteGoal, problem: satelliteProblem(c, g.settings), price: g.settings.satellites.price, upkeep: satelliteUpkeep(g.settings), researching: researchTowards(c).military,
       shares: sharesOf(g, id).map((x) => ({ with: x.receiver, price: x.price, open: x.status === 1 })), highestPrice: g.settings.satelliteSharing.highestPrice },
-    atomic: { now: c.atomicBombs, goal: c.atomicBombGoal, problem: satelliteProblem(c, g.settings, 'atomic'), price: g.settings.atomicBombs.price, upkeep: satelliteUpkeep(g.settings, 'atomic'), researching: researchTowards(c).atomic, retaliation: c.retaliation,
-      penalty: { relation: g.settings.atomicBombs.relationPenalty, relationTurns: g.settings.atomicBombs.relationTurns, happiness: g.settings.atomicBombs.unhappiness, happinessTurns: g.settings.atomicBombs.unhappyTurns } },
+    atomic: { survival: lastStand(g, id), now: c.atomicBombs, goal: c.atomicBombGoal, problem: satelliteProblem(c, g.settings, 'atomic'), price: g.settings.atomicBombs.price, upkeep: satelliteUpkeep(g.settings, 'atomic'), researching: researchTowards(c).atomic, retaliation: c.retaliation,
+      penalty: { relation: g.settings.atomicBombs.relationPenalty, relationTurns: g.settings.atomicBombs.relationTurns, happiness: g.settings.atomicBombs.unhappiness, happinessTurns: g.settings.atomicBombs.unhappyTurns, sanctionTurns: g.settings.atomicBombs.sanctionTurns } },
     civil: { now: c.civilSatellites, goal: c.civilSatelliteGoal, problem: satelliteProblem(c, g.settings, 'civil'), price: orbit.price, upkeep: satelliteUpkeep(g.settings, 'civil'), researching: researchTowards(c).civil,
       shares: sharesOf(g, id, 'civil').map((x) => ({ with: x.receiver, price: x.price, open: x.status === 1 })), highestPrice: g.settings.satelliteSharing.highestPrice,
       from: Object.values(g.civilShares).filter((x) => x.receiver === id).map((x) => ({ with: x.giver, price: x.price, open: x.status === 1 })), helping: c.civilBenefit,

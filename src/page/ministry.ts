@@ -76,6 +76,7 @@ export function advice(r: DefenceReport, p: PlayerView, nameOf: NameOf): string[
   if (a.peace === 'payTribute') out.push(`Propose peace and pay tribute: we have lost ${r.war.ownWaves} of 4 waves.`);
   if (a.peace === 'noConditions') out.push('Propose peace without conditions: our army is tired.');
   const b = r.bombs;
+  if (b?.advice.includes('survival')) out.push('Only our capital is left: this year we can use our atomic bombs to survive, without any penalty.');
   if (b?.advice.includes('retaliation')) out.push(`Order all ${b.own} atomic bombs to answer a strike: that keeps them from using theirs.`);
   if (b?.advice.includes('satellites')) out.push('Build military satellites: they stop a part of their atomic bombs.');
   if (b?.advice.includes('airDefence')) out.push('Build air defence: it shoots down a few of the bombers with atomic bombs.');
@@ -109,6 +110,7 @@ function emergencyText(e: Emergency, p: PlayerView, nameOf: NameOf): string[] {
   if (e.what === 'bombed') return [`Atomic bombs of ${nameOf(e.about)} fell on us and destroyed ${missing} of our machines, mines and infrastructure.`, 'Satellites and air defence stop only a part of the next ones. Peace stops all of them.'];
   if (e.what === 'bombsStarted') return [`Our spies report: ${nameOf(e.about)} has started to build atomic bombs. They can be ready this year and used next year.`, 'More atomic bombs of our own, military satellites or good relations can protect us.'];
   if (e.what === 'atomicBombs') return [`${nameOf(e.about)} has atomic bombs: we have seen them.`, 'An order to answer a strike, or peace, is the best protection.'];
+  if (e.what === 'survival') return [`${nameOf(e.about)} attacked us and only our capital is left. This year we can use our atomic bombs to survive, without any penalty.`, 'It is allowed only as long as just the capital is left. You decide: give the order in the war plan.'];
   if (e.what === 'capital') return [`${nameOf(e.about)} holds ${missing} of our country. Only the wave of our capital is left.`, ...(p.defence ? advice(p.defence, p, nameOf).slice(0, 2) : []), 'If the capital falls, the war is lost.'];
   if (e.what === 'upkeep') return [`${missing} of the army's upkeep could not be paid, so that part of our forces is gone.`, 'Build no new forces until our income pays for those we have.'];
   if (e.what === 'soldiers') return [`${missing} of the soldiers our forces need are missing. Forces without soldiers do not fight.`, 'Put less money into ground forces: they need the most soldiers.'];

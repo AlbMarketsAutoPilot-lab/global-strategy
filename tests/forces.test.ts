@@ -71,7 +71,7 @@ test('the defence department is open with a share of 0; its share needs room fro
 test('new power = money ÷ price, with the soldiers and materials of the concept', () => {
   const each: [string, number, number, Partial<Record<ResourceKey, number>>][] = [
     ['ground', 100_000, 10, { ironOreKt: 2, oilKbd: 1 }], ['bombers', 100_000, 3, { bauxiteKt: 1, oilKbd: 1 }], ['drones', 50_000, 3, { rareEarthsT: 0.5, bauxiteKt: 0.5 }],
-    ['airDefence', 100_000, 3, { bauxiteKt: 1, oilKbd: 1 }], ['destroyers', 100_000, 3, { ironOreKt: 2, oilKbd: 1 }],
+    ['airDefence', 50_000, 3, { bauxiteKt: 1, oilKbd: 1 }], ['destroyers', 100_000, 3, { ironOreKt: 2, oilKbd: 1 }],
     ['battleships', 200_000, 6, { ironOreKt: 4, oilKbd: 2 }], ['carriers', 200_000, 6, { ironOreKt: 4, oilKbd: 2 }]];
   for (const [k, price, people, materials] of each) {
     const { g, c } = barracks('spain', 1e8, 100_000, { [k]: 1 });
@@ -128,7 +128,7 @@ test('a missing material cuts only the forces that need it, all alike; the money
   assert.equal(c.stocks.ironOreKt, 0);
   const use = last(g, 'resourceUse', 'spain') as CalcEntry;
   assert.equal(use.inputs.ironOreKtNeed, 2 * (wanted.ground + wanted.destroyers)); // demand counts all of it
-  assert.equal(c.money, 1e9 - 100_000 * (500 + wanted.bombers + wanted.airDefence) - 50_000 * wanted.drones);
+  assert.equal(c.money, 1e9 - 100_000 * (500 + wanted.bombers) - 50_000 * (wanted.drones + wanted.airDefence));
   const nothing = barracks('spain', 1e9, 1e6, null);
   buildForces(nothing.g, nothing.c);
   assert.equal(nothing.c.military, 0);

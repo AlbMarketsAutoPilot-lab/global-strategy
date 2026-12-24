@@ -208,7 +208,7 @@ test('nobody saw the enemy: strong defence and better eyes; new money goes where
   assert.deepEqual([r.seen, r.outlook], [{}, []]);
   assert.deepEqual([r.advice?.plan, r.advice?.why, r.advice?.force, r.advice?.look], ['strongDefence', 'unknownEnemy', null, true]);
   // For the same money, 10% of the army's value, the force that gives the largest part of the strength on the ground in real battles.
-  const price: [ForceKey, number][] = [['ground', 100_000], ['bombers', 100_000], ['drones', 50_000], ['airDefence', 100_000]];
+  const price: [ForceKey, number][] = [['ground', 100_000], ['bombers', 100_000], ['drones', 50_000], ['airDefence', 50_000]];
   const found = new Set<string>();
   for (const [peru, chile, front] of [[{ ground: 5000 }, { ground: 5000 }, -0.2], [{ ground: 5000, bombers: 3000 }, { ground: 3000, bombers: 4000, drones: 3000 }, -0.2], [{ ground: 5000, bombers: 6000, drones: 6000 }, { ground: 3000, bombers: 9000 }, 0.2], [{ ground: 900, bombers: 6000 }, { ground: 3000, airDefence: 9000 }, -0.2]] as [Army, Army, number][]) {
     const make = (more: Army = {}): GameState => {

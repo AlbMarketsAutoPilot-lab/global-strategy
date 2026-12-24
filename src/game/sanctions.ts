@@ -8,6 +8,11 @@
 // - an ally cannot be sanctioned (section 21, agreed); the alliance is cancelled later in stage 6, so the sanction can come a turn later;
 // - no cost, no shortest length, no wait before the next one;
 // - agreed deals pause and tie up no surplus; open offers, trade agreements and proposals (of alliances too) end; default diplomacy money goes elsewhere.
+// Automatic sanctions (Phase 12 step 8; owner, 24 December 2026), which nobody orders or can lift:
+// - a country that uses atomic bombs first trades with nobody for settings.atomicBombs.sanctionTurns turns, from that year on. Its relations
+//   already pay the penalty for the bombs, so there is no second one;
+// - it also never gets foreign uranium again, nor does a country without atomic bombs that any spies find preparing its first one. Its own
+//   uranium and what it has in store stay, so it can go on.
 // Countries without their own orders never sanction, so real games have none until players and the AI exist.
 import type { GameState, Sanction } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
@@ -36,15 +41,22 @@ export interface SanctionResult {
 
 const keyOf = (by: string, target: string): string => `${by}|${target}`;
 
+const embargo = (state: GameState, a: CountryState, b: CountryState): boolean => a.embargoUntil >= state.turn || b.embargoUntil >= state.turn;
+
+/** Whether this good cannot go from this seller to this buyer now. */
+export const blockedGood = (state: GameState, buyer: CountryState, seller: CountryState, good: string): boolean =>
+  blocked(state, buyer, seller) || (good === 'uraniumTu' && buyer.uraniumBanSince > 0);
+
 /** Why nothing is traded between these two countries now: a sanction, or their war (Phase 12 step 4); '' if they can trade. */
 export function blockReason(state: GameState, a: CountryState, b: CountryState): string {
   if (atWar(state, a.data.id, b.data.id)) return 'their war stops all trade between the two';
+  if (embargo(state, a, b)) return 'the sanctions after the use of atomic bombs stop all trade between the two';
   return blocked(state, a, b) ? 'a sanction stops all trade between the two' : '';
 }
 
 /** Whether a sanction or a war stops all trade between these two countries now. */
 export function blocked(state: GameState, a: CountryState, b: CountryState): boolean {
-  return state.sanctions[keyOf(a.data.id, b.data.id)] !== undefined || state.sanctions[keyOf(b.data.id, a.data.id)] !== undefined || atWar(state, a.data.id, b.data.id);
+  return state.sanctions[keyOf(a.data.id, b.data.id)] !== undefined || state.sanctions[keyOf(b.data.id, a.data.id)] !== undefined || atWar(state, a.data.id, b.data.id) || embargo(state, a, b);
 }
 
 /** The pairs of countries that a sanction hits now, by pairKey. */
@@ -54,7 +66,11 @@ export const sanctionedPairs = (state: GameState): Set<string> => new Set(Object
 export const warPairs = (state: GameState): Set<string> => new Set(Object.values(state.wars).map((w) => pairKey(w.attacker, w.defender)));
 
 /** The pairs that cannot trade now, by pairKey. */
-export const blockedPairs = (state: GameState): Set<string> => new Set([...sanctionedPairs(state), ...warPairs(state)]);
+export const blockedPairs = (state: GameState): Set<string> => {
+  const out = new Set([...sanctionedPairs(state), ...warPairs(state)]);
+  for (const c of state.countries) if (c.embargoUntil >= state.turn) for (const x of state.countries) if (x !== c) out.add(pairKey(c.data.id, x.data.id));
+  return out;
+};
 
 /** Why this part of an order must be refused, or ''. */
 export function sanctionRefusal(state: GameState, id: string, what: 'lift' | 'impose', target: string): string {

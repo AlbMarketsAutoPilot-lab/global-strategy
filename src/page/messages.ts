@@ -31,7 +31,7 @@ export interface CountryView {
   system: SystemKey;
   /** What the number of its people does to output per worker, 1 = nothing. */
   qualityOfLife: number;
-  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces'>;
+  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces' | 'embargo' | 'uraniumBan'>;
   /** Only of the played country, or of all when nobody plays. */
   own: OwnView | null;
   /** The player's valid spy report on it. */
@@ -67,7 +67,7 @@ export interface PlayerView {
   soldiers: number;
   soldiersNeeded: number;
   /** Atomic bombs: as for satellites, bombs that answer a strike, and what the use of bombs costs. */
-  atomic: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean; retaliation: number; penalty: { relation: number; relationTurns: number; happiness: number; happinessTurns: number } };
+  atomic: { /** Using them has no penalty this year: only the capital is left. */ survival: boolean; now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean; retaliation: number; penalty: { relation: number; relationTurns: number; happiness: number; happinessTurns: number; sanctionTurns: number } };
   /** Military satellites: now, ordered, why none can be ordered ('' = they can), and whether research goes towards them. */
   satellites: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean;
     /** Who gets what they see, the price a year (0 = free), and whether it is only offered; the highest price. */

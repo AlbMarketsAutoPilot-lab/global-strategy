@@ -64,6 +64,9 @@ export function ownWavesLost(state: GameState, id: string): number {
   return front > 0 ? wavesLost(front) : 0;
 }
 
+/** Whether this country was attacked and has only the wave of its capital left: then it may use atomic bombs without any penalty (step 8). */
+export const lastStand = (state: GameState, id: string): boolean => warOf(state, id)?.defender === id && ownWavesLost(state, id) === 3;
+
 /** Whether a country may choose this plan: a bombing campaign needs enough bombers and drones. Returns why not, or ''. */
 export function planProblem(p: WarPlan, f: Forces, s: Settings): string {
   const total = totalPower(f);

@@ -20,7 +20,7 @@ interface Before { army: Units; soldiers: number; people: number; workingAge: nu
 interface War { a: string; d: string; since: number; front: number; won: string; offer: { by: string; payer: string | null } | null; over: boolean; payer?: string | null }
 interface Peace { from: string; to: string; tribute: boolean; left: number; missed: number }
 
-const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 104729 + k * 1299709) % 10007) / 10007;
+const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 104729 + k * 1299721) % 10007) / 10007;
 const military = (c: CountryState): number => c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military;
 const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
 const heads = (f: Units): number => 10 * f.ground + 3 * (f.bombers + f.drones + f.airDefence + f.destroyers) + 6 * (f.battleships + f.carriers);

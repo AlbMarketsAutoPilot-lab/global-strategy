@@ -25,7 +25,7 @@ import { splitAmount, unitOf } from './ledger.ts';
 import { mostAlong, openShares, route } from './matching.ts';
 import { civilMaterialOrders, materialOrders } from './forces.ts';
 import { metalOrders } from './metals.ts';
-import { blocked, blockedPairs } from './sanctions.ts';
+import { blockedGood, blockedPairs } from './sanctions.ts';
 import { supplyOrders, type SupplyOrder } from './supplies.ts';
 import { roundUp } from './use.ts';
 import { distanceKm } from '../maps/distance.ts';
@@ -333,7 +333,7 @@ export function planMarket(state: GameState, lines: Line[], purses: readonly num
       if (l.resource !== r) continue;
       for (let i = 0; i < all.length; i++) {
         if (i === l.buyer || have[i] === 0) continue;
-        if (blocked(state, all[l.buyer], all[i])) { closed.add(r); continue; }
+        if (blockedGood(state, all[l.buyer], all[i], r)) { closed.add(r); continue; }
         list.push({ buyer: l.buyer, seller: i, rate: transportRate(state, all[l.buyer], all[i]), km: distanceKm(all[l.buyer].data.id, all[i].data.id) });
       }
     }
@@ -578,7 +578,7 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
   const forCivil = civilLines.length === 0 ? [] : planMarket(state, civilLines, purses, [...forScience, ...forForces, ...forAttack], false);
   spentOn(forCivil).forEach((n, i) => { purses[i] -= n; });
   const bySelf = [...forScience, ...forForces, ...forAttack, ...forCivil];
-  const isPaused = (d: Deal): boolean => blocked(state, countryOf(state, d.buyer) as CountryState, countryOf(state, d.seller) as CountryState);
+  const isPaused = (d: Deal): boolean => blockedGood(state, countryOf(state, d.buyer) as CountryState, countryOf(state, d.seller) as CountryState, d.resource);
   const deals = agreed.filter((d) => !isPaused(d));
   const dealPlans = planDeals(state, deals, purses, bySelf);
   const dealMoney = purses.map(() => 0);

@@ -90,8 +90,8 @@ export interface YearlyReport {
     shares: { with: string; gives: boolean; price: number; open: boolean }[]; sold: number; bought: number; ended: { with: string; gives: boolean; why: string }[] };
   /** Atomic bombs (Phase 12 step 8): as for satellites, and the standing order for retaliation; own strikes of the year; what the enemy's bombs did
    *  here; what the user still pays, in the relation target and in happiness; harvest = what bombs in the world left of this year's food, 1 = all. */
-  atomicBombs: Pick<YearlyReport['satellites'], 'now' | 'goal' | 'built' | 'unpaid' | 'upkeep' | 'paid' | 'forNextYear' | 'shortOf'> & { retaliation: number; strikes: { on: string; sent: number; arrived: number; answer: boolean; bombersLost: number }[];
-    hits: { by: string; bombs: number; dead: number; workersKilled: number; destroyed: number; economyShare: number }[]; penalty: ReturnType<typeof userPenalty>; harvest: number };
+  atomicBombs: Pick<YearlyReport['satellites'], 'now' | 'goal' | 'built' | 'unpaid' | 'upkeep' | 'paid' | 'forNextYear' | 'shortOf'> & { retaliation: number; strikes: { on: string; sent: number; arrived: number; answer: boolean; survival: boolean; bombersLost: number }[];
+    hits: { by: string; bombs: number; dead: number; workersKilled: number; destroyed: number; economyShare: number }[]; penalty: ReturnType<typeof userPenalty>; harvest: number; /** Turns left after this year. */ embargo: number; uraniumBan: boolean };
   /** The same for civil satellites (step 5e-3); helped = how many helped this year, own and received ones. */
   civilSatellites: Pick<YearlyReport['satellites'], 'now' | 'goal' | 'built' | 'unpaid' | 'upkeep' | 'paid' | 'forNextYear' | 'shortOf' | 'shares' | 'sold' | 'bought' | 'ended'> & { helped: number };
   /** The supplies of this year's attack, null without one, and the oil bought for next year's (supplies.ts). */
@@ -433,9 +433,10 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   const civilSatellites = { ...orbitYear('civil'), helped: end[`${countryId}.civilBenefit`] };
   const bombYear = orbitYear('atomic');
   const atomicBombs: YearlyReport['atomicBombs'] = { now: bombYear.now, goal: bombYear.goal, built: bombYear.built, unpaid: bombYear.unpaid, upkeep: bombYear.upkeep, paid: bombYear.paid, forNextYear: bombYear.forNextYear, shortOf: bombYear.shortOf,
-    retaliation: end[`${countryId}.retaliation`], strikes: [], hits: [], penalty: userPenalty(state, countryId, turn), harvest: end[`${countryId}.harvest`] };
+    retaliation: end[`${countryId}.retaliation`], strikes: [], hits: [], penalty: userPenalty(state, countryId, turn), harvest: end[`${countryId}.harvest`],
+    embargo: Math.max(0, end[`${countryId}.embargoUntil`] - turn), uraniumBan: end[`${countryId}.uraniumBanSince`] > 0 };
   for (const e of mine) {
-    if (e.rule === 'atomicStrike') atomicBombs.strikes.push({ on: (e.note as string).slice('on '.length), sent: e.result.sent, arrived: e.result.arrived, answer: e.result.answer === 1, bombersLost: e.result.bombersLost });
+    if (e.rule === 'atomicStrike') atomicBombs.strikes.push({ on: (e.note as string).slice('on '.length), sent: e.result.sent, arrived: e.result.arrived, answer: e.result.answer === 1, survival: e.result.survival === 1, bombersLost: e.result.bombersLost });
     if (e.rule === 'atomicDamage') atomicBombs.hits.push({ by: (e.note as string).slice('by '.length), bombs: e.inputs.bombs, dead: e.result.dead, workersKilled: e.result.workersKilled, destroyed: e.result.destroyed, economyShare: e.result.economyShare });
   }
   const conquests: YearlyReport['conquests'] = [];
@@ -527,9 +528,11 @@ export function reportText(r: YearlyReport): string[] {
   for (const x of o.ended) lines.push(`satellite images ${x.gives ? 'for' : 'from'} ${x.with}: ${x.why}`);
   const n = r.atomicBombs;
   if (n.now + n.goal + n.unpaid + n.retaliation > 0) lines.push(`atomic bombs: ${n.now} of ${n.goal} ordered; built ${n.built}${n.paid > 0 ? ` for ${num(n.paid)}` : ''}${n.forNextYear > 0 ? `; uranium bought for ${n.forNextYear} more` : ''}${n.shortOf !== '' ? `; short of ${n.shortOf}` : ''}; upkeep ${num(n.upkeep)}${n.unpaid > 0 ? `; ${n.unpaid} lost because their upkeep was not paid` : ''}; retaliation with up to ${n.retaliation}`);
-  for (const x of n.strikes) lines.push(`atomic bombs on ${x.on}${x.answer ? ' as an answer to theirs' : ''}: ${x.arrived} of ${x.sent} arrived, ${x.bombersLost} bombers lost`);
+  for (const x of n.strikes) lines.push(`atomic bombs on ${x.on}${x.answer ? ' as an answer to theirs' : x.survival ? ' to save our capital, without a penalty' : ''}: ${x.arrived} of ${x.sent} arrived, ${x.bombersLost} bombers lost`);
   for (const x of n.hits) lines.push(`${x.bombs} atomic bombs of ${x.by} fell on us: ${num(x.dead)} dead, ${num(x.workersKilled)} of them workers, and ${Math.round(x.economyShare * 100)}% of our machines, mines and infrastructure destroyed, worth ${num(x.destroyed)}`);
   if (n.penalty.relation + n.penalty.happiness > 0) lines.push(`for our use of atomic bombs: ${signed(-n.penalty.relation)} in the relation target with every country, ${n.penalty.relationLeft} more turns; ${signed(-n.penalty.happiness)} happiness, ${n.penalty.happinessLeft} more turns`);
+  if (n.embargo > 0) lines.push(`sanctions of the world for our use of atomic bombs: no trade with anybody, ${n.embargo} more turns`);
+  if (n.uraniumBan) lines.push('no foreign uranium for ever, because of our atomic bombs');
   if (n.harvest < 1) lines.push(`harvest: ${percent(n.harvest - 1)}, because of atomic bombs in the world`);
   const v = r.civilSatellites;
   if (v.now + v.goal + v.unpaid + v.helped > 0) lines.push(`civil satellites: ${v.now} of ${v.goal} ordered, ${v.helped} helped this year; built ${v.built}${v.paid > 0 ? ` for ${num(v.paid)}` : ''}${v.forNextYear > 0 ? `; materials bought for ${v.forNextYear} more` : ''}${v.shortOf !== '' ? `; short of ${v.shortOf}` : ''}; upkeep ${num(v.upkeep)}${v.unpaid > 0 ? `, ${v.unpaid} lost because it was not paid` : ''}`);

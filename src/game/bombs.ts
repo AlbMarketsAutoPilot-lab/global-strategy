@@ -23,7 +23,7 @@ import { capacityUnitCost, minedKeys } from './extraction.ts';
 import { soldiersFor, totalPower, type Forces } from './force-terms.ts';
 import { placeKeys, skillKeys, splitAmount } from './ledger.ts';
 import { basePrices } from './prices.ts';
-import { strengthsOf } from './war-terms.ts';
+import { lastStand, strengthsOf } from './war-terms.ts';
 import { capitalKeys, forceKeys } from './world-turn1.ts';
 
 /** Stage 1: one logged "harvest" calculation per country whose factor changes. */
@@ -89,15 +89,19 @@ export function bombsFall(state: GameState, sides: BombSide[]): void {
     const bombersLost = Math.min(c.forces.bombers, Math.round(sent[i] * shot));
     const key = `${state.turn}|${by}|${target}`;
     const answer = ordered[i] === 0;
-    const bombing: Bombing = { by, target, turn: state.turn, launched: 0, arrived, answer }; // launched: 0 until the calculation sets it
+    const survival = !answer && lastStand(state, by);
+    const free = answer || survival;
+    const bombing: Bombing = { by, target, turn: state.turn, launched: 0, arrived, answer, survival }; // launched: 0 until the calculation sets it
     state.bombings[key] = bombing;
     calculate(state, { rule: 'atomicStrike', section: '48', subject: by, inputs: { atomicBombs: c.atomicBombs, ordered: sides[i].order, retaliation: c.retaliation, usable: can[i] },
-      result: { sent: sent[i], arrived, shotDown: shot, stoppedBySatellites: stopped, bombersLost, answer: answer ? 1 : 0 }, note: `on ${target}`,
+      result: { sent: sent[i], arrived, shotDown: shot, stoppedBySatellites: stopped, bombersLost, answer: answer ? 1 : 0, survival: survival ? 1 : 0 }, note: `on ${target}`,
       sets: [{ address: `world.bombings.${key}`, value: sent[i] }, { address: `${by}.atomicBombs`, value: c.atomicBombs - sent[i] },
+        ...(free ? [] : [{ address: `${by}.embargoUntil`, value: state.turn + s.atomicBombs.sanctionTurns - 1 }]),
+        ...(free || c.uraniumBanSince > 0 ? [] : [{ address: `${by}.uraniumBanSince`, value: state.turn }]),
         ...(bombersLost > 0 ? [{ address: `${by}.forces.bombers`, value: c.forces.bombers - bombersLost }, { address: `${by}.military`, value: c.military - bombersLost }] : [])] });
   }
   for (const i of [0, 1]) if (way[i].arrived > 0) damage(state, sides[1 - i].c, sides[i].c.data.id, way[i].arrived);
-  for (const i of [0, 1]) if (ordered[i] > 0) endAlliancesOf(state, sides[i].c.data.id, `${sides[i].c.data.id} has used atomic bombs`);
+  for (const i of [0, 1]) if (ordered[i] > 0 && !lastStand(state, sides[i].c.data.id)) endAlliancesOf(state, sides[i].c.data.id, `${sides[i].c.data.id} has used atomic bombs`);
 }
 
 /** What the bombs that arrive destroy: the same share of every force, with its soldiers; of all workers outside farms and the army; of the

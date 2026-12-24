@@ -10,7 +10,7 @@ import type { ForceOrder } from '../src/game/forces.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 
-const PRICE: Record<ForceKey, number> = { ground: 100_000, bombers: 100_000, drones: 50_000, airDefence: 100_000, destroyers: 100_000, battleships: 200_000, carriers: 200_000 };
+const PRICE: Record<ForceKey, number> = { ground: 100_000, bombers: 100_000, drones: 50_000, airDefence: 50_000, destroyers: 100_000, battleships: 200_000, carriers: 200_000 };
 const SHIPS: readonly ForceKey[] = ['destroyers', 'battleships', 'carriers'];
 const PEOPLE: Record<ForceKey, number> = { ground: 10, bombers: 3, drones: 3, airDefence: 3, destroyers: 3, battleships: 6, carriers: 6 };
 const GOODS: Record<ForceKey, Partial<Record<ResourceKey, number>>> = { ground: { ironOreKt: 2, oilKbd: 1 }, destroyers: { ironOreKt: 2, oilKbd: 1 },

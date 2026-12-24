@@ -29,7 +29,7 @@ const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 10472
 
 /** Every field of a country is on one of these lists, so that a new field of a later step is not forgotten. */
 const ADDED = ['people', 'workforce', 'workers', 'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'milSatellites', 'civilSatellites', 'unemployed', 'output', 'capital', 'money', 'stocks', 'capacityBuilds', 'education'];
-const OWN = ['science', 'research', 'military', 'forces', 'forceShares', 'warYears', 'milSatelliteGoal', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'harvest', 'civilSatelliteGoal', 'civilBenefit', 'qualityOfLife', 'bordersClosed', 'culture', 'diplomaticInfluence', 'budgetEfficiency', 'system',
+const OWN = ['science', 'research', 'military', 'forces', 'forceShares', 'warYears', 'milSatelliteGoal', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'embargoUntil', 'uraniumBanSince', 'harvest', 'civilSatelliteGoal', 'civilBenefit', 'qualityOfLife', 'bordersClosed', 'culture', 'diplomaticInfluence', 'budgetEfficiency', 'system',
   'systemChangeOpen', 'unhappyTurns', 'revolt', 'taxRate', 'departmentShares', 'budget'];
 const SPECIAL = ['data', 'landNeighbours', 'seaNeighbours', 'jobs', 'warPlan', 'unemploymentRate', 'servicesPerPerson', 'strike', 'happiness', 'diplomacyShares', 'spyingShares', 'thefts', 'extractionCapacity', 'timberM3', 'debt', 'food'];
 

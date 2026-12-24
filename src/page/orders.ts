@@ -206,7 +206,7 @@ function warPlan(p: PlayerView): HTMLElement[] {
     field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems,
     ...(p.satellites.now > 0 ? [field(`Satellites that attack enemy satellites, of ${p.satellites.now} (each is used up)`, numberInput(waiting.war?.spaceAttack ?? 0, p.satellites.now, (n) => set({ spaceAttack: Math.round(n) })))] : []),
     ...(p.atomic.now > 0 ? [field(`Atomic bombs on the enemy, of ${p.atomic.now} (each needs a bomber)`, numberInput(waiting.war?.bombs ?? 0, p.atomic.now, (n) => set({ bombs: Math.round(n) }))),
-      hint(`Using them first costs ${p.atomic.penalty.relation} points in the relation target with everybody for ${p.atomic.penalty.relationTurns} years, ${p.atomic.penalty.happiness} happiness for ${p.atomic.penalty.happinessTurns} years, all our alliances and the Diplomacy victory. An answer to a strike costs nothing.`)] : [])];
+      hint(p.atomic.survival ? 'Only our capital is left: this year we can use them without any penalty.' : `Using them first costs ${p.atomic.penalty.relation} points in the relation target with everybody for ${p.atomic.penalty.relationTurns} years, ${p.atomic.penalty.happiness} happiness for ${p.atomic.penalty.happinessTurns} years, all trade for ${p.atomic.penalty.sanctionTurns} years, foreign uranium for ever, all our alliances and the Diplomacy victory. An answer to a strike costs nothing.`)] : [])];
 }
 
 function atomicBombs(p: PlayerView): HTMLElement[] {
@@ -303,8 +303,10 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (a.built > 0) rows.push(['New atomic bombs', plain(a.built)]);
   if (a.shortOf !== '') rows.push(['Atomic bombs: short of', a.shortOf.split(', ').map((k) => words(k).toLowerCase()).join(', ')]);
   if (a.unpaid > 0) rows.push(['Atomic bombs lost, upkeep not paid', plain(a.unpaid)]);
-  for (const x of a.strikes) rows.push([`Our atomic bombs on ${nameOf(x.on)}${x.answer ? ' (answer)' : ''}`, `${plain(x.arrived)} of ${plain(x.sent)} arrived`]);
+  for (const x of a.strikes) rows.push([`Our atomic bombs on ${nameOf(x.on)}${x.answer ? ' (answer)' : x.survival ? ' (to survive)' : ''}`, `${plain(x.arrived)} of ${plain(x.sent)} arrived`]);
   for (const x of a.hits) rows.push([`Atomic bombs of ${nameOf(x.by)} on us`, `${plain(x.bombs)}: ${short(x.dead)} dead, ${percent(x.economyShare)} of the economy destroyed`]);
+  if (a.embargo > 0) rows.push(['Nobody trades with us', `because of our atomic bombs, ${plain(a.embargo)} more years`]);
+  if (a.uraniumBan) rows.push(['No foreign uranium', 'for ever, because of our atomic bombs']);
   if (a.penalty.relation + a.penalty.happiness > 0) rows.push(['We pay for our atomic bombs', `${plain(a.penalty.relationLeft)} more years with worse relations, ${plain(a.penalty.happinessLeft)} with less happiness`]);
   if (a.harvest < 1) rows.push(['Harvest, after atomic bombs in the world', percent(a.harvest)]);
   const civil = y.civilSatellites;

@@ -12,6 +12,10 @@ import { knownAbout, publicData, satelliteView, secretNumbers } from '../src/gam
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
 import { economyStage } from '../src/game/production.ts';
 import { farmOutputLimits } from '../src/game/farming.ts';
+import { blocked, blockedGood, blockedPairs, blockReason } from '../src/game/sanctions.ts';
+import { offerRefusal, paused } from '../src/game/deals.ts';
+import { spyingStage } from '../src/game/spying.ts';
+import { tradeStage } from '../src/game/trade.ts';
 import { relationsStage } from '../src/game/relations.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
 import { satelliteStage, satelliteUpkeepStage } from '../src/game/satellites.ts';
@@ -45,7 +49,7 @@ function atWar(peru = 5, chile = 5): GameState {
 const stay: WarOrder = { plan: 'strongDefence', attack: { ground: 0, bombers: 0 } };
 const war = (g: GameState, orders: Record<string, WarOrder>): string[] => { const out = warOrderStage(g, (id) => orders[id] ?? (Object.keys(g.wars)[0].split('|').includes(id) ? stay : null)).filter((r) => r.refusal !== '').map((r) => r.refusal); battleStage(g); return out; };
 const entries = (g: GameState, rule: string) => g.calcLog.entries.filter((e) => e.rule === rule);
-const used = (g: GameState, turn: number, by: string, arrived: number, more: Partial<Bombing> = {}): void => { g.bombings[`${turn}|${by}|x`] = { by, target: 'x', turn, launched: arrived + 3, arrived, answer: false, ...more }; };
+const used = (g: GameState, turn: number, by: string, arrived: number, more: Partial<Bombing> = {}): void => { g.bombings[`${turn}|${by}|x`] = { by, target: 'x', turn, launched: arrived + 3, arrived, answer: false, survival: false, ...more }; };
 
 test('an order needs Air 8 and Military space 8 and a whole number; 5 billion each and 500 million upkeep, without which it is lost', () => {
   const g = newGame(1);
@@ -198,7 +202,7 @@ test('retaliation: a standing order that starts in the same year, also when noth
   assert.equal(Object.keys(g.bombings).length, 0, 'nobody struck');
   g.turn = 13;
   war(g, { peru: { ...stay, bombs: 1 } });
-  assert.deepEqual(g.bombings, { '13|peru|chile': { by: 'peru', target: 'chile', turn: 13, launched: 1, arrived: 1, answer: false }, '13|chile|peru': { by: 'chile', target: 'peru', turn: 13, launched: 4, arrived: 4, answer: true } });
+  assert.deepEqual(g.bombings, { '13|peru|chile': { by: 'peru', target: 'chile', turn: 13, launched: 1, arrived: 1, answer: false, survival: false }, '13|chile|peru': { by: 'chile', target: 'peru', turn: 13, launched: 4, arrived: 4, answer: true, survival: false } });
   assert.deepEqual([get(g, 'peru').atomicBombs, get(g, 'chile').atomicBombs], [1, 1]);
   assert.equal(get(g, 'peru').forces.ground, Math.round(1000 * 0.7 ** 4));
   // An own strike and an answer: the larger number, and it is a first use.
@@ -253,7 +257,7 @@ test('bombs fall before the battle: the armies fight with what is left, and a fa
   assert.deepEqual(checkCalcLog(calcs, g), []);
 });
 
-test('a first use ends all alliances and costs 40 points of relation for 20 turns and 20 happiness for 10; an answer costs nothing', () => {
+test('a first use ends all alliances and costs 100 points of relation for 30 turns and 60 happiness for 15; an answer costs nothing', () => {
   const g = atWar(1, 1);
   retaliationStage(g, () => 1);
   const ally = (a: string, b: string, status: 1 | 2): void => { g.alliances[[a, b].sort().join('|')] = { type: 'research', status, by: a, since: 5, ends: status === 2 ? 15 : 0, renewal: 0 } as never; };
@@ -262,28 +266,28 @@ test('a first use ends all alliances and costs 40 points of relation for 20 turn
   assert.deepEqual(Object.keys(g.alliances).sort(), ['argentina|chile', 'france|spain']);
   happinessStage(g);
   const mood = (id: string, t: number) => g.calcLog.entries.find((e) => e.rule === 'happiness' && e.subject === id && e.turn === t);
-  assert.equal(mood('peru', 12)?.inputs.atomicBombs, 20);
+  assert.equal(mood('peru', 12)?.inputs.atomicBombs, 60);
   assert.equal(mood('chile', 12)?.inputs.atomicBombs, undefined);
   const without = structuredClone(g); // the same turn as if nobody had used a bomb first
   for (const x of Object.values(without.bombings)) x.answer = true;
   happinessStage(without);
-  assert.ok(Math.abs(get(without, 'peru').happiness - get(g, 'peru').happiness - 20) < 1e-9);
+  assert.ok(Math.abs(get(without, 'peru').happiness - get(g, 'peru').happiness - 60) < 1e-9);
   g.relations['chile|peru'] = 0; g.relations['france|peru'] = 30; g.relations['france|spain'] = 30;
   relationsStage(g);
   const target = (note: string) => entries(g, 'relation').find((e) => e.note === note && e.turn === g.turn)?.result.target;
-  assert.equal(target('chile and peru'), -90, 'on top of the 50 for the war');
-  assert.equal(target('france and peru'), -40);
+  assert.equal(target('chile and peru'), -150, 'on top of the 50 for the war');
+  assert.equal(target('france and peru'), -100);
   assert.equal(target('france and spain'), 0);
-  assert.equal(target('egypt and peru'), -40, 'also without a relation until now');
+  assert.equal(target('egypt and peru'), -100, 'also without a relation until now');
   // It counts from the year of the bomb on; a second use starts the years again without adding up.
   const at = (t: number) => { const p = userPenalty(g, 'peru', t); return [p.relation, p.happiness, p.relationLeft, p.happinessLeft]; };
-  assert.deepEqual([11, 12, 21, 22, 31, 32].map(at), [[0, 0, 0, 0], [40, 20, 19, 9], [40, 20, 10, 0], [40, 0, 9, 0], [40, 0, 0, 0], [0, 0, 0, 0]]);
+  assert.deepEqual([11, 12, 26, 27, 41, 42].map(at), [[0, 0, 0, 0], [100, 60, 29, 14], [100, 60, 15, 0], [100, 0, 14, 0], [100, 0, 0, 0], [0, 0, 0, 0]]);
   used(g, 20, 'peru', 0);
-  assert.deepEqual(at(29), [40, 20, 10, 0]);
+  assert.deepEqual(at(34), [100, 60, 15, 0]);
   used(g, 22, 'france', 1);
   g.turn = 23;
   relationsStage(g);
-  assert.equal(target('france and peru'), -80, 'two users');
+  assert.equal(target('france and peru'), -200, 'two users');
   assert.deepEqual(userPenalty(g, 'chile', 12), { relation: 0, happiness: 0, relationLeft: 0, happinessLeft: 0 });
 });
 
@@ -336,7 +340,7 @@ test('spies see the bombs, those just started and the order to answer; satellite
   assert.deepEqual([told().sort(), told()], [['chile', 'peru'], []]);
   g.calcLog.entries = g.calcLog.entries.filter((e) => e.rule !== 'atomicBombsBuilt');
   war(g, { peru: { ...stay, bombs: 2 } });
-  assert.deepEqual(publicData(g, 'peru').bombings, [{ on: 'chile', turn: 12, sent: 2, arrived: entries(g, 'atomicStrike')[0].result.arrived, answer: false }]);
+  assert.deepEqual(publicData(g, 'peru').bombings, [{ on: 'chile', turn: 12, sent: 2, arrived: entries(g, 'atomicStrike')[0].result.arrived, answer: false, survival: false }]);
   assert.deepEqual(publicData(g, 'chile').bombings, []);
 });
 
@@ -344,8 +348,8 @@ test('the report and the Minister of Defence: what fell, what we could send, wha
   const g = atWar(3, 2);
   war(g, { peru: { ...stay, bombs: 1 } });
   const [mine, theirs] = ['peru', 'chile'].map((id) => yearlyReport(g, 12, id));
-  assert.deepEqual(mine.atomicBombs.strikes, [{ on: 'chile', sent: 1, arrived: 1, answer: false, bombersLost: 0 }]);
-  assert.deepEqual([mine.atomicBombs.now, mine.atomicBombs.penalty.relationLeft, theirs.atomicBombs.hits[0].by, theirs.atomicBombs.hits[0].bombs], [2, 19, 'peru', 1]);
+  assert.deepEqual(mine.atomicBombs.strikes, [{ on: 'chile', sent: 1, arrived: 1, answer: false, survival: false, bombersLost: 0 }]);
+  assert.deepEqual([mine.atomicBombs.now, mine.atomicBombs.penalty.relationLeft, theirs.atomicBombs.hits[0].by, theirs.atomicBombs.hits[0].bombs], [2, 29, 'peru', 1]);
   assert.match(reportText(mine).join('\n'), /atomic bombs on chile: 1 of 1 arrived/);
   assert.match(reportText(theirs).join('\n'), /1 atomic bombs of peru fell on us: .* 30% of our machines/);
   g.turn = 13;
@@ -391,4 +395,120 @@ test('without bombers or bombs on either side nothing is written', () => {
   const g = atWar(0, 0);
   bombsFall(g, ['peru', 'chile'].map((id) => ({ c: get(g, id), units: get(g, id).forces, order: 2, built: 0, satellites: 0 })));
   assert.deepEqual([g.bombings, entries(g, 'atomicStrike')], [{}, []]);
+});
+
+test('after a first use nobody trades with the user for 10 turns, old allies neither, and it never gets foreign uranium again; an answer costs neither', () => {
+  const g = atWar(1, 1);
+  retaliationStage(g, () => 1);
+  g.alliances['brazil|peru'] = { type: 'trade', status: 2, proposedBy: 'peru', proposedTurn: 5, ends: 20, renewal: 0 };
+  const [peru, chile, france, brazil] = ['peru', 'chile', 'france', 'brazil'].map((id) => get(g, id));
+  assert.equal(blockReason(g, peru, france), '');
+  war(g, { peru: { ...stay, bombs: 1 } });
+  assert.deepEqual([peru, chile, france].map((c) => [c.embargoUntil, c.uraniumBanSince]), [[21, 12], [0, 0], [0, 0]]);
+  for (const t of [12, 21]) {
+    g.turn = t;
+    assert.deepEqual([blocked(g, peru, france), blocked(g, france, peru), blocked(g, peru, brazil), blocked(g, chile, france)], [true, true, true, false]);
+    assert.match(blockReason(g, france, peru), /use of atomic bombs/);
+    assert.deepEqual([publicData(g, 'peru').embargo, publicData(g, 'france').embargo], [22 - t, 0]);
+    const pairs = blockedPairs(g);
+    assert.equal(pairs.size, g.countries.length - 1);
+    assert.ok(pairs.has('france|peru') && !pairs.has('france|spain'));
+  }
+  const buy = (t: number): string[] => {
+    const h = structuredClone(g);
+    h.turn = t;
+    delete h.wars['peru|chile'];
+    for (const c of h.countries) c.stocks.oilKbd = c.stocks.uraniumTu = 0;
+    get(h, 'france').stocks.oilKbd = 1000; get(h, 'france').stocks.uraniumTu = 1000; get(h, 'peru').stocks.copperKt = 500;
+    for (const id of ['peru', 'france']) { get(h, id).money = 1e12; get(h, id).budget.economy = 1e12; }
+    tradeStage(h, [{ countryId: 'peru', resource: 'oilKbd', amount: 100 }, { countryId: 'peru', resource: 'uraniumTu', amount: 5 }, { countryId: 'france', resource: 'copperKt', amount: 5 }]);
+    return entries(h, 'trade').map((e) => `${e.subject} ${e.note}`).sort();
+  };
+  assert.deepEqual(buy(21).filter((x) => x.includes('peru')), []);
+  assert.deepEqual(buy(22).filter((x) => x.includes('peru')), ['peru bought from france', 'france bought from peru'].sort(), 'after ten turns oil and copper, but no uranium');
+  g.turn = 14;
+  relationsStage(g);
+  assert.equal(entries(g, 'relation').find((e) => e.note === 'france and peru')?.result.target, -100, 'no second penalty for the sanctions');
+  const r = yearlyReport(g, 12, 'peru').atomicBombs;
+  assert.deepEqual([r.embargo, r.uraniumBan], [9, true]);
+  // A second first use: the ten years start again, the ban keeps its year.
+  const h = atWar(1, 0);
+  const p = get(h, 'peru');
+  p.embargoUntil = 13; p.uraniumBanSince = 4;
+  war(h, { peru: { ...stay, bombs: 1 } });
+  assert.deepEqual([p.embargoUntil, p.uraniumBanSince], [21, 4]);
+});
+
+test('spies that find the first bomb being prepared: no foreign uranium for ever, not from allies either; own uranium stays', () => {
+  const g = atWar(0, 0);
+  g.turn = 13;
+  const [peru, france] = ['peru', 'france'].map((id) => get(g, id));
+  const prepares = (n: number): void => { calculate(g, { rule: 'atomicBombsBuilt', section: 'test', subject: 'peru', inputs: {}, result: { built: 0, forNextYear: n } }); };
+  const spy = (): void => { france.money = 1e9; france.budget.spying = 1e9; france.spyingShares = { peru: 1 }; peru.budget.spying = 0; spyingStage(g); };
+  spy();
+  assert.equal(peru.uraniumBanSince, 0, 'nothing is being prepared');
+  prepares(1);
+  peru.atomicBombs = 1;
+  spy();
+  assert.equal(peru.uraniumBanSince, 0, 'it has one already');
+  peru.atomicBombs = 0;
+  peru.money = 1e6; peru.budget.spying = 1e6; france.money = 10; france.budget.spying = 10;
+  spyingStage(g);
+  assert.equal(peru.uraniumBanSince, 0, 'the spies were caught');
+  spy(); spy();
+  assert.equal(peru.uraniumBanSince, 13);
+  assert.equal(entries(g, 'uraniumBan').length, 1, 'once');
+  assert.deepEqual([publicData(g, 'peru').uraniumBan, publicData(g, 'france').uraniumBan], [true, false]);
+  const r = yearlyReport(g, 13, 'peru');
+  assert.ok(r.atomicBombs.uraniumBan);
+  assert.match(reportText(r).join('\n'), /no foreign uranium for ever/);
+  g.alliances['france|peru'] = { type: 'trade', status: 2, proposedBy: 'peru', proposedTurn: 5, ends: 900, renewal: 0 };
+  g.turn = 200;
+  assert.deepEqual([blockedGood(g, peru, france, 'uraniumTu'), blockedGood(g, france, peru, 'uraniumTu'), blockedGood(g, peru, france, 'oilKbd')], [true, false, false]);
+  const deal = (id: string, side: 'buy' | 'sell', other: string): boolean => /no foreign uranium/.test(offerRefusal(g, id, { side, with: other, resource: 'uraniumTu', amount: 1, percent: 100, standing: false }));
+  assert.deepEqual([deal('peru', 'buy', 'france'), deal('france', 'sell', 'peru'), deal('peru', 'sell', 'france'), deal('france', 'buy', 'peru')], [true, true, false, false]);
+  // An agreed deal for uranium delivers nothing, one for oil goes on; the market sells it none, and its own store stays.
+  for (const c of g.countries) c.stocks.uraniumTu = c.stocks.oilKbd = 0;
+  france.stocks.uraniumTu = france.stocks.oilKbd = 1000; peru.stocks.uraniumTu = 7;
+  peru.money = 1e12; peru.budget.economy = 1e12;
+  for (const [n, resource] of [[1, 'uraniumTu'], [2, 'oilKbd']] as const) g.deals[n] = { id: n, seller: 'france', buyer: 'peru', resource, amount: 50, percent: 100, standing: true, offeredBy: 'peru', offeredTurn: 5, status: 2 } as never;
+  assert.deepEqual([paused(g, g.deals[1]), paused(g, g.deals[2])], [true, false]);
+  tradeStage(g, [{ countryId: 'peru', resource: 'uraniumTu', amount: 50 }]);
+  assert.deepEqual([peru.stocks.uraniumTu, peru.stocks.oilKbd], [7, 50]);
+});
+
+test('an attacked country with only its capital left uses its bombs without any penalty, and the minister says so; nobody else can', () => {
+  const at = (front: number, by: 'peru' | 'chile'): GameState => {
+    const g = atWar();
+    g.wars['peru|chile'].front = front;
+    for (const id of ['peru', 'chile']) g.alliances[`brazil|${id}`.split('|').sort().join('|')] = { type: 'trade', status: 2, proposedBy: id, proposedTurn: 5, ends: 40, renewal: 0 };
+    war(g, { [by]: { ...stay, bombs: 1 } });
+    return g;
+  };
+  // Who pays: relations, happiness, trade, uranium and alliances together.
+  const pays = (g: GameState, id: string): boolean[] => [userPenalty(g, id).relation > 0, userPenalty(g, id).happiness > 0, get(g, id).embargoUntil > 0, get(g, id).uraniumBanSince > 0, g.alliances[`brazil|${id}`] === undefined];
+  for (const [front, by, free] of [[0.75, 'chile', true], [0.9, 'chile', true], [0.74, 'chile', false], [0, 'chile', false], [-0.8, 'chile', false], [-0.8, 'peru', false], [0.8, 'peru', false]] as const) {
+    const g = at(front, by);
+    assert.equal(g.bombings[`12|${by}|${by === 'peru' ? 'chile' : 'peru'}`].survival, free, `${by} ${front}`);
+    assert.deepEqual(pays(g, by), Array(5).fill(!free), `${by} ${front}`);
+  }
+  const both = atWar();
+  both.wars['peru|chile'].front = 0.8;
+  get(both, 'chile').retaliation = 2;
+  war(both, { peru: { ...stay, bombs: 1 } });
+  assert.deepEqual([both.bombings['12|chile|peru'].answer, both.bombings['12|chile|peru'].survival], [true, false], 'an answer is an answer also there');
+  const g = at(0.8, 'chile');
+  assert.equal(publicData(g, 'chile').bombings[0].survival, true);
+  assert.match(reportText(yearlyReport(g, 12, 'chile')).join('\n'), /to save our capital, without a penalty/);
+  // The minister: only when it is allowed, with a bomb and a bomber that can start.
+  const says = (front: number, id: string, bombs = 2, bombers = 100): boolean[] => {
+    const h = atWar();
+    war(h, {});
+    h.turn = 13;
+    h.wars['peru|chile'].front = front;
+    const c = get(h, id);
+    c.atomicBombs = bombs; c.forces.bombers = bombers;
+    return [defenceEmergencies(h, id).some((e) => e.what === 'survival' && e.about === (id === 'peru' ? 'chile' : 'peru')), defenceReport(h, id)?.bombs?.advice.includes('survival') ?? false];
+  };
+  assert.deepEqual([says(0.8, 'chile'), says(0.7, 'chile'), says(-0.8, 'peru'), says(0.8, 'peru'), says(0.8, 'chile', 0), says(0.8, 'chile', 2, 0)], [[true, true], ...Array(5).fill([false, false])]);
 });

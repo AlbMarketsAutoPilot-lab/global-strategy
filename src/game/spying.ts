@@ -25,7 +25,7 @@ import type { CountryState } from './world-turn1.ts';
 import { allianceBetween, allianceCounterSpyingBonus } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
-import { secretNumbers } from './knowledge.ts';
+import { bombsStarted, secretNumbers } from './knowledge.ts';
 import { roundDown, unitOf } from './ledger.ts';
 import type { Settings } from './settings.ts';
 
@@ -178,5 +178,11 @@ export function spyingStage(state: GameState): void {
       inputs: { [`power.${target}`]: power, [`counterSpying.${target}`]: counterSpying },
       result: { [`success.${target}`]: success ? 1 : 0, ...(success ? secretNumbers(state, state.countries.find((x) => x.data.id === target) as CountryState) : {}) },
       note: `${success ? 'success' : 'caught'}: ${target}` });
+    // Spies found the first atomic bomb being prepared: no foreign uranium for ever (sanctions.ts).
+    const t = state.countries.find((x) => x.data.id === target) as CountryState;
+    if (success && t.atomicBombs === 0 && bombsStarted(state, target) > 0 && t.uraniumBanSince === 0) {
+      calculate(state, { rule: 'uraniumBan', section: '48', subject: target, inputs: { bombsStarted: bombsStarted(state, target) }, result: { banned: 1 }, note: 'spies found the first atomic bomb being prepared',
+        sets: [{ address: `${target}.uraniumBanSince`, value: state.turn }] });
+    }
   }
 }

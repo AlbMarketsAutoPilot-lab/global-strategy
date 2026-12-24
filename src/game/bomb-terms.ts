@@ -6,7 +6,7 @@
 // - nobody bombs farms (owner): farmland and farmers are not hit, only the world effect touches food;
 // - the harvests suffer from the year after the bomb, because the food of its own year is grown already; fish does not suffer;
 // - the relation and the happiness suffer from the year of the bomb on; a second use starts the years again but does not add up;
-// - a country that only answers a strike in the same year pays nothing for it.
+// - a country that only answers a strike in the same year pays nothing for it, nor does an attacked country with only its capital left (lastStand).
 import type { Bombing, GameState } from './state.ts';
 import type { Settings } from './settings.ts';
 import type { CountryState } from './world-turn1.ts';
@@ -64,7 +64,7 @@ export function worldHarvest(state: GameState): number {
 export function userPenalty(state: GameState, id: string, turn = state.turn): { relation: number; happiness: number; relationLeft: number; happinessLeft: number } {
   const { relationPenalty, relationTurns, unhappiness, unhappyTurns } = state.settings.atomicBombs;
   let last = -Infinity;
-  for (const x of uses(state)) if (x.by === id && !x.answer && x.turn <= turn) last = Math.max(last, x.turn);
+  for (const x of uses(state)) if (x.by === id && !x.answer && !x.survival && x.turn <= turn) last = Math.max(last, x.turn);
   const [r, h] = [Math.max(0, last + relationTurns - turn), Math.max(0, last + unhappyTurns - turn)]; // turns left with this one
   return { relation: r > 0 ? relationPenalty : 0, happiness: h > 0 ? unhappiness : 0, relationLeft: Math.max(0, r - 1), happinessLeft: Math.max(0, h - 1) };
 }

@@ -21,7 +21,7 @@ import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1
 import { calculate } from './calclog.ts';
 import { unitOf } from './ledger.ts';
 import { relation } from './relations.ts';
-import { blocked, blockReason } from './sanctions.ts';
+import { blockedGood, blockReason } from './sanctions.ts';
 import { atWar } from './war-terms.ts';
 import { countryOf } from './trade.ts';
 
@@ -72,9 +72,11 @@ function checkDealSettings(s: Settings): void {
 const all = (state: GameState): Deal[] => Object.values(state.deals);
 const other = (d: Deal, id: string): string => (d.seller === id ? d.buyer : d.seller);
 
+const noUranium = 'no foreign uranium for this country, because of atomic bombs';
+
 /** Whether a sanction or a war stops this deal now. */
 export const paused = (state: GameState, d: Deal): boolean =>
-  blocked(state, countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState);
+  blockedGood(state, countryOf(state, d.buyer) as CountryState, countryOf(state, d.seller) as CountryState, d.resource);
 
 /** The deal in words, for the log. */
 const terms = (d: Pick<Deal, 'seller' | 'buyer' | 'resource' | 'amount' | 'percent' | 'standing'>): string =>
@@ -113,6 +115,7 @@ export function offerRefusal(state: GameState, id: string, o: DealOffer): string
   if (partner === null) return `unknown country: ${String(o.with)}`;
   const why = blockReason(state, c, partner);
   if (why !== '') return why;
+  if (o.resource === 'uraniumTu' && (o.side === 'buy' ? c : partner).uraniumBanSince > 0) return noUranium;
   if ((o.resource as string) === 'food') return 'food is bought by the people, not by deal';
   if (!(resourceKeys as readonly string[]).includes(o.resource)) return `unknown resource: ${String(o.resource)}`;
   if (state.prices[o.resource] === undefined) return `${o.resource} has no world price and is not traded`;
@@ -206,7 +209,7 @@ export function dealStage(state: GameState, ordersOf: DealOrdersOf = () => null)
     if (o !== null) own.set(c.data.id, o);
   }
   for (const d of all(state)) {
-    if (atWar(state, d.seller, d.buyer) || (d.status === 1 && paused(state, d))) end(state, d, blockReason(state, countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState));
+    if (atWar(state, d.seller, d.buyer) || (d.status === 1 && paused(state, d))) end(state, d, blockReason(state, countryOf(state, d.seller) as CountryState, countryOf(state, d.buyer) as CountryState) || noUranium);
   }
   for (const [id, o] of own) {
     for (const n of o.cancel ?? []) out.push(answer(state, id, 'cancel', n));

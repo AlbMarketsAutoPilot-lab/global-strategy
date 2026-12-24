@@ -20,7 +20,7 @@ import { reportOn, reportsOf, satelliteView, troopsSaw, type SatelliteView, type
 import { yearlyReport, type WarReport, type YearlyReport } from './report.ts';
 import { satelliteBoost } from './satellite-terms.ts';
 import { needOf } from './supplies.ts';
-import { bySea, fight, fleetOf, landHolder, moraleOf, moraleParts, offerIn, planEffects, planProblem, ready, sentUnits, strengthsOf, warOf, warPlans, wavesLost, whoComes, willOf, type Side, type WarPlan } from './war-terms.ts';
+import { lastStand, bySea, fight, fleetOf, landHolder, moraleOf, moraleParts, offerIn, planEffects, planProblem, ready, sentUnits, strengthsOf, warOf, warPlans, wavesLost, whoComes, willOf, type Side, type WarPlan } from './war-terms.ts';
 
 export type Source = 'satellites' | 'spies' | 'troops';
 /** How strong a force of the enemy is, who saw it, whether the number is exact, and the turn it is from. */
@@ -52,8 +52,9 @@ export interface BombReport {
   retaliation: number;
   arrive: number;
   enemy: { bombs: number; exact: boolean; source: 'satellites' | 'spies'; started: number | null; retaliation: number | null; turn: number } | null;
-  /** What to do: let all bombs answer a strike; satellites, then air defence, against theirs. Never to strike first. */
-  advice: ('retaliation' | 'satellites' | 'airDefence')[];
+  /** What to do: let all bombs answer a strike; satellites, then air defence, against theirs. Never to strike
+   *  first, but 'survival' tells that this year our bombs have no penalty, because only our capital is left. */
+  advice: ('survival' | 'retaliation' | 'satellites' | 'airDefence')[];
 }
 
 export interface DefenceReport {
@@ -76,7 +77,7 @@ export interface DefenceReport {
 
 export interface Emergency {
   area: 'war' | 'army';
-  what: 'declared' | 'capital' | 'upkeep' | 'soldiers' | 'supplies' | 'materials' | 'bombed' | 'atomicBombs' | 'bombsStarted';
+  what: 'declared' | 'capital' | 'upkeep' | 'soldiers' | 'supplies' | 'materials' | 'bombed' | 'atomicBombs' | 'bombsStarted' | 'survival';
   /** How bad, 0 to 1: the share that is missing, or that is lost of the country. */
   size: number;
   /** The enemy, or the material that is missing most. */
@@ -209,6 +210,7 @@ function bombReport(state: GameState, c: CountryState, enemy: string, seen: Defe
   const { arrived } = strike(bombs, units.bombers * strengthsOf((k) => levelOf(c, k), 1, s).air, (seen.airDefence?.units ?? 0) * strengthsOf(level, s.war.homeBonus, s).air,
     sky?.satellites ?? spies?.satellites ?? 0, s);
   const advice: BombReport['advice'] = [];
+  if (lastStand(state, c.data.id) && bombs > 0) advice.push('survival');
   if (c.retaliation < c.atomicBombs) advice.push('retaliation');
   if (danger && c.milSatellites < s.atomicBombs.mostSatellites) advice.push('satellites');
   if (danger && units.airDefence < (seen.bombers?.units ?? 1)) advice.push('airDefence');
@@ -251,6 +253,8 @@ export function defenceEmergencies(state: GameState, id: string, year?: YearlyRe
     if (war.declaredBy !== id && war.sinceTurn === state.turn - 1) out.push({ area: 'war', what: 'declared', size: 1, about: war.enemy });
     if ((reportOn(state, id, war.enemy)?.atomicBombs ?? 0) + (satelliteView(state, id, war.enemy)?.atomicBombs ?? 0) > 0) out.push({ area: 'war', what: 'atomicBombs', size: 1, about: war.enemy });
     if (war.ownWaves === 3) out.push({ area: 'war', what: 'capital', size: war.ownLost, about: war.enemy });
+    const own = countryOf(state, id);
+    if (lastStand(state, id) && usableBombs(own, 0, ready(state, own).bombers) > 0) out.push({ area: 'war', what: 'survival', size: war.ownLost, about: war.enemy });
   }
   if (army.upkeepPaid < army.upkeepDue) out.push({ area: 'army', what: 'upkeep', size: 1 - army.upkeepPaid / army.upkeepDue, about: '' });
   if (war === undefined) return out;

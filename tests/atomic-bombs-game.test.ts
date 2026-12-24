@@ -16,7 +16,7 @@ const per = { ground: 10, bombers: 3, drones: 3, airDefence: 3, destroyers: 3, b
 type Force = keyof typeof per;
 const FORCES = Object.keys(per) as Force[];
 const power = (n: number, share: number): number => { let x = 1; while (n-- > 0) x *= 1 - share; return x; };
-interface Strike { by: string; on: string; turn: number; sent: number; arrived: number; first: boolean }
+interface Strike { by: string; on: string; turn: number; sent: number; arrived: number; first: boolean; survival: boolean }
 
 test('14 turns with atomic bombs follow a model written here', () => {
   const seen: Record<string, number> = {};
@@ -31,6 +31,8 @@ test('14 turns with atomic bombs follow a model written here', () => {
   let expected = new Map<string, Record<string, number>>();
   let quiet = new Set<string>();
   let friends = new Set<string>();
+  const shunned = new Map<string, number>();
+  const banned = new Map<string, number>();
   const newForces = (g: GameState, id: string, k: Force): number => armies.get(id)?.[k] === undefined ? 0 : find(g, id).forces[k] - (armies.get(id) as Record<Force, number>)[k];
   let armies = new Map<string, Record<Force, number>>();
 
@@ -86,7 +88,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
     spyActions: (g) => {
       // Right before the bombs: what every country must have after them.
       expected = new Map();
-      friends = new Set(Object.keys(g.alliances));
+      friends = new Set(Object.keys(g.alliances).filter((k) => g.alliances[k].status === 2));
       for (const c of g.countries) {
         const people = c.jobs;
         expected.set(c.data.id, { atomicBombs: c.atomicBombs, children: c.people.children, elderly: c.people.elderly, workingAge: c.people.workingAge, infrastructure: c.infrastructure, industry: c.capital.industry, farms: c.capital.agriculture,
@@ -109,7 +111,8 @@ test('14 turns with atomic bombs follow a model written here', () => {
           if (sent === 0) continue;
           const shot = y.shield === 0 ? 0 : 0.1 * (y.shield / (y.shield + x.bombers));
           const arrived = Math.round(sent * (1 - shot) * (1 - 0.05 * Math.min(5, y.satellites)));
-          strikes.push({ by: x.id, on: y.id, turn: g.turn, sent, arrived, first: x.first > 0 });
+          strikes.push({ by: x.id, on: y.id, turn: g.turn, sent, arrived, first: x.first > 0, survival: x.first > 0 && i === 1 && w.front >= 0.75 });
+          count('last stand', x.first > 0 && i === 1 && w.front >= 0.75);
           const mine = expected.get(x.id) as Record<string, number>;
           mine.atomicBombs -= sent;
           mine.bombers -= Math.round(sent * shot);
@@ -140,7 +143,15 @@ test('14 turns with atomic bombs follow a model written here', () => {
         if (!orders.has(id) || quiet.has(id)) for (const k of FORCES) assert.equal(c.forces[k], e[k], `${k} of ${id}, turn ${g.turn}`);
         else count('battle after bombs', strikes.some((k) => k.turn === g.turn && k.on === id));
       }
-      const guilty = strikes.filter((k) => k.turn === g.turn && k.first).map((k) => k.by);
+      for (const [i, c] of g.countries.entries()) {
+        // Found by spies of this year while it prepares its first one: before the bombs of the year, so with the number it had then.
+        const had = (before.get(c.data.id) as { have: number }).have + (built.get(c.data.id) as number);
+        const started = g.calcLog.entries.find((e) => e.turn === g.turn && e.rule === 'atomicBombsBuilt' && e.subject === c.data.id)?.result.forNextYear ?? 0;
+        if (had === 0 && started > 0 && g.countries.some((x) => reportOn(g, x.data.id, c.data.id)?.turn === g.turn)) { if (!banned.has(c.data.id)) banned.set(c.data.id, g.turn); count('uranium ban', i >= 0); }
+              }
+      const guilty = strikes.filter((k) => k.turn === g.turn && k.first && !k.survival).map((k) => k.by);
+      for (const id of guilty) { shunned.set(id, g.turn + 3); if (!banned.has(id)) banned.set(id, g.turn); }
+      for (const c of g.countries) assert.deepEqual([c.embargoUntil, c.uraniumBanSince], [shunned.get(c.data.id) ?? 0, banned.get(c.data.id) ?? 0], `sanctions on ${c.data.id}, turn ${g.turn}`);
       for (const pair of friends) if (pair.split('|').some((id) => guilty.includes(id))) { assert.equal(g.alliances[pair], undefined, pair); count('alliance ends'); } else assert.ok(g.alliances[pair] !== undefined, pair);
       return () => null;
     },
@@ -150,7 +161,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
   const s = structuredClone(g.settings) as unknown as Record<string, any>;
   s.war.firstTurn = 3;
   Object.assign(s.alliances, { startRelation: 5, endRelation: -100 });
-  s.atomicBombs = { ...s.atomicBombs, price: PRICE, materials: { uraniumTu: URANIUM }, needsLevel: { air: 8, space: 8 } };
+  s.atomicBombs = { ...s.atomicBombs, price: PRICE, materials: { uraniumTu: URANIUM }, needsLevel: { air: 8, space: 8 }, sanctionTurns: 4 }; // short, so that trade starts again in this game
   g.settings = s as unknown as GameState['settings'];
   for (const [i, c] of g.countries.entries()) if (i % 4 > 0) Object.assign(c.research.level, { air: 8 + (i % 3), space: 8 }); else c.research.level.air = 9;
   for (const [i, c] of g.countries.entries()) if (i % 6 === 1) c.milSatellites = 1 + (i % 7);
@@ -164,10 +175,19 @@ test('14 turns with atomic bombs follow a model written here', () => {
     for (let y = Math.max(1, t - 5); y < t; y++) hungry += Math.max(0, Math.min(total(y, y), total(y - 9, y) - 2));
     for (const c of g.countries) assert.ok(Math.abs(c.harvest - power(hungry, 0.01)) < 1e-12, `harvest in turn ${t}`);
     count('hungry world', hungry > 0);
-    const users = new Set(strikes.filter((k) => k.first && k.turn > t - 10).map((k) => k.by));
+    const users = new Set(strikes.filter((k) => k.first && !k.survival && k.turn > t - 15).map((k) => k.by));
     for (const e of g.calcLog.entries.filter((x) => x.turn === t)) {
-      if (e.rule === 'happiness') { assert.equal(e.inputs.atomicBombs ?? 0, users.has(e.subject) ? 20 : 0, `${e.subject} in turn ${t}`); count('less happiness', users.has(e.subject)); }
-      if (e.rule === 'relation') { const [a, b] = (e.note as string).split(' and '); const n = [a, b].filter((id) => users.has(id)).length; assert.equal(e.inputs.atomicBombs ?? e.result.atomicBombs ?? 0, -40 * n + 0, e.note); count('worse relation', n > 0); }
+      if (e.rule === 'happiness') { assert.equal(e.inputs.atomicBombs ?? 0, users.has(e.subject) ? 60 : 0, `${e.subject} in turn ${t}`); count('less happiness', users.has(e.subject)); }
+      if (e.rule === 'relation') { const [a, b] = (e.note as string).split(' and '); const n = [a, b].filter((id) => users.has(id)).length; assert.equal(e.inputs.atomicBombs ?? e.result.atomicBombs ?? 0, -100 * n + 0, e.note); count('worse relation', n > 0); }
+    }
+    // Who traded with whom this year: nobody with a user of bombs for four years, and never uranium to those under the ban.
+    for (const e of g.calcLog.entries.filter((x) => x.turn === t && (x.rule === 'trade' || x.rule === 'foodTrade'))) {
+      const [buyer, seller] = [e.subject, ((e.note as string).match(/(?:from|by) ([\w-]+)/) as string[])[1]];
+      for (const a of [buyer, seller]) {
+        assert.ok((shunned.get(a) ?? 0) < t, `${a} traded in turn ${t}`);
+        count('trades again', shunned.has(a));
+      }
+      if (e.result.uraniumTu > 0) { assert.ok(!banned.has(buyer), `uranium for ${buyer}`); count('uranium sold'); }
     }
     for (const [i, c] of g.countries.entries()) for (const n of c.landNeighbours.slice(0, 1)) {
       const r = reportOn(g, c.data.id, n.id);
@@ -176,7 +196,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
       if (v !== null && i % 6 === 1) { const has = find(g, n.id).atomicBombs; assert.equal(v.atomicBombs, v.exact || has < 10 ? has : Number(has.toPrecision(1))); count('seen from space', has > 0); }
     }
   }
-  assert.deepEqual(Object.values(g.bombings).map((x) => [x.by, x.target, x.turn, x.launched, x.arrived, !x.answer]), strikes.map((k) => [k.by, k.on, k.turn, k.sent, k.arrived, k.first]));
+  assert.deepEqual(Object.values(g.bombings).map((x) => [x.by, x.target, x.turn, x.launched, x.arrived, !x.answer, x.survival]), strikes.map((k) => [k.by, k.on, k.turn, k.sent, k.arrived, k.first, k.survival]));
   if (process.env.SHOW) console.log(JSON.stringify(seen));
-  for (const k of ['built', 'refused', 'strike', 'answer', 'both at once', 'waits, just built', '1 bombs', '2 bombs', '3 bombs', 'battle after bombs', 'alliance ends', 'hungry world', 'less happiness', 'worse relation', 'spies see a start', 'seen from space']) assert.ok((seen[k] ?? 0) > 0, `the game must have this: ${k}`);
+  for (const k of ['built', 'refused', 'strike', 'answer', 'both at once', 'waits, just built', '1 bombs', '2 bombs', '3 bombs', 'battle after bombs', 'alliance ends', 'hungry world', 'less happiness', 'worse relation', 'spies see a start', 'seen from space', 'uranium ban', 'uranium sold', 'trades again', 'last stand']) assert.ok((seen[k] ?? 0) > 0, `the game must have this: ${k}`);
 });

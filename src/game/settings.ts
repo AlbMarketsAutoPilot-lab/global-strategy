@@ -61,7 +61,7 @@ export const settings = {
       ground: { price: 100_000, soldiers: 10, materials: { ironOreKt: 2, oilKbd: 1 } },
       bombers: { price: 100_000, soldiers: 3, materials: { bauxiteKt: 1, oilKbd: 1 } },
       drones: { price: 50_000, soldiers: 3, materials: { rareEarthsT: 0.5, bauxiteKt: 0.5 } },
-      airDefence: { price: 100_000, soldiers: 3, materials: { bauxiteKt: 1, oilKbd: 1 } },
+      airDefence: { price: 50_000, soldiers: 3, materials: { bauxiteKt: 1, oilKbd: 1 } },
       destroyers: { price: 100_000, soldiers: 3, materials: { ironOreKt: 2, oilKbd: 1 } },
       battleships: { price: 200_000, soldiers: 6, materials: { ironOreKt: 4, oilKbd: 2 } },
       carriers: { price: 200_000, soldiers: 6, materials: { ironOreKt: 4, oilKbd: 2 } },
@@ -121,12 +121,13 @@ export const settings = {
    *  Each bomb that arrives takes this share of what is left: forces; workers = those outside farms and the army; others = children and the
    *  elderly; economy = machines, mines and infrastructure. Nobody bombs farms (owner). From bomb number worldFrom within worldWindow turns each one takes
    *  worldFood of the harvests of the whole world for worldTurns turns. The user pays relationPenalty points in the relation target with everybody
-   *  for relationTurns turns and unhappiness points for unhappyTurns turns. */
+   *  for relationTurns turns and unhappiness points for unhappyTurns turns, and nobody trades with it for sanctionTurns turns.
+   *  It never gets foreign uranium again, like a country that spies find preparing its first bomb (sanctions.ts). */
   atomicBombs: {
     price: 5_000_000_000, upkeepShare: 0.10, needsLevel: { air: 8, space: 8 }, materials: { uraniumTu: 2_000 },
     perSatellite: 0.05, mostSatellites: 5, forces: 0.30, workers: 0.10, others: 0.03, economy: 0.30,
     worldFrom: 3, worldWindow: 10, worldFood: 0.01, worldTurns: 5,
-    relationPenalty: 40, relationTurns: 20, unhappiness: 20, unhappyTurns: 10,
+    relationPenalty: 100, relationTurns: 30, unhappiness: 60, unhappyTurns: 15, sanctionTurns: 10,
   },
   /** OPEN — to test (sections 47 and 48; owner, 24 December 2026, Phase 12 step 5e-3). Civil satellites: price, upkeep, science and materials
    *  as above. What each one that works adds, for at most mostCounted, own and received ones together: food per hectare, output of services,

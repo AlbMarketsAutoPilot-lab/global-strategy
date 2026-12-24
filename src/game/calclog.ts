@@ -31,7 +31,7 @@
 //   <country>.warPlan   <country>.warYears   world.wars.<attacker>|<defender>  .front  .winner  .offer   (Phase 12 steps 3 and 4; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
 //   world.conquered.<id>   (Phase 12 step 6; the region's share of the people; missing = 0)
-//   world.bombings.<turn>|<by>|<target>   <country>.atomicBombs  .atomicBombGoal  .retaliation  .harvest   (Phase 12 step 8; the bombs that started)
+//   world.bombings.<turn>|<by>|<target>   <country>.atomicBombs  .atomicBombGoal  .retaliation  .embargoUntil  .uraniumBanSince  .harvest   (Phase 12 step 8; the bombs that started)
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
@@ -47,7 +47,7 @@ import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
   'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen', 'happiness',
-  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal', 'civilSatellites', 'civilSatelliteGoal', 'civilBenefit', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'harvest', 'qualityOfLife', 'bordersClosed',
+  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal', 'civilSatellites', 'civilSatelliteGoal', 'civilBenefit', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'embargoUntil', 'uraniumBanSince', 'harvest', 'qualityOfLife', 'bordersClosed',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
