@@ -7,6 +7,7 @@
 //   once it holds two waves. It answers offers like a country without orders (automaticAnswer in peace.ts) and never declares war.
 //   It buys what satellites see if the price is at most half of its spying money (step 5e-2), and says yes to every gift.
 //   It buys the help of a civil satellite if that adds more to its GDP than the price (step 5e-3).
+import type { BorderPolicy } from '../game/borders.ts';
 import type { ForceOrder } from '../game/forces.ts';
 import { civilSubBranches, type ScienceOrder } from '../game/science.ts';
 import type { PeaceOrder } from '../game/peace.ts';
@@ -37,6 +38,8 @@ export interface PlayerOrders {
   civilSatellites?: number;
   civilResearch?: boolean;
   civilSharing?: SharingOrder;
+  /** Open doors or no immigration (step 5e-4). */
+  borders?: BorderPolicy;
 }
 
 export interface Player {
@@ -45,6 +48,21 @@ export interface Player {
   orders: PlayerOrders;
   /** Orders of the last turn that the game refused, with the reason. */
   refused: string[];
+  /** The turn in which the minister last asked about fast immigration (step 5e-4); missing = never. */
+  asked?: number;
+}
+
+/** Years before the minister asks again. */
+export const yearsBetweenQuestions = 5;
+/** After a turn: whether the minister asks about the borders, because last year's arrivals were above the free share. Remembers the question. */
+export function ministerAsks(state: GameState, player: Player): boolean {
+  const c = state.countries.find((x) => x.data.id === player.id);
+  const last = state.turn - 1;
+  const came = state.calcLog.entries.find((e) => e.turn === last && e.rule === 'immigration' && e.subject === player.id);
+  if (c === undefined || c.bordersClosed === 1 || came === undefined || came.result.immigrants / came.inputs.population <= state.settings.immigration.freeShare) return false;
+  if (player.asked !== undefined && last - player.asked < yearsBetweenQuestions) return false;
+  player.asked = last;
+  return true;
 }
 
 /** Defence share of the other countries in a game with armies. */
@@ -108,6 +126,8 @@ export function playerOrders(player: Player, armed: boolean): TestOrders {
       note(results);
       for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${countryIn(s, r.countryId).data.name} does not pay for the help of our civil satellites`);
     },
+    borders: () => (id) => mine(id, player.orders.borders),
+    afterBorders: (_s, results) => note(results),
     spying: () => (id) => mine(id, player.orders.spying),
     sharing: (s) => (id) => (id === player.id ? player.orders.sharing ?? {} : armed && player.id !== null ? opponentAnswer(s, player, id) : null),
     afterSharing: (s, results) => {

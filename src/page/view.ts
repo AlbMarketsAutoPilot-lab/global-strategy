@@ -7,6 +7,7 @@ import { knownAbout, publicData, reportsOf, satelliteView, type SatelliteView, t
 import { yearlyReport } from '../game/report.ts';
 import { spyingUses } from '../game/spying.ts';
 import { needOf } from '../game/supplies.ts';
+import { ranking } from '../game/score.ts';
 import { sharesOf } from '../game/sharing.ts';
 import { satelliteProblem, satelliteUpkeep } from '../game/satellite-terms.ts';
 import type { GameState } from '../game/state.ts';
@@ -14,7 +15,7 @@ import { areNeighbours } from '../game/trade.ts';
 import { bySea, landHolder, moraleOf, moraleParts, offerIn, planNumber, planProblem, ready, sentUnits, warOf, wearyPoints } from '../game/war-terms.ts';
 import { declareRefusal, warOrderRefusal } from '../game/wars.ts';
 import { forceKeys, subBranchKeys, type CountryState, type ForceKey } from '../game/world-turn1.ts';
-import type { ArmyView, CountryView, OwnView, PlayerView, WarView, WorldView } from './messages.ts';
+import type { ArmyView, CountryView, OwnView, PlayerView, PositionView, WarView, WorldView } from './messages.ts';
 
 const populationOf = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
 
@@ -34,7 +35,7 @@ function ownView(c: CountryState): OwnView {
 function countryView(g: GameState, c: CountryState, viewer: string | null, reports: Map<string, SpyReport>): CountryView {
   const { id, name } = c.data;
   const { population, gdp, taxRate, system, relations: _r, ...known } = publicData(g, id);
-  return { id, name, population, gdp, gdpPerPerson: gdp / population, taxRate, system, known,
+  return { id, name, population, gdp, gdpPerPerson: gdp / population, taxRate, system, known, qualityOfLife: c.qualityOfLife,
     own: viewer === null || viewer === id ? ownView(c) : null, report: reports.get(id) ?? null, seen: viewer === null ? null : satelliteView(g, viewer, id) };
 }
 
@@ -43,6 +44,9 @@ export function countryViews(g: GameState, viewer: string | null = null): Countr
   const reports = viewer === null ? new Map<string, SpyReport>() : reportsOf(g, viewer);
   return g.countries.map((c) => countryView(g, c, viewer, reports));
 }
+
+/** The fair score of all countries: the total and the place are public, the parts only of the own country, or all when nobody plays. */
+export const rankingView = (g: GameState, viewer: string | null): PositionView['ranking'] => (g.turn === 1 ? [] : ranking(g).map((x) => (viewer === null || viewer === x.id ? x : { ...x, parts: null })));
 
 export function worldView(g: GameState): WorldView {
   const w: WorldView = { gdp: 0, population: 0, reserve: 0, happiness: 0 };
@@ -101,7 +105,8 @@ export function warViews(g: GameState, viewer: string | null = null): WarView[] 
   });
 }
 
-export function playerView(g: GameState, player: Player): PlayerView | null {
+/** `ask`: the minister asks about the borders (ministerAsks in player.ts). */
+export function playerView(g: GameState, player: Player, ask = false): PlayerView | null {
   const { id } = player;
   const c = g.countries.find((x) => x.data.id === id);
   if (id === null || c === undefined) return null;
@@ -124,10 +129,11 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
     missiles: warOrderRefusal(g, c, { plan: 'strongDefence', missiles: true }),
     war: war === null ? null : { enemy: war.attacker === id ? war.defender : war.attacker, bySea: bySea(c, war.attacker === id ? war.defender : war.attacker), offer: offerIn(war), abroad: landHolder(war) },
+    borders: { closed: c.bordersClosed === 1, ask, ...g.settings.immigration },
     weariness: { years: c.warYears, points: wearyPoints(c, g.settings) },
     attackShares: lastShares(g, id),
     attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites },
+    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, migration: last.migration },
   };
 }

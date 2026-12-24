@@ -1,9 +1,10 @@
 // The test page (Phase 8b): the map, the "next turn" button and each country's numbers. It is not the real interface
 // (Phase 15). The game itself runs in worker.ts.
 import type { CountryView, FromGame, GameKind, KnownFingerprints, PositionView, ToGame } from './messages.ts';
-import { answered, clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
+import { answered, askMinister, clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
+import { drawRanking } from './ranking.ts';
 import { mapBox, shapes } from './shapes.ts';
-import { change, heading, percent, plain, short, table, words } from './text.ts';
+import { change, heading, percent, plain, short, signed, table, words } from './text.ts';
 import type { Shown } from './armies.ts';
 import { drawArmyWindow } from './army-window.ts';
 import { playScene } from './scene.ts';
@@ -345,6 +346,8 @@ function drawCountry(p: PositionView): void {
       ['Services per person', seen ? plain(own.servicesPerPerson) : '–', change(own.servicesPerPerson, was?.servicesPerPerson, 'percent')],
       ['Science levels, sum', plain(own.science), change(own.science, b?.own?.science, 'points')],
     ] as [string, string, string][] : []),
+    ['Quality of life', `${signed(c.qualityOfLife - 1, percent(c.qualityOfLife - 1))} output`, ''],
+    ['Immigration', c.known.bordersClosed ? 'closed' : 'open doors', ''],
     ['Tax rate', percent(c.taxRate), ''],
     ['Government', words(c.system), ''],
   ]), ...drawSeen(c), ...drawReport(c));
@@ -363,6 +366,7 @@ function draw(): void {
   drawArmy();
   drawCountry(now);
   drawOrders(now.player, nameOf, draw);
+  drawRanking(el('ranking'), now, before, selected, nameOf, (id) => choose(id, true));
   checkAnswer();
 }
 
@@ -433,6 +437,7 @@ worker.onmessage = (e: MessageEvent<FromGame>) => {
   busy = false;
   draw();
   startScene();
+  askMinister(m.player);
   drawCheck(m);
   checkAnswer();
   restart.disabled = gameChoice.disabled = false;

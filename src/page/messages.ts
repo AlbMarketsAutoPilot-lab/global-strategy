@@ -3,6 +3,7 @@ import type { PlayerOrders } from '../dev/player.ts';
 import type { PublicData, SatelliteView, SpyReport } from '../game/knowledge.ts';
 import type { EconomicSectorKey } from '../game/ledger.ts';
 import type { YearlyReport } from '../game/report.ts';
+import type { Score } from '../game/score.ts';
 import type { PeaceOffer, WarPlan } from '../game/war-terms.ts';
 import type { ForceKey, SubBranchKey, SystemKey } from '../game/world-turn1.ts';
 
@@ -27,7 +28,9 @@ export interface CountryView {
   gdpPerPerson: number;
   taxRate: number;
   system: SystemKey;
-  known: Pick<PublicData, 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces'>;
+  /** What the number of its people does to output per worker, 1 = nothing. */
+  qualityOfLife: number;
+  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces'>;
   /** Only of the played country, or of all when nobody plays. */
   own: OwnView | null;
   /** The player's valid spy report on it. */
@@ -77,6 +80,8 @@ export interface PlayerView {
   missiles: string;
   /** The enemy, the open offer of peace, and who stands on foreign land (null = nobody). */
   war: { enemy: string; bySea: boolean; offer: PeaceOffer | null; abroad: string | null } | null;
+  /** Closed = no immigrants. ask = the minister asks now; freeShare and pointsPerPercent: what fast immigration costs. */
+  borders: { closed: boolean; ask: boolean; freeShare: number; pointsPerPercent: number; highestShare: number };
   /** The own years of war weariness and the happiness points they cost. */
   weariness: { years: number; points: number };
   /** The shares of the forces that attack, by the last order. */
@@ -85,7 +90,7 @@ export interface PlayerView {
   attackNeeds: { food: number; oil: number; oilInStock: number } | null;
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'migration'> | null;
 }
 
 /** A war, as everyone sees it. */
@@ -133,6 +138,8 @@ export interface PositionView {
   world: WorldView;
   countries: CountryView[];
   wars: WarView[];
+  /** The fair score, the best first; empty before turn 1. The parts are null where the played country does not know them. */
+  ranking: (Omit<Score, 'parts'> & { parts: Score['parts'] | null })[];
   player: PlayerView | null;
   /** False once the person has given an order: the game is then no longer the one of the tests. */
   comparable: boolean;

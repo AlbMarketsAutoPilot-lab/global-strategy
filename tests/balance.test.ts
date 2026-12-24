@@ -68,7 +68,7 @@ test('at most 3% a year; the rest goes to the other receivers, and who finds no 
   const full = migrationPlan([country('A', 10_000_000, -10), country('D', 5_000_000, -10), country('B', 100_000, 60), country('C', 1_000_000, 21)]);
   assert.deepEqual(full.immigration.map((x) => x.people), [3_000, 30_000]);
   assert.deepEqual(full.emigration.map((x) => [x.people, x.stayHome]), [[22_000, 28_000], [11_000, 14_000]]);
-  for (const k of ['unskilled', 'skilled', 'expert'] as const) near(full.immigration[0].workers[k] * 11, full.immigration[0].workers[k] + full.immigration[1].workers[k], `workers of B, ${k}`, 11);
+  for (const k of ['unskilled', 'skilled', 'expert'] as const) assert.ok(Math.abs(full.immigration[0].workers[k] * 11 - (full.immigration[0].workers[k] + full.immigration[1].workers[k])) <= 11, `B takes 1 of 11 ${k} workers`);
   for (const k of ['unskilled', 'skilled', 'expert'] as const) assert.equal(full.immigration.reduce((n, x) => n + x.workers[k], 0), full.emigration.reduce((n, x) => n + x.workers[k], 0), k);
 });
 
@@ -194,7 +194,7 @@ test('14 turns with much migration and changing borders, against a model written
       const all = would.get(x.id) ?? 0;
       if (all > 0) {
         assert.equal((left?.result.emigrants ?? 0) + (left?.result.stayHome ?? 0), all, x.id);
-        near(left?.result.emigrants ?? 0, (all * moved) / wanted, `${x.id} left`, 1);
+        assert.ok(Math.abs((left?.result.emigrants ?? 0) - (all * moved) / wanted) <= 1, `${x.id} left`);
         if ((left?.result.stayHome ?? 0) > 0) seen.stayedHome++;
       } else assert.equal(left, undefined);
       // Happiness: what the logged total holds without the new parts, plus these.

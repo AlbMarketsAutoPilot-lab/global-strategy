@@ -105,6 +105,7 @@ function drawList(): void {
   }
   if (waiting.spaceResearch !== undefined) lines.push(['spaceResearch', waiting.spaceResearch ? 'Research towards military satellites' : 'No special research for military satellites']);
   if (waiting.civilResearch !== undefined) lines.push(['civilResearch', waiting.civilResearch ? 'Research towards civil satellites' : 'No special research for civil satellites']);
+  if (waiting.borders) lines.push(['borders', waiting.borders === 'open' ? 'Open the doors to immigrants' : 'Close the doors to immigrants']);
   if (waiting.forces) lines.push(['forces', 'New split of the defence money']);
   if (waiting.spying) {
     const targets = Object.keys(waiting.spying).filter((k) => k !== 'counterSpying');
@@ -299,6 +300,11 @@ function lastYear(p: PlayerView): HTMLElement[] {
     if (w.bombed.own > 0) rows.push(['Our economy bombed', percent(w.bombed.own)]);
     if (w.bombed.enemy > 0) rows.push(['Their economy bombed', percent(w.bombed.enemy)]);
   }
+  const m = y.migration;
+  if (m.arrived > 0) rows.push(['People who came', `${short(m.arrived)}, ${percent(m.share)}`]);
+  if (m.points > 0) rows.push(['Fast immigration cost', `${plain(m.points, 1)} happiness`]);
+  if (m.left > 0) rows.push(['People who left', short(m.left)]);
+  if (m.noPlace > 0) rows.push(['Wanted to leave, found no place', short(m.noPlace)]);
   if (y.supplies !== null) rows.push(['Attack had its food', percent(y.supplies.foodShare)], ['Attack had its oil', percent(y.supplies.oilShare)]);
   if (y.oilForAttack.bought + y.oilForAttack.missing > 0) rows.push(['Oil bought for next year', short(y.oilForAttack.bought)]);
   if (y.oilForAttack.missing > 0) rows.push(['Oil not found or not paid', short(y.oilForAttack.missing)]);
@@ -308,6 +314,36 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (y.spying.caughtBy.length > 0) rows.push(['Our spies were caught by', y.spying.caughtBy.map(nameOf).join(', ')]);
   if (rows.length > 0) out.push(table(rows));
   return out.length > 0 ? [heading('Last year'), ...out] : [];
+}
+
+/** Who may come to live here (section 8). */
+function borders(p: PlayerView): HTMLElement[] {
+  const { closed, freeShare, pointsPerPercent, highestShare } = p.borders;
+  const now = waiting.borders ?? (closed ? 'closed' : 'open');
+  const set = (order: 'open' | 'closed'): void => { if ((order === 'closed') === closed) delete waiting.borders; else waiting.borders = order; };
+  return [heading('Immigration'), group(...button('Open doors', now === 'open', '', () => set('open')), ...button('No immigration', now === 'closed', '', () => set('closed'))),
+    hint(`People come when our happiness is above 20, at most ${percent(highestShare)} of our people a year. Each percent above ${percent(freeShare)} costs ${pointsPerPercent} happiness in that year. Our people can always leave.`)];
+}
+
+const dialog = (): HTMLDialogElement => document.getElementById('minister') as HTMLDialogElement;
+/** The minister's question about fast immigration; closing the window keeps the doors open. */
+export function askMinister(p: PlayerView | null): void {
+  const d = dialog();
+  if (d.open) d.close();
+  const m = p?.year?.migration;
+  if (!p?.borders.ask || !m) return;
+  const title = document.createElement('h2');
+  title.textContent = 'Many people are coming';
+  const text = document.createElement('p');
+  text.textContent = `Last year ${short(m.arrived)} people came to live here, ${percent(m.share)} of our people. That cost ${plain(m.points, 1)} happiness for the year. More people also mean more workers and a larger economy, but a lower quality of life for each. Shall we keep the doors open?`;
+  const answer = (name: string, order: 'closed' | null): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.onclick = () => { if (order === null) delete waiting.borders; else waiting.borders = order; d.close(); redraw(); };
+    return b;
+  };
+  d.replaceChildren(title, text, group(answer('Keep the doors open', null), answer('Close the doors', 'closed')), hint('You can change this every year. I ask again in 5 years if it goes on.'));
+  d.showModal();
 }
 
 /** What the played country can order, and its last year. */
@@ -326,7 +362,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   return [...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
-    heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p), ...shared(p), ...civilSatellites(p),
+    heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p), ...shared(p), ...civilSatellites(p), ...borders(p),
     ...(p.war === null && turnsPlayed < 10 ? [hint('The first war can be declared on turn 11. Click a neighbour to declare it.')] : [])];
 }
 
