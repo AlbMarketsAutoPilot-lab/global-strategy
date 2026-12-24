@@ -569,6 +569,8 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 
   So the advice helps most the side that is not clearly stronger; spies add little to the plan, because the plan itself stays secret for next year.
 
+**Satellite requests (owner, 24 December 2026): not built, look again in Phase 13.** Today only the owner of satellites can offer its view. The idea: any country may ask an owner for it, as a gift or for a price. The owner's two concerns: the AI could flood the market with information, and a human player could get 50 or more requests a turn. Possible limits, not approved and only testable with the AI: one open request per country in the whole world; no popup, only the best three in the satellite window, an automatic no for the rest; the AI asks only at war or with a much stronger neighbour. Also open: the minister's report says "our satellites" even when the view comes from another country.
+
 **Direction for the rest of the phase (agreed by the owner, 24 December 2026; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
 - **Results to keep** (first 5 years): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
