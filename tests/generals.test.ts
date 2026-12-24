@@ -128,6 +128,40 @@ test('the outlook is what the real battle would do', () => {
   }
 });
 
+test('the outlook across the sea is what the real battle would do, also when only one side has carriers', () => {
+  const plans = ['fastAttack', 'bombing', 'strongDefence'] as const;
+  const fleet = { ground: 9000, bombers: 3000, airDefence: 300, destroyers: 1500, carriers: 1200 };
+  let landed = 0;
+  for (const [front, japan, korea, id] of [[0, fleet, { ...fleet, destroyers: 4000 }, 'japan'], [0, { ...fleet, destroyers: 200 }, { ...fleet, destroyers: 4000, carriers: 0 }, 'japan'], [0, fleet, { ...fleet, destroyers: 700 }, 'japan'], [0.2, fleet, { ...fleet, destroyers: 700 }, 'korea']] as [number, Army, Army, string][]) {
+    const make = (): GameState => {
+      const g = newGame(1);
+      g.turn = 11;
+      assert.equal(declareStage(g, (c) => (c === 'japan' ? 'korea' : null))[0].refusal, '');
+      g.turn = 13;
+      arm(get(g, 'japan'), japan); arm(get(g, 'korea'), korea);
+      for (const c of g.countries) c.stocks.oilKbd = 1e9;
+      get(g, 'japan').research.level.sea = 2;
+      g.wars['japan|korea'].front = front;
+      return g;
+    };
+    const other = id === 'japan' ? 'korea' : 'japan';
+    const g = make();
+    spied(g, id, other);
+    for (const x of reportOf(g, id).outlook) {
+      const gains = plans.map((theirs) => {
+        const h = make();
+        assert.ok(warOrderStage(h, (c) => (c === id ? { plan: x.plan } : c === other ? { plan: theirs } : null)).every((y) => y.refusal === ''));
+        battleStage(h);
+        const to = h.calcLog.entries.find((y) => y.rule === 'battle')?.result.front ?? front;
+        if (to !== front) landed++;
+        return id === 'japan' ? to - front : front - to;
+      });
+      near(x.gain, gains.reduce((n, y) => n + y, 0) / 3, `${id} ${front} ${x.plan}`);
+    }
+  }
+  assert.ok(landed > 0);
+});
+
 test('the plan: attack only if it gains enough and is supplied; on own land the best plan counts', () => {
   const g = war({ ground: 5000 }, { ground: 5000 }, {});
   const set = (peru: Army, chile: Army, front = 0): DefenceReport => { arm(get(g, 'peru'), peru); arm(get(g, 'chile'), chile); g.wars[KEY].front = front; g.calcLog.entries = g.calcLog.entries.filter((e) => e.rule !== 'spyingAttempt'); spied(g, 'peru', 'chile'); return reportOf(g); };
@@ -152,6 +186,8 @@ test('the plan: attack only if it gains enough and is supplied; on own land the 
   const best = r.outlook.reduce((a, b) => (b.gain > a.gain + 1e-9 ? b : a));
   near(r.outlook.find((x) => x.plan === r.advice?.plan)?.gain as number, best.gain);
   assert.equal(r.advice?.why, 'bestPlan');
+  r = set({ ground: 5000, bombers: 2000 }, { ground: 5000, bombers: 1000 }, -0.3);
+  assert.deepEqual([r.advice?.plan, r.advice?.why, r.supply], ['fastAttack', 'bestPlan', 0], 'also without supplies');
   // The smallest gain is the setting itself.
   get(g, 'peru').stocks.oilKbd = 1e9;
   r = set({ ground: 12000 }, { ground: 4000 });
@@ -211,6 +247,7 @@ test('peace: what to propose and what to answer', () => {
   assert.deepEqual(both(-0.5).map((a) => a?.peace), ['payTribute', 'askTribute']);
   // Chile (2) offers to pay (2), without conditions (4); Peru (1) asks for tribute (5). Only who is asked gets an answer.
   assert.deepEqual(both(0.5, 2).map((a) => a?.answer), ['yes', null]);
+  assert.equal(both(0.5, 2)[0]?.peace, null, 'after a yes there is nothing to propose');
   assert.deepEqual(both(0.5, 4).map((a) => a?.answer), ['no', null]);
   assert.deepEqual(both(0.5, 5).map((a) => a?.answer), [null, 'yes']);
   assert.deepEqual(both(0.3, 5).map((a) => a?.answer), [null, 'no']);

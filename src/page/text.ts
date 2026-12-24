@@ -19,7 +19,8 @@ export function change(is: number, was: number | undefined, kind: 'percent' | 'p
   return `${signed(rounded, plain(rounded, 1))}${kind === 'percent' ? '%' : ''}`;
 }
 /** Names that say more than their key. */
-const names: Record<string, string> = { space: 'Military space', satellites: 'Civil satellites', milSatellites: 'Military satellites' };
+const names: Record<string, string> = { space: 'Military space', satellites: 'Civil satellites', milSatellites: 'Military satellites',
+  oilKbd: 'Oil', ironOreKt: 'Iron ore', copperKt: 'Copper', bauxiteKt: 'Bauxite', rareEarthsT: 'Rare earths', lithiumT: 'Lithium' };
 export const words = (key: string): string => {
   if (names[key] !== undefined) return names[key];
   const text = key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);

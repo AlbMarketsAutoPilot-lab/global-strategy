@@ -341,7 +341,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5e-2 | Sharing and selling what satellites see (added by the owner, 24 December 2026) | 17, 48, 49 | relation gain, limit per satellite | high | Done |
 | 5e-3 | Civil satellites as real objects (added by the owner, 24 December 2026) | 47, 48 | price, benefits | medium | Done |
 | 5e-4 | Balance: quality of life, fair score, border policy, measuring tool (added by the owner, 24 December 2026; trials in section 6m) | 8, 13, 45, 54 | power 0.1, happiness, cost of fast immigration | high | Done |
-| 5f | Yearly report from the generals | 41, 48 | — | medium | |
+| 5f | Yearly report of the Minister of Defence in years of war, and his emergencies | 41, 45, 48 | limits of the advice | medium | Done |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
 | 8 | Atomic bombs | 47 to 49 | all | high | |
@@ -542,18 +542,37 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Known: scientists do not strike and take their metals first, so in a strike factories short of metals can lose slightly more than the strike's share.
 - The numbers before and after are in section 6m.
 
-**Changes the owner asked for after step 5c (24 December 2026; 5c-2, 5d, 5e, 5e-2 and 5e-3 are built; the others are planned and approved in their step):**
+**Changes the owner asked for after step 5c (24 December 2026; 5c-2 to 5f are built; the others are planned and approved in their step):**
 - **5c-2, peace (built):** one side proposes, the other must answer yes or no; no = the war goes on. `peaceStage` in `peace.ts`: first the answers to last turn's offers (no answer = no), then new offers. ★ One offer a year in each war; if both offer in the same year, the attacked country's counts. ★ The payer is fixed when the offer is made and stays when the front moves. This replaces what step 5c says about offers that meet, conflict or lapse. A country without its own orders answers at once by `automaticAnswer`, which is behaviour, no rule (the AI replaces it in Phase 13): pays a tribute from 2 lost waves on; says no to peace without tribute while it holds 2 waves and has less than 5 years of weariness. On the page "Next turn" waits for the answer. The fingerprints are those of step 5c. 12 rules broken on purpose were all caught. Trial as in step 5c, with the peace proposals of the test opponent: again every war is over within 10 years (34% within 5); 10 of 150 end by a fallen capital, 47 with tribute, 93 without.
-- **5f, generals:** the report joins what the own troops saw and what the spies found; both make the suggestions better.
 - **6, conquest:** as soon as the capital falls the waves disappear and the two countries have one border on the map.
 - **9, alliances:** in an alliance only the attacked country proposes and answers peace; its allies have no say, and when the war ends it ends for all of them.
 - **Ministers (section 45) and culture (section 51):** the owner's new ideas are noted there: popups only in a crisis, with proposed limits; popularity as a second condition of the World Wonder; union with a neighbour by referendum; cultural revolts in non-democracies, as a balance to the limits of democracies; countries won by culture never count for Domination. Culture still has no phase; it should come before the AI (Phase 13), after a design talk with the owner.
 
-**Step 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
+**Step 5f (built):** `src/game/generals.ts` (`defenceReport`, `defenceEmergencies`; only reads, no rule uses it; the AI can use the same calculation in Phase 13), `troopsSaw` in `knowledge.ts`, `newEmergencies` in `src/dev/player.ts`, page `src/page/ministry.ts` (report and all popups); setting `generals`. No new state field and no game rule changed. Rules in section 45. Owner, 24 December 2026:
+- The report belongs to the Minister of Defence: every year of war, the last one when the war is over, never in peace. ★ He never suggests starting a war.
+- Emergencies: areas `war` (`declared`, `capital`) and `army` (`upkeep`, `soldiers`, `supplies`, `materials`), equal weight, each area in its own popup, one after another, beside the one about immigration. Shown when new, when doubled, or after 5 years. In peace only `upkeep`.
+- ★ Own troops now see the enemy forces that fought them last year, rounded to the first digit (of an attacker nobody knows what stayed at home). It comes from the enemy's `battleLosses`; nothing else of it may be read.
+- ★ Unknown forces count as 0, unknown science as the own level, unknown happiness as 0; the enemy's weariness, supplies and missiles are never counted. ★ On own land the smallest gain and the supplies do not matter, because everybody fights anyway.
+- ★ Force advice: each force is made larger by 10% of the army's value; the one with the largest part of the ground strength wins. It looks one year ahead and knows no mix, so at sea following it alone is no better than a fixed mix.
+- `whoComes` and `strengthsOf` moved from `wars.ts` to `war-terms.ts`, so that battle and advice use the same sums.
+- The four known games are exactly as after step 5e-4 with `settings.generals` taken out; now the fingerprints are 0d15866775ad261b with the plan, 5d13174b31004d2f without orders, 1781e28d2b6bbf81 with loans, 4ade23de2d3e74a3 with disasters. Compare step 6 with these.
+- Tests: `tests/generals.test.ts` (the outlook against real battles on land and across the sea; changing what a country cannot know changes nothing); 42 rules broken on purpose, 39 caught, the other three change no result.
+- Trial, single wars of 5 years (246 on land, 162 at sea for each line; the attacker follows the plan advice, the defender chooses at random):
+
+| Money of the attacker | Random plans | Advice, own troops only | Advice with spies |
+|---|---|---|---|
+| Land, equal: own capital lost / front | 11% / −0.11 | 3% / 0.01 | 1% / 0.03 |
+| Land, 1.5 ×: won / front | 55% / 0.73 | 60% / 0.73 | 59% / 0.77 |
+| Land, 2 ×: won | 92% | 89% | 89% |
+| Sea, 1.5 ×: won / front | 1% / 0.16 | 1% / 0.37 | 1% / 0.40 |
+| Sea, 2 ×: won | 44% | 53% | 55% |
+
+  So the advice helps most the side that is not clearly stronger; spies add little to the plan, because the plan itself stays secret for next year.
+
+**Direction for the rest of the phase (agreed by the owner, 24 December 2026; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
 - **Results to keep** (first 5 years): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
 - Astronauts only with space colonization.
-- **5f:** only what the country knows, with suggestions.
 - Later: tanks as a force of their own (less food and fewer soldiers, but a high price and more oil and iron); satellites against missiles and atomic bombs in step 8. Semiconductors stay a civil science with +3% air strength. A game lasts at most 500 turns; who wins on turn 500 is decided in Phase 14.
 
 Waiting: when the AI makes war (Phase 13); the full game screen and the design of the capital, which the owner decides in a design step before Phase 15 (section 44); elections, dark ages, national heroes, culture.
@@ -636,7 +655,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5f (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 6 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

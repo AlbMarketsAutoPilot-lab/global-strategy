@@ -172,7 +172,9 @@ function advise(state: GameState, c: CountryState, w: War, report: Omit<DefenceR
   const peace: Advice['peace'] = winsSoon ? null : held >= g.heldWaves ? 'askTribute' : lost >= g.lostWaves ? 'payTribute' : tired ? 'noConditions' : null;
   const offer = offerIn(w);
   const goodForUs = offer?.payer === enemy.data.id ? !winsSoon : offer?.payer === id ? lost >= g.lostWaves || tired : peace === 'noConditions' || peace === 'payTribute' || (held < g.heldWaves && !winsSoon && (best?.gain ?? 0) < g.attackGain);
-  return { outlook, advice: { plan, why, force, peace, answer: offer?.to === id ? (goodForUs ? 'yes' : 'no') : null, look: spies === null && !Object.values(seen).some((x) => x.exact) } };
+  const answer = offer?.to !== id ? null : goodForUs ? 'yes' : 'no';
+  // After a yes the war is over, so there is nothing more to propose.
+  return { outlook, advice: { plan, why, force, peace: answer === 'yes' ? null : peace, answer, look: !Object.values(seen).some((x) => x.exact) } };
 }
 
 /** The report after a year of war, also the last one; null in peace. `year` = last year's report of the country, if it is there already. */

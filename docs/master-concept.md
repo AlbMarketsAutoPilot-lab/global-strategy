@@ -843,12 +843,21 @@ Proposed limits, to be approved and tested when it is built:
 | Happiness | Below the revolt threshold, so that a revolt starts next turn |
 | Work | 10% or more of the workforce has no job |
 | Energy and materials | A sector stands still by 25% or more because something is missing |
-| Money | A loan instalment or tribute could not be paid in full, or the upkeep of the army |
-| War | War is declared on the country, or only the wave of its capital is left |
+| Money | A loan instalment or tribute could not be paid in full |
+| War (built) | War is declared on the country, or only the wave of its capital is left |
+| Army (built) | Part of the upkeep could not be paid; during a war also: 10% or more of the soldiers or of the food and oil of an attack is missing, or 25% or more of a material for new forces |
 | Culture | A neighbour can propose a referendum (section 51) |
 | Immigration (built, on the test page) | More than 1% of the people arrived in a year: keep the doors open, or close them (section 8). It returns only if this is still happening 5 years later |
 
-Science has no crisis, so it never opens a popup. A crisis opens a popup once, when it starts, and again only if it has doubled or is still there after 5 turns. Several crises in one turn share one popup.
+Science has no crisis, so it never opens a popup. A crisis opens a popup once, when it starts, and again only if it has doubled or is still there after 5 turns. Every area has its own popup with the same weight, also during a war: a crisis of the army is never hidden behind one of the war. Several crises of the same area share one popup (changed by the owner, 24 December 2026).
+
+**Minister of Defence — Agreed (24 December 2026, values to test).** The generals report through him, so there is one place for everything about the army: the Ministry of Defence.
+
+- **After every year of war** he reports, without a popup; in peace he speaks only in a crisis. The last report comes when the war is over.
+- **He uses only what the country knows:** what the own troops saw (the forces that fought them last year, rounded to the first digit), what spies and satellites found, and what everybody knows. For each force the best source counts: exact satellites, spies, rounded satellites, own troops.
+- **He suggests** a plan for next year, attack or strong defence, the force in which new money helps most, and what to propose or answer about peace. He works out next year's battle with the rules of section 48 for every plan the enemy can choose, all equally likely.
+- An attack is suggested when the front would move by at least 3% of a country on average and 90% of its supplies are there; peace when 2 waves are lost or the will to fight will be below 60%; a tribute when 2 waves are held, unless the enemy's capital would fall next year.
+- He only informs. Nothing is ordered by itself (except in AI Technocracy, once the AI exists).
 
 ### 46. Systems of government
 
