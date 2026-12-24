@@ -31,6 +31,7 @@
 //   <country>.warPlan   <country>.warYears   world.wars.<attacker>|<defender>  .front  .winner  .offer   (Phase 12 steps 3 and 4; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
 //   world.conquered.<id>   (Phase 12 step 6; the region's share of the people; missing = 0)
+//   world.bombings.<turn>|<by>|<target>   <country>.atomicBombs  .atomicBombGoal  .retaliation  .harvest   (Phase 12 step 8; the bombs that started)
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
@@ -46,7 +47,7 @@ import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
   'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen', 'happiness',
-  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal', 'civilSatellites', 'civilSatelliteGoal', 'civilBenefit', 'qualityOfLife', 'bordersClosed',
+  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal', 'civilSatellites', 'civilSatelliteGoal', 'civilBenefit', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'harvest', 'qualityOfLife', 'bordersClosed',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
@@ -184,6 +185,12 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       state.conquered[p[2]].share = v;
     } };
   }
+  if (p[0] === 'world' && p[1] === 'bombings' && p.length === 3) {
+    return { get: () => state.bombings[p[2]]?.launched ?? 0, set: (v) => {
+      if (state.bombings[p[2]] === undefined) throw new Error(`No strike to change: ${address}`);
+      state.bombings[p[2]].launched = v;
+    } };
+  }
   if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest' || p[3] === 'missed')))) {
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
@@ -279,7 +286,7 @@ function resolveValue(state: GameState, address: string): ValueSlot {
 
 /** Current value at a value address; 0 if it names a conquered country, which has none any more. */
 export function valueAt(state: GameState, address: string): number {
-  if (!address.startsWith('world.conquered.') && address.split(/[.|]/).some((x) => Object.hasOwn(state.conquered, x))) return 0;
+  if (!address.startsWith('world.conquered.') && !address.startsWith('world.bombings.') && address.split(/[.|]/).some((x) => Object.hasOwn(state.conquered, x))) return 0;
   return resolveValue(state, address).get();
 }
 
@@ -549,6 +556,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`world.peaces.${k}.missed`] = p.missed;
   }
   for (const [k, x] of Object.entries(state.conquered)) v[`world.conquered.${k}`] = x.share;
+  for (const [k, x] of Object.entries(state.bombings)) v[`world.bombings.${k}`] = x.launched;
   for (const [k, l] of Object.entries(state.loans)) {
     v[`world.loans.${k}`] = l.status;
     for (const what of ['owed', 'interest', 'missed'] as const) v[`world.loans.${k}.${what}`] = l[what];

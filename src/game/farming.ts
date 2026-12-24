@@ -9,13 +9,14 @@ import { effectiveWorkers, formulaOutput, workersNeeded } from './formula.ts';
 import { boostsOf, foodPerHectare } from './effects.ts';
 import { yearlyLimit } from './resources.ts';
 
-/** The most agriculture output, in money units, that the country's yearly farmland and water allow. Biotechnology raises the land part. */
+/** The most agriculture output, in money units, that the country's yearly farmland and water allow. Biotechnology raises the land part; atomic bombs
+ *  lower both. */
 export function farmOutputLimits(c: CountryState, s: Settings): { land: number; water: number } {
   const f = s.food;
   const water: number = s.sectorNeeds.agriculture.waterKm3;
   if (!(f.outputPerUnit > 0) || !(f.perHectare >= 0) || !(water > 0)) throw new Error('food.outputPerUnit and sectorNeeds.agriculture.waterKm3 must be above 0');
   const hectares = yearlyLimit(c, 'farmlandHa', s) * s.resourceUnits.farmlandHa;
-  return { land: hectares * foodPerHectare(c, s) * f.outputPerUnit, water: (yearlyLimit(c, 'waterKm3', s) * 1000) / water };
+  return { land: hectares * foodPerHectare(c, s) * f.outputPerUnit * c.harvest, water: ((yearlyLimit(c, 'waterKm3', s) * 1000) / water) * c.harvest };
 }
 
 /** The most farm labour the land and water can use, in effective workers, with the capital the farms have. */

@@ -156,7 +156,7 @@ export function ready(state: GameState, c: CountryState, built?: Partial<Forces>
   const { entries } = state.calcLog;
   let now = built;
   for (let i = entries.length - 1; now === undefined && i >= 0 && entries[i].turn === state.turn; i--) if (entries[i].rule === 'forcesBuilt' && entries[i].subject === c.data.id) now = entries[i].result as Partial<Forces>;
-  if (now !== undefined) for (const k of Object.keys(out) as ForceKey[]) out[k] -= now[k] ?? 0;
+  if (now !== undefined) for (const k of Object.keys(out) as ForceKey[]) out[k] = Math.max(0, out[k] - (now[k] ?? 0));
   return manned(c, out, state.settings);
 }
 

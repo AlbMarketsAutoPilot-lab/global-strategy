@@ -27,6 +27,8 @@ export interface UseOptions {
   keepLithium?: number;
   /** Units of oil in stock that may not be burned, because the forces need them. Default 0. */
   keepOil?: number;
+  /** Uranium that atomic bombs will take this turn. */
+  keepUranium?: number;
   /** Takes these amounts of the direct needs instead of the supply share, for a user that is cut in parts (forces.ts); at most the
    *  needs and the stocks, rounded up once. The full needs are still logged. */
   take?: Needs;
@@ -66,6 +68,7 @@ export function useRefusal(needs: Needs, reason: string, options: UseOptions = {
   if (options.atMost !== undefined && !(options.atMost >= 0 && options.atMost <= 1)) return `atMost must be between 0 and 1: ${options.atMost}`;
   if (options.keepLithium !== undefined && !(options.keepLithium >= 0)) return `keepLithium must be 0 or more: ${options.keepLithium}`;
   if (options.keepOil !== undefined && !(options.keepOil >= 0)) return `keepOil must be 0 or more: ${options.keepOil}`;
+  if (options.keepUranium !== undefined && !(options.keepUranium >= 0)) return `keepUranium must be 0 or more: ${options.keepUranium}`;
   for (const [k, n] of Object.entries(options.take ?? {})) if (!(n >= 0 && n <= (needs[k as ResourceKey] ?? 0) * (1 + 1e-12))) return `cannot take ${n} ${k}: more than the need`;
   return options.fuelOrder === undefined ? '' : fuelOrderProblem(options.fuelOrder);
 }
@@ -142,7 +145,7 @@ export function useResources(state: GameState, countryId: string, needs: Needs, 
     for (const f of fuelKeys) {
       if (f === 'lithiumT' && !renewables) continue;
       const aside = Math.min(c.stocks[f], roundUp(needs[f] ?? 0, unitOf(state, f)));
-      const kept = f === 'lithiumT' ? options.keepLithium ?? 0 : f === 'oilKbd' ? options.keepOil ?? 0 : 0;
+      const kept = f === 'lithiumT' ? options.keepLithium ?? 0 : f === 'oilKbd' ? options.keepOil ?? 0 : f === 'uraniumTu' ? options.keepUranium ?? 0 : 0;
       available[f] = Math.max(0, c.stocks[f] - aside - kept);
       if (kept > 0) inputs[`${f}Kept`] = kept;
       inputs[`${f}Stock`] = c.stocks[f];

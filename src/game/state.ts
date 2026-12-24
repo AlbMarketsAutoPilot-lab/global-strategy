@@ -105,6 +105,21 @@ export interface Peace {
   missed: number;
 }
 
+/** A strike with atomic bombs (bombs.ts, sections 48 and 54). It is kept for ever: a user cannot win by diplomacy. */
+export interface Bombing {
+  /** Country ids: who used them, and on whom. */
+  by: string;
+  target: string;
+  turn: number;
+  launched: number;
+  /** Whole bombs that exploded. */
+  arrived: number;
+  /** The countries whose old land was hit: the target and the regions it had then. */
+  land: string[];
+  /** True = only the answer to a strike of the same year. */
+  answer: boolean;
+}
+
 /** A conquered country (conquest-terms.ts, sections 29 and 48): it is a region of another one now, and only this stays of it. */
 export interface Conquered {
   /** Country ids: whose region it is now, and who conquered it. They differ when that country was conquered too. */
@@ -173,6 +188,8 @@ export interface GameState extends WorldState {
   /** The conquered countries by id, the first one first (conquest.ts). Empty at the start; they are no longer in `countries`. Value addresses
    *  world.conquered.<id> = the share of the people. */
   conquered: Record<string, Conquered>;
+  /** Every strike with atomic bombs by "<turn>|<by>|<target>" (bombs.ts). Empty at the start. Value addresses world.bombings.<key> = the bombs that started. */
+  bombings: Record<string, Bombing>;
   /** Loans and open offers of loans by "<lender>|<borrower>" (loans.ts). Empty at the start. Value addresses world.loans.<key> = the
    *  status and world.loans.<key>.owed, .interest and .missed. */
   loans: Record<string, Loan>;
@@ -190,5 +207,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, peaces: {}, conquered: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, peaces: {}, conquered: {}, bombings: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

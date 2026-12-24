@@ -42,8 +42,9 @@ function farm(state: GameState, c: CountryState, can: number): number {
   if (can === 0) return 1;
   const s = state.settings;
   const id = c.data.id;
-  const land = can / (s.food.outputPerUnit * foodPerHectare(c, s) * s.resourceUnits.farmlandHa);
-  const share = useResources(state, id, { ...stockNeeds(s.sectorNeeds.agriculture, can), farmlandHa: land }, 'agriculture').share;
+  const normal = can / c.harvest; // after atomic bombs the same land, water and work give less food
+  const land = normal / (s.food.outputPerUnit * foodPerHectare(c, s) * s.resourceUnits.farmlandHa);
+  const share = useResources(state, id, { ...stockNeeds(s.sectorNeeds.agriculture, normal), farmlandHa: land }, 'agriculture').share;
   const output = roundDown(can * share, unitOf(state, 'money'));
   const food = roundDown(output / s.food.outputPerUnit, unitOf(state, 'food'));
   if (food > 0) {
@@ -63,6 +64,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: productivity(c, s) };
   if (strikeShare(c, s) > 0) inputs.strike = strikeShare(c, s);
   if (occupiedShare(state, c) > 0) inputs.occupied = occupiedShare(state, c);
+  if (c.harvest !== 1) inputs.harvest = c.harvest;
   if (c.qualityOfLife !== 1) inputs.qualityOfLife = c.qualityOfLife;
   // Science, in the log only where it counts.
   for (const k of economicSectorKeys) {
@@ -142,7 +144,8 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     let made = 0;
     const keepLithium = researchClaim(state, c, 'lithiumT') + roundUp((manufacturingNeeds.lithiumT ?? 0) * manufacturingCan, unitOf(state, 'lithiumT'));
     const keepOil = forForces.oilKbd ?? 0;
-    if (planned > 0) made = planned * useResources(state, id, { fuel: needs.energy.fuel * planned }, 'energy', { keepLithium, ...(keepOil > 0 ? { keepOil } : {}) }).share;
+    const keepUranium = forForces.uraniumTu ?? 0;
+    if (planned > 0) made = planned * useResources(state, id, { fuel: needs.energy.fuel * planned }, 'energy', { keepLithium, ...(keepOil > 0 ? { keepOil } : {}), ...(keepUranium > 0 ? { keepUranium } : {}) }).share;
     output.energy = roundDown(made * PER, unit);
     energyShare = Math.min(1, made / energyNeeded);
     inputs.energyNeeded = energyNeeded;
@@ -160,6 +163,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   useMetals(state, c);
   buildSatellites(state, c);
   buildSatellites(state, c, 'civil');
+  buildSatellites(state, c, 'atomic');
   buildForces(state, c);
   takeSupplies(state, c);
   if (possible.industry > 0) {

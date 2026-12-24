@@ -67,7 +67,7 @@ export function boostsOf(c: CountryState, s: Settings, k: EconomicSectorKey): Bo
   let scienceLevel = 0;
   for (const b of outputSciences[k]) scienceLevel += levelOf(c, b);
   const satelliteBonus = satelliteOutput(c, s, k);
-  return { scienceLevel, roboticsLevel: roboticsIn(c, k), productivity: productivity(c, s), ...(satelliteBonus > 0 ? { satelliteBonus } : {}), ...(c.qualityOfLife !== 1 && !withoutQuality.includes(k) ? { qualityOfLife: c.qualityOfLife } : {}) };
+  return { scienceLevel, roboticsLevel: roboticsIn(c, k), productivity: productivity(c, s), ...(satelliteBonus > 0 ? { satelliteBonus } : {}), ...(c.qualityOfLife !== 1 && !withoutQuality.includes(k) ? { qualityOfLife: c.qualityOfLife } : {}), ...(k === 'agriculture' && c.harvest !== 1 ? { harvest: c.harvest } : {}) };
 }
 
 /** boostsOf, and in the trade sector what a Trade alliance adds (Phase 9 step 2, section 22). */

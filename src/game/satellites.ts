@@ -1,3 +1,4 @@
+// Also atomic bombs with kind 'atomic' (step 8, what they do is in bombs.ts): the defence department pays, after the military satellites.
 // Military satellites, and with kind 'civil' the civil ones (step 5e-3, what they add is in civil-satellites.ts): the economy department pays for
 // them, there is no attack to supply first, and their materials are bought right after those of the forces (civilMaterialOrders).
 // Military satellites (Phase 12 step 5e, sections 47 to 49 and 53; owner, 24 December 2026): a few single objects at a very high price, no
@@ -43,7 +44,7 @@ export function satelliteStage(state: GameState, ordersOf: SatelliteOrdersOf = (
     const id = c.data.id;
     const goal = ordersOf(id);
     if (goal === null) continue;
-    const refusal = !(Number.isSafeInteger(goal) && goal >= 0) ? `the number of satellites must be a whole number, 0 or more: ${goal}` : goal > 0 ? satelliteProblem(c, state.settings, kind) : '';
+    const refusal = !(Number.isSafeInteger(goal) && goal >= 0) ? `the number of ${kind === 'atomic' ? 'atomic bombs' : 'satellites'} must be a whole number, 0 or more: ${goal}` : goal > 0 ? satelliteProblem(c, state.settings, kind) : '';
     const e = calculate(state, { rule: goalRule, section: '48', subject: id, inputs: { before: c[goalOf] }, result: { refused: refusal === '' ? 0 : 1 },
       note: refusal === '' ? `done: ${goal}` : `refused: ${refusal}`, sets: refusal !== '' || goal === c[goalOf] ? [] : [{ address: `${id}.${goalOf}`, value: goal }] });
     out.push({ countryId: id, goal, refusal, calcId: e.id });
@@ -119,8 +120,10 @@ export function satellitePlan(state: GameState, c: CountryState, there: (r: Reso
   const missing = c[goal] - c[count];
   const out: SatellitePlan = { now: 0, next: 0, short: [] };
   if (missing <= 0 || satelliteProblem(c, state.settings, kind) !== '') return out;
-  const attack = kind === 'military' ? suppliesMoney(state, c) : 0;
-  const money = Math.max(0, c.budget[department] - attack);
+  // The oil of an attack comes before everything else of the defence department, and military satellites before atomic bombs.
+  const attack = kind === 'civil' ? 0 : suppliesMoney(state, c);
+  const first = kind === 'atomic' ? defenceMoney(state, c, 'military') : 0;
+  const money = Math.max(0, c.budget[department] - attack - first);
   const canPay = payable(state, c, money, missing, kind);
   if (canPay < missing) out.short.push('money');
   out.now = canPay;
@@ -132,7 +135,7 @@ export function satellitePlan(state: GameState, c: CountryState, there: (r: Reso
   }
   let upkeep = upkeepOf(c.forces, state.settings) + out.now * satelliteUpkeep(state.settings, kind);
   for (const k of satelliteKindKeys) upkeep += c[satelliteKinds[k].count] * satelliteUpkeep(state.settings, k);
-  const later = c.departmentShares[department] * Math.max(0, c.nationalIncome - upkeep) - attack;
+  const later = c.departmentShares[department] * Math.max(0, c.nationalIncome - upkeep) - attack - (kind === 'atomic' ? satellitesPrice(state, c, nextYear(state, c, 'military')).paid : 0);
   out.next = payable(state, c, later, missing - out.now, kind);
   const left = money - satellitesPrice(state, c, out.now, kind).paid;
   while (out.next > 0 && materialsCost(state, c, out.next, kind) > left) out.next--;
@@ -140,10 +143,14 @@ export function satellitePlan(state: GameState, c: CountryState, there: (r: Reso
 }
 
 /** The plan before anything is built in stage 4: with the materials in stock and what the own mines still dig. */
-export const expectedSatellites = (state: GameState, c: CountryState, coming: Partial<Record<ResourceKey, number>> = {}): SatellitePlan =>
-  satellitePlan(state, c, (r) => c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r));
+export const expectedSatellites = (state: GameState, c: CountryState, coming: Partial<Record<ResourceKey, number>> = {}, kind: SatelliteKind = 'military'): SatellitePlan =>
+  satellitePlan(state, c, (r) => c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r), kind);
 
-/** The materials that satellites of both kinds still take this turn, the military ones first. */
+/** For how many the materials are bought for next year. */
+const nextYear = (state: GameState, c: CountryState, kind: SatelliteKind): number =>
+  (c[satelliteKinds[kind].goal] <= c[satelliteKinds[kind].count] ? 0 : builtNow(state, c.data.id, kind)?.result.forNextYear ?? expectedSatellites(state, c, {}, kind).next);
+
+/** The materials that satellites and atomic bombs still take this turn, the military satellites first. */
 export function satellitesClaim(state: GameState, c: CountryState, coming: Partial<Record<ResourceKey, number>>): Partial<Record<ResourceKey, number>> {
   const out: Partial<Record<ResourceKey, number>> = {};
   for (const kind of satelliteKindKeys) {
@@ -155,15 +162,19 @@ export function satellitesClaim(state: GameState, c: CountryState, coming: Parti
   return out;
 }
 
-/** The defence money that satellites still take this turn, before any new forces. */
-export function satellitesMoney(state: GameState, c: CountryState): number {
-  if (c.milSatelliteGoal === 0) return 0;
-  const done = builtNow(state, c.data.id);
-  if (done !== null) return materialsCost(state, c, done.result.forNextYear, 'military');
-  if (c.milSatelliteGoal <= c.milSatellites) return 0;
-  const { now, next } = expectedSatellites(state, c);
-  return satellitesPrice(state, c, now).paid + materialsCost(state, c, next, 'military');
+/** The defence money that one kind still takes this turn, before any new forces. */
+function defenceMoney(state: GameState, c: CountryState, kind: 'military' | 'atomic'): number {
+  const { count, goal } = satelliteKinds[kind];
+  if (c[goal] === 0) return 0;
+  const done = builtNow(state, c.data.id, kind);
+  if (done !== null) return materialsCost(state, c, done.result.forNextYear, kind);
+  if (c[goal] <= c[count]) return 0;
+  const { now, next } = expectedSatellites(state, c, {}, kind);
+  return satellitesPrice(state, c, now, kind).paid + materialsCost(state, c, next, kind);
 }
+
+/** The defence money that satellites and atomic bombs still take this turn, before any new forces. */
+export const satellitesMoney = (state: GameState, c: CountryState): number => defenceMoney(state, c, 'military') + defenceMoney(state, c, 'atomic');
 
 /** What the economy department may still give to orders this turn: the money for the materials of next year's civil satellites is set aside. */
 export function economyMoney(state: GameState, c: CountryState): number {

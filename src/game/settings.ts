@@ -116,6 +116,17 @@ export const settings = {
     materials: { rareEarthsT: 40_000, lithiumT: 20_000, bauxiteKt: 100_000, oilKbd: 100_000 },
     battleBonus: 0.02, mostInBattle: 5, sees: { neighbours: 1, neighboursExact: 2, world: 3, worldExact: 5 },
   },
+  /** OPEN — to test (sections 47 to 49; owner, 24 December 2026, Phase 12 step 8). Atomic bombs: price of one, upkeep a year as a share of it, science
+   *  and materials as above. Each military satellite of the victim stops perSatellite of the bombs that air defence leaves, for at most mostSatellites.
+   *  Each bomb that arrives takes this share of what is left: forces, people, economy (machines, mines, infrastructure) and food (own harvests, foodTurns
+   *  turns). From bomb number worldFrom within worldWindow turns each one also takes worldFood of the harvests of the whole world for worldTurns turns. The
+   *  user pays relationPenalty points in the relation target with everybody for relationTurns turns and unhappiness points for unhappyTurns turns. */
+  atomicBombs: {
+    price: 50_000_000, upkeepShare: 0.10, needsLevel: { air: 8, space: 8 }, materials: { uraniumTu: 2_000 },
+    perSatellite: 0.10, mostSatellites: 5, forces: 0.30, people: 0.03, economy: 0.10, food: 0.20, foodTurns: 10,
+    worldFrom: 3, worldWindow: 10, worldFood: 0.01, worldTurns: 5,
+    relationPenalty: 40, relationTurns: 20, unhappiness: 20, unhappyTurns: 10,
+  },
   /** OPEN — to test (sections 47 and 48; owner, 24 December 2026, Phase 12 step 5e-3). Civil satellites: price, upkeep, science and materials
    *  as above. What each one that works adds, for at most mostCounted, own and received ones together: food per hectare, output of services,
    *  trade and finance, and like a level of Civil satellites to the transport cost per km. */

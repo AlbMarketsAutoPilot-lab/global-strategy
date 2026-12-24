@@ -15,6 +15,7 @@
 // Satellites shared for free (Phase 12 step 5e-2, sharing.ts) add settings.satelliteSharing.relationGain while it lasts, once per pair.
 // A war (Phase 12 step 4) takes settings.war.relationPenalty the same way; with a sanction only the larger of the two counts. Culture comes
 // with its phase.
+import { userPenalty } from './bomb-terms.ts';
 import { conquestPenalty } from './conquest-terms.ts';
 import type { GameState } from './state.ts';
 import type { Settings } from './settings.ts';
@@ -105,9 +106,10 @@ export function relationsStage(state: GameState): void {
   const gifts = giftPairs(state);
   const ids = [...countries.keys()];
   const conquerors = new Map(ids.map((id): [string, number] => [id, conquestPenalty(state, id).points]).filter(([, points]) => points > 0));
+  const bombers = new Map(ids.map((id): [string, number] => [id, userPenalty(state, id).relation]).filter(([, points]) => points > 0));
   const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned, ...warring, ...caught.keys(), ...gifts]);
   for (const [from, by] of spent) for (const to of by.keys()) pairs.add(pairKey(from, to));
-  for (const id of conquerors.keys()) for (const other of ids) if (other !== id) pairs.add(pairKey(id, other));
+  for (const id of [...conquerors.keys(), ...bombers.keys()]) for (const other of ids) if (other !== id) pairs.add(pairKey(id, other));
   for (const pair of [...pairs].sort()) { // sorted, so a game replays the same whatever was found first
     const [a, b] = pair.split('|').map((id) => countries.get(id) as CountryState);
     const before = state.relations[pair] ?? 0;
@@ -129,12 +131,13 @@ export function relationsStage(state: GameState): void {
     const penalty = Math.max(sanction, war);
     const gift = gifts.has(pair) ? s.satelliteSharing.relationGain : 0;
     const conquest = (conquerors.get(a.data.id) ?? 0) + (conquerors.get(b.data.id) ?? 0);
-    const target = diplomacy + tradePart + gift - penalty - conquest;
+    const bombs = (bombers.get(a.data.id) ?? 0) + (bombers.get(b.data.id) ?? 0); // the first use of atomic bombs (Phase 12 step 8)
+    const target = diplomacy + tradePart + gift - penalty - conquest - bombs;
     const spies = caught.get(pair) ?? [];
     for (const spy of spies) inputs[`caughtSpy.${spy}`] = 1;
     const after = afterCaught(nextRelation(before, target, s), spies.length, s);
     if (before === 0 && after === 0) continue;
-    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(gift > 0 ? { satellites: gift } : {}), ...(penalty > 0 ? { [war >= sanction ? 'war' : 'sanction']: -penalty } : {}), ...(conquest > 0 ? { conquest: -conquest } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
+    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(gift > 0 ? { satellites: gift } : {}), ...(penalty > 0 ? { [war >= sanction ? 'war' : 'sanction']: -penalty } : {}), ...(conquest > 0 ? { conquest: -conquest } : {}), ...(bombs > 0 ? { atomicBombs: -bombs } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
       note: `${a.data.id} and ${b.data.id}`, sets: [{ address: `world.relations.${pair}`, value: after }] });
   }
 }

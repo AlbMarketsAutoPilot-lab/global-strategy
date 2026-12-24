@@ -288,19 +288,21 @@ export function buildForces(state: GameState, c: CountryState): void {
 }
 
 /** Stage 8: what the defence departments buy for next turn: the materials of as much power as this turn's money could buy, and
- *  settings.forces.materialMargin more, and those of next year's satellites, less what the own mines dug this turn beyond the needs of research. */
+ *  settings.forces.materialMargin more, and those of next year's satellites and atomic bombs, less what the own mines dug this turn beyond the needs of research. */
 export function materialOrders(state: GameState): TradeOrder[] {
   const wanted = new Map<string, Forces>();
   const satellites = new Map<string, number>();
+  const bombs = new Map<string, number>();
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
     if (entries[i].rule === 'satellitesBuilt' && entries[i].result.forNextYear > 0) satellites.set(entries[i].subject, entries[i].result.forNextYear);
+    if (entries[i].rule === 'atomicBombsBuilt' && entries[i].result.forNextYear > 0) bombs.set(entries[i].subject, entries[i].result.forNextYear);
     if (entries[i].rule !== 'forcesBuilt') continue;
     const p = none();
     for (const k of forceKeys) p[k] = entries[i].inputs[`${k}Wanted`] ?? 0;
     wanted.set(entries[i].subject, p);
   }
-  if (wanted.size + satellites.size === 0) return [];
+  if (wanted.size + satellites.size + bombs.size === 0) return [];
   const dug = dugIn(state, state.turn);
   const forResearch = researchStore(state);
   const out: TradeOrder[] = [];
@@ -308,10 +310,11 @@ export function materialOrders(state: GameState): TradeOrder[] {
     const id = c.data.id;
     const power = wanted.get(id);
     const orbit = satellites.get(id) ?? 0;
-    if (power === undefined && orbit === 0) continue;
+    const atomic = bombs.get(id) ?? 0;
+    if (power === undefined && orbit + atomic === 0) continue;
     for (const r of resourceKeys) {
       const own = roundDown(Math.min(dug.get(id)?.[r] ?? 0, capacityThisTurn(state, c, r)), unitOf(state, r));
-      const amount = materialStore(state, r, power ?? none()) + satelliteStore(state, orbit, r) - Math.max(0, own - forResearch(id, r));
+      const amount = materialStore(state, r, power ?? none()) + satelliteStore(state, orbit, r) + satelliteStore(state, atomic, r, 'atomic') - Math.max(0, own - forResearch(id, r));
       if (amount > 0 && state.prices[r] !== undefined) out.push({ countryId: id, resource: r, amount });
     }
   }
@@ -334,7 +337,7 @@ export function civilMaterialOrders(state: GameState): TradeOrder[] {
     const military = builtNow(state, id)?.result.forNextYear ?? 0;
     for (const r of resourceKeys) {
       const own = roundDown(Math.min(dug.get(id)?.[r] ?? 0, capacityThisTurn(state, c, r)), unitOf(state, r));
-      const defence = materialStore(state, r, power.get(id) ?? none()) + satelliteStore(state, military, r);
+      const defence = materialStore(state, r, power.get(id) ?? none()) + satelliteStore(state, military, r) + satelliteStore(state, builtNow(state, id, 'atomic')?.result.forNextYear ?? 0, r, 'atomic');
       const amount = satelliteStore(state, n, r, 'civil') - Math.max(0, own - forResearch(id, r) - defence);
       if (amount > 0 && state.prices[r] !== undefined) out.push({ countryId: id, resource: r, amount });
     }

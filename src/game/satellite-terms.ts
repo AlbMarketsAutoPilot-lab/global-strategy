@@ -11,14 +11,16 @@ export const satelliteUpkeepReason = 'upkeep of the satellites';
 export const satelliteKinds = {
   military: { settings: 'satellites', count: 'milSatellites', goal: 'milSatelliteGoal', department: 'defence', goalRule: 'satelliteGoal', upkeepRule: satelliteUpkeepRule, upkeepReason: satelliteUpkeepReason, builtRule: 'satellitesBuilt', use: 'satellites', bought: 'new satellites' },
   civil: { settings: 'civilSatellites', count: 'civilSatellites', goal: 'civilSatelliteGoal', department: 'economy', goalRule: 'civilSatelliteGoal', upkeepRule: 'civilSatelliteUpkeep', upkeepReason: 'upkeep of the civil satellites', builtRule: 'civilSatellitesBuilt', use: 'civil satellites', bought: 'new civil satellites' },
+  // Atomic bombs (step 8) are ordered, built and kept in the same way.
+  atomic: { settings: 'atomicBombs', count: 'atomicBombs', goal: 'atomicBombGoal', department: 'defence', goalRule: 'atomicBombGoal', upkeepRule: 'atomicBombUpkeep', upkeepReason: 'upkeep of the atomic bombs', builtRule: 'atomicBombsBuilt', use: 'atomic bombs', bought: 'new atomic bombs' },
 } as const;
 export type SatelliteKind = keyof typeof satelliteKinds;
-export const satelliteKindKeys = ['military', 'civil'] as const satisfies readonly SatelliteKind[];
+export const satelliteKindKeys = ['military', 'civil', 'atomic'] as const satisfies readonly SatelliteKind[];
 
 /** A year's upkeep of one satellite, whole money units. */
 export function satelliteUpkeep(s: Settings, kind: SatelliteKind = 'military'): number {
   const { price, upkeepShare } = s[satelliteKinds[kind].settings];
-  if (!(price > 0 && upkeepShare >= 0 && upkeepShare <= 1)) throw new Error('satellites.price must be above 0 and satellites.upkeepShare from 0 to 1');
+  if (!(price > 0 && upkeepShare >= 0 && upkeepShare <= 1)) throw new Error(`${satelliteKinds[kind].settings}.price must be above 0 and its upkeepShare from 0 to 1`);
   return Math.round(price * upkeepShare);
 }
 
@@ -33,7 +35,7 @@ export function satelliteUpkeepPlan(c: CountryState, s: Settings, money: number,
 /** The science a country still misses for satellites, or ''. */
 export function satelliteProblem(c: CountryState, s: Settings, kind: SatelliteKind = 'military'): string {
   const missing = (Object.entries(s[satelliteKinds[kind].settings].needsLevel) as [SubBranchKey, number][]).filter(([k, n]) => (c.research.level[k] ?? 0) < n);
-  return missing.length === 0 ? '' : `satellites need ${missing.map(([k, n]) => `${k === 'space' ? 'Military space' : k === 'satellites' ? 'Civil satellites' : k[0].toUpperCase() + k.slice(1)} level ${n}`).join(' and ')}`;
+  return missing.length === 0 ? '' : `${kind === 'atomic' ? 'atomic bombs' : 'satellites'} need ${missing.map(([k, n]) => `${k === 'space' ? 'Military space' : k === 'satellites' ? 'Civil satellites' : k[0].toUpperCase() + k.slice(1)} level ${n}`).join(' and ')}`;
 }
 
 /** What the strength of all forces is multiplied by with this many satellites. */

@@ -57,6 +57,8 @@ export interface Boosts {
   satelliteBonus?: number;
   /** Quality of life by the size of the population (section 8); left out or 1 in agriculture, mining and energy. */
   qualityOfLife?: number;
+  /** What atomic bombs leave of the harvest (section 48), only in agriculture; left out or 1 without them. */
+  harvest?: number;
 }
 
 /** Robotics boost = 1 + robotics level ÷ 10: it multiplies the output per worker and divides the jobs that capital gives. */
@@ -65,16 +67,18 @@ export function roboticsBoost(level: number, s: Settings): number {
   return 1 + level / s.roboticsLevelsToDouble;
 }
 
-/** Science boost × robotics boost × productivity × (1 + alliance bonus) × (1 + satellite bonus) × quality of life. */
+/** Science boost × robotics boost × productivity × (1 + alliance bonus) × (1 + satellite bonus) × quality of life × harvest. */
 export function totalBoost(b: Boosts, s: Settings): number {
   if (!(Number.isFinite(b.productivity) && b.productivity > 0)) throw new Error(`Productivity must be above 0: ${b.productivity}`);
   const allied = b.allianceBonus ?? 0;
   const orbit = b.satelliteBonus ?? 0;
   const quality = b.qualityOfLife ?? 1;
   if (!(Number.isFinite(quality) && quality > 0)) throw new Error(`Quality of life must be above 0: ${quality}`);
+  const harvest = b.harvest ?? 1;
+  if (!(Number.isFinite(harvest) && harvest > 0)) throw new Error(`Harvest must be above 0: ${harvest}`);
   if (!(Number.isFinite(orbit) && orbit >= 0)) throw new Error(`Satellite bonus must be 0 or more: ${orbit}`);
   if (!(Number.isFinite(allied) && allied >= 0)) throw new Error(`Alliance bonus must be 0 or more: ${allied}`);
-  return scienceBoost(b.scienceLevel, s) * roboticsBoost(b.roboticsLevel ?? 0, s) * b.productivity * (1 + allied) * (1 + orbit) * quality;
+  return scienceBoost(b.scienceLevel, s) * roboticsBoost(b.roboticsLevel ?? 0, s) * b.productivity * (1 + allied) * (1 + orbit) * quality * harvest;
 }
 
 /** What goes into the production formula of one sector. */

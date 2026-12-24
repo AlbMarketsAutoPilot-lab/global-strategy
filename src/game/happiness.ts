@@ -14,7 +14,9 @@
 // - War weariness (Phase 12 step 5c, war-terms.ts) is taken off together with Wellbeing, before the food cap.
 // - Quality of life (Phase 12 step 5e-4, quality.ts) is added together with Wellbeing, before the food cap: 10 × (factor − 1). The cost of fast
 //   immigration is taken off there too: 5 points for each percent of arrivals above 1% of the people, for this year only.
+// - A country that used atomic bombs first (Phase 12 step 8, bomb-terms.ts) loses 20 points for 10 turns, before the food cap.
 // Later phases add events.
+import { userPenalty } from './bomb-terms.ts';
 import { regionPoints } from './conquest-terms.ts';
 import { qualityPoints, servicesPoints, wellbeingPoints } from './effects.ts';
 import { unrestNow } from './knowledge.ts';
@@ -117,12 +119,13 @@ export function happinessStage(state: GameState): void {
     const quality = qualityPoints(c, s);
     const immigration = arrivalPoints(arrivals.get(id) ?? 0, s);
     const regions = regionPoints(state, id);
-    const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing - warWeariness - regions + quality - immigration);
+    const bombs = userPenalty(state, id).happiness;
+    const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing - warWeariness - regions - bombs + quality - immigration);
     const capped = c.food.shortage >= s.happiness.foodCapFrom ? Math.min(0, uncapped) : uncapped;
     const foreignAgents = unrest.get(id) ?? 0;
     const happiness = limited(capped - foreignAgents);
     calculate(state, { rule: 'happiness', section: '13', subject: id,
-      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), ...(warWeariness > 0 ? { warWeariness } : {}), ...(regions > 0 ? { regions } : {}), ...(quality !== 0 ? { qualityOfLife: quality } : {}), ...(immigration > 0 ? { immigration } : {}), ...(foreignAgents > 0 ? { foreignAgents } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
+      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), ...(warWeariness > 0 ? { warWeariness } : {}), ...(regions > 0 ? { regions } : {}), ...(bombs > 0 ? { atomicBombs: bombs } : {}), ...(quality !== 0 ? { qualityOfLife: quality } : {}), ...(immigration > 0 ? { immigration } : {}), ...(foreignAgents > 0 ? { foreignAgents } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
         worldIncome: world.income, worldServices: world.services, worldInfrastructure: world.infrastructure, worldCulture: world.culture },
       result: { uncapped, happiness },
       sets: happiness !== c.happiness ? [{ address: `${id}.happiness`, value: happiness }] : [] });
