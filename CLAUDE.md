@@ -425,6 +425,8 @@ Known games (seed 12345, turn 20) must keep the same money and GDP without milit
 
 Trials (6 runs per variant, side by side, start taxes 1% apart): 1, after step 4: length of wars, whether one force is too strong (all seven, on land and across the sea), effect of plans; the mix of the forces is not tested yet. 2, after step 7: how fast one country swallows others; first war on turn 1 or 11. 3, in step 12: whether uprisings start too often or never. 4, in step 13: everything over 40 turns.
 
+**Option after all trials (owner, 24 December 2026):** the map stays at 140 countries. Only when all trials of this phase are finished (after trial 4, step 13): if big countries still crush the smaller ones, a united European Union (the 24 EU countries of the map as one, 117 countries in total) is an option, if a trial shows that it helps the balance. Ask the owner first. Measured on turn 20 with the test plan: 83% of the countries have a neighbour with at least twice their GDP, 86% with a united EU; the EU would have 6% of world GDP (India 18%) and 5 times the GDP of Turkey, 6 times that of the UK.
+
 Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the income on one side; pairs with a relation of 50: 0 on turn 5, 16 on turn 10, 31 on turn 20. With 5% of all budgets the forces need about 0.4% of the world's iron limit. The front formula, one power number per side and no single forces, attacker 1.5, 2 or 3 times stronger: wins in 4, 2 and 2 years.
 
 **Step 5 (built):** no rule in `src/game` changed; the four known games have the fingerprints of step 4. Owner, 23 December 2026:
