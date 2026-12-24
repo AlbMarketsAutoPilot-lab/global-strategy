@@ -1,7 +1,7 @@
 // The test page (Phase 8b): the map, the "next turn" button and each country's numbers. It is not the real interface
 // (Phase 15). The game itself runs in worker.ts.
 import type { CountryView, FromGame, GameKind, KnownFingerprints, PositionView, ToGame } from './messages.ts';
-import { clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
+import { answered, clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
 import { mapBox, shapes } from './shapes.ts';
 import { change, heading, percent, plain, short, table, words } from './text.ts';
 import type { Shown } from './armies.ts';
@@ -355,6 +355,15 @@ function draw(): void {
   drawArmy();
   drawCountry(now);
   drawOrders(now.player, nameOf, draw);
+  checkAnswer();
+}
+
+/** "Next turn" waits for a yes or no to a proposal of peace. */
+function checkAnswer(): void {
+  if (now === null || busy) return;
+  const ready = answered(now.player);
+  next.disabled = !ready;
+  next.textContent = ready ? 'Next turn' : 'Answer first';
 }
 
 /** After a turn on the big map: the armies move to the new front. */
@@ -378,7 +387,9 @@ function startScene(): void {
 // ---- The game ----
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+let busy = true;
 function ask(m: ToGame): void {
+  busy = true;
   next.disabled = restart.disabled = gameChoice.disabled = playerChoice.disabled = true;
   next.textContent = m.type === 'play' ? 'Playing…' : 'Loading…';
   worker.postMessage(m);
@@ -411,12 +422,13 @@ worker.onmessage = (e: MessageEvent<FromGame>) => {
     playerChoice.append(...sorted.map((c) => new Option(c.name, c.id)));
     choose(selected);
   }
+  busy = false;
   draw();
   startScene();
   drawCheck(m);
-  next.disabled = restart.disabled = gameChoice.disabled = false;
+  checkAnswer();
+  restart.disabled = gameChoice.disabled = false;
   playerChoice.disabled = !withPlan;
-  next.textContent = 'Next turn';
 };
 worker.onerror = (e) => problem(e.message || 'the game could not be loaded');
 next.onclick = () => ask({ type: 'play', orders: orders() });

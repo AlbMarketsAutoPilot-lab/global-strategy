@@ -3,8 +3,8 @@
 // - The played country follows the test plan and, beside it, the person's orders for one turn. While it is at war it has its own orders, so
 //   an offer of peace waits for its answer instead of being accepted at once.
 // - With `armed`, every other country spends 5% of its money on defence from turn 1. When it is attacked it chooses one of the three plans
-//   each year. It offers tribute once it has lost two waves, peace without conditions after 5 years of war weariness, and withdrawal for tribute
-//   once it holds two waves. It answers like a country without orders (peace.ts) and never declares war.
+//   each year. It proposes to pay tribute once it has lost two waves, peace without conditions after 5 years of war weariness, and withdrawal for tribute
+//   once it holds two waves. It answers offers like a country without orders (automaticAnswer in peace.ts) and never declares war.
 import type { ForceOrder } from '../game/forces.ts';
 import type { PeaceOrder } from '../game/peace.ts';
 import type { SpyingOrder } from '../game/spying.ts';
@@ -68,9 +68,9 @@ export function playerOrders(player: Player, armed: boolean): TestOrders {
       const tribute = ownWavesLost(s, landHolder(war) === id && !weary ? to : id) >= wavesForTribute;
       return tribute || weary ? { offer: [{ to, tribute }] } : null;
     },
-    afterPeace: (s, results) => {
+    afterPeace: (_s, results) => {
       note(results);
-      for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${r.countryId} pays tribute only after ${s.settings.war.tributeFromWaves} lost waves`);
+      for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${r.countryId} said no to peace`);
     },
     declare: () => (id) => mine(id, player.orders.declare),
     afterDeclare: (_s, results) => note(results),

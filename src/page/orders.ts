@@ -78,7 +78,7 @@ let nameOf: NameOf = (id) => id;
 
 /** What the played country offers, by where the front is. */
 const offerText = (p: PlayerView, tribute: boolean): string => (p.war?.abroad === p.id
-  ? `Offer withdrawal: ${tribute ? 'they pay tribute' : 'without conditions'}` : `Offer to end the war: ${tribute ? 'I pay tribute' : 'without conditions'}`);
+  ? `Propose withdrawal: ${tribute ? 'they pay tribute' : 'without conditions'}` : `Propose to end the war: ${tribute ? 'I pay tribute' : 'without conditions'}`);
 const planText = (): string => {
   const w = waiting.war;
   if (!w) return '';
@@ -92,8 +92,8 @@ function drawList(): void {
   if (waiting.declare) lines.push(['declare', `Declare war on ${nameOf(waiting.declare)}`]);
   if (waiting.war) lines.push(['war', `War plan: ${planText()}`]);
   if (waiting.peace?.offer) lines.push(['peace', offerText(shown, waiting.peace.offer[0].tribute)]);
-  if (waiting.peace?.accept) lines.push(['peace', 'Accept the peace']);
-  if (waiting.peace?.refuse) lines.push(['peace', 'Refuse the peace']);
+  if (waiting.peace?.accept) lines.push(['peace', 'Yes to the peace']);
+  if (waiting.peace?.refuse) lines.push(['peace', 'No to the peace']);
   if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
   if (waiting.forces) lines.push(['forces', 'New split of the defence money']);
   if (waiting.spying) {
@@ -110,7 +110,7 @@ function drawList(): void {
     li.append(text, x);
     list.append(li);
   }
-  box.replaceChildren(heading('Orders for the next turn'), lines.length > 0 ? list : hint('None yet.'));
+  box.replaceChildren(...answerButtons(shown), heading('Orders for the next turn'), lines.length > 0 ? list : hint('None yet.'));
 }
 export function drawOrders(p: PlayerView | null, names: NameOf, again?: () => void): void {
   shown = p;
@@ -121,21 +121,35 @@ export function drawOrders(p: PlayerView | null, names: NameOf, again?: () => vo
 
 // ---- The played country ----
 
+/** The proposal that waits for the played country's yes or no; null = none. */
+export const question = (p: PlayerView | null): NonNullable<PlayerView['war']>['offer'] => (p?.war?.offer?.to === p?.id ? p?.war?.offer ?? null : null);
+/** Whether the turn can end: a proposal of peace must be answered first. */
+export const answered = (p: PlayerView | null): boolean => question(p) === null || !!waiting.peace?.accept || !!waiting.peace?.refuse;
+
+function answerButtons(p: PlayerView): HTMLElement[] {
+  const offer = question(p);
+  if (offer === null) return [];
+  const { by, payer } = offer;
+  const { peace } = waiting;
+  const box = group(...button('Yes', !!peace?.accept, '', () => { waiting.peace = { accept: [by] }; }), ...button('No', !!peace?.refuse, '', () => { waiting.peace = { refuse: [by] }; }));
+  box.classList.add('answer');
+  return [hint(`${nameOf(by)} proposes peace: ${payer === null ? 'without conditions' : payer === p.id ? 'you pay tribute' : 'it pays you tribute'}. Do you agree?`), box];
+}
+
 function peaceButtons(p: PlayerView): HTMLElement[] {
   if (p.war === null) return [];
   const { enemy, offer } = p.war;
   const { peace } = waiting;
-  const out: HTMLElement[] = [];
-  if (offer?.to === p.id) {
-    out.push(hint(`${nameOf(offer.by)} offers peace: ${offer.payer === null ? 'without conditions' : offer.payer === p.id ? 'you pay tribute' : 'it pays you tribute'}. Without an answer the offer lapses.`),
-      ...button('Accept the peace', !!peace?.accept, '', () => toggle('peace', { accept: [enemy] }, !!peace?.accept)),
-      ...button('Refuse the peace', !!peace?.refuse, '', () => toggle('peace', { refuse: [enemy] }, !!peace?.refuse)));
-  } else {
-    if (offer !== null) out.push(hint(`Your offer waits for an answer: ${offer.payer === null ? 'without conditions' : offer.payer === p.id ? 'you pay tribute' : 'they pay tribute'}.`));
-    for (const tribute of [false, true]) {
-      const chosen = peace?.offer?.[0].tribute === tribute;
-      out.push(...button(offerText(p, tribute), chosen, '', () => toggle('peace', { offer: [{ to: enemy, tribute }] }, chosen)));
-    }
+  const refuse = peace?.refuse ? { refuse: peace.refuse } : {};
+  // After a no the own proposal can go with it; before the answer there is nothing to propose.
+  if (question(p) !== null && !peace?.refuse) return [];
+  const out = offer?.by === p.id ? [hint(`${nameOf(enemy)} answers your proposal next turn.`)] : [];
+  for (const tribute of [false, true]) {
+    const chosen = peace?.offer?.[0].tribute === tribute;
+    out.push(...button(offerText(p, tribute), chosen, '', () => {
+      const next = { ...refuse, ...(chosen ? {} : { offer: [{ to: enemy, tribute }] }) };
+      if (Object.keys(next).length > 0) waiting.peace = next; else delete waiting.peace;
+    }));
   }
   return out;
 }

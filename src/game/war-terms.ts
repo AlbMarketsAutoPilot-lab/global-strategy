@@ -47,9 +47,6 @@ export function offerIn(w: Pick<War, 'attacker' | 'defender' | 'offer'>): PeaceO
   return { by, to, payer: w.offer <= 2 ? by : w.offer <= 4 ? null : to };
 }
 
-/** Whether the side that gets this offer is asked to pay tribute. */
-export const isDemand = (o: PeaceOffer): boolean => o.payer === o.to;
-
 /** Happiness points a country loses for its years of war weariness: few in the first slowYears, many after them, × its system. */
 export function wearyPoints(c: Pick<CountryState, 'warYears' | 'system'>, s: Settings): number {
   const { slowYears, slowPoints, steepPoints } = s.war.weariness;

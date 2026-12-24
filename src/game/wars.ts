@@ -34,7 +34,7 @@ import { basePrices } from './prices.ts';
 import { systemRules } from './systems.ts';
 import { areNeighbours, countryOf } from './trade.ts';
 import { roundUp } from './use.ts';
-import { fight, fleetOf, isDemand, landHolder, morale, offerIn, planEffects, planNumber, planOf, planProblem, warOf, warPlans, type Side, type SideResult, type WarPlan } from './war-terms.ts';
+import { fight, fleetOf, landHolder, morale, planEffects, planNumber, planOf, planProblem, warOf, warPlans, type Side, type SideResult, type WarPlan } from './war-terms.ts';
 
 /** Why a country cannot declare war on another now, or ''. */
 export function declareRefusal(state: GameState, id: string, target: string): string {
@@ -258,17 +258,6 @@ function battle(state: GameState, war: War, log: TurnLog): void {
     sets: [...(done.front !== war.front ? [{ address: `${address}.front`, value: done.front }] : []), ...(done.winner !== war.winner ? [{ address: `${address}.winner`, value: done.winner }] : [])] });
 }
 
-/** After a battle: an offer that no longer fits the front ends, because the front crossed the border or the side that asks for tribute holds
- *  no land any more (or the one that offers it now does). One logged "peaceLapse" calculation. */
-function lapse(state: GameState, w: War, frontBefore: number): void {
-  const offer = offerIn(w);
-  if (offer === null) return;
-  const fits = offer.payer === null || isDemand(offer) === (landHolder(w) === offer.by);
-  if (fits && frontBefore * w.front >= 0) return;
-  calculate(state, { rule: 'peaceLapse', section: '48', subject: offer.by, inputs: { offer: w.offer }, result: { lapsed: 1 }, note: `the offer of peace to ${offer.to} no longer fits the front`,
-    sets: [{ address: `world.wars.${w.attacker}|${w.defender}.offer`, value: 0 }] });
-}
-
 /** The years of war weariness after this year's battles. `fought` and `tired`: who was in a battle, and who of them stood on foreign land.
  *  One logged "warWeariness" calculation per country whose years change. */
 function wearinessStage(state: GameState, fought: ReadonlySet<string>, tired: ReadonlySet<string>): void {
@@ -291,14 +280,13 @@ export function battleStage(state: GameState): void {
   const tired = new Set<string>();
   const log = wars.length > 0 ? readTurn(state) : null;
   for (const w of wars) {
-    const before = w.front;
     battle(state, w, log as TurnLog);
     fought.add(w.attacker).add(w.defender);
     tired.add(landHolder(w) ?? w.attacker);
     if (Math.abs(w.front) === 1) {
       const loser = w.front > 0 ? w.defender : w.attacker;
       makePeace(state, w, loser, 'world', `the capital of ${loser} has fallen`);
-    } else lapse(state, w, before);
+    }
   }
   wearinessStage(state, fought, tired);
 }

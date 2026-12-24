@@ -17,7 +17,7 @@ import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.t
 
 type Units = Record<ForceKey, number>;
 interface Before { army: Units; soldiers: number; people: number; workingAge: number; workforce: number; happiness: number; level: Record<string, number>; economy: Record<string, number> }
-interface War { a: string; d: string; since: number; front: number; won: string; offer: { by: string; payer: string | null; turn: number } | null; over: boolean }
+interface War { a: string; d: string; since: number; front: number; won: string; offer: { by: string; payer: string | null } | null; over: boolean }
 interface Peace { from: string; to: string; tribute: boolean; left: number; missed: number }
 
 const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 104729 + k * 1299709) % 10007) / 10007;
@@ -107,36 +107,42 @@ test('14 turns of random wars follow a model written here', () => {
       };
     },
     afterPeace: (g, results) => {
-      for (const what of ['refuse', 'accept', 'offer'] as const) for (const c of g.countries) {
+      const robot = (id: string): boolean => (index.get(id) as number) % 7 === 6;
+      const rivalOf = (w: War, id: string): string => (w.a === id ? w.d : w.a);
+      const does = (id: string): string => { const x = drawn.get(id) as number; return robot(id) || x >= 0.45 ? '' : x < OFFERS ? 'offer' : x < 0.40 ? 'accept' : 'refuse'; };
+      const expected: string[] = []; // "<country> <what> <done>"
+      // The computer's yes or no: `held` = waves the one who is asked holds, or has lost when below 0.
+      const robotSays = (w: War, id: string): boolean => {
+        const held = Math.sign(w.front) * Math.floor(4 * Math.abs(w.front) + 1e-9) * (w.a === id ? 1 : -1);
+        return w.offer?.payer === id ? held <= -2 : w.offer?.payer != null || held < 2 || (years.get(id) as number) >= 5;
+      };
+      const settle = (w: War, id: string, yes: boolean, how: string): void => {
+        expected.push(`${id} ${yes ? 'accept' : 'refuse'} true`);
+        count(`${how}: ${yes ? 'yes' : 'no'}`); count(`${how}, tribute asked: ${yes ? 'yes' : 'no'}`, w.offer?.payer === id);
+        if (yes) endWar(w, w.offer?.payer ?? null); else w.offer = null;
+      };
+      // 1. Answers. Those that fit no offer are refused; who does not answer says no.
+      for (const what of ['refuse', 'accept']) for (const c of g.countries) if (does(c.data.id) === what) {
+        const w = at(c.data.id);
+        if (w?.offer != null && w.offer.by !== c.data.id) settle(w, c.data.id, what === 'accept', 'answer');
+        else { expected.push(`${c.data.id} ${what} false`); count('peace order refused'); }
+      }
+      for (const w of [...wars]) if (w.offer !== null) { const id = rivalOf(w, w.offer.by); if (robot(id)) settle(w, id, robotSays(w, id), 'robot'); else settle(w, id, false, 'no answer'); }
+      // 2. New proposals, those of attacked countries first; one a year in each war.
+      const attacked = new Set(wars.map((w) => w.d));
+      for (const first of [true, false]) for (const c of g.countries) {
         const id = c.data.id;
-        const i = index.get(id) as number;
-        const x = drawn.get(id) as number;
-        if (i % 7 === 6 || x >= 0.45 || what !== (x < OFFERS ? 'offer' : x < 0.40 ? 'accept' : 'refuse')) continue;
+        if (attacked.has(id) !== first || does(id) !== 'offer') continue;
         const w = at(id);
-        const mine = results.find((r) => r.countryId === id) as (typeof results)[number];
-        const theirs = w?.offer != null && w.offer.by !== id;
-        // Peace terms by where the front is: who stands abroad asks for tribute, the others offer it.
-        const [abroad, rival] = [w !== undefined && (w.front > 0 ? w.a : w.front < 0 ? w.d : '') === id, w === undefined ? '' : w.a === id ? w.d : w.a];
-        const payer = what !== 'offer' || x >= TRIBUTE ? null : abroad ? rival : id;
-        const clash = theirs && what === 'offer' && ((payer === rival && w.offer?.payer === null) || (payer === null && w.offer?.payer === id));
-        const late = clash && payer === rival && w.offer?.turn === g.turn;
-        const fine = w !== undefined && (what === 'offer' || theirs) && !late;
-        assert.equal(mine.refusal === '', fine, `turn ${g.turn} ${id} ${what}: ${mine.refusal}`);
-        count('asked in the same year', late);
-        if (!fine) { count('peace order refused'); continue; }
-        count(`peace: ${what}`);
-        if (what === 'refuse') w.offer = null;
-        else if (what === 'accept') endWar(w, w.offer?.payer ?? null);
-        else if (theirs && !clash) { count('both offered'); endWar(w, payer === w.offer?.payer ? payer : null); } else { count('offer against offer', clash); count('asked for tribute', payer === rival); w.offer = { by: id, payer, turn: g.turn }; }
+        expected.push(`${id} offer ${w !== undefined && w.offer === null}`);
+        if (w === undefined || w.offer !== null) { count('peace order refused'); count('both proposed', w !== undefined); continue; }
+        const other = rivalOf(w, id);
+        const abroad = (w.front > 0 ? w.a : w.front < 0 ? w.d : '') === id;
+        w.offer = { by: id, payer: (drawn.get(id) as number) >= TRIBUTE ? null : abroad ? other : id };
+        count('proposal'); count('asked for tribute', w.offer.payer === other);
+        if (robot(other)) settle(w, other, robotSays(w, other), 'robot');
       }
-      for (const w of [...wars]) if (w.offer !== null) {
-        const other = w.offer.by === w.a ? w.d : w.a;
-        if ((index.get(other) as number) % 7 === 6) {
-          if (w.offer.payer === other && Math.abs(w.front) < 0.5) { w.offer = null; count('tribute refused without orders'); }
-          else { count('tribute accepted without orders', w.offer.payer === other); endWar(w, w.offer.payer); count('accepted without orders'); }
-        }
-        else if (w.offer.turn < g.turn) { w.offer = null; count('offer lapsed'); }
-      }
+      assert.deepEqual(results.map((r) => `${r.countryId} ${r.what} ${r.refusal === ''}`), expected, `peace in turn ${g.turn}`);
       assert.deepEqual(Object.keys(g.wars).sort(), wars.map((w) => `${w.a}|${w.d}`).sort(), `turn ${g.turn}`);
     },
     defence: (g) => (id) => (g.turn === 1 && (index.get(id) as number) % 5 !== 0 ? 0.1 + 0.3 * pick(1, index.get(id) as number, 1) : null),
@@ -320,7 +326,6 @@ test('14 turns of random wars follow a model written here', () => {
       [0, 1].forEach((i) => { front[i] -= bombed[i]; u[i].ground -= bombed[i]; });
       const push = [front[0] * land[0], front[1] * land[1]];
       const total = push[0] + push[1];
-      const old = w.front;
       let to = w.front;
       let winner = -1;
       if (total > 0) {
@@ -346,8 +351,6 @@ test('14 turns of random wars follow a model written here', () => {
       const tired = to < 0 ? w.d : w.a;
       years.set(tired, Math.min(15, (years.get(tired) as number) + 1));
       count('the defender is tired', to < 0);
-      const o = w.offer;
-      if (o !== null && !w.over && (old * to < 0 || (o.payer !== null && o.payer !== (to !== 0 && (to > 0) === (o.by === w.a) ? (o.by === w.a ? w.d : w.a) : o.by)))) { w.offer = null; count('offer no longer fits'); }
       count('battle');
       ids.forEach((id, i) => { const m = out.get(id) as Units; for (const k of forceKeys) m[k] -= start[i][k] - u[i][k]; });
     }
@@ -422,6 +425,6 @@ test('14 turns of random wars follow a model written here', () => {
       assert.ok(reportText(r).some((l) => l.startsWith(`war with ${w.d}`)));
     }
   }
-  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'shot down', 'held', 'front moved', 'over the border', 'capital', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands', 'carrier alone', 'planes on carriers', 'planes stay', 'shells', 'coast lost', 'peace with tribute', 'peace without tribute', 'both offered', 'accepted without orders', 'offer lapsed', 'peace: refuse', 'peace: accept', 'peace order refused', 'peace stops a war', 'asked in the same year', 'offer against offer', 'asked for tribute', 'tribute refused without orders', 'tribute accepted without orders', 'offer no longer fits', 'the defender is tired', 'weariness fades', 'steep weariness', 'tribute paid', 'tribute missed', 'part of a tribute', 'peace broken', 'peace over', 'economy bombed', 'bombed to the limit', 'output lost', 'traded the turn before', 'war and tribute', 'tribute in peace']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
+  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'shot down', 'held', 'front moved', 'over the border', 'capital', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands', 'carrier alone', 'planes on carriers', 'planes stay', 'shells', 'coast lost', 'peace with tribute', 'peace without tribute', 'both proposed', 'proposal', 'answer: yes', 'answer: no', 'no answer: no', 'robot: yes', 'robot: no', 'robot, tribute asked: yes', 'robot, tribute asked: no', 'peace order refused', 'peace stops a war', 'asked for tribute', 'the defender is tired', 'weariness fades', 'steep weariness', 'tribute paid', 'tribute missed', 'part of a tribute', 'peace broken', 'peace over', 'economy bombed', 'bombed to the limit', 'output lost', 'traded the turn before', 'war and tribute', 'tribute in peace']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
   if (process.env.SHOW) console.log(JSON.stringify(seen));
 });

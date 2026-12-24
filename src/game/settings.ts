@@ -70,7 +70,7 @@ export const settings = {
    *  without a destroyer loses loneCarrier × as much; perCarrier units of ground forces or planes on a carrier; from land planes reach
    *  coasts up to planeRangeKm away; guns = what a battleship is worth against ground forces until the first wave has fallen; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
    *  bombers and drones; missiles: money per bomber and year, more bomber damage, and the Space level they need.
-   *  Step 4 (agreed): a country without its own orders pays a tribute that is asked of it from tributeFromWaves lost waves on;
+   *  Step 4 (agreed): tributeFromWaves is no rule of peace, only how a country without its own orders answers an offer (automaticAnswer in peace.ts);
    *  relationPenalty is taken from the relation target of the two, not added to that of a sanction; every lost wave closes outputPerWave of the output. peace: tributeShare of the payer's
    *  national income for `turns` turns, over after breaksAfter missed ones in a row. Not in the concept (owner, 23 December 2026): after
    *  a peace without tribute neither attacks the other for `turns` turns; economy: in a bombing campaign every bomber that survives

@@ -822,7 +822,21 @@ Once unlocked, always unlocked. The same thresholds apply to the AI. With 3–5%
 
 Each country has a minister per ministry (science, military, culture and others) who reports and recommends, which also serves as a guide. The reports also give advice on alliances and vassalage. Recommendations are probability-based. The AI uses the same recommendation math.
 
-**Alerts (owner, 24 December 2026; direction agreed, details open).** Like the generals in a war, a minister or counsellor (the title depends on the system of government) speaks up in a popup as soon as something in the economy, science or another area leaves its normal range, and suggests solutions. The adviser only informs; the player decides. The AI uses the same calculation. Open: the normal ranges and how many popups a turn. AI Technocracy keeps its difference: there the suggestions are applied automatically.
+**Popups only in a crisis (owner, 24 December 2026).** Normal reports never open a popup: the player reads them by clicking a ministry in the capital, at the bottom right (section 44). Only a crisis opens one. Then the minister or counsellor (the title depends on the system of government) says what is wrong and suggests solutions; the player decides. The AI uses the same calculation. In AI Technocracy the suggestions are applied automatically.
+
+Proposed limits, to be approved and tested when it is built:
+
+| Area | Crisis |
+| --- | --- |
+| Food | 1% or more of the food is missing (from there happiness cannot be above 0) |
+| Happiness | Below the revolt threshold, so that a revolt starts next turn |
+| Work | 10% or more of the workforce has no job |
+| Energy and materials | A sector stands still by 25% or more because something is missing |
+| Money | A loan instalment or tribute could not be paid in full, or the upkeep of the army |
+| War | War is declared on the country, or only the wave of its capital is left |
+| Culture | A neighbour can propose a referendum (section 51) |
+
+Science has no crisis, so it never opens a popup. A crisis opens a popup once, when it starts, and again only if it has doubled or is still there after 5 turns. Several crises in one turn share one popup.
 
 ### 46. Systems of government
 
@@ -993,9 +1007,9 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 | The side on foreign land | Withdrawal, the other pays tribute; or withdrawal without conditions |
 | The other side, and at the border both | The end of the war, it pays tribute itself; or the end of the war without conditions |
 
-- An offer comes before the year's battle, so an agreed peace stops that battle. It lapses after the next turn, or when the front crosses the border.
-- If both sides offer peace, the war ends if each would take the other's offer; if the two offers differ, nobody pays. If one side asks for tribute and the other wants no conditions, the newer offer stays, in the same turn the one without conditions.
-- A country without orders accepts every peace, but a tribute that is asked of it only after two lost waves.
+- **One side proposes, the other must answer yes or no.** No means that the war goes on, and either side can propose again. An offer comes before the year's battle, so an agreed peace stops that battle.
+- One proposal a year in each war; if both sides propose in the same year, the one of the attacked country counts.
+- In an alliance only the country that was attacked proposes and answers. When the war ends, it ends for all its allies (built with the Military alliance).
 - After every peace neither may attack the other for 10 turns, or until the tribute is paid if that takes longer.
 
 **War weariness — Agreed (24 December 2026, values to test).** Every country counts its years of war weariness.
@@ -1160,7 +1174,15 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 - **Branches:** culture gets branches such as music, cinema and books. A branch can become popular in other countries. The more countries, the more the culture of its home country grows; this counts for the culture victory.
 - **Language:** plays the part that religion has in Civilization 6. A language spreads when other countries use it between them. This counts for the culture victory too, and films, songs and books succeed more easily where their language is used.
 - **Culture in a conquered country:** the people keep their own culture and are assimilated only slowly. The less they are assimilated, the more of them join an uprising (section 48).
-- **To decide:** the list of branches; real languages or one own language per country at the start (real ones favour countries that share a language); a brake, because language helps the branches and the branches help the language; how fast assimilation goes; whether popularity replaces the World Wonder as the culture victory (section 54) or joins it.
+- **World Wonder:** it stays the culture victory. To start it a country needs enough culture and enough popularity: culture as in section 54, and branches that are popular in enough other countries (number open).
+- **Referendum (the owner's idea; the details are a proposal):** a country with much higher culture can unite with a neighbour without a war, only between democracies.
+  1. *Influence* of a country on a neighbour, from 0 to 100, grows with the gap in culture, the popularity of its branches and the use of its language; it falls when the neighbour invests in its own culture.
+  2. From 50, with a relation of at least 70 and no war, it can propose a first referendum: the neighbour becomes its vassal (section 26).
+  3. After at least 10 turns as a vassal, and from an influence of 80, it can propose a second one: the two unite for good, as in a conquest (section 29) but without penalty, unhappy region or uprising.
+  4. The vote is calculated, without dice: influence, income per person compared with the neighbour, and happiness (unhappy people vote yes more often). Yes needs 60%. After a no, 10 turns without a new vote.
+  5. The government can refuse to hold the vote and pays for it with happiness. So a human player never loses the game by a vote that they could not stop.
+  6. To check: section 28 says there is no other way to lose independence and must change; and united countries and vassals count for the Domination victory, so culture alone could win it.
+- **To decide:** the list of branches; real languages or one own language per country at the start (real ones favour countries that share a language); a brake, because language helps the branches and the branches help the language; how fast assimilation goes; the numbers of the referendum.
 
 ### 52. Golden and dark ages
 

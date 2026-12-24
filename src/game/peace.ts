@@ -6,31 +6,29 @@
 // The offers (step 5c; owner, 24 December 2026), each with or without tribute:
 // - the side on foreign land offers its withdrawal: "you pay tribute" or "without conditions";
 // - the other side, and at the border both, offer to end the war: "I pay tribute" or "without conditions".
-// Not in the concept:
-// - in this order: refusals, acceptances, offers, the answers of countries without their own orders, offers of last turn that nobody
-//   answered. One open offer per war;
-// - countries without their own orders accept every peace, but pay a tribute that is asked of them only after settings.war.tributeFromWaves lost
-//   waves; before that they refuse;
-// - two offers that meet end the war if each side would take the other's; if they differ, nobody pays. If one side asks for tribute
-//   and the other wants no conditions, the newer offer stays; in the same turn the one without conditions;
-// - an offer that no longer fits the front ends after the battle (wars.ts);
+// The rule (step 5c-2; owner, 24 December 2026): one side proposes, the other must answer yes or no; no = the war goes on. An offer names
+// who pays, so it stays as it was made when the front moves. Not in the concept:
+// - an answer comes the next turn, and before anything new is offered; no answer counts as no. A country without its own orders answers at
+//   once (automaticAnswer: how the computer decides until the AI exists, no rule of peace);
+// - one open offer per war: if both sides offer in the same year, the attacked country's offer counts;
 // - after every peace neither may attack the other for settings.war.peace.turns turns, or until the tribute is paid or broken.
 // Countries without their own orders never offer peace. A war that ends with a fallen capital is in wars.ts.
 import type { GameState, Peace, War } from './state.ts';
 import { calculate } from './calclog.ts';
 import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
 import { countryOf } from './trade.ts';
-import { isDemand, offerIn, offerNumber, offerOf, ownWavesLost, wavesLost, type PeaceOffer } from './war-terms.ts';
+import { landHolder, offerIn, offerNumber, offerOf, ownWavesLost, wavesLost, type PeaceOffer } from './war-terms.ts';
 
 /** One country's orders of a turn; other countries by id. */
 export interface PeaceOrder {
+  /** Says no; no answer is a no too. */
   refuse?: readonly string[];
   accept?: readonly string[];
   /** With tribute the side on foreign land asks the other to pay it, everybody else offers to pay it; otherwise nobody pays. */
   offer?: readonly { to: string; tribute: boolean }[];
 }
 
-/** What happened to one part of an order, or the answer of a country without orders. An offer that met the other's offer is an "accept". */
+/** What happened to one part of an order, or the answer of a country without orders. */
 export interface PeaceResult {
   countryId: string;
   what: 'refuse' | 'accept' | 'offer';
@@ -71,7 +69,9 @@ export function peaceRefusal(state: GameState, id: string, what: PeaceResult['wh
   if (countryOf(state, other) === null) return `unknown country: ${String(other)}`;
   const w = warBetween(state, id, other);
   if (w === null) return `there is no war with ${other}`;
-  return what === 'offer' || offerIn(w)?.to === id ? '' : `${other} has not offered peace`;
+  const offer = offerIn(w);
+  if (what === 'offer') return offer === null ? '' : offer.by === id ? 'one offer a year' : `${other} has offered peace this year and needs an answer first`;
+  return offer?.to === id ? '' : `${other} has not offered peace`;
 }
 
 function refused(state: GameState, id: string, what: PeaceResult['what'], other: string, refusal: string): PeaceResult {
@@ -85,19 +85,25 @@ function answer(state: GameState, id: string, what: 'refuse' | 'accept', other: 
   if (refusal !== '') return refused(state, id, what, other, refusal);
   const w = warBetween(state, id, other) as War;
   if (what === 'accept') return { countryId: id, what, with: other, refusal, calcId: makePeace(state, w, offerIn(w)?.payer ?? null, id, `${id} accepted the peace that ${other} offered${why}`) };
-  const e = calculate(state, { rule: 'peaceAnswer', section: '48', subject: id, inputs: { offer: w.offer }, result: { agreed: 0 }, note: `not accepted: the peace that ${other} offered`,
+  const e = calculate(state, { rule: 'peaceAnswer', section: '48', subject: id, inputs: { offer: w.offer }, result: { agreed: 0 }, note: `no to the peace that ${other} offered${why}`,
     sets: [{ address: `world.wars.${w.attacker}|${w.defender}.offer`, value: 0 }] });
   return { countryId: id, what, with: other, refusal, calcId: e.id };
 }
 
-/** Whether one of these two offers of the two sides asks for a tribute that the other does not give. */
-const conflict = (a: PeaceOffer, b: PeaceOffer): boolean => a.payer !== b.payer && (isDemand(a) || isDemand(b));
+/** How a country without its own orders answers. A tribute it would pay: yes from settings.war.tributeFromWaves lost waves on. Peace without
+ *  tribute: yes, unless it holds as many waves of the other and is not yet weary of the war. A tribute it would get: yes. */
+export function automaticAnswer(state: GameState, w: War, offer: PeaceOffer): boolean {
+  const { tributeFromWaves, weariness } = state.settings.war;
+  if (offer.payer === offer.to) return ownWavesLost(state, offer.to) >= tributeFromWaves;
+  if (offer.payer !== null) return true;
+  const winning = landHolder(w) === offer.to && wavesLost(w.front) >= tributeFromWaves;
+  return !winning || (countryOf(state, offer.to)?.warYears ?? 0) >= weariness.slowYears;
+}
 
-/** A country's orders, an empty order included, or null = it has none and answers by the rule above; null for all until players and the AI
- *  exist. */
+/** A country's orders, an empty order included, or null = it has none; null for all until players and the AI exist. */
 export type PeaceOrdersOf = (countryId: string) => PeaceOrder | null;
 
-/** Stage 6, after the sanctions: answers and offers of peace. Nothing is logged without wars or orders. */
+/** Stage 6, after the sanctions: answers to the offers of last turn, then new offers. Nothing is logged without wars or orders. */
 export function peaceStage(state: GameState, ordersOf: PeaceOrdersOf = () => null): PeaceResult[] {
   checkPeaceSettings(state);
   const out: PeaceResult[] = [];
@@ -106,33 +112,22 @@ export function peaceStage(state: GameState, ordersOf: PeaceOrdersOf = () => nul
     const o = ordersOf(c.data.id);
     if (o !== null) own.set(c.data.id, o);
   }
-  for (const what of ['refuse', 'accept'] as const) for (const [id, o] of own) for (const w of o[what] ?? []) out.push(answer(state, id, what, w));
-  const fresh = new Set<War>();
-  for (const [id, o] of own) for (const { to, tribute } of o.offer ?? []) {
+  const automatic = (w: War, offer: PeaceOffer): PeaceResult => answer(state, offer.to, automaticAnswer(state, w, offer) ? 'accept' : 'refuse', offer.by, ' (no own orders)');
+  for (const what of ['refuse', 'accept'] as const) for (const [id, o] of own) for (const other of o[what] ?? []) out.push(answer(state, id, what, other));
+  for (const w of Object.values(state.wars)) {
+    const offer = offerIn(w);
+    if (offer !== null) out.push(own.has(offer.to) ? answer(state, offer.to, 'refuse', offer.by, ': no answer is a no') : automatic(w, offer));
+  }
+  const attacked = new Set(Object.values(state.wars).map((w) => w.defender));
+  for (const id of [...own.keys()].sort((x, y) => Number(attacked.has(y)) - Number(attacked.has(x)))) for (const { to, tribute } of own.get(id)?.offer ?? []) {
     const refusal = peaceRefusal(state, id, 'offer', to);
     if (refusal !== '') { out.push(refused(state, id, 'offer', to, refusal)); continue; }
     const w = warBetween(state, id, to) as War;
     const mine = offerOf(w, id, tribute);
-    const theirs = offerIn(w);
-    if (theirs?.to === id) {
-      if (!conflict(mine, theirs)) { out.push({ countryId: id, what: 'accept', with: to, refusal, calcId: makePeace(state, w, mine.payer === theirs.payer ? mine.payer : null, id, 'both offered peace') }); continue; }
-      if (isDemand(mine) && fresh.has(w)) { out.push(refused(state, id, 'offer', to, `${to} offered peace without conditions in the same year`)); continue; }
-    }
-    const offer = offerNumber(mine, w.attacker);
-    fresh.add(w);
-    const e = calculate(state, { rule: 'peaceOffer', section: '48', subject: id, inputs: { before: w.offer }, result: { offer, tribute: tribute ? 1 : 0 }, note: `offered to ${to}: ${mine.payer === null ? 'nobody pays' : `${mine.payer} pays tribute`}`,
-      sets: [{ address: `world.wars.${w.attacker}|${w.defender}.offer`, value: offer }] });
+    const e = calculate(state, { rule: 'peaceOffer', section: '48', subject: id, inputs: {}, result: { offer: offerNumber(mine, w.attacker), tribute: tribute ? 1 : 0 }, note: `offered to ${to}: ${mine.payer === null ? 'nobody pays' : `${mine.payer} pays tribute`}`,
+      sets: [{ address: `world.wars.${w.attacker}|${w.defender}.offer`, value: offerNumber(mine, w.attacker) }] });
     out.push({ countryId: id, what: 'offer', with: to, refusal, calcId: e.id });
-  }
-  for (const w of Object.values(state.wars)) {
-    const offer = offerIn(w);
-    if (offer === null) continue;
-    if (!own.has(offer.to)) {
-      const accepts = !isDemand(offer) || ownWavesLost(state, offer.to) >= state.settings.war.tributeFromWaves;
-      out.push(answer(state, offer.to, accepts ? 'accept' : 'refuse', offer.by, ' (no own orders)'));
-    }
-    else if (!fresh.has(w)) calculate(state, { rule: 'peaceLapse', section: '48', subject: offer.by, inputs: { offer: w.offer }, result: { lapsed: 1 }, note: `${offer.to} did not answer the offer of peace`,
-      sets: [{ address: `world.wars.${w.attacker}|${w.defender}.offer`, value: 0 }] });
+    if (!own.has(to)) out.push(automatic(w, mine));
   }
   return out;
 }
