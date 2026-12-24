@@ -69,7 +69,7 @@ test('what satellites see: neighbours from 1, exact from 2, the world from 3, ex
   const see = (n: number): (number | null)[] => { me.milSatellites = n; return [chile, france].map((c) => satelliteView(g, 'peru', c.data.id)?.forces.ground ?? null); };
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(see), [[null, null], [6000, null], [6240, null], [6240, 6000], [6240, 6000], [6240, 6240]]);
   me.milSatellites = 1;
-  assert.deepEqual(satelliteView(g, 'peru', 'chile'), { exact: false, forces: { ground: 6000, bombers: 0, drones: 1000, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, satellites: 10 });
+  assert.deepEqual(satelliteView(g, 'peru', 'chile'), { by: 'peru', exact: false, forces: { ground: 6000, bombers: 0, drones: 1000, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, satellites: 10 });
   assert.equal(satelliteView(g, 'chile', 'chile'), null);
   assert.equal(knownAbout(g, 'peru', 'chile').report, null); // satellites are no spy report
   assert.equal(knownAbout(g, 'peru', 'peru').report?.satellites, 1);

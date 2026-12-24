@@ -9,7 +9,7 @@
 // - Before the taxes, inflation reduces the reserve (Phase 6 step 5b): it loses reserve ÷ last turn's GDP, at most half. Only
 //   money that could have been spent last turn counts; what arrived after the split (resource sales, tourist fees) does not.
 // - The national budget that diplomacy is measured against (section 49, Phase 8 step 1) is this turn's tax + last turn's
-//   resource sales, tourist fees, interest on loans it gave and tribute it received, before inflation and without the reserve (nationalIncome).
+//   resource sales, tourist fees, satellite images it sold (sharing.ts), interest on loans it gave and tribute it received, before inflation and without the reserve (nationalIncome).
 // Loans are paid right after (loans.ts, Phase 10 step 1), then the departments share out the money (departments.ts, Phase 6
 // step 3). Tribute comes between the loans and the upkeep (peace.ts, Phase 12 step 4). Later steps add the fee of a vassal.
 import type { GameState } from './state.ts';

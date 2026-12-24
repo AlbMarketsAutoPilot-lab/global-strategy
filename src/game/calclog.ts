@@ -24,6 +24,7 @@
 //   world.deals.<number>   (Phase 8 step 3; 1 = open offer, 2 = agreed; set to 0 removes the deal)
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.alliances.<country>|<country>  .ends  .renewal   (Phase 9; 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
+//   world.satelliteShares.<giver>|<receiver>   (Phase 12 step 5e-2; 1 = offered, 2 = in force; missing = 0, set to 0 removes it)
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
 //   <country>.warPlan   <country>.warYears   world.wars.<attacker>|<defender>  .front  .winner  .offer   (Phase 12 steps 3 and 4; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
@@ -138,6 +139,16 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       if (v === 0) { delete state.sanctions[p[2]]; return; }
       if (state.sanctions[p[2]] === undefined) throw new Error(`No sanction to change: ${address}`);
       state.sanctions[p[2]].status = v;
+    } };
+  }
+  if (p[0] === 'world' && p[1] === 'satelliteShares' && p.length === 3) {
+    const parties = p[2].split('|');
+    if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
+    for (const x of parties) findCountry(state, x);
+    return { get: () => state.satelliteShares[p[2]]?.status ?? 0, set: (v) => {
+      if (v === 0) { delete state.satelliteShares[p[2]]; return; }
+      if (state.satelliteShares[p[2]] === undefined) throw new Error(`No shared satellites or offer to change: ${address}`);
+      state.satelliteShares[p[2]].status = v;
     } };
   }
   if (p[0] === 'world' && p[1] === 'wars' && (p.length === 3 || (p.length === 4 && (p[3] === 'front' || p[3] === 'winner' || p[3] === 'offer')))) {
@@ -501,6 +512,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`world.alliances.${k}.renewal`] = a.renewal;
   }
   for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
+  for (const [k, x] of Object.entries(state.satelliteShares)) v[`world.satelliteShares.${k}`] = x.status;
   for (const [k, w] of Object.entries(state.wars)) {
     v[`world.wars.${k}`] = w.status;
     for (const what of ['front', 'winner', 'offer'] as const) v[`world.wars.${k}.${what}`] = w[what];

@@ -6,7 +6,8 @@
 //   made (so this year's discoveries and new forces, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
 // Not in the concept: the soldiers, because power without soldiers does not fight; "budget" = this turn's national income, the money in the treasury, the debt and the department shares; a newer
 // report replaces the old one, a caught attempt does not end it; open proposals, loans and deals are not public.
-// - Only with own military satellites (step 5e): the forces and satellites of now, exact or rounded (satelliteView); nothing else.
+// - Only with own military satellites (step 5e): the forces and satellites of now, exact or rounded (satelliteView); nothing else. The same through the
+//   satellites of a country that shares or sells what they see (step 5e-2, sharing.ts), but not that country itself; it is not public who shares.
 // A report is kept only in the log, in the "spyingAttempt" calculation that made it (spying.ts): the log always keeps two turns.
 import type { AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
@@ -167,8 +168,8 @@ export function publicData(state: GameState, id: string): PublicData {
   };
 }
 
-/** What the satellites of a country see of another one, now: its forces and satellites, exact or rounded. */
-export interface SatelliteView { exact: boolean; forces: Record<ForceKey, number>; satellites: number }
+/** What a country sees of another one by satellite, now: its forces and satellites, exact or rounded, and whose satellites see it. */
+export interface SatelliteView { by: string; exact: boolean; forces: Record<ForceKey, number>; satellites: number }
 
 /** Rounded to its first digit: 6,240 → 6,000. */
 const firstDigit = (n: number): number => { if (n < 10) return n; const step = Number(`1e${String(Math.floor(n)).length - 1}`); return Math.round(n / step) * step; };
@@ -180,15 +181,21 @@ export function sightOf(n: number, neighbour: boolean, s: GameState['settings'])
   return n >= exact ? 'exact' : n >= rounded ? 'rounded' : null;
 }
 
-/** What `viewer`'s own satellites see of `target` now (Phase 12 step 5e), or null. It is not kept anywhere: it follows the state. Soldiers,
+/** What `viewer` sees of `target` now by its own satellites (Phase 12 step 5e) or by those of a country that shares with it (step 5e-2), or
+ *  null: the best single view, its own first; views do not add up and nobody passes on what it gets. It is not kept anywhere: it follows the state. Soldiers,
  *  plan, science, budget and happiness are never in it. */
 export function satelliteView(state: GameState, viewer: string, target: string): SatelliteView | null {
   const [me, other] = [countryWith(state, viewer), countryWith(state, target)];
-  if (me === other || me.milSatellites === 0) return null;
-  const sight = sightOf(me.milSatellites, [...me.landNeighbours, ...me.seaNeighbours].some((n) => n.id === target), state.settings);
+  if (me === other) return null;
+  const givers = Object.values(state.satelliteShares).filter((x) => x.receiver === viewer && x.status === 2 && x.giver !== target).map((x) => x.giver).sort();
+  let [sight, by]: [ReturnType<typeof sightOf>, string] = [null, ''];
+  for (const c of [me, ...givers.map((id) => countryWith(state, id))]) {
+    const its = sightOf(c.milSatellites, [...c.landNeighbours, ...c.seaNeighbours].some((n) => n.id === target), state.settings);
+    if (its !== null && (sight === null || (sight === 'rounded' && its === 'exact'))) [sight, by] = [its, c.data.id];
+  }
   if (sight === null) return null;
   const show = (n: number): number => (sight === 'exact' ? n : firstDigit(n));
-  return { exact: sight === 'exact', forces: Object.fromEntries(forceKeys.map((k) => [k, show(other.forces[k])])) as Record<ForceKey, number>, satellites: show(other.milSatellites) };
+  return { by, exact: sight === 'exact', forces: Object.fromEntries(forceKeys.map((k) => [k, show(other.forces[k])])) as Record<ForceKey, number>, satellites: show(other.milSatellites) };
 }
 
 /** All that `viewer` knows about `target` now: the public data, its valid report and what its satellites see, or null. A country knows itself in full. */

@@ -5,6 +5,7 @@
 // Phase 12 step 3 (wars.ts): stage 2 ends with the war plans and missiles, stage 6 declares wars after the sanctions and fights the battles after the spies; none without orders.
 // Phase 12 step 4 (peace.ts): stage 2 pays tributes between the loans and the upkeep, stage 6 takes offers of peace and their answers between the sanctions and new wars; none without wars.
 // Phase 12 step 5d (supplies.ts): stage 4 takes the oil of an attack after the new forces and adds its food to what the people eat, stage 8 buys the oil for the next year after the materials of the forces; none without wars.
+// Phase 12 step 5e-2 (sharing.ts): stage 6 pays for, answers and ends shared satellites between the alliances and the spies, and counts the satellites again after the battles; none without satellites.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
@@ -32,6 +33,7 @@ import { revoltStage } from './revolts.ts';
 import { sanctionStage } from './sanctions.ts';
 import { scienceShareStage, scienceStage } from './science.ts';
 import { servicesStage } from './services.ts';
+import { sharesLeft, sharingStage } from './sharing.ts';
 import { spyingShareStage, spyingStage } from './spying.ts';
 import { spyActionStage } from './spy-actions.ts';
 import { systemStage } from './systems.ts';
@@ -64,7 +66,7 @@ export const stages: Record<StageName, Stage> = {
   workforce: (state) => { workforceStage(state); },
   nationalDevelopment: (state) => { economyStage(state); scienceStage(state); publicInvestmentStage(state); populationStage(state, lastTurnInputs(state)); },
   loanPayments: () => {},
-  internationalActions: (state) => { sanctionStage(state); peaceStage(state); declareStage(state); diplomacyStage(state); allianceStage(state); spyingStage(state); spyActionStage(state); battleStage(state); agreementStage(state); dealStage(state); loanStage(state); },
+  internationalActions: (state) => { sanctionStage(state); peaceStage(state); declareStage(state); diplomacyStage(state); allianceStage(state); sharingStage(state); spyingStage(state); spyActionStage(state); battleStage(state); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
   aiDecisions: () => {},
   worldSimulation: (state) => { tradeStage(state); countShortage(state, tradeFood(state)); },
   annualResults: (state) => { carryOverStage(state); gdpStage(state); tourismStage(state); servicesStage(state); privateInvestmentStage(state); priceStage(state); happinessStage(state); revoltStage(state); relationsStage(state); },

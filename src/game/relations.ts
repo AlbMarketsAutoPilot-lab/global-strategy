@@ -1,6 +1,6 @@
 // Relations between countries (Phase 8 step 2, sections 16 and 49; owner, 22 December 2026). Every pair of countries has one
 // relation R from −100 to +100, 0 at the start. The last part of stage 9, for use from the next turn:
-// - each turn R moves settings.relations.move of the way to its target = diplomacy score + trade score − sanction;
+// - each turn R moves settings.relations.move of the way to its target = diplomacy score + trade score + shared satellites − sanction;
 // - diplomacy score = 4,000 × money spent on a country ÷ its national budget, both directions added, at most 40 (settings.diplomacy);
 // - trade score = 300 × trade between the two ÷ the smaller GDP of the two, at most 30. Money, trade, national budgets and
 //   GDP are all this turn's.
@@ -12,6 +12,7 @@
 // A pair that a sanction hits (Phase 8 step 5, sanctions.ts) gets settings.sanctions.relationPenalty less, once, also without any
 // relation before. For every spy caught this turn (Phase 11 step 2, spying.ts) R itself drops by settings.spying.caughtPenalty after its
 // normal step, twice if both caught the other's spies, never below −100. 
+// Satellites shared for free (Phase 12 step 5e-2, sharing.ts) add settings.satelliteSharing.relationGain while it lasts, once per pair.
 // A war (Phase 12 step 4) takes settings.war.relationPenalty the same way; with a sanction only the larger of the two counts. Culture comes
 // with its phase.
 import type { GameState } from './state.ts';
@@ -21,6 +22,7 @@ import { calculate } from './calclog.ts';
 import { pairKey, tradeInTurn } from './diplomacy.ts';
 import { attemptIn } from './knowledge.ts';
 import { sanctionedPairs, warPairs } from './sanctions.ts';
+import { giftPairs } from './sharing.ts';
 
 /** The relation of two countries now, −100 to +100. */
 export const relation = (state: GameState, a: string, b: string): number => state.relations[pairKey(a, b)] ?? 0;
@@ -99,7 +101,8 @@ export function relationsStage(state: GameState): void {
   const sanctioned = sanctionedPairs(state);
   const warring = warPairs(state);
   const caught = caughtSpies(state);
-  const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned, ...warring, ...caught.keys()]);
+  const gifts = giftPairs(state);
+  const pairs = new Set([...Object.keys(state.relations), ...trade.keys(), ...sanctioned, ...warring, ...caught.keys(), ...gifts]);
   for (const [from, by] of spent) for (const to of by.keys()) pairs.add(pairKey(from, to));
   for (const pair of [...pairs].sort()) { // sorted, so a game replays the same whatever was found first
     const [a, b] = pair.split('|').map((id) => countries.get(id) as CountryState);
@@ -120,12 +123,13 @@ export function relationsStage(state: GameState): void {
     const tradePart = tradeScore(traded, smallerGdp, s);
     const [sanction, war] = [sanctioned.has(pair) ? s.sanctions.relationPenalty : 0, warring.has(pair) ? s.war.relationPenalty : 0];
     const penalty = Math.max(sanction, war);
-    const target = diplomacy + tradePart - penalty;
+    const gift = gifts.has(pair) ? s.satelliteSharing.relationGain : 0;
+    const target = diplomacy + tradePart + gift - penalty;
     const spies = caught.get(pair) ?? [];
     for (const spy of spies) inputs[`caughtSpy.${spy}`] = 1;
     const after = afterCaught(nextRelation(before, target, s), spies.length, s);
     if (before === 0 && after === 0) continue;
-    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(penalty > 0 ? { [war >= sanction ? 'war' : 'sanction']: -penalty } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
+    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(gift > 0 ? { satellites: gift } : {}), ...(penalty > 0 ? { [war >= sanction ? 'war' : 'sanction']: -penalty } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
       note: `${a.data.id} and ${b.data.id}`, sets: [{ address: `world.relations.${pair}`, value: after }] });
   }
 }
