@@ -5,7 +5,8 @@
 import { boxesOf, drawMarker, markerOf, type Marker, type Shown } from './armies.ts';
 import { capitals } from './capitals.ts';
 import type { WarView } from './messages.ts';
-import { mapBox, shapes } from './shapes.ts';
+import { landOf, ownerOf } from './lands.ts';
+import { mapBox } from './shapes.ts';
 import { make } from './svg.ts';
 import { shifts, wavesOf } from './waves.ts';
 
@@ -18,7 +19,7 @@ function wavesLayer(id: string, enemy: string, lost: number, pixel: number): SVG
   const w = wavesOf(id, enemy);
   const g = make('g', { 'clip-path': `url(#land-${id})`, 'data-waves': id });
   const clip = make('clipPath', { id: `land-${id}` });
-  clip.append(make('path', { d: shapes[id], 'clip-rule': 'evenodd' }));
+  clip.append(make('path', { d: landOf(id), 'clip-rule': 'evenodd' }));
   const full = Math.floor(4 * lost + 1e-9);
   const { held, taken, lost: red, front } = waveColours;
   // Shares of the first three waves, from the enemy's land inwards.
@@ -33,7 +34,7 @@ function wavesLayer(id: string, enemy: string, lost: number, pixel: number): SVG
     const reach = w.reach(l.share);
     const inside = colourAt((l.share + (limits[i + 1]?.share ?? 0)) / 2);
     for (const [stroke, width] of [[l.line, reach * 2 + l.width * 2 * pixel], [inside, reach * 2]] as const) {
-      for (const dx of shifts(id, enemy)) g.append(make('path', { d: shapes[enemy], transform: `translate(${dx} 0)`, fill: 'none', 'stroke-linejoin': 'round', stroke, 'stroke-width': width }));
+      for (const dx of shifts(id, enemy)) g.append(make('path', { d: landOf(enemy), transform: `translate(${dx} 0)`, fill: 'none', 'stroke-linejoin': 'round', stroke, 'stroke-width': width }));
     }
   });
   const c = capitals[id];
@@ -64,7 +65,7 @@ export function drawWaves(layer: SVGGElement, wars: readonly Pick<WarView, 'atta
   const parts: SVGElement[] = [];
   for (const w of wars) {
     parts.push(wavesLayer(w.defender, w.attacker, Math.max(0, w.front), pixel), wavesLayer(w.attacker, w.defender, Math.max(0, -w.front), pixel));
-    for (const id of [w.attacker, w.defender]) parts.push(make('path', { d: shapes[id], fill: 'none', stroke: '#191919', 'stroke-width': (id === selected ? 3 : 1.5) * pixel, 'stroke-linejoin': 'round' }));
+    for (const id of [w.attacker, w.defender]) parts.push(make('path', { d: landOf(id), fill: 'none', stroke: '#191919', 'stroke-width': (id === selected ? 3 : 1.5) * pixel, 'stroke-linejoin': 'round' }));
   }
   group(layer, 'waves').replaceChildren(...parts);
 }
@@ -96,6 +97,7 @@ export function drawOver(layer: SVGGElement, wars: readonly WarView[], selected:
   if (close) {
     const fighting = new Set(wars.flatMap((w) => [w.attacker, w.defender]));
     for (const [id, c] of Object.entries(capitals)) {
+      if (ownerOf(id) !== id) continue; // conquered
       const named = fighting.has(id) || id === selected;
       parts.push(make('circle', { cx: c.x, cy: c.y, r: (named ? 4 : 2.5) * pixel, fill: '#fff', stroke: '#191919', 'stroke-width': 1.5 * pixel, 'data-capital': id }));
       if (!named) continue;

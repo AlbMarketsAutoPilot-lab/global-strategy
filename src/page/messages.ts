@@ -17,7 +17,7 @@ export interface WorldView {
   gdp: number;
   population: number;
   reserve: number;
-  /** Mean of the 140 countries, each counted once, −100 to +100. */
+  /** Mean of all countries, each counted once, −100 to +100. */
   happiness: number;
 }
 
@@ -94,7 +94,7 @@ export interface PlayerView {
   emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'migration'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'migration' | 'conquests' | 'regions'> | null;
 }
 
 /** A war, as everyone sees it. */
@@ -142,6 +142,10 @@ export interface PositionView {
   world: WorldView;
   countries: CountryView[];
   wars: WarView[];
+  /** The conquered countries (public): whose region each is now, and since which turn. */
+  conquered: Record<string, { by: string; turn: number }>;
+  /** Set once the country the person played was conquered: the game goes on without them. */
+  lost: { id: string; by: string; turn: number } | null;
   /** The fair score, the best first; empty before turn 1. The parts are null where the played country does not know them. */
   ranking: (Omit<Score, 'parts'> & { parts: Score['parts'] | null })[];
   player: PlayerView | null;

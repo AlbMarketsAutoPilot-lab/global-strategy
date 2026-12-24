@@ -28,7 +28,8 @@
   .world dd { margin: 0; font-size: 18px; font-weight: 600; }
   .world small { display: block; font-size: 12px; font-weight: 400; color: var(--soft); }
   #check { margin: 0 0 12px; font-size: 14px; }
-  #check.bad { color: #b3261e; font-weight: 600; }
+  #check.bad, #lost { color: #b3261e; font-weight: 600; }
+  #lost { margin: 0 0 12px; }
   .columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
   .card { padding: 12px; }
   .map { position: relative; }
@@ -102,6 +103,7 @@
     <button id="next" class="main" disabled>Loading…</button>
   </div>
   <dl class="world" id="world"></dl>
+  <p id="lost" role="status" hidden></p>
   <p id="check" role="status"></p>
   <div class="columns">
     <section class="card">

@@ -49,6 +49,9 @@ export function countryViews(g: GameState, viewer: string | null = null): Countr
 /** The fair score of all countries: the total and the place are public, the parts only of the own country, or all when nobody plays. */
 export const rankingView = (g: GameState, viewer: string | null): PositionView['ranking'] => (g.turn === 1 ? [] : ranking(g).map((x) => (viewer === null || viewer === x.id ? x : { ...x, parts: null })));
 
+/** Who has the land of the conquered countries now. */
+export const conqueredView = (g: GameState): PositionView['conquered'] => Object.fromEntries(Object.entries(g.conquered).map(([id, x]) => [id, { by: x.by, turn: x.turn }]));
+
 export function worldView(g: GameState): WorldView {
   const w: WorldView = { gdp: 0, population: 0, reserve: 0, happiness: 0 };
   for (const c of g.countries) {
@@ -136,6 +139,6 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
     defence: last === null ? null : defenceReport(g, id, last), emergencies,
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, migration: last.migration },
+    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, migration: last.migration, conquests: last.conquests, regions: last.regions },
   };
 }

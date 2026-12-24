@@ -312,6 +312,17 @@ function borders(p: PlayerView): HTMLElement[] {
     hint(`People come when our happiness is above 20, at most ${percent(highestShare)} of our people a year. Each percent above ${percent(freeShare)} costs ${pointsPerPercent} happiness in that year. Our people can always leave.`)];
 }
 
+/** What it conquered last year, its regions and what they cost. */
+function regions(p: PlayerView): HTMLElement[] {
+  const y = p.year;
+  if (y === null || y.regions.list.length === 0) return [];
+  const { list, points, penalty } = y.regions;
+  return [...y.conquests.flatMap((x) => [heading(`Conquered: ${nameOf(x.country)}`), table([['People', short(x.people)], ['GDP of its last year', short(x.gdp)], ['Money', short(x.money)], ['Land', `${short(x.landKm2)} km²`],
+    ...(x.writtenOff > 0 ? [['Its loans, written off', short(x.writtenOff)] as [string, string]] : [])])]),
+    heading('Our regions'), table(list.map((x): [string, string] => [`${nameOf(x.id)}, since turn ${x.turn}`, `${percent(x.share)} of our people`])),
+    hint(`Conquered people are unhappy: −${plain(points, 1)} happiness.${penalty.points > 0 ? ` Every country likes us less: −${plain(penalty.points)} in relations${penalty.permanent > 0 ? `, ${plain(penalty.permanent)} of it for ever` : ''}${penalty.left > 0 ? `; ${penalty.permanent > 0 ? 'the rest' : 'it'} starts to end in ${penalty.left} turns` : ''}.` : ''}`)];
+}
+
 /** What the played country can order, and its last year. */
 export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTMLElement[] {
   nameOf = names;
@@ -325,7 +336,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   const { years, points } = p.weariness;
   const one = (n: number): string => plain(n, n % 1 === 0 ? 0 : 1);
   const weary = years > 0 ? [hint(`War weariness: ${one(years)} ${years === 1 ? 'year' : 'years'}, −${one(points)} happiness. It also lowers morale: below 50% the army gives up. It grows while we stand on foreign land, or at the border in a war that we declared.`)] : [];
-  return [...(p.defence ? ministry(p, p.defence, names) : []), ...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
+  return [...(p.defence ? ministry(p, p.defence, names) : []), ...lastYear(p), ...regions(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
     heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p), ...shared(p), ...civilSatellites(p), ...borders(p),

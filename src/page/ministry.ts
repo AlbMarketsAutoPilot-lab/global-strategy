@@ -30,7 +30,7 @@ function ownRows(p: PlayerView, r: DefenceReport): [string, string][] {
   if (y && y.oilForAttack.missing > 0) rows.push(['Oil not found or not paid', short(y.oilForAttack.missing)]);
   if (y && y.warOrder.bombersWithMissiles > 0) rows.push(['Bombers with missiles', plain(y.warOrder.bombersWithMissiles)]);
   if (w.end === '') rows.push(['The front', w.enemyLost > 0 ? `we hold ${percent(w.enemyLost)} of their country` : w.ownLost > 0 ? `they hold ${percent(w.ownLost)} of our country` : 'at the border']);
-  else rows.push(['The war is over', w.end]);
+  else rows.push(['The war is over', p.year?.conquests.some((x) => x.country === w.enemy) ? 'their capital has fallen, their country is now ours' : w.end]);
   return rows;
 }
 
@@ -112,12 +112,12 @@ function popupsOf(p: PlayerView, nameOf: NameOf, open: () => void): Popup[] {
   return out;
 }
 
-/** Shows what is urgent after a turn, one popup after another; closing a window changes nothing. `open` shows the own country with the ministry. */
-export function showPopups(p: PlayerView | null, nameOf: NameOf, open: () => void): void {
+/** Shows what is urgent after a turn, one popup after another, or only that the person has lost (`lost` = the lines); closing a window changes nothing. `open` shows the own country with the ministry. */
+export function showPopups(p: PlayerView | null, nameOf: NameOf, open: () => void, lost: string[] | null = null): void {
   const d = dialog();
   d.onclose = null;
   if (d.open) d.close();
-  const waiting = p === null ? [] : popupsOf(p, nameOf, open);
+  const waiting = lost !== null ? [{ title: 'You have lost', lines: lost, ends: 'You can go on watching this game, or start a new one.', buttons: [['Watch', () => {}]] } satisfies Popup] : p === null ? [] : popupsOf(p, nameOf, open);
   const show = (): void => {
     const x = waiting.shift();
     if (x === undefined) return;

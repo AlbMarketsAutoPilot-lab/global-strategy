@@ -3,7 +3,7 @@
 // - The fourth wave is the 20% of the area nearest to the capital: a circle around it.
 // - The rest is cut into three equal areas by the distance to the enemy's nearest land, so across the sea they start at the nearest coast.
 import { capitals } from './capitals.ts';
-import { shapes } from './shapes.ts';
+import { landKey, landOf, partsOf, ringsIn } from './lands.ts';
 
 /** Part of the area that is always the fourth wave. */
 const capitalArea = 0.2;
@@ -28,23 +28,9 @@ export interface Waves {
 const rings = new Map<string, Point[][]>();
 /** The outlines of a country as points. */
 export function ringsOf(id: string): Point[][] {
-  let out = rings.get(id);
-  if (out) return out;
-  out = [];
-  for (const part of shapes[id].split('z')) {
-    if (part === '') continue;
-    const [start, steps] = part.slice(1).split('l');
-    let [x, y] = start.split(',').map(Number);
-    const ring: Point[] = [[x, y]];
-    for (const step of steps.split(' ')) {
-      const [dx, dy] = step.split(',').map(Number);
-      x += dx;
-      y += dy;
-      ring.push([x, y]);
-    }
-    out.push(ring);
-  }
-  rings.set(id, out);
+  const key = landKey(id);
+  let out = rings.get(key);
+  if (out === undefined) rings.set(key, out = ringsIn(landOf(id)));
   return out;
 }
 
@@ -81,12 +67,15 @@ function toLine(p: Point, a: Point, b: Point): number {
 }
 
 /** How far the enemy's land is moved sideways to be drawn or measured: once, or also over the edge of the map. */
-export const shifts = (a: string, b: string): number[] => ((a === 'russia' && b === 'usa') || (a === 'usa' && b === 'russia') ? [0, edgeWidth, -edgeWidth] : [0]);
+export function shifts(a: string, b: string): number[] {
+  const [x, y] = [partsOf(a), partsOf(b)];
+  return (x.includes('russia') && y.includes('usa')) || (x.includes('usa') && y.includes('russia')) ? [0, edgeWidth, -edgeWidth] : [0];
+}
 
 const known = new Map<string, Waves>();
 /** The waves of `id` against an attack from `enemy`. */
 export function wavesOf(id: string, enemy: string): Waves {
-  const key = `${id}|${enemy}`;
+  const key = `${landKey(id)}|${landKey(enemy)}`;
   const before = known.get(key);
   if (before) return before;
   const capital = capitals[id];

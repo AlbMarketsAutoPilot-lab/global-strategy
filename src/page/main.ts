@@ -1,6 +1,7 @@
 // The test page (Phase 8b): the map, the "next turn" button and each country's numbers. It is not the real interface
 // (Phase 15). The game itself runs in worker.ts.
 import type { CountryView, FromGame, GameKind, KnownFingerprints, PositionView, ToGame } from './messages.ts';
+import { landOf, ownerOf, setOwners } from './lands.ts';
 import { showPopups } from './ministry.ts';
 import { answered,  clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
 import { drawRanking } from './ranking.ts';
@@ -76,6 +77,20 @@ for (const [id, d] of Object.entries(shapes)) {
   p.dataset.id = id;
   svg.append(p);
   paths.set(id, p);
+}
+/** A conquered country has no shape of its own any more: its land is part of its owner's. */
+let landsNow = '';
+function drawLands(p: PositionView): void {
+  const owners = Object.fromEntries(Object.entries(p.conquered).map(([id, x]) => [id, x.by]));
+  const key = JSON.stringify(owners);
+  if (key === landsNow) return;
+  landsNow = key;
+  setOwners(owners);
+  for (const [id, path] of paths) {
+    if (ownerOf(id) !== id) { path.remove(); continue; }
+    path.setAttribute('d', landOf(id));
+    if (!path.isConnected) over.before(path);
+  }
 }
 /** Capitals, waves and war signs; clicks go through it to the countries. */
 const over = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -277,7 +292,9 @@ function drawMap(p: PositionView): void {
   }));
 }
 
-function nameOf(id: string): string { return now?.countries.find((x) => x.id === id)?.name ?? id; }
+/** Also of the countries that are conquered now. */
+const allNames = new Map<string, string>();
+function nameOf(id: string): string { return allNames.get(id) ?? id; }
 const names = (ids: readonly string[]): string => ids.map(nameOf).join(', ');
 
 /** Its wars and what ties it to others: public for everyone. */
@@ -300,6 +317,8 @@ function drawKnown(c: CountryView): HTMLElement[] {
   ];
   for (const [what, ids] of [['Trade agreements', tradeAgreements], ['Sanctions', sanctions], ['Sanctioned by', sanctionedBy]] as const) if (ids.length > 0) ties.push([what, names(ids)]);
   if (ties.length > 0) out.push(heading('Agreements'), table(ties));
+  const taken = Object.entries(now?.conquered ?? {}).filter(([, x]) => x.by === c.id);
+  if (taken.length > 0 && now?.player?.id !== c.id) out.push(heading('Conquered countries'), table(taken.map(([id, x]): [string, string] => [nameOf(id), `since turn ${x.turn}`])));
   return out;
 }
 
@@ -429,20 +448,27 @@ worker.onmessage = (e: MessageEvent<FromGame>) => {
   before = m.played === 0 || m.player?.id !== now?.player?.id ? null : now;
   now = m;
   clearOrders();
-  if (countryChoice.options.length === 0) {
+  for (const c of m.countries) allNames.set(c.id, c.name);
+  drawLands(m);
+  if (countryChoice.options.length !== m.countries.length) {
     const sorted = [...m.countries].sort((a, b) => a.name.localeCompare(b.name, 'en'));
-    countryChoice.append(...sorted.map((c) => new Option(c.name, c.id)));
-    playerChoice.append(...sorted.map((c) => new Option(c.name, c.id)));
-    choose(selected);
+    countryChoice.replaceChildren(...sorted.map((c) => new Option(c.name, c.id)));
+    playerChoice.replaceChildren(playerChoice.options[0], ...sorted.map((c) => new Option(c.name, c.id)));
+    playerChoice.value = m.player?.id ?? '';
+    choose(ownerOf(selected));
   }
   busy = false;
   draw();
   startScene();
-  showPopups(m.player, nameOf, () => { if (m.player) choose(m.player.id, true); });
+  const { lost } = m;
+  const text = lost === null ? '' : `${nameOf(lost.id)} was conquered by ${nameOf(lost.by)} in turn ${lost.turn}.`;
+  el('lost').hidden = lost === null;
+  el('lost').textContent = `You have lost: ${text} You can go on watching, or start a new game.`;
+  showPopups(m.player, nameOf, () => { if (m.player) choose(m.player.id, true); }, lost?.turn === m.played ? ['Your capital has fallen.', text] : null);
   drawCheck(m);
   checkAnswer();
   restart.disabled = gameChoice.disabled = false;
-  playerChoice.disabled = !withPlan;
+  playerChoice.disabled = !withPlan || lost !== null;
 };
 worker.onerror = (e) => problem(e.message || 'the game could not be loaded');
 next.onclick = () => ask({ type: 'play', orders: orders() });
