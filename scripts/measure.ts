@@ -1,0 +1,296 @@
+// The measuring tool (Phase 12 step 5e-4, CLAUDE.md section 6m; owner, 24 December 2026): boredom, excitement and fairness of the game,
+// for every step that changes a rule. It changes nothing in the game. Four games at a time, about 5 minutes for two versions.
+//   node scripts/measure.ts                                   the game as it is
+//   node scripts/measure.ts now before:qualityOfLife.power=0  two versions side by side; <name>:<setting>=<number>,<setting>=<number>
+//   options: --turns=40 --runs=2 --only=normal,good,mixed,wars
+// Games of each version, `runs` of each with start taxes 1% apart, all with the test plan of dev-plan.ts:
+// - normal: every country plays the same way;
+// - good: 14 countries of all sizes (every tenth by population) play well: market democracy and research on five sub-branches;
+// - mixed: the six systems, half of the countries with the highest tax of their system and half with 5%, so that people migrate;
+// - wars: every country has an army and up to 25 wars begin on turn 11.
+// What the numbers mean, for the ranking by the fair score (score.ts) and, for comparison, by GDP:
+// - boredom: share of all country years, from year 2, in which a country keeps its place; "empty" = and also has no new science level, no
+//   revolt and no food crisis;
+// - excitement: how often the first place changes hands, and how many countries ever had it;
+// - fairness: countries of the smaller half (by people at the start) among the first ten at the end; link between population and place at the
+//   end (rank correlation: 1 = the largest country is always first, 0 = none); places that good play gains against the same run of `normal`.
+// Single wars: on the last turn of `normal`, every pair of neighbours on land of which none has 3 times the people of the other fights 5 years with the code of the game, random plans, 10%
+// new forces a year and all supplies, with 1, 1.5 and 2 times the money for the attacker.
+import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
+import { playerOrders } from '../src/dev/player.ts';
+import { soldiersFor, totalPower, type Forces } from '../src/game/force-terms.ts';
+import { ranking } from '../src/game/score.ts';
+import { settings, type Settings } from '../src/game/settings.ts';
+import { newGame, type GameState } from '../src/game/state.ts';
+import { planProblem, warPlans, type WarPlan } from '../src/game/war-terms.ts';
+import { battleStage, declareRefusal, warOrderStage } from '../src/game/wars.ts';
+import { systemKeys, type CountryState, type SubBranchKey } from '../src/game/world-turn1.ts';
+
+const kinds = ['normal', 'good', 'mixed', 'wars'] as const;
+type Kind = (typeof kinds)[number];
+interface Job { version: string; kind: Kind; run: number; turns: number }
+type Numbers = Record<string, number>;
+interface Result { numbers: Numbers; /** Places at the end by the fair score, by country. */ places: Record<string, number> }
+
+const goodResearch: readonly SubBranchKey[] = ['services', 'computing', 'manufacturing', 'industry', 'wellbeing'];
+const warsWanted = 25;
+const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
+
+/** The settings with "a.b=1,c=2" changed. */
+function changed(version: string): Settings {
+  const out = structuredClone(settings) as Settings;
+  const list = version.split(':')[1];
+  if (list === undefined) return out;
+  for (const part of list.split(',')) {
+    const [path, value] = part.split('=');
+    const keys = path.split('.');
+    let at = out as unknown as Record<string, unknown>;
+    for (const k of keys.slice(0, -1)) at = at?.[k] as Record<string, unknown>;
+    const last = keys.at(-1) as string;
+    if (at === undefined || typeof at[last] !== 'number' || !Number.isFinite(Number(value))) throw new Error(`Not a number setting: ${part}`);
+    at[last] = Number(value);
+  }
+  return out;
+}
+
+/** The same every time for the same words. */
+function dice(...words: (string | number)[]): () => number {
+  let n = 1;
+  for (const ch of words.join('|')) n = (Math.imul(n, 31) + ch.charCodeAt(0)) >>> 0;
+  return () => {
+    n = (n + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(n ^ (n >>> 15), n | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Rank correlation of two lists of places. */
+function link(a: readonly number[], b: readonly number[]): number {
+  const n = a.length;
+  return 1 - (6 * a.reduce((sum, x, i) => sum + (x - b[i]) * (x - b[i]), 0)) / (n * (n * n - 1));
+}
+/** Places from 1, the highest value first. */
+function placesOf(values: readonly number[]): number[] {
+  const order = values.map((v, i) => i).sort((x, y) => values[y] - values[x]);
+  const out: number[] = [];
+  order.forEach((i, place) => { out[i] = place + 1; });
+  return out;
+}
+
+const mostGround = { ground: 70, bombers: 20, drones: 5, airDefence: 5 };
+
+/** The pairs of neighbours on land of about the same size, 5 years, the attacker with `ratio` times the money: the share of wars it wins by the capital. */
+function singleWars(state: GameState, ratio: number): number {
+  const s = state.settings;
+  const byId = new Map(state.countries.map((c) => [c.data.id, c]));
+  const size = (id: string): number => (byId.get(id) as CountryState).data.population;
+  let waiting = state.countries.flatMap((c) => c.landNeighbours.map((n) => [c.data.id, n.id] as const)).filter(([a, d]) => size(a) < 3 * size(d) && size(d) < 3 * size(a));
+  const all = waiting.length;
+  let won = 0;
+  const army = (money: number): Forces => {
+    const units = (share: number, price: number): number => Math.round((money * share) / 100 / price);
+    const k = s.forces.kinds;
+    return { ground: units(mostGround.ground, k.ground.price), bombers: units(mostGround.bombers, k.bombers.price), drones: units(mostGround.drones, k.drones.price), airDefence: units(mostGround.airDefence, k.airDefence.price), destroyers: 0, battleships: 0, carriers: 0 };
+  };
+  const arm = (c: CountryState, f: Forces): void => {
+    c.forces = f;
+    c.military = totalPower(f);
+    c.jobs.unskilled.military = soldiersFor(f, s);
+  };
+  while (waiting.length > 0) {
+    // As many wars at once as there are pairs without a country in common.
+    const busy = new Set<string>();
+    const now = waiting.filter(([a, d]) => !busy.has(a) && !busy.has(d) && busy.add(a).add(d));
+    waiting = waiting.filter((x) => !now.includes(x));
+    const g = structuredClone({ ...state, ledger: { ...state.ledger, moves: [] }, calcLog: { ...state.calcLog, entries: [] } }) as GameState;
+    const here = new Map(g.countries.map((c) => [c.data.id, c]));
+    g.wars = {};
+    g.peaces = {};
+    const refill = new Map<string, Forces>();
+    for (const [a, d] of now) {
+      const money = 0.1 * (byId.get(d) as CountryState).gdp;
+      g.wars[`${a}|${d}`] = { attacker: a, defender: d, sinceTurn: g.turn - 1, status: 1, front: 0, winner: 0, offer: 0 };
+      for (const [id, m] of [[a, money * ratio], [d, money]] as const) {
+        arm(here.get(id) as CountryState, army(m));
+        refill.set(id, army(m / 10));
+      }
+    }
+    for (let year = 0; year < 5; year++) {
+      warOrderStage(g, (id) => {
+        if (!Object.keys(g.wars).some((k) => k.split('|').includes(id))) return null;
+        const plan = warPlans[Math.floor(dice(id, year, ratio)() * 3)] as WarPlan;
+        return { plan: planProblem(plan, (here.get(id) as CountryState).forces, s) === '' ? plan : 'strongDefence' };
+      });
+      const before = g.calcLog.entries.length;
+      battleStage(g);
+      for (const e of g.calcLog.entries.slice(before)) if (e.rule === 'battle' && e.result.capitalLost === 1 && e.result.front > 0) won++;
+      for (const [id, more] of refill) {
+        const c = here.get(id) as CountryState;
+        arm(c, Object.fromEntries(Object.entries(c.forces).map(([k, n]) => [k, n + more[k as keyof Forces]])) as Forces);
+      }
+      g.turn += 1;
+    }
+  }
+  return won / all;
+}
+
+/** Plays one game and measures it. */
+function measure(job: Job): Result {
+  const s = changed(job.version);
+  const start = newGame(testSeed, s).countries;
+  const ids = start.map((c) => c.data.id);
+  const bySize = [...start].sort((a, b) => people(b) - people(a)).map((c) => c.data.id);
+  const small = new Set(bySize.slice(70));
+  const good = job.kind === 'good' ? bySize.filter((_, i) => i % 10 === 5) : [];
+  const systems = job.kind === 'mixed' ? Object.fromEntries(ids.map((id, i) => [id, systemKeys[i % 6]])) : Object.fromEntries(good.map((id) => [id, 'marketDemocracy' as const]));
+  const base = 0.2 - 0.01 * job.run;
+  const armed = job.kind === 'wars' ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
+  const inWar = new Map<string, string>(); // attacker by attacker and enemy by enemy
+  const own: TestOrders = {
+    ...armed,
+    repay: () => () => null,
+    orders: () => () => null,
+    rules: (g) => (id) => (g.turn > 1 ? {} : { taxRate: job.kind !== 'mixed' ? base : Math.floor(ids.indexOf(id) / 6) % 2 === 0 ? s.systems[systemKeys[ids.indexOf(id) % 6]].highestTaxRate - 0.01 * job.run : 0.05 + 0.01 * job.run }),
+    science: (g) => (id) => (g.turn === 1 && good.includes(id) ? Object.fromEntries(goodResearch.map((k) => [k, 1])) : null),
+  };
+  if (armed !== null) {
+    own.forces = (g) => (_id) => (g.turn === 1 ? mostGround : null);
+    // The richer neighbour attacks one with at least half of its GDP.
+    own.declare = (g) => {
+      const plan = new Map<string, string>();
+      if (g.turn === s.war.firstTurn) {
+        const taken = new Set<string>();
+        const roll = dice('wars', job.run);
+        const order = [...g.countries].map((c) => [roll(), c] as const).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+        for (const c of order) {
+          if (plan.size === warsWanted || taken.has(c.data.id)) continue;
+          const target = [...c.landNeighbours, ...c.seaNeighbours].map((n) => g.countries.find((x) => x.data.id === n.id) as CountryState)
+            .find((x) => !taken.has(x.data.id) && x.gdp < c.gdp && x.gdp > c.gdp / 2 && declareRefusal(g, c.data.id, x.data.id) === '');
+          if (target === undefined) continue;
+          plan.set(c.data.id, target.data.id);
+          taken.add(c.data.id).add(target.data.id);
+          inWar.set(c.data.id, target.data.id);
+        }
+      }
+      return (id) => plan.get(id) ?? null;
+    };
+  }
+  const game = playedGame(testSeed, true, 2, own, { settings: s, systems });
+  const g = game.state;
+  const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0 };
+  const lists = { score: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() }, gdp: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() } };
+  let science: number[] = ids.map(() => 0);
+  for (let t = 1; t <= job.turns; t++) {
+    const revolts = g.countries.map((c) => c.revolt);
+    game.play();
+    g.countries.forEach((c, i) => { if (c.revolt === 1 && revolts[i] === 0) n.revolts++; });
+    for (const e of g.calcLog.entries) {
+      if (e.turn !== g.turn - 1) continue;
+      if (e.rule === 'immigration') {
+        n.migrants += e.result.immigrants;
+        n.highestArrivals = Math.max(n.highestArrivals, e.result.immigrants / e.inputs.population);
+      } else if (e.rule === 'emigration') n.turnedAway += e.result.stayHome ?? 0;
+      else if (e.rule === 'peace') {
+        n.ended++;
+        n.warYears += e.turn - e.inputs.sinceTurn;
+        if ((e.note ?? '').includes('capital')) n.byCapital++;
+        else if (e.result.tribute === 1) n.tribute++;
+      }
+    }
+    const ranks = ranking(g);
+    const byScore = ids.map(() => 0);
+    for (const x of ranks) byScore[ids.indexOf(x.id)] = x.place;
+    const now = { score: byScore, gdp: placesOf(g.countries.map((c) => c.gdp)) };
+    for (const k of ['score', 'gdp'] as const) {
+      const l = lists[k];
+      l.leaders.add(now[k].indexOf(1));
+      if (t > 1) {
+        if (l.before.indexOf(1) !== now[k].indexOf(1)) l.changes++;
+        g.countries.forEach((c, i) => {
+          if (l.before[i] !== now[k][i]) return;
+          l.kept++;
+          if (c.science === science[i] && c.revolt === 0 && c.food.shortage < s.happiness.foodCapFrom) l.empty++;
+        });
+      }
+      l.before = now[k];
+    }
+    science = g.countries.map((c) => c.science);
+  }
+  const years = 140 * (job.turns - 1);
+  const sizes = placesOf(start.map(people));
+  for (const k of ['score', 'gdp'] as const) {
+    const l = lists[k];
+    Object.assign(n, { [`${k}Kept`]: l.kept / years, [`${k}Empty`]: l.empty / years, [`${k}Changes`]: l.changes, [`${k}Leaders`]: l.leaders.size,
+      [`${k}Small`]: ids.filter((id, i) => small.has(id) && l.before[i] <= 10).length, [`${k}Link`]: link(sizes, l.before) });
+  }
+  const gdp = g.countries.map((c) => c.gdp);
+  const world = gdp.reduce((a, b) => a + b, 0);
+  const mood = g.countries.map((c) => c.happiness).sort((a, b) => a - b);
+  const fought = [...inWar].flat();
+  Object.assign(n, { world, population: g.countries.reduce((a, c) => a + people(c), 0), largest: Math.max(...gdp) / world, happy: mood.filter((h) => h > 20).length, lowest: mood[0], middle: (mood[69] + mood[70]) / 2, highest: mood[139],
+    overshadowed: g.countries.filter((c) => [...c.landNeighbours, ...c.seaNeighbours].some((x) => (g.countries.find((o) => o.data.id === x.id) as CountryState).gdp >= 2 * c.gdp)).length,
+    wars: inWar.size, stillFighting: Object.keys(g.wars).length, foughtGdp: g.countries.filter((c) => fought.includes(c.data.id)).reduce((a, c) => a + c.gdp, 0) / world });
+  if (job.kind === 'normal') for (const ratio of [1, 1.5, 2]) n[`single${ratio}`] = singleWars(g, ratio);
+  return { numbers: n, places: Object.fromEntries(ids.map((id, i) => [id, lists.score.before[i]])) };
+}
+
+if (process.send !== undefined) {
+  process.once('message', (job: Job) => {
+    (process.send as NonNullable<typeof process.send>)(measure(job), () => process.exit(0));
+  });
+} else {
+  const words = process.argv.slice(2);
+  const option = (name: string, normal: string): string => words.find((w) => w.startsWith(`--${name}=`))?.split('=')[1] ?? normal;
+  const versions = words.filter((w) => !w.startsWith('--'));
+  if (versions.length === 0) versions.push('now');
+  versions.forEach(changed); // stops at a wrong setting before anything is played
+  const [turns, runs] = [Number(option('turns', '40')), Number(option('runs', '2'))];
+  const only = option('only', kinds.join(',')).split(',') as Kind[];
+  const jobs: Job[] = versions.flatMap((version) => only.flatMap((kind) => Array.from({ length: runs }, (_, run) => ({ version, kind, run, turns }))));
+  const results = new Map<Job, Result>();
+  const waiting = [...jobs];
+  const play = (job: Job): Promise<void> => new Promise((done, failed) => {
+    const child = fork(fileURLToPath(import.meta.url));
+    child.once('message', (r: Result) => { results.set(job, r); });
+    child.once('exit', () => (results.has(job) ? done() : failed(new Error(`${job.version} ${job.kind} ${job.run} stopped`))));
+    child.send(job);
+  });
+  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
+    for (let job = waiting.shift(); job !== undefined; job = waiting.shift()) await play(job);
+  }));
+  const share = (x: number): string => `${(100 * x).toFixed(1)}%`;
+  const whole = (x: number): string => String(Math.round(x));
+  const one = (x: number): string => x.toFixed(1);
+  const rows: [Kind, string, string, (x: number) => string][] = [
+    ['normal', 'scoreKept', 'keeps its place', share], ['normal', 'scoreEmpty', 'empty years', share], ['normal', 'scoreChanges', 'lead changes', whole], ['normal', 'scoreLeaders', 'different leaders', whole],
+    ['normal', 'scoreSmall', 'small countries in the top 10', whole], ['normal', 'scoreLink', 'link population and place', (x) => x.toFixed(2)], ['good', 'gains', 'places gained by good play', one],
+    ['normal', 'gdpKept', 'by GDP: keeps its place', share], ['normal', 'gdpEmpty', 'by GDP: empty years', share], ['normal', 'gdpChanges', 'by GDP: lead changes', whole], ['normal', 'gdpLink', 'by GDP: link population and place', (x) => x.toFixed(2)],
+    ['normal', 'world', 'world GDP, billion', (x) => whole(x / 1e9)], ['normal', 'population', 'population, million', (x) => whole(x / 1e6)], ['normal', 'largest', 'largest country, share of GDP', share], ['normal', 'overshadowed', 'with a neighbour of twice their GDP', whole],
+    ['normal', 'lowest', 'happiness, lowest', one], ['normal', 'middle', 'happiness, middle', one], ['normal', 'highest', 'happiness, highest', one], ['normal', 'happy', 'countries above +20', whole], ['normal', 'revolts', 'revolts', whole],
+    ['normal', 'single1', 'single wars won, equal money', share], ['normal', 'single1.5', 'single wars won, 1.5 times', share], ['normal', 'single2', 'single wars won, twice', share],
+    ['mixed', 'migrants', 'mixed: migrants, million', (x) => one(x / 1e6)], ['mixed', 'turnedAway', 'mixed: found no place, million', (x) => one(x / 1e6)], ['mixed', 'highestArrivals', 'mixed: most arrivals in a year', share], ['mixed', 'revolts', 'mixed: revolts', whole], ['mixed', 'happy', 'mixed: countries above +20', whole],
+    ['mixed', 'scoreEmpty', 'mixed: empty years', share], ['mixed', 'scoreChanges', 'mixed: lead changes', whole], ['mixed', 'world', 'mixed: world GDP, billion', (x) => whole(x / 1e9)],
+    ['wars', 'wars', 'wars: declared', whole], ['wars', 'byCapital', 'wars: ended by a capital', whole], ['wars', 'tribute', 'wars: with tribute', whole], ['wars', 'ended', 'wars: ended', whole], ['wars', 'stillFighting', 'wars: still fighting', whole], ['wars', 'warYears', 'wars: years, all together', whole], ['wars', 'foughtGdp', 'wars: GDP share of those that fought', share], ['wars', 'world', 'wars: world GDP, billion', (x) => whole(x / 1e9)],
+  ];
+  const wellPlaced = Object.keys(jobs.length > 0 ? results.get(jobs[0])?.places ?? {} : {});
+  const bySize = newGame(testSeed).countries.slice().sort((a, b) => people(b) - people(a)).map((c) => c.data.id).filter((_, i) => i % 10 === 5);
+  if (only.includes('good') && only.includes('normal') && wellPlaced.length > 0) {
+    for (const j of jobs) {
+      if (j.kind !== 'good') continue;
+      const plain = results.get(jobs.find((x) => x.version === j.version && x.kind === 'normal' && x.run === j.run) as Job) as Result;
+      const well = results.get(j) as Result;
+      well.numbers.gains = bySize.reduce((n, id) => n + plain.places[id] - well.places[id], 0) / bySize.length;
+    }
+  }
+  console.log(`| ${turns} turns, every run | ${versions.map((v) => v.split(':')[0]).join(' | ')} |`);
+  console.log(`|---|${versions.map(() => '---|').join('')}`);
+  for (const [kind, key, name, text] of rows) {
+    if (!only.includes(kind) || (key === 'gains' && !only.includes('normal'))) continue;
+    const cells = versions.map((v) => jobs.filter((j) => j.version === v && j.kind === kind).map((j) => text((results.get(j) as Result).numbers[key])).join(' / '));
+    console.log(`| ${name} | ${cells.join(' | ')} |`);
+  }
+}

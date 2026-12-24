@@ -22,13 +22,14 @@ import { lastTurnInputs, populationStage } from '../game/population.ts';
 import { economyStage } from '../game/production.ts';
 import { sanctionStage, type SanctionOrdersOf } from '../game/sanctions.ts';
 import { scienceShareStage, scienceStage, type ScienceOrdersOf } from '../game/science.ts';
+import type { Settings } from '../game/settings.ts';
 import { newGame, type GameState } from '../game/state.ts';
 import { systemStage, type RuleOrders } from '../game/systems.ts';
 import { tradeStage, type TradeOrder } from '../game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../game/turn.ts';
 import { battleStage, declareStage, warOrderStage, type DeclareOrdersOf, type DeclareResult, type WarOrderResult, type WarOrdersOf } from '../game/wars.ts';
 import { workforceStage } from '../game/workforce.ts';
-import type { CountryState, DepartmentKey } from '../game/world-turn1.ts';
+import type { CountryState, DepartmentKey, StartSystems } from '../game/world-turn1.ts';
 import { developmentPlan } from './dev-plan.ts';
 import { loanPlan } from './loan-plan.ts';
 
@@ -171,9 +172,10 @@ export function shortenLog(state: GameState, turns: number): void {
   state.calcLog.entries = state.calcLog.entries.filter((e) => e.turn >= first);
 }
 
-/** A new game, with the test plan or without orders; `keep` = turns of the log kept, null = all of them; loans need the plan. */
-export function playedGame(seed: number, withPlan: boolean, keep: number | null = turnsToKeep, withLoans: LoanChoice | TestOrders = false): PlayedGame {
-  const state = newGame(seed);
+/** A new game, with the test plan or without orders; `keep` = turns of the log kept, null = all of them; loans need the plan; `start` =
+ *  other settings and systems of government, for trials (scripts/measure.ts). */
+export function playedGame(seed: number, withPlan: boolean, keep: number | null = turnsToKeep, withLoans: LoanChoice | TestOrders = false, start: { settings?: Settings; systems?: StartSystems } = {}): PlayedGame {
+  const state = newGame(seed, start.settings, start.systems);
   const run = withPlan ? plannedStages(state, withLoans) : stages;
   return {
     state,
