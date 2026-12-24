@@ -337,7 +337,9 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5c | Length of war, war weariness, peace choices, no "adapt to my spies" | 13, 48 | weariness per year, fading | high | Done |
 | 5c-2 | Simple peace: one side proposes, the other answers yes or no (owner, 24 December 2026) | 48 | — | medium | Done |
 | 5d | Attack or stay home; extra food and oil for attackers; four groups on the map | 8, 48, 53 | supplies per soldier, loss of strength | high | Done |
-| 5e | Military satellites, an eighth force | 47 to 49 | price, what they see, losses in space | high | |
+| 5e | Military satellites, rare and expensive single objects, no force | 47 to 49 | price, science, what they see | high | Done |
+| 5e-2 | Sharing and selling what satellites see (added by the owner, 24 December 2026) | 17, 48, 49 | relation gain, limit per satellite | high | |
+| 5e-3 | Civil satellites as real objects (added by the owner, 24 December 2026) | 47, 48 | price, benefits | medium | |
 | 5f | Yearly report from the generals | 41, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
@@ -474,6 +476,19 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - With equal budgets and the split of the forces that nobody ordered (one fifth ground forces) fronts hardly move, as before this step. The AI (Phase 13) must build mostly ground forces.
 - Tests: `tests/attack.test.ts`, `tests/wars-game.test.ts` (its separate model has all of this); 38 rules broken on purpose, 35 caught; two of the others change nothing, one only matters in an exact tie.
 
+**Step 5e (built):** `src/game/satellites.ts` (goal, upkeep, building, materials), `satellite-terms.ts` (science needed, `satelliteBoost`, `spaceFight`), `satelliteView` in `knowledge.ts`, `spaceBattle` in `wars.ts`; setting `satellites`. State: `country.milSatellites`, `milSatelliteGoal`. Rules in section 48. Owner, 24 December 2026 (this replaced the first idea of an eighth force):
+- Order in a turn: `satelliteUpkeepStage` in stage 2 right after the upkeep of the forces (all money, no department; `calculate` checks it), `satelliteStage` before `warOrderStage`; `buildSatellites` in stage 4 right before `buildForces`; `spaceBattle` before each battle; the materials are bought inside `materialOrders`. Orders of a test game: `satellites` (the number wanted), `spaceAttack` in the war order.
+- ★ The order is a standing number; a lower one gives up nothing. ★ The oil of an attack comes first, then satellites, then forces. ★ Materials are bought only if next year's defence money will probably pay the price; a quarter more than needed. ★ Budget efficiency applies, the system and Transport do not. ★ Not part of `country.military`, of the power or of the 10% of a bombing campaign.
+- ★ "Rounded" = the first digit. What satellites see is never stored or logged; a spy report also shows the satellites.
+- Names on the page: Military space (`space`), Civil satellites (`satellites`), Military satellites; the keys in the code are unchanged.
+- Page: number wanted, "Research towards satellites" (Military space and Semiconductors get 5 times the share of the others), satellites that attack; "Seen by our satellites now" for every country; the Space field shows the number of satellites, `~` = rounded. The test opponents have none.
+- Log: `satelliteGoal`, `satelliteUpkeep`, `satellitesBuilt` (`built`, `forNextYear`), `spaceBattle` (one per side, own numbers), `satelliteBoost` in `battleLosses`. Yearly report: `satellites`.
+- The four known games are exactly as after step 5d with `settings.satellites` and the two values taken out; now the fingerprints are 0761e07f5b900c80 with the plan, e87935a120951219 without orders, 92eafaef624c0daf with loans, 32113eac350b07cc with disasters. Compare step 5e-2 with these.
+- Trial, all countries research towards satellites and want 5: with 5% or 10% defence 6 or 12 countries have some on turn 26, the first by turn 14; about 100 have the science but not the money.
+- Trial, single wars on land (capital within 5 years, 1.5 × the money): nobody has satellites 62%, only the attacker 76%, only the defender 47%, both 61%; 2 × 89 / 93 / 83 / 89%; equal money 1 to 6%. At 200 km across the sea 2 × 52 / 69 / 36 / 52%. Five satellites cost as much as 100,000 units, so they pay in battle only for the largest armies; for the others they are eyes.
+- Trial, 6 games of 34 turns (3 pairs with 34 to 37 wars each): every war ends, as often by a capital with and without satellites; world GDP, and that of the rich and of those that fought, shows no measurable change; 11 to 15 countries have satellites. Attacks in space were few (8 to 17 satellites gone in a game).
+- Tests: `tests/satellites.test.ts`, `tests/satellites-game.test.ts` (14 turns against a separate model); 33 rules broken on purpose, 32 caught, the last changes nothing.
+
 **Changes the owner asked for after step 5c (24 December 2026; 5c-2 and 5d are built; the others are planned and approved in their step):**
 - **5c-2, peace (built):** one side proposes, the other must answer yes or no; no = the war goes on. `peaceStage` in `peace.ts`: first the answers to last turn's offers (no answer = no), then new offers. ★ One offer a year in each war; if both offer in the same year, the attacked country's counts. ★ The payer is fixed when the offer is made and stays when the front moves. This replaces what step 5c says about offers that meet, conflict or lapse. A country without its own orders answers at once by `automaticAnswer`, which is behaviour, no rule (the AI replaces it in Phase 13): pays a tribute from 2 lost waves on; says no to peace without tribute while it holds 2 waves and has less than 5 years of weariness. On the page "Next turn" waits for the answer. The fingerprints are those of step 5c. 12 rules broken on purpose were all caught. Trial as in step 5c, with the peace proposals of the test opponent: again every war is over within 10 years (34% within 5); 10 of 150 end by a fallen capital, 47 with tribute, 93 without.
 - **5f, generals:** the report joins what the own troops saw and what the spies found; both make the suggestions better.
@@ -481,10 +496,11 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - **9, alliances:** in an alliance only the attacked country proposes and answers peace; its allies have no say, and when the war ends it ends for all of them.
 - **Ministers (section 45) and culture (section 51):** the owner's new ideas are noted there: popups only in a crisis, with proposed limits; popularity as a second condition of the World Wonder; union with a neighbour by referendum; cultural revolts in non-democracies, as a balance to the limits of democracies; countries won by culture never count for Domination. Culture still has no phase; it should come before the AI (Phase 13), after a design talk with the owner.
 
-**Steps 5e and 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
+**Steps 5e-2, 5e-3 and 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
 - **Results to keep** (first 5 years): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
-- **5e:** satellites see the units of a country, not its plan, budget or happiness; they are offensive and defensive and can destroy each other, but only in a war. The names of the sciences `space` (military) and `satellites` (civil) become clearer.
+- **5e-2 (proposed to the owner in step 5e):** a country shares for free or sells per year what its satellites see, except its own forces; free = +10 in the relation target while it lasts, a sale nothing; one receiver per satellite; no passing on; it ends with a war or a sanction between the two or when either cancels; countries without orders accept gifts and never buy. Sharing also raises culture, but only when culture exists.
+- **5e-3:** civil satellites cost and need about the same (Civil satellites level 3 instead of Military space 3); the science levels keep their effects, the satellites add benefits (ideas: harvests, transport); they can be shared and sold too. Astronauts only with space colonization.
 - **5f:** only what the country knows, with suggestions.
 - Later: tanks as a force of their own (less food and fewer soldiers, but a high price and more oil and iron); satellites against missiles and atomic bombs in step 8. Semiconductors stay a civil science with +3% air strength. A game lasts at most 500 turns; who wins on turn 500 is decided in Phase 14.
 
@@ -494,7 +510,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5e (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5e-2 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

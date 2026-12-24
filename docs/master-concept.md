@@ -890,7 +890,7 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Sub-branch | Effect per level | Trade-off or use |
 | --- | --- | --- |
 | Land, Sea, Air | +10% strength of their forces (section 48) | Air counts for bombers, drones and air defence |
-| Space | Missiles (level 3), atomic bombs (level 8, with Air 8) | It has no force of its own |
+| Military space (called Space elsewhere) | Missiles (level 3), military satellites (level 3, with Semiconductors 2), atomic bombs (level 8, with Air 8); a higher level wins in space | It has no force of its own |
 | Agriculture, Mining, Energy, Industry, Manufacturing, Services | +10% output of that sector | — |
 | Robotics | +10% output per worker in mining, industry, manufacturing | Fewer jobs, possible unemployment |
 | Semiconductors | +10% manufacturing output, +3% air strength | Needs rare earths |
@@ -898,7 +898,7 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Computing and networks | +10% services, trade and finance output, +5% counter-spying | Helps service economies, not industry |
 | Materials science | Capital wear lowered by 0.2 points per level, wonders 3% cheaper | Slow but lasting |
 | Renewable energy | +10% energy output from lithium and capital, no oil, gas or coal needed | Frees countries without oil; needs lithium |
-| Space and satellites | +5% spying power, −3% transport cost per km | Expensive early levels |
+| Civil satellites (called Space and satellites elsewhere) | +5% spying power, −3% transport cost per km | Expensive early levels |
 | Transport and logistics | −5% transport cost per km, +5% new military power per budget | Favours far-trading countries |
 | Medicine | −10% deaths in all age groups | Faster population growth |
 | Public health | −10% child deaths, +1.5 points to the services input of happiness | Happier, younger population |
@@ -956,7 +956,25 @@ Ships need a coast.
 
 Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, a battleship or carrier 6, one of the others 3. Space level 3 opens missiles: bombers do 50% more damage for one year, for 20,000 per bomber.
 
-**Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home.
+**Military satellites — Agreed (24 December 2026, values to test).** They are no force like the others but a few single objects with a very high price, so only strong countries can have them.
+
+| | |
+| --- | --- |
+| Price | 2 billion each (20,000 units of ground forces), paid from the defence money in one year |
+| Upkeep | 15% of the price a year; a satellite whose upkeep is not paid is lost |
+| Science | Military space level 3 and Semiconductors level 2 |
+| Materials | 40,000 rare earths, 20,000 lithium, 100,000 bauxite, 100,000 oil, bought a year ahead |
+| Soldiers | None, and nobody dies with a satellite. Space colonization may change this later, because it brings astronauts |
+
+- **They see** the forces and satellites of other countries as they are now, never the war plan, soldiers, science, budget or happiness: with 1 satellite those of the neighbours in rounded numbers, with 2 exactly, with 3 those of the whole world in rounded numbers, with 5 exactly.
+- **In a war** each satellite adds 2% to the strength of all own forces, at most 10%, in attack and defence.
+- **War in space** happens only between two countries at war, before the battle of the year, also when both armies stay at home. The yearly order says how many satellites attack. Each one is used up and destroys own Military space level ÷ the enemy's level satellites, only whole ones; no more are used than needed. Both sides strike at the same time.
+- Satellites built this year see at once, but help and fight only from the next year.
+- A country orders how many it wants; the order stands, so lost ones are replaced when money and materials allow. Without orders a country has none.
+
+**Sharing and selling what satellites see — Agreed idea (24 December 2026), built in a later step.** A country may share it with another for free, which raises their relation (and the giver's culture, once culture exists), or sell it for a price per year. Each satellite can serve one other country, and the receiver cannot pass it on. **Civil satellites** will be real objects with similar prices, science and materials; their benefits are decided in their own step.
+
+**Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home × satellites (up to 1.1).
 
 **Morale (changed on 24 December 2026, values to test)** starts at 100%, and these points are added; it never falls below 10%:
 
@@ -1119,12 +1137,12 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 | Result | Effect |
 | --- | --- |
-| Spying power higher than counter-spying | Success: full report on the target (the seven forces, soldiers, war plan and which forces attack, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
+| Spying power higher than counter-spying | Success: full report on the target (the seven forces, soldiers, military satellites, war plan and which forces attack, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
 | Equal or lower | Caught: the relation with the target drops by 10 at once |
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
 - **Steal technology:** +1 level in a sub-branch where the target is ahead, for half the research price in money, at most once per target every 5 turns and at most one stolen level a turn per country. It is always the next level; points already collected for it are lost.
-- Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions and trade agreements. Military strength stays hidden.
+- Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions and trade agreements. Military strength stays hidden, except from military satellites (section 48).
 
 **Agreed on 23 December 2026 (values to test):**
 
