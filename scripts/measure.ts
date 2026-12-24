@@ -10,6 +10,9 @@
 // - wars: every country has an army and up to 25 wars begin on turn 11. A conquered country is gone; its years no longer count.
 // - rounds (only when named: --only=rounds --turns=100): the worst case for conquest. Every country has an army and, from war.firstTurn on, whenever it
 //   is free it attacks its weakest neighbour if it has 1.5 times its GDP and 1.5 times its army; random loans too (Phase 12 step 7, trial 2).
+// - deter, strike (only when named, as rounds): constant wars with atomic bombs (Phase 12 step 8). Everybody spends 10% on defence, researches Air and
+//   Military space, wants 5 bombs and answers a strike with all it has. In deter a country strikes first only if its enemy has no bombs or holds two
+//   of its waves; in strike always. The same without bombs: <name>:atomicBombs.price=1e15.
 // What the numbers mean, for the ranking by the fair score (score.ts) and, for comparison, by GDP:
 // - boredom: share of all country years, from year 2, in which a country keeps its place; "empty" = and also has no new science level, no
 //   revolt and no food crisis;
@@ -33,7 +36,7 @@ import { planProblem, warPlans, type WarPlan } from '../src/game/war-terms.ts';
 import { battleStage, declareRefusal, warOrderStage } from '../src/game/wars.ts';
 import { systemKeys, type CountryState, type SubBranchKey } from '../src/game/world-turn1.ts';
 
-const kinds = ['normal', 'good', 'mixed', 'wars', 'rounds'] as const;
+const kinds = ['normal', 'good', 'mixed', 'wars', 'rounds', 'deter', 'strike'] as const;
 type Kind = (typeof kinds)[number];
 interface Job { version: string; kind: Kind; run: number; turns: number }
 type Numbers = Record<string, number>;
@@ -152,7 +155,9 @@ function measure(job: Job): Result {
   const good = job.kind === 'good' ? bySize.filter((_, i) => i % 10 === 5) : [];
   const systems = job.kind === 'mixed' ? Object.fromEntries(ids.map((id, i) => [id, systemKeys[i % 6]])) : Object.fromEntries(good.map((id) => [id, 'marketDemocracy' as const]));
   const base = 0.2 - 0.01 * job.run;
-  const armed = job.kind === 'wars' || job.kind === 'rounds' ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
+  const atomic = job.kind === 'deter' || job.kind === 'strike';
+  const constant = job.kind === 'rounds' || atomic;
+  const armed = job.kind === 'wars' || constant ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
   let rounds = 0; // wars declared in `rounds`
   const inWar = new Map<string, string>(); // attacker by attacker and enemy by enemy
   const own: TestOrders = {
@@ -164,7 +169,22 @@ function measure(job: Job): Result {
   };
   if (armed !== null) {
     own.forces = (g) => (_id) => (g.turn === 1 ? mostGround : null);
-    if (job.kind === 'rounds') {
+    if (atomic) {
+      const enough = (c: CountryState): boolean => (c.research.level.air ?? 0) >= s.atomicBombs.needsLevel.air && (c.research.level.space ?? 0) >= s.atomicBombs.needsLevel.space;
+      own.defence = (g) => () => (g.turn === 1 ? 0.1 : null);
+      own.science = (g) => () => (g.turn === 1 ? { air: 5, space: 5, semiconductors: 1, services: 1, computing: 1 } : null);
+      own.retaliation = (g) => () => (g.turn === 1 ? 5 : null);
+      own.atomicBombs = (g) => (id) => { const c = g.countries.find((x) => x.data.id === id) as CountryState; return c.atomicBombGoal === 0 && enough(c) ? 5 : null; };
+      own.war = (g) => (id) => {
+        const order = armed.war?.(g)(id) ?? null;
+        const war = Object.values(g.wars).find((w) => w.attacker === id || w.defender === id);
+        if (order === null || war === undefined) return order;
+        const [c, enemy] = [id, war.attacker === id ? war.defender : war.attacker].map((x) => g.countries.find((y) => y.data.id === x) as CountryState);
+        const lost = war.attacker === id ? -war.front : war.front;
+        return job.kind === 'strike' || enemy.atomicBombs === 0 || lost >= 0.5 ? { ...order, bombs: Math.min(c.atomicBombs, c.forces.bombers) } : order;
+      };
+    }
+    if (constant) {
       const loans = loanPlan(testSeed + job.run);
       own.repay = (g) => loans.repay(g);
       own.orders = (g) => loans.orders(g);
@@ -206,10 +226,12 @@ function measure(job: Job): Result {
   }
   const game = playedGame(testSeed, true, 2, own, { settings: s, systems });
   const g = game.state;
-  const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0, conquerorRevolts: 0, slowest: 0, absorbed: 0, debts: 0, missedInstalments: 0, left25: 0, left50: 0, left75: 0 };
+  const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0, conquerorRevolts: 0, slowest: 0, absorbed: 0, debts: 0, missedInstalments: 0, firstBomb: 0, owners50: 0, owners75: 0, owners: 0, everOwners: 0, strikes: 0, answers: 0, bombsFell: 0, bombDead: 0, bombDestroyed: 0, worstHarvest: 1, worstHunger: 0, bombWars: 0, bombWarsWon: 0, left25: 0, left50: 0, left75: 0 };
   let years = 0; // of all countries, from year 2
   const lists = { score: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() }, gdp: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() } };
   const science: number[] = ids.map(() => 0);
+  const owners = new Set<string>();
+  const struck = new Map<string, string>(); // wars in which a bomb was used first, and by whom
   for (let t = 1; t <= job.turns; t++) {
     const revolts = new Map(g.countries.map((c) => [c.data.id, c.revolt]));
     const started = performance.now();
@@ -233,6 +255,25 @@ function measure(job: Job): Result {
       }
     }
     for (const e of g.calcLog.entries) if (e.turn === g.turn - 1 && e.rule === conquestRule) n.debts += e.result.debts ?? 0;
+    let hungry = 0;
+    for (const c of g.countries) {
+      if (c.atomicBombs > 0) { owners.add(c.data.id); if (n.firstBomb === 0) n.firstBomb = t; }
+      n.worstHarvest = Math.min(n.worstHarvest, c.harvest);
+      hungry += c.food.shortage * people(c);
+    }
+    n.worstHunger = Math.max(n.worstHunger, hungry / g.countries.reduce((a, c) => a + people(c), 0));
+    const have = g.countries.filter((c) => c.atomicBombs > 0).length;
+    if (t === job.turns >> 1) n.owners50 = have;
+    if (t === (3 * job.turns) >> 2) n.owners75 = have;
+    n.owners = have;
+    for (const e of g.calcLog.entries) {
+      if (e.turn !== g.turn - 1) continue;
+      if (e.rule === 'atomicStrike') {
+        if (e.result.answer === 1) n.answers++; else { n.strikes++; const pair = [e.subject, (e.note as string).slice(3)].sort().join('|'); if (!struck.has(pair)) struck.set(pair, e.subject); }
+        n.bombsFell += e.result.arrived;
+      } else if (e.rule === 'atomicDamage') { n.bombDead += e.result.dead; n.bombDestroyed += e.result.destroyed; }
+    }
+    for (const [loser, x] of Object.entries(g.conquered)) if (x.turn === g.turn - 1 && struck.get([loser, x.conqueror].sort().join('|')) === x.conqueror) n.bombWarsWon++;
     if (t === job.turns >> 2) n.left25 = g.countries.length;
     if (t === job.turns >> 1) n.left50 = g.countries.length;
     if (t === (3 * job.turns) >> 2) n.left75 = g.countries.length;
@@ -258,6 +299,8 @@ function measure(job: Job): Result {
     }
     for (const c of g.countries) science[ids.indexOf(c.data.id)] = c.science;
   }
+  n.everOwners = owners.size;
+  n.bombWars = struck.size;
   const left = g.countries.map((c) => ids.indexOf(c.data.id));
   const sizes = placesOf(left.map((i) => people(start[i])));
   for (const k of ['score', 'gdp'] as const) {
@@ -324,6 +367,15 @@ if (process.send !== undefined) {
     ['rounds', 'scoreChanges', 'rounds: lead changes', whole], ['rounds', 'scoreLeaders', 'rounds: different leaders', whole], ['rounds', 'scoreSmall', 'rounds: small countries in the top 10', whole], ['rounds', 'scoreLink', 'rounds: link population and place', (x) => x.toFixed(2)],
     ['rounds', 'world', 'rounds: world GDP, billion', (x) => whole(x / 1e9)], ['rounds', 'population', 'rounds: population, million', (x) => whole(x / 1e6)],
   ];
+  const bombRows: [string, string, (x: number) => string][] = [
+    ['firstBomb', 'first bomb in turn (0 = never)', whole], ['owners50', 'countries with bombs at half', whole], ['owners75', 'at three quarters', whole], ['owners', 'at the end', whole], ['everOwners', 'countries that ever had one', whole],
+    ['strikes', 'first strikes', whole], ['answers', 'answers', whole], ['bombsFell', 'bombs that arrived', whole], ['bombWars', 'wars with a strike', whole], ['bombWarsWon', 'of them conquered by the first striker', whole],
+    ['bombDead', 'killed by bombs, million', (x) => one(x / 1e6)], ['bombDestroyed', 'machines destroyed, billion', (x) => whole(x / 1e9)], ['worstHarvest', 'worst harvest of the world', share], ['worstHunger', 'most food missing in the world', (x) => `${(100 * x).toFixed(2)}%`],
+  ];
+  const forRounds = rows.filter(([kind]) => kind === 'rounds');
+  for (const kind of ['deter', 'strike'] as const) {
+    rows.push(...bombRows.map(([key, name, text]): (typeof rows)[number] => [kind, key, `${kind}: ${name}`, text]), ...forRounds.map(([, key, name, text]): (typeof rows)[number] => [kind, key, name.replace('rounds', kind), text]));
+  }
   const wellPlaced = Object.keys(jobs.length > 0 ? results.get(jobs[0])?.places ?? {} : {});
   const bySize = newGame(testSeed).countries.slice().sort((a, b) => people(b) - people(a)).map((c) => c.data.id).filter((_, i) => i % 10 === 5);
   if (only.includes('good') && only.includes('normal') && wellPlaced.length > 0) {

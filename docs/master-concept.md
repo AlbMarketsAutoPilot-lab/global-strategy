@@ -864,7 +864,7 @@ Proposed limits, to be approved and tested when it is built:
 | Work | 10% or more of the workforce has no job |
 | Energy and materials | A sector stands still by 25% or more because something is missing |
 | Money | A loan instalment or tribute could not be paid in full |
-| War (built) | War is declared on the country, or only the wave of its capital is left |
+| War (built) | War is declared on the country, only the wave of its capital is left, atomic bombs fell on it, or its enemy has some; also in peace: spies found that a country has started to build atomic bombs |
 | Army (built) | Part of the upkeep could not be paid; during a war also: 10% or more of the soldiers or of the food and oil of an attack is missing, or 25% or more of a material for new forces |
 | Culture | A neighbour can propose a referendum (section 51) |
 | Immigration (built, on the test page) | More than 1% of the people arrived in a year: keep the doors open, or close them (section 8). It returns only if this is still happening 5 years later |
@@ -1007,8 +1007,8 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 | Materials | 40,000 rare earths, 20,000 lithium, 100,000 bauxite, 100,000 oil, bought a year ahead |
 | Soldiers | None, and nobody dies with a satellite. Space colonization may change this later, because it brings astronauts |
 
-- **They see** the forces and satellites of other countries as they are now, never the war plan, soldiers, science, budget or happiness: with 1 satellite those of the neighbours in rounded numbers, with 2 exactly, with 3 those of the whole world in rounded numbers, with 5 exactly.
-- **In a war** each satellite adds 2% to the strength of all own forces, at most 10%, in attack and defence.
+- **They see** the forces, satellites and atomic bombs of other countries as they are now, never the war plan, soldiers, science, budget, happiness or whether atomic bombs are being built: with 1 satellite those of the neighbours in rounded numbers, with 2 exactly, with 3 those of the whole world in rounded numbers, with 5 exactly.
+- **In a war** each satellite adds 2% to the strength of all own forces, at most 10%, in attack and defence, and stops 5% of the atomic bombs, at most 25%.
 - **War in space** happens only between two countries at war, before the battle of the year, also when both armies stay at home. The yearly order says how many satellites attack. Each one is used up and destroys own Military space level ÷ the enemy's level satellites, only whole ones; no more are used than needed. Both sides strike at the same time.
 - Satellites built this year see at once, but help and fight only from the next year.
 - A country orders how many it wants; the order stands, so lost ones are replaced when money and materials allow. Without orders a country has none.
@@ -1073,7 +1073,7 @@ An order is for one year. Spies only inform: the army always uses the plan that 
 
 **The battle — Agreed (23 December 2026, values to test).** Only power with soldiers fights. "Share" is a side's part of the two strengths that meet.
 
-- Air defence shoots down 80% × its share of the bombers and drones.
+- Air defence shoots down 80% × its share of the drones, but only 40% × its share of the bombers and 20% × of those with missiles (changed by the owner, 24 December 2026; before: 80% of all).
 - The survivors destroy 70% × their share of the ground forces, and half of the drones used are gone.
 - Ground forces lose 30% × the enemy's share.
 - **Economy (value to test):** only a bombing campaign hits it. Every bomber that survives the air defence destroys 100,000 (its own price) × its air strength of machines, mines and infrastructure, missiles add 50%; at most 10% of the enemy's a year.
@@ -1127,14 +1127,24 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 **Who fights:** every country fights with its own forces. Military allies and the protector of a vassal must join when the ally or vassal is attacked (section 23). If a helper loses, only it is conquered.
 
-**Atomic bombs — Agreed (a deterrent; values to test).**
+**Atomic bombs — Agreed (a rare and expensive deterrent; changed by the owner, 24 December 2026; values to test).** Built, kept and lost like military satellites (single objects, a number wanted that stands until changed).
 
-- Needs Air level 8 and Space level 8, uranium, bombers, 50 million per bomb and a yearly upkeep. Others learn of them only by spying.
-- No dice: the share of bombers shot down is the share of bombs that do not arrive.
-- Each bomb that arrives destroys 30% of the enemy's forces, kills 3% of its people, destroys 10% of its machines, mines and infrastructure, and lowers its food by 20% for 10 turns. A conqueror inherits the ruins.
-- A country can order automatic retaliation: its bombs start in the same year, even if it is being destroyed.
-- The user pays: −40 in the relation target with every country for 20 turns, all its alliances and vassalages end, −20 happiness for 10 turns, and no Diplomacy victory.
-- From the third bomb within 10 turns, each one lowers food in the whole world by 1% for 5 turns.
+| | |
+| --- | --- |
+| Science | Air level 8 and Military space level 8 |
+| Price | 5 billion each; only the richest few countries can pay it |
+| Upkeep | 10% of the price a year (500 million); a bomb whose upkeep is not paid is lost |
+| Materials | 2,000 units of uranium (section 53), bought a year ahead; power plants do not burn it |
+
+- **Use:** only on the enemy of a war, from its first year of battle on, at any distance, also when both armies stay at home. Each bomb needs a bomber that can fight and is used up. A bomb built this year can be used from the next.
+- **Order of a year:** new bombs are built, peace, spies, battle in space, the bombs of both sides at the same time, the normal battle with what is left, conquest. If a capital falls the winner inherits the ruins; the bombs of a conquered country are destroyed.
+- **No dice:** air defence stops 10% × its share, and the bomber is lost too; each military satellite of the target stops 5% of the rest, at most 25%. Then whole bombs arrive.
+- **Each bomb that arrives** takes, of what is still there: 30% of all forces with their soldiers; 10% of all workers outside farms and the army, with the people of working age who belong to them; 3% of the children and the elderly; 30% of all machines, mines and infrastructure. Nobody bombs farms: farmland, farmers and farm machines are not hit.
+- **Retaliation:** a standing order, "answer with up to N bombs". It starts in the same year, also if no bomb of the enemy arrives and even if the country is being destroyed. A country that strikes by order and is struck sends the larger number.
+- **The user pays:** −40 in the relation target with every country for 20 turns, on top of the −50 for the war; −20 happiness for 10 turns; all its alliances (and vassalages, once they exist) end at once; no Diplomacy victory, for ever. A second use starts the years again but adds nothing. A country that only answers in the same year pays nothing.
+- **World:** from the third bomb that arrives within 10 turns, each one lowers the harvests of the whole world by 1% in the 5 years after it.
+- **Who knows it:** spies see the bombs, the new ones a country has started to build, and the number that answers a strike. Military satellites see only the number of bombs (rounded or exact, as with forces), never whether new ones are started. Every use is public.
+- **The Minister of Defence** shows in a war how many of our bombs would arrive and what is known of the enemy's, and suggests retaliation, satellites or air defence, never to strike first. Three crises open his popup: bombs fell on us; the enemy of a war has bombs; our spies found, also in peace, that a country has started to build some.
 
 **Conquest and peace — Agreed.** A country is conquered only when its capital falls. A war settled by a peace agreement means no conquest: the loser stays independent.
 
@@ -1194,7 +1204,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 | Result | Effect |
 | --- | --- |
-| Spying power higher than counter-spying | Success: full report on the target (the seven forces, soldiers, military satellites, war plan and which forces attack, atomic bombs, science levels, budget, happiness), and actions can be bought that turn |
+| Spying power higher than counter-spying | Success: full report on the target (the seven forces, soldiers, military satellites, war plan and which forces attack, atomic bombs, those just started and the order for retaliation, science levels, budget, happiness), and actions can be bought that turn |
 | Equal or lower | Caught: the relation with the target drops by 10 at once |
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
@@ -1514,7 +1524,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Decisions | Sanctions, war, spying, diplomacy and trade stay with each single country |
 | Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war; the relation must be 50 first and never falls below 50 while it lasts |
 | Duty to defend | Only when the ally or vassal is attacked; it does not pass on |
-| War | Seven forces, one secret war plan a year, a front in four waves with the capital last; no fixed end: a war ends when a capital falls, by agreed peace, or when an army worn out by war weariness gives up (24 December 2026); atomic bombs as a deterrent (23 December 2026) |
+| War | Seven forces, one secret war plan a year, a front in four waves with the capital last; no fixed end: a war ends when a capital falls, by agreed peace, or when an army worn out by war weariness gives up (24 December 2026); atomic bombs as a rare deterrent (23 December 2026; 5 billion each and much more damage to the economy and the workers, but not to farms, 24 December 2026) |
 | Game screen | Neighbours on the big map, the world map and a view of the capital beside it; the design of the capital is open (section 44) |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
 | Independence | Only by an uprising, only for countries run by the computer |
