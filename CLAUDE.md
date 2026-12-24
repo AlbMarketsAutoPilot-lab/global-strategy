@@ -334,6 +334,10 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | Done |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | Done |
 | 5b | Armies on the big map (added by the owner, 23 December 2026); starts with a test picture | 44, 48 | look of the icons, stars, numbers | medium | Done |
+| 5c | Length of war, war weariness, peace choices, no "adapt to my spies" | 13, 48 | weariness per year, fading | high | |
+| 5d | Attack or stay home; extra food and oil for attackers; four groups on the map | 8, 48, 53 | supplies per soldier, loss of strength | high | |
+| 5e | Military satellites, an eighth force | 47 to 49 | price, what they see, losses in space | high | |
+| 5f | Yearly report from the generals | 41, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
 | 8 | Atomic bombs | 47 to 49 | all | high | |
@@ -441,13 +445,22 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Scene: 2 seconds, only on the big map, only for wars that go on and had a battle. Planes for a bombing campaign, ships for the side that held land across the sea; both are public (`battle` in `WarView`). A click, zoom or move ends it; none with "reduce motion". On a phone size with a processor 4 times slower: about 17 ms a picture.
 - Tests: `tests/armies.test.ts`; 7 rules broken on purpose were all caught.
 
+**Steps 5c to 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
+- Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
+- **5c:** a war has no fixed end: it ends when the capital falls or both sides agree on peace. War weariness lowers happiness slowly in years 1 to 5 and steeply after that, most in democracies; it hits the side that fights on foreign land, passes to the other side when the front crosses the border, and fades slowly after a war, so war after war hurts more. The side on foreign land may offer "withdrawal, the defender pays tribute" or "withdrawal without conditions", the other side "end the war and pay tribute" or "end the war without conditions"; the other side must accept. `adapt` is removed. Tribute, truce, vassals and conquest stay the same.
+- **5c, results to keep** (they count only the first 5 years of a war, so a trial of longer wars is needed): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
+- **5d:** the player chooses which forces attack and which stay home; on defence all fight. Attacking soldiers need extra food and oil, more across the sea; missing supplies weaken them. The map shows Land, Sea, Air and Space; the single forces stay in the calculation and in the inventory.
+- **5e:** satellites see the units of a country, not its plan, budget or happiness; they are offensive and defensive and can destroy each other, but only in a war. The names of the sciences `space` (military) and `satellites` (civil) become clearer.
+- **5f:** only what the country knows, with suggestions.
+- Later: tanks as a force of their own (less food and fewer soldiers, but a high price and more oil and iron); satellites against missiles and atomic bombs in step 8. Semiconductors stay a civil science with +3% air strength. A game lasts at most 500 turns; who wins on turn 500 is decided in Phase 14.
+
 Waiting: when the AI makes war (Phase 13); the full game screen and the design of the capital, which the owner decides in a design step before Phase 15 (section 44); elections, dark ages, national heroes, culture.
 
 Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 6 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5c (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
