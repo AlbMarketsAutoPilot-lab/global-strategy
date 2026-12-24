@@ -272,6 +272,9 @@ Each turn:
 3. **Ageing:** 1/15 of children become working age; 1/45 of working age become elderly.
 4. **Emigration** (H below 0) = population × |H| ÷ 2,000. Skilled workers are twice as likely to leave as their share of the workforce (brain drain).
 5. **Immigration** (H above +20): all of the world's emigrants that turn go to countries with H above +20, divided in proportion to (H − 20) × population. Migrants are working age and keep their skills. Nobody is created or lost.
+   - **Border policy (owner, 24 December 2026, to test).** Every country chooses open doors or no immigration, and can change it every year. Without an order the doors are open. People can always leave. Who takes no immigrants is public. (Closing the borders to tourists and spies, section 46, is another rule.)
+   - **At most 3% a year.** No country takes in more than 3% of its people in one year. Who does not fit goes to the other countries with open doors, in the same proportion; who finds no place anywhere stays home, the same share in every country that people leave.
+   - **Fast immigration costs happiness.** Each percent above 1% in a year costs 5 points of happiness, in that year only (section 13).
 
 Example: 10 million people, H = 40, enough food, health level 0, 20,000 immigrants.
 
@@ -283,6 +286,14 @@ Example: 10 million people, H = 40, enough food, health level 0, 20,000 immigran
 | Ageing | −166,667 | +166,667 / −144,444 | +144,444 |  |
 | Immigration |  | +20,000 |  |  |
 | End of turn | 2,506,733 | 6,522,723 | 1,084,444 | 10,113,900 |
+
+**Quality of life (owner, 24 December 2026, to test).** The fewer people a country has, the better they live and the more each of them makes:
+
+```latex
+\text{Quality of life} = \left(\frac{57{,}842{,}090}{\text{population}}\right)^{0.1}, \quad \text{at most } 1.5
+```
+
+57,842,090 is the average population of the 140 countries at the start. The number is fixed for a year, from the people at its start. It multiplies the output per worker of every sector except agriculture, mining and energy, which depend on land, ore and power plants. India gets −28%, a country half as large as India −22%, an average country 0, Iceland +50%. It also gives or takes happiness (section 13). It lets small countries reach the top by good play, without changing their real people and resources.
 
 Growth is +1.1% per year. Without wars or crises the elderly share rises slowly toward about 20%.
 
@@ -451,7 +462,7 @@ Equal to the world average gives 0; 1.5× gives +20; 2× gives +33; 3× gives +5
 \text{Happiness} = \frac{\sum (\text{weight} \times \text{score})}{\sum \text{weights}}
 ```
 
-Direct modifiers are added afterwards: Wellbeing +1 per level, war weariness (section 48; both before the food cap), Public health +1.5 to the services score, spy actions, and events. Unrest from foreign agents (section 49) is taken off last, after the food cap, for that turn only; happiness never falls below −100.
+Direct modifiers are added afterwards: Wellbeing +1 per level, quality of life 10 × (factor − 1) (section 8; Iceland +5, India −3), fast immigration −5 for each percent of arrivals above 1% in that year (section 8), war weariness (section 48; all before the food cap), Public health +1.5 to the services score, spy actions, and events. Unrest from foreign agents (section 49) is taken off last, after the food cap, for that turn only; happiness never falls below −100.
 
 Turn 1 (everything at world average, fed, no unemployment, 20% tax, peace): Market Democracy +19, Military Rule +11. Later example, Market Democracy with income 1.5×, unemployment 8%, tax 25%, services 1.2×, housing 0.8×, peace and culture 2×: happiness +11.1; the same country under Military Rule +2.2, still safe above its −30 revolt threshold.
 
@@ -835,6 +846,7 @@ Proposed limits, to be approved and tested when it is built:
 | Money | A loan instalment or tribute could not be paid in full, or the upkeep of the army |
 | War | War is declared on the country, or only the wave of its capital is left |
 | Culture | A neighbour can propose a referendum (section 51) |
+| Immigration (built, on the test page) | More than 1% of the people arrived in a year: keep the doors open, or close them (section 8). It returns only if this is still happening 5 years later |
 
 Science has no crisis, so it never opens a popup. A crisis opens a popup once, when it starts, and again only if it has doubled or is still there after 5 turns. Several crises in one turn share one popup.
 
@@ -1386,6 +1398,7 @@ The game is open-ended with five victory targets. The first country to reach one
 - **Science:** The project can start only after reaching level 20 in all 5 health sub-branches and 300 total levels across all sub-branches (of 460 possible). It needs 300,000 research points and at least 20 turns. It is very expensive in money, scientists and rare resources, takes many turns and cannot be sped up. "Colonize space" is one of the normal discoveries, not a victory.
 - **Culture:** one World Wonder, open to every country, built by a country (culture is a country responsibility). It can start only when the country's culture is above a high threshold; if culture falls below it, building pauses. Very expensive, many turns, cannot be sped up.
 - **Turn limit:** 250 turns as a starting value, open for testing; the player can switch it off for an endless game. At the limit the final score decides: each country gets 0–100 in each ranking (economy, science, military, culture, diplomacy, happiness), scaled against the world's best; the score is the average, equal weights.
+- **Fair score (owner, 24 December 2026; shown as a ranking on the test page, decides no victory yet).** Economy counts total GDP and GDP per person half each, so that a small country can lead too; science counts the sum of all levels; relations count the countries with a relation of 50 or more. Below 0 counts as 0. Military and culture join in their phases.
 
 The percentages (90%, two thirds, 30%) and the thresholds for the two projects are starting values, set by testing.
 

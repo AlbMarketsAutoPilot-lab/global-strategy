@@ -44,7 +44,7 @@ test('a war from the page: orders, what the page may know, the opponent and the 
   for (const c of views) assert.equal(c.own !== null, c.id === 'germany', c.id);
   assert.deepEqual(views.filter((c) => c.report !== null).map((c) => c.id), v.year?.spying.reports.map((r) => r.target));
   for (const c of views.filter((x) => x.id !== 'germany' && x.report === null)) {
-    assert.deepEqual(Object.keys(c), ['id', 'name', 'population', 'gdp', 'gdpPerPerson', 'taxRate', 'system', 'known', 'own', 'report', 'seen']);
+    assert.deepEqual(Object.keys(c), ['id', 'name', 'population', 'gdp', 'gdpPerPerson', 'taxRate', 'system', 'known', 'qualityOfLife', 'own', 'report', 'seen']);
     assert.equal(c.seen, null, 'no satellites');
     assert.deepEqual(Object.keys(c.known), ['bordersClosed', 'alliances', 'sanctions', 'sanctionedBy', 'tradeAgreements', 'wars', 'peaces']);
   }
