@@ -29,6 +29,7 @@ import { noForces, soldiersFor, soldiersOf, totalPower, upkeepPlan, upkeepReason
 import { roundDown, skillKeys, unitOf, type PlaceKey } from './ledger.ts';
 import { dearestTransport, dugIn, researchClaim, researchStore } from './metals.ts';
 import type { Settings } from './settings.ts';
+import { expectedSatellites, builtNow, satelliteMaterials, satellitesMoney, satelliteStore } from './satellites.ts';
 import { suppliesMoney, supplyOil } from './supplies.ts';
 import { systemRules } from './systems.ts';
 import type { TradeOrder } from './trade.ts';
@@ -163,7 +164,7 @@ export function payablePower(state: GameState, c: CountryState): Forces {
     for (const k of forceKeys) p[k] = roundDown((money * (split[k] ?? 0) * boost) / s.forces.kinds[k].price, 1);
     return p;
   };
-  const aside = suppliesMoney(state, c); // next year's oil for the attack comes first (supplies.ts)
+  const aside = suppliesMoney(state, c) + satellitesMoney(state, c); // next year's oil for the attack comes first, then satellites
   if (aside >= budget) return none();
   const fits = (money: number): boolean => { const p = powerFor(money); return forcesPrice(state, c, p).paid + materialsMoney(state, c, p) + aside <= budget; };
   if (fits(budget)) return powerFor(budget);
@@ -204,10 +205,11 @@ const freeSoldiers = (state: GameState, c: CountryState): number => soldiersOf(c
 
 /** Whole units the forces take this turn before the factories, if `coming` is still dug and research takes its metals first. */
 export function forcesClaim(state: GameState, c: CountryState, coming: Partial<Record<ResourceKey, number>>): Needs {
-  const { power } = possiblePower(state, payablePower(state, c), (r) => c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r), freeSoldiers(state, c));
+  const forSatellites = c.milSatelliteGoal > c.milSatellites && builtNow(state, c.data.id) === null ? satelliteMaterials(state, expectedSatellites(state, c, coming).now) : {};
+  const { power } = possiblePower(state, payablePower(state, c), (r) => c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r) - (forSatellites[r] ?? 0), freeSoldiers(state, c));
   const out: Needs = {};
   for (const r of resourceKeys) {
-    const n = roundUp(materialNeed(r, power, state.settings), unitOf(state, r));
+    const n = roundUp(materialNeed(r, power, state.settings), unitOf(state, r)) + (forSatellites[r] ?? 0);
     if (n > 0) out[r] = n;
   }
   // Then the oil of this year's attack (supplies.ts), as far as it is there.
@@ -286,27 +288,30 @@ export function buildForces(state: GameState, c: CountryState): void {
 }
 
 /** Stage 8: what the defence departments buy for next turn: the materials of as much power as this turn's money could buy, and
- *  settings.forces.materialMargin more, less what the own mines dug this turn beyond the needs of research. */
+ *  settings.forces.materialMargin more, and those of next year's satellites, less what the own mines dug this turn beyond the needs of research. */
 export function materialOrders(state: GameState): TradeOrder[] {
   const wanted = new Map<string, Forces>();
+  const satellites = new Map<string, number>();
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
+    if (entries[i].rule === 'satellitesBuilt' && entries[i].result.forNextYear > 0) satellites.set(entries[i].subject, entries[i].result.forNextYear);
     if (entries[i].rule !== 'forcesBuilt') continue;
     const p = none();
     for (const k of forceKeys) p[k] = entries[i].inputs[`${k}Wanted`] ?? 0;
     wanted.set(entries[i].subject, p);
   }
-  if (wanted.size === 0) return [];
+  if (wanted.size + satellites.size === 0) return [];
   const dug = dugIn(state, state.turn);
   const forResearch = researchStore(state);
   const out: TradeOrder[] = [];
   for (const c of state.countries) {
     const id = c.data.id;
     const power = wanted.get(id);
-    if (power === undefined) continue;
+    const orbit = satellites.get(id) ?? 0;
+    if (power === undefined && orbit === 0) continue;
     for (const r of resourceKeys) {
       const own = roundDown(Math.min(dug.get(id)?.[r] ?? 0, capacityThisTurn(state, c, r)), unitOf(state, r));
-      const amount = materialStore(state, r, power) - Math.max(0, own - forResearch(id, r));
+      const amount = materialStore(state, r, power ?? none()) + satelliteStore(state, orbit, r) - Math.max(0, own - forResearch(id, r));
       if (amount > 0 && state.prices[r] !== undefined) out.push({ countryId: id, resource: r, amount });
     }
   }

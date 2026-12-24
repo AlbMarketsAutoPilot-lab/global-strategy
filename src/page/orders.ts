@@ -84,7 +84,7 @@ const offerText = (p: PlayerView, tribute: boolean): string => (p.war?.abroad ==
 const planText = (): string => {
   const w = waiting.war;
   if (!w) return '';
-  return `${words(w.plan)}${w.missiles ? ', with missiles' : ''}`;
+  return `${words(w.plan)}${w.missiles ? ', with missiles' : ''}${w.spaceAttack ? `, ${w.spaceAttack} satellites attack` : ''}`;
 };
 function drawList(): void {
   const box = document.getElementById('orders') as HTMLElement;
@@ -97,6 +97,8 @@ function drawList(): void {
   if (waiting.peace?.accept) lines.push(['peace', 'Yes to the peace']);
   if (waiting.peace?.refuse) lines.push(['peace', 'No to the peace']);
   if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
+  if (waiting.satellites !== undefined) lines.push(['satellites', `Military satellites: ${waiting.satellites}`]);
+  if (waiting.spaceResearch !== undefined) lines.push(['spaceResearch', waiting.spaceResearch ? 'Research towards satellites' : 'Equal research for all civil sciences']);
   if (waiting.forces) lines.push(['forces', 'New split of the defence money']);
   if (waiting.spying) {
     const targets = Object.keys(waiting.spying).filter((k) => k !== 'counterSpying');
@@ -188,7 +190,18 @@ function warPlan(p: PlayerView): HTMLElement[] {
   return [heading(`War plan against ${nameOf(p.war.enemy)}`), field('Plan for next year', choice), ...shares,
     hint(p.war.abroad === p.id ? 'We stand on foreign land: only those who attack fight there. If all stay home, the army goes back to the border.' : p.war.abroad === null ? 'With a strong defence nobody attacks. Attackers fight alone; on our own land everybody fights.' : 'The enemy stands on our land: everybody fights, and pushes it back to the border at most.'),
     ...(needs ? [hint(`If all attack, next year needs ${short(needs.food)} more food and ${short(needs.oil)} oil; ${short(needs.oilInStock)} oil is in stock. The defence department buys oil a year ahead.`)] : []),
-    field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems];
+    field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems,
+    ...(p.satellites.now > 0 ? [field(`Satellites that attack enemy satellites, of ${p.satellites.now} (each is used up)`, numberInput(waiting.war?.spaceAttack ?? 0, p.satellites.now, (n) => set({ spaceAttack: Math.round(n) })))] : [])];
+}
+
+function satellites(p: PlayerView): HTMLElement[] {
+  const s = p.satellites;
+  const goal = numberInput(waiting.satellites ?? s.goal, 99, (n) => { waiting.satellites = Math.round(n); });
+  goal.disabled = s.problem !== '' && s.goal === 0;
+  const on = waiting.spaceResearch ?? s.researching;
+  return [heading(`Military satellites (${s.now} now)`), field('How many we want', goal),
+    ...(s.problem === '' ? [] : [hint(`${s.problem}.`.replace('satellites', 'Satellites')), field('Research towards satellites', tick(on, '', (is) => { if (is === s.researching) delete waiting.spaceResearch; else waiting.spaceResearch = is; }))]),
+    hint(`${short(s.price)} each, paid from the defence money in one year, and ${short(s.upkeep)} upkeep a year. The materials are bought a year ahead. They see forces: 1 of neighbours, rounded; 2 exact; 3 of the whole world, rounded; 5 exact. Each adds 2% strength in a war, at most 10%.`)];
 }
 
 function lastYear(p: PlayerView): HTMLElement[] {
@@ -199,6 +212,13 @@ function lastYear(p: PlayerView): HTMLElement[] {
   const rows: [string, string][] = [];
   if (y.army.paid > 0) rows.push(['New forces', some(y.army.built)]);
   if (y.army.shortOf !== '') rows.push(['Short of', y.army.shortOf]);
+  const o = y.satellites;
+  if (o.built > 0) rows.push(['New satellites', plain(o.built)]);
+  if (o.shortOf !== '') rows.push(['Satellites: short of', o.shortOf.split(', ').map((k) => words(k).toLowerCase()).join(', ')]);
+  if (o.unpaid > 0) rows.push(['Satellites lost, upkeep not paid', plain(o.unpaid)]);
+  if (o.used > 0) rows.push(['Satellites used up in the attack', plain(o.used)]);
+  if (o.lost > 0) rows.push(['Satellites lost to the enemy', plain(o.lost)]);
+  if (o.destroyed > 0) rows.push(['Enemy satellites destroyed', plain(o.destroyed)]);
   if (y.army.upkeepDue > 0) rows.push(['Upkeep paid', `${short(y.army.upkeepPaid)} of ${short(y.army.upkeepDue)}`]);
   for (const w of y.wars) {
     const b = w.battle;
@@ -239,7 +259,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   return [...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
-    heading('Split of the defence money, % (forces now)'), ...rows,
+    heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p),
     ...(p.war === null && turnsPlayed < 10 ? [hint('The first war can be declared on turn 11. Click a neighbour to declare it.')] : [])];
 }
 

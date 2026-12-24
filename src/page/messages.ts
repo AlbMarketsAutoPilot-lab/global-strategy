@@ -1,6 +1,6 @@
 // What the test page and the game beside it say to each other (Phase 8b).
 import type { PlayerOrders } from '../dev/player.ts';
-import type { PublicData, SpyReport } from '../game/knowledge.ts';
+import type { PublicData, SatelliteView, SpyReport } from '../game/knowledge.ts';
 import type { EconomicSectorKey } from '../game/ledger.ts';
 import type { YearlyReport } from '../game/report.ts';
 import type { PeaceOffer, WarPlan } from '../game/war-terms.ts';
@@ -32,6 +32,8 @@ export interface CountryView {
   own: OwnView | null;
   /** The player's valid spy report on it. */
   report: SpyReport | null;
+  /** What the player's satellites see of it now. */
+  seen: SatelliteView | null;
 }
 
 /** What a country does not tell others. */
@@ -60,6 +62,8 @@ export interface PlayerView {
   usable: Record<ForceKey, boolean>;
   soldiers: number;
   soldiersNeeded: number;
+  /** Military satellites: now, ordered, why none can be ordered ('' = they can), and whether research goes towards them. */
+  satellites: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean };
   /** Countries its agents spy on. */
   spiesOn: string[];
   /** Why war cannot be declared next turn on each neighbour, '' = it can; other countries cannot be attacked. */
@@ -77,7 +81,7 @@ export interface PlayerView {
   attackNeeds: { food: number; oil: number; oilInStock: number } | null;
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites'> | null;
 }
 
 /** A war, as everyone sees it. */
@@ -89,7 +93,7 @@ export interface WarView {
   front: number;
   /** Across the sea: only then ships fight. */
   bySea: boolean;
-  /** Both armies as the played country knows them; null = no valid spy report. */
+  /** Both armies as the played country knows them; null = no valid spy report and no satellites that see it. */
   armies: { attacker: ArmyView | null; defender: ArmyView | null };
   /** What everyone saw of last turn's battle: who flew a bombing campaign, and who held land across the sea; null = no battle. */
   battle: { bombing: string[]; crossed: string | null } | null;
@@ -98,14 +102,19 @@ export interface WarView {
 /** An army at the front (Phase 12 step 5b). */
 export interface ArmyView {
   forces: Record<ForceKey, number>;
-  soldiers: number;
+  /** Military satellites. */
+  satellites: number;
+  /** Forces and satellites as the own satellites see them now, exact or rounded; null = own numbers or those of the spy report. */
+  sight: 'exact' | 'rounded' | null;
+  /** From here on null = not known, because there is no spy report. */
+  soldiers: number | null;
   /** The units at the front of an army on the attack, the rest is at home; null = it defends itself with everything. */
   attacking: Record<ForceKey, number> | null;
   /** For the next battle, 1 = normal, and what it is made of. Of an enemy the weariness and the supplies are not known (null). */
-  morale: number;
-  parts: { science: number; happiness: number; victory: number; weariness: number | null; supplies: number | null };
-  levels: Record<'land' | 'air' | 'sea' | 'space', number>;
-  /** The turn of the spy report; null = the numbers of now. */
+  morale: number | null;
+  parts: { science: number; happiness: number; victory: number; weariness: number | null; supplies: number | null } | null;
+  levels: Record<'land' | 'air' | 'sea' | 'space', number> | null;
+  /** The turn of the spy report; null = own numbers of now, or no report. */
   reportTurn: number | null;
 }
 

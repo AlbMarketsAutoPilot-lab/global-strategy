@@ -35,12 +35,13 @@ import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, resea
 import { earlyPayment, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
 import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
 import { totalPower, upkeepPlan, upkeepReason, upkeepRule } from './force-terms.ts';
+import { satelliteUpkeepPlan, satelliteUpkeepReason, satelliteUpkeepRule } from './satellite-terms.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
   'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen', 'happiness',
-  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears',
+  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
@@ -280,7 +281,7 @@ export interface Calculation {
   inputs: Record<string, number>;
   result: Record<string, number>;
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
-   *  department that pays (except inflation on the reserve, payments of loans, tribute and the upkeep of the forces); what that department may still spend goes down by the same amount. */
+   *  department that pays (except inflation on the reserve, payments of loans, tribute and the upkeep of the forces and satellites); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100, the front of a war from −1 to 1. */
   sets?: { address: string; value: number }[];
@@ -289,7 +290,7 @@ export interface Calculation {
 }
 
 /** Only these calculations may take money from a country without a department: inflation on the reserve, which is a loss and not a
- *  payment (Phase 6 step 5b, budget.ts), loans, tribute and the upkeep of the forces (below). */
+ *  payment (Phase 6 step 5b, budget.ts), loans, tribute and the upkeep of the forces and satellites (below). */
 export const inflationRule = 'reserveInflation';
 export const inflationReason = 'inflation on the reserve';
 
@@ -352,6 +353,17 @@ function upkeepSets(state: GameState, calc: Calculation): { address: string; val
   return less.length === 0 ? [] : [...less, { address: `${calc.subject}.military`, value: totalPower(kept) }];
 }
 
+/** The same for the satellites, which are paid right after the forces (satellite-terms.ts). */
+function satelliteSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
+  if (calc.rule !== satelliteUpkeepRule) return null;
+  const c = findCountry(state, calc.subject);
+  const { paid, kept } = satelliteUpkeepPlan(c, state.settings, c.money);
+  const m = calc.moves ?? [];
+  const right = paid === 0 ? m.length === 0 : m.length === 1 && m[0].from === `${calc.subject}.money` && m[0].to === 'outside.economy.money' && m[0].amount === paid && m[0].reason === satelliteUpkeepReason && m[0].department === undefined;
+  if (!right) throw new Error(`${satelliteUpkeepRule} of ${calc.subject} must be one move of ${paid} from its money to outside.economy.money with the reason "${satelliteUpkeepReason}"`);
+  return kept === c.milSatellites ? [] : [{ address: `${calc.subject}.milSatellites`, value: kept }];
+}
+
 /** Is this the yearly tribute (section 11: automatic, after the loan and before the upkeep)? Then its moves must be exactly those of the
  *  terms (peace-terms.ts) for the money it had (inputs.money). Returns the years of peace left and missed as values to set, else null. */
 function tributeSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
@@ -408,7 +420,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
   const inflation = isInflation(calc);
-  const loan = inflation ? null : loanSets(state, calc) ?? tributeSets(state, calc) ?? upkeepSets(state, calc);
+  const loan = inflation ? null : loanSets(state, calc) ?? tributeSets(state, calc) ?? upkeepSets(state, calc) ?? satelliteSets(state, calc);
   const sets = [...(calc.sets ?? []), ...(loan ?? []), ...(inflation || loan !== null ? [] : departmentSets(state, calc.moves ?? []))];
   const slots: ValueSlot[] = [];
   for (const s of sets) {

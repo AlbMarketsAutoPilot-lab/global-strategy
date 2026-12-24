@@ -29,6 +29,7 @@ import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
 import { capacityUnitCost, minedKeys } from './extraction.ts';
+import { satelliteBoost, spaceFight } from './satellite-terms.ts';
 import { soldiersFor, soldiersOf, totalPower, type Forces } from './force-terms.ts';
 import { roundDown, skillKeys, splitAmount, unitOf } from './ledger.ts';
 import { makePeace } from './peace.ts';
@@ -97,6 +98,8 @@ export interface WarOrder {
   missiles?: boolean;
   /** The share of a force that goes on the attack, 0 to 1; the rest stays at home. A force that is not named attacks in full. */
   attack?: Partial<Record<ForceKey, number>>;
+  /** Satellites that attack those of the enemy this year; missing = none. */
+  spaceAttack?: number;
 }
 
 export interface WarOrderResult {
@@ -115,6 +118,9 @@ export function warOrderRefusal(state: GameState, c: CountryState, order: WarOrd
     if (!(forceKeys as readonly string[]).includes(k)) return `unknown force: ${k}`;
     if (!(Number.isFinite(v) && v >= 0 && v <= 1)) return `the share of ${k} that attacks must be from 0 to 1: ${v}`;
   }
+  const n = order.spaceAttack ?? 0;
+  if (!(Number.isSafeInteger(n) && n >= 0)) return `the number of satellites that attack must be a whole number, 0 or more: ${n}`;
+  if (n > c.milSatellites) return `only ${c.milSatellites} satellites are there to attack`;
   if (order.missiles === true) {
     const { spaceLevel } = state.settings.war.missiles;
     if (levelOf(c, 'space') < spaceLevel) return `missiles need Space level ${spaceLevel}`;
@@ -154,6 +160,7 @@ export function warOrderStage(state: GameState, ordersOf: WarOrdersOf = () => nu
     const plan: WarPlan = done ? order.plan : 'strongDefence';
     const shares: Record<string, number> = {}; // read by attackShares in war-terms.ts
     if (done) for (const k of forceKeys) if ((order.attack?.[k] ?? 1) < 1) shares[`attack.${k}`] = order.attack?.[k] as number;
+    if (done && (order.spaceAttack ?? 0) > 0) shares.spaceAttack = order.spaceAttack as number;
     const e = calculate(state, { rule: 'warPlan', section: '48', subject: id, inputs: { before: c.warPlan }, result: { ...(war === null ? {} : { plan: planNumber(plan) }), ...shares, refused: refusal === '' ? 0 : 1 },
       note: refusal !== '' ? `refused: ${refusal}` : order === null ? `no order: ${plan}` : plan,
       sets: war === null || c.warPlan === planNumber(plan) ? [] : [{ address: `${id}.warPlan`, value: planNumber(plan) }] });
@@ -169,15 +176,20 @@ interface TurnLog {
   missiles: Map<string, number>;
   /** The share of its supplies an attacking army has (supplies.ts). */
   supply: Map<string, number>;
+  /** Satellites built this year, which do not work yet, and those ordered to attack. */
+  newSatellites: Map<string, number>;
+  spaceAttack: Map<string, number>;
 }
 
 function readTurn(state: GameState): TurnLog {
-  const out: TurnLog = { built: new Map(), missiles: new Map(), supply: new Map() };
+  const out: TurnLog = { built: new Map(), missiles: new Map(), supply: new Map(), newSatellites: new Map(), spaceAttack: new Map() };
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
     const e = entries[i];
     if (e.rule === 'forcesBuilt') out.built.set(e.subject, Object.fromEntries(forceKeys.map((k) => [k, e.result[k] ?? 0])) as Forces);
     else if (e.rule === 'missiles') out.missiles.set(e.subject, e.result.bombersWithMissiles);
+    else if (e.rule === 'satellitesBuilt') out.newSatellites.set(e.subject, e.result.built);
+    else if (e.rule === 'warPlan') out.spaceAttack.set(e.subject, e.result.spaceAttack ?? 0);
     else if (e.rule === 'warSupplies') out.supply.set(e.subject, e.result.supply);
   }
   return out;
@@ -221,6 +233,23 @@ function bombEconomy(state: GameState, c: CountryState, enemy: string, raiders: 
   calculate(state, { rule: 'bombingDamage', section: '48', subject: id, inputs: { ...worth, highest }, result: { share, destroyed: share * total }, note: `by ${enemy}`, sets: sets.map(({ address, value }) => ({ address, value })) });
 }
 
+/** The satellites of a country that work this year. */
+const working = (c: CountryState, log: TurnLog): number => Math.max(0, c.milSatellites - (log.newSatellites.get(c.data.id) ?? 0));
+
+/** Before the battle, also when both armies stay at home: the satellites that were ordered to attack. One logged "spaceBattle" calculation per
+ *  side, with only its own numbers and what it destroyed; none when nothing is lost. */
+function spaceBattle(state: GameState, war: War, log: TurnLog): void {
+  const both = [war.attacker, war.defender].map((id) => countryOf(state, id) as CountryState);
+  const sides = both.map((c) => ({ satellites: working(c, log), attack: log.spaceAttack.get(c.data.id) ?? 0, level: levelOf(c, 'space') }));
+  const done = spaceFight(sides[0], sides[1]);
+  for (const [i, c] of both.entries()) {
+    const { used, lost, destroyed } = done[i];
+    if (used + lost + destroyed === 0) continue;
+    calculate(state, { rule: 'spaceBattle', section: '48', subject: c.data.id, inputs: { ...sides[i] }, result: { used, lost, destroyed }, note: `against ${both[1 - i].data.id}`,
+      sets: used + lost > 0 ? [{ address: `${c.data.id}.milSatellites`, value: c.milSatellites - used - lost }] : [] });
+  }
+}
+
 /** The parts of a country's morale now; `abroad` = it is on the attack, so missing supplies count. */
 const spiritOf = (state: GameState, c: CountryState, war: War, abroad: boolean, log: TurnLog): MoraleParts =>
   moraleParts(c, war.winner === (war.attacker === c.data.id ? 1 : 2), state.settings, abroad ? log.supply.get(c.data.id) ?? 1 : 1);
@@ -235,7 +264,7 @@ function whoAttacks(state: GameState, war: War, sent: (Forces | null)[], sea: bo
   const s = state.settings;
   const fleet = [war.attacker, war.defender].map((id, i) => {
     const c = countryOf(state, id) as CountryState;
-    return fleetOf(sent[i] as Forces, s) * (1 + s.war.perLevel * levelOf(c, 'sea')) * moraleOf(spiritOf(state, c, war, true, log), s) * effect[i];
+    return fleetOf(sent[i] as Forces, s) * (1 + s.war.perLevel * levelOf(c, 'sea')) * moraleOf(spiritOf(state, c, war, true, log), s) * effect[i] * satelliteBoost(working(c, log), s);
   });
   return fleet[1] > fleet[0] ? 1 : 0;
 }
@@ -263,11 +292,12 @@ function battle(state: GameState, war: War, log: TurnLog): string | null {
     const parts = spiritOf(state, c, war, attacks, log);
     const spirit = moraleOf(parts, s);
     const home: number = attacks ? 1 : s.war.homeBonus;
-    const common = spirit * effect[i] * home;
+    const boost = satelliteBoost(working(c, log), s);
+    const common = spirit * effect[i] * home * boost;
     const strength = { ground: (1 + s.war.perLevel * levelOf(c, 'land')) * common, air: (1 + s.war.perLevel * levelOf(c, 'air') + s.war.perSemiconductorsLevel * levelOf(c, 'semiconductors')) * common, sea: (1 + s.war.perLevel * levelOf(c, 'sea')) * common };
     const missiles = there.bombers > 0 ? Math.min(1, (log.missiles.get(c.data.id) ?? 0) / there.bombers) : 0;
     const inputs: Record<string, number> = { attacks: attacks ? 1 : 0, morale: spirit, moraleScience: parts.science, moraleHappiness: parts.happiness, moraleVictory: parts.victory, moraleWeariness: parts.weariness, moraleSupplies: parts.supplies,
-      planEffect: effect[i], homeBonus: home, groundStrength: strength.ground, airStrength: strength.air, seaStrength: strength.sea, soldiers: soldiersOf(c), missiles };
+      planEffect: effect[i], homeBonus: home, groundStrength: strength.ground, airStrength: strength.air, seaStrength: strength.sea, soldiers: soldiersOf(c), missiles, ...(boost > 1 ? { satelliteBoost: boost } : {}) };
     for (const k of forceKeys) if (there[k] > 0 && (sea || !(shipKeys as readonly string[]).includes(k))) inputs[k] = there[k]; // ships do nothing in a war on land
     // The home side crosses the border after a victory only with those it ordered to attack.
     return { side: { units: there, strength, plan: plans[i], missiles, mayCross: sent[i]?.ground ?? 0, atHome: units[i].ground - there.ground }, inputs };
@@ -330,6 +360,7 @@ export function battleStage(state: GameState): void {
   const attacked = new Map<War, string | null>();
   const log = wars.length > 0 ? readTurn(state) : null;
   for (const w of wars) {
+    spaceBattle(state, w, log as TurnLog);
     attacked.set(w, battle(state, w, log as TurnLog));
     fought.add(w.attacker).add(w.defender);
     tired.add(landHolder(w) ?? w.attacker);

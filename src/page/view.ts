@@ -1,12 +1,13 @@
 // The numbers of a game position that the test page shows (Phase 8b; Phase 12 step 5). It only reads the game. When a country is
-// played, the page gets of the others only what that country knows (knowledge.ts): nothing else leaves this file.
+// played, the page gets of the others only what that country knows (knowledge.ts), by spies and by its satellites: nothing else leaves this file.
 import type { Player } from '../dev/player.ts';
 import { soldiersFor, soldiersOf, type Forces } from '../game/force-terms.ts';
 import { forceProblem, forceSplit } from '../game/forces.ts';
-import { knownAbout, publicData, reportsOf, type SpyReport } from '../game/knowledge.ts';
+import { knownAbout, publicData, reportsOf, satelliteView, type SatelliteView, type SpyReport } from '../game/knowledge.ts';
 import { yearlyReport } from '../game/report.ts';
 import { spyingUses } from '../game/spying.ts';
 import { needOf } from '../game/supplies.ts';
+import { satelliteProblem, satelliteUpkeep } from '../game/satellite-terms.ts';
 import type { GameState } from '../game/state.ts';
 import { areNeighbours } from '../game/trade.ts';
 import { bySea, landHolder, moraleOf, moraleParts, offerIn, planNumber, planProblem, ready, sentUnits, warOf, wearyPoints } from '../game/war-terms.ts';
@@ -33,7 +34,7 @@ function countryView(g: GameState, c: CountryState, viewer: string | null, repor
   const { id, name } = c.data;
   const { population, gdp, taxRate, system, relations: _r, ...known } = publicData(g, id);
   return { id, name, population, gdp, gdpPerPerson: gdp / population, taxRate, system, known,
-    own: viewer === null || viewer === id ? ownView(c) : null, report: reports.get(id) ?? null };
+    own: viewer === null || viewer === id ? ownView(c) : null, report: reports.get(id) ?? null, seen: viewer === null ? null : satelliteView(g, viewer, id) };
 }
 
 /** All countries as `viewer` knows them; null = everything. */
@@ -61,11 +62,12 @@ function lastShares(g: GameState, id: string): Forces {
 
 /** An army from the numbers a country knows. Morale is the rule of the game; of an enemy only what the report shows is in it. `shares` = what
  *  attacks of its forces, null = it defends itself. */
-function armyView(g: GameState, known: Pick<SpyReport, 'forces' | 'soldiers' | 'levels' | 'happiness'>, c: CountryState, won: boolean, own: boolean, shares: Forces | null, sea: boolean, reportTurn: number | null): ArmyView {
+function armyView(g: GameState, known: Pick<SpyReport, 'forces' | 'soldiers' | 'satellites' | 'levels' | 'happiness'>, c: CountryState, won: boolean, own: boolean, shares: Forces | null, sea: boolean, reportTurn: number | null, seen: SatelliteView | null): ArmyView {
   const { land, air, sea: ships, space } = known.levels;
   const supply = own && shares !== null ? g.calcLog.entries.find((x) => x.rule === 'warSupplies' && x.subject === c.data.id && x.turn === g.turn - 1)?.result.supply ?? 1 : 1;
   const parts = moraleParts({ research: { ...c.research, level: known.levels }, happiness: known.happiness, warYears: own ? c.warYears : 0, system: c.system }, won, g.settings, supply);
-  return { forces: { ...known.forces }, attacking: shares === null ? null : sentUnits(known.forces, shares, sea), soldiers: known.soldiers, levels: { land, air, sea: ships, space }, reportTurn,
+  const { forces, satellites } = seen?.exact ? seen : known; // exact numbers of now are better than those of the report
+  return { forces: { ...forces }, satellites, sight: seen?.exact ? 'exact' : null, attacking: shares === null ? null : sentUnits(forces, shares, sea), soldiers: known.soldiers, levels: { land, air, sea: ships, space }, reportTurn,
     morale: moraleOf(parts, g.settings), parts: own ? parts : { ...parts, weariness: null, supplies: null } };
 }
 
@@ -76,11 +78,12 @@ export function warViews(g: GameState, viewer: string | null = null): WarView[] 
     const army = (id: string, number: number): ArmyView | null => {
       const all = reports === null || id === viewer;
       const report = all ? knownAbout(g, id, id).report : reports.get(id);
-      if (!report) return null;
+      const seen = all || viewer === null ? null : satelliteView(g, viewer, id);
+      if (!report) return seen === null ? null : { forces: { ...seen.forces }, satellites: seen.satellites, sight: seen.exact ? 'exact' : 'rounded', attacking: null, soldiers: null, morale: null, parts: null, levels: null, reportTurn: null };
       const c = g.countries.find((x) => x.data.id === id) as CountryState;
       const attacks = (landHolder(w) ?? w.attacker) === id;
       const shares = !attacks ? null : all ? lastShares(g, id) : { ...lastShares(g, ''), ...(report as SpyReport).attack };
-      return armyView(g, report, c, w.winner === number, all, shares, overSea, all ? null : (report as SpyReport).turn);
+      return armyView(g, report, c, w.winner === number, all, shares, overSea, all ? null : (report as SpyReport).turn, seen);
     };
     const overSea = bySea(g.countries.find((c) => c.data.id === w.attacker) as CountryState, w.defender);
     const e = g.calcLog.entries.find((x) => x.rule === 'battle' && x.turn === g.turn - 1 && x.note?.split(':')[0] === `${w.attacker} and ${w.defender}`);
@@ -108,6 +111,7 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
     id, defenceShare: c.departmentShares.defence, forceSplit: forceSplit(c), forces: { ...c.forces },
     usable: Object.fromEntries(forceKeys.map((k) => [k, forceProblem(c, k) === ''])) as Record<ForceKey, boolean>,
     soldiers: soldiersOf(c), soldiersNeeded: soldiersFor(c.forces, g.settings),
+    satellites: { now: c.milSatellites, goal: c.milSatelliteGoal, problem: satelliteProblem(c, g.settings), price: g.settings.satellites.price, upkeep: satelliteUpkeep(g.settings), researching: (c.research.share.space ?? 0) > 0 },
     spiesOn: Object.keys(c.spyingShares).filter((k) => c.spyingShares[k] > 0 && !(spyingUses as readonly string[]).includes(k)),
     declare: Object.fromEntries(g.countries.filter((x) => x !== c && areNeighbours(c, x)).map((x) => [x.data.id, declareRefusal(g, id, x.data.id)])),
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
@@ -117,6 +121,6 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
     attackShares: lastShares(g, id),
     attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack },
+    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites },
   };
 }

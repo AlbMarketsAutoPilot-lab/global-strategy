@@ -301,6 +301,14 @@ function drawKnown(c: CountryView): HTMLElement[] {
   return out;
 }
 
+/** What the player's satellites see now. */
+function drawSeen(c: CountryView): HTMLElement[] {
+  if (c.seen === null) return [];
+  const { exact, forces, satellites } = c.seen;
+  const all = Object.entries({ ...forces, milSatellites: satellites }).filter(([, n]) => n > 0).map(([k, n]): [string, string] => [words(k), `${exact ? '' : 'about '}${plain(n)}`]);
+  return [heading('Seen by our satellites now'), table(all.length > 0 ? all : [['Forces', 'none']])];
+}
+
 /** What the player's spies found. */
 function drawReport(c: CountryView): HTMLElement[] {
   const r = c.report;
@@ -308,7 +316,7 @@ function drawReport(c: CountryView): HTMLElement[] {
   const above = (all: Record<string, number>): [string, string][] => Object.entries(all).filter(([, n]) => n > 0).map(([k, n]) => [words(k), plain(n)]);
   return [heading(`Spy report of turn ${r.turn}`), table([
     ['Happiness', plain(r.happiness, 1)], ['National income', short(r.nationalIncome)], ['Reserve', short(r.money)], ['Debt', short(r.debt)],
-    ['Defence share', percent(r.departmentShares.defence)], ...above(r.forces), ['Soldiers', short(r.soldiers)],
+    ['Defence share', percent(r.departmentShares.defence)], ...above(r.forces), ...above({ milSatellites: r.satellites }), ['Soldiers', short(r.soldiers)],
     ['War plan', r.warPlan === null ? 'at peace' : words(r.warPlan)],
   ]), ...(above(r.levels).length > 0 ? [heading('Science in the report'), table(above(r.levels))] : [])];
 }
@@ -339,7 +347,7 @@ function drawCountry(p: PositionView): void {
     ] as [string, string, string][] : []),
     ['Tax rate', percent(c.taxRate), ''],
     ['Government', words(c.system), ''],
-  ]), ...drawReport(c));
+  ]), ...drawSeen(c), ...drawReport(c));
   const friends = p.countries.filter((x) => x.id !== selected && relation(x.id, selected) !== 0).sort((x, y) => Math.abs(relation(y.id, selected)) - Math.abs(relation(x.id, selected))).slice(0, 5);
   if (friends.length > 0) parts.push(heading('Strongest relations'), table(friends.map((x) => [x.name, plain(relation(x.id, selected), 1)])));
   if (seen && own) parts.push(heading('Output by sector'), table(Object.entries(own.output).sort((x, y) => y[1] - x[1]).map(([k, n]) => [words(k), short(n), change(n, was?.output[k as keyof typeof own.output], 'percent')])));

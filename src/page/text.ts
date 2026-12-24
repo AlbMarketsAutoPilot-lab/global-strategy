@@ -18,7 +18,10 @@ export function change(is: number, was: number | undefined, kind: 'percent' | 'p
   const rounded = Math.round(by * 10) / 10 || 0;
   return `${signed(rounded, plain(rounded, 1))}${kind === 'percent' ? '%' : ''}`;
 }
+/** Names that say more than their key. */
+const names: Record<string, string> = { space: 'Military space', satellites: 'Civil satellites', milSatellites: 'Military satellites' };
 export const words = (key: string): string => {
+  if (names[key] !== undefined) return names[key];
   const text = key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
   return text[0].toUpperCase() + text.slice(1);
 };

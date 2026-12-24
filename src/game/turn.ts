@@ -22,6 +22,7 @@ import { checkLoans, loanPaymentStage, loanStage } from './loans.ts';
 import { economyStage } from './production.ts';
 import { privateInvestmentStage, publicInvestmentStage } from './investment.ts';
 import { forceShareStage, upkeepStage } from './forces.ts';
+import { satelliteStage, satelliteUpkeepStage } from './satellites.ts';
 import { peaceStage, tributeStage } from './peace.ts';
 import { gdpStage } from './gdp.ts';
 import { lastTurnInputs, populationStage } from './population.ts';
@@ -59,7 +60,7 @@ export type Stage = (state: GameState) => void;
 /** The stages as they stand now. Stage 2 takes inflation off the reserve, changes systems and tax rates, takes the taxes and sets the department budgets (sections 9, 11, 12), stage 3 runs workforce allocation, stage 4 runs extraction and production (sections 6, 7, 53), then population and workforce (section 8), stage 6 sanctions (section 17), diplomacy (section 49), alliances (section 21), spying money (section 49), trade agreements and offers of deals (section 17) and of loans (section 30), stage 8 trade and food (sections 6, 17, 53), stage 9 the stocks left over (section 17), GDP, tourist money, services and private investment (sections 6, 11), then next turn's prices (section 53) happiness and revolts (section 13) and relations (section 49); the others are empty until later phases. */
 export const stages: Record<StageName, Stage> = {
   nationalReport: () => {},
-  taxesAndBudget: (state) => { inflationStage(state); systemStage(state); taxStage(state); loanPaymentStage(state); tributeStage(state); upkeepStage(state); departmentStage(state); scienceShareStage(state); diplomacyShareStage(state); spyingShareStage(state); forceShareStage(state); warOrderStage(state); },
+  taxesAndBudget: (state) => { inflationStage(state); systemStage(state); taxStage(state); loanPaymentStage(state); tributeStage(state); upkeepStage(state); satelliteUpkeepStage(state); departmentStage(state); scienceShareStage(state); diplomacyShareStage(state); spyingShareStage(state); forceShareStage(state); satelliteStage(state); warOrderStage(state); },
   workforce: (state) => { workforceStage(state); },
   nationalDevelopment: (state) => { economyStage(state); scienceStage(state); publicInvestmentStage(state); populationStage(state, lastTurnInputs(state)); },
   loanPayments: () => {},

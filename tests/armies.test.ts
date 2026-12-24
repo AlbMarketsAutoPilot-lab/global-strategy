@@ -12,7 +12,7 @@ import { countryViews, playerView, warViews } from '../src/page/view.ts';
 import { wavesOf } from '../src/page/waves.ts';
 
 const forces = { ground: 1, bombers: 2, drones: 4, airDefence: 8, destroyers: 16, battleships: 32, carriers: 64 };
-const army = (land = 0, air = 0, sea = 0): ArmyView => ({ forces, attacking: null, soldiers: 0, morale: 1, parts: { science: 0, happiness: 0, victory: 0, weariness: 0, supplies: 0 }, levels: { land, air, sea, space: 20 }, reportTurn: null });
+const army = (land = 0, air = 0, sea = 0): ArmyView => ({ forces, satellites: 0, sight: null, attacking: null, soldiers: 0, morale: 1, parts: { science: 0, happiness: 0, victory: 0, weariness: 0, supplies: 0 }, levels: { land, air, sea, space: 20 }, reportTurn: null });
 const war = (attacker: string, defender: string, front: number, bySea = false): WarView => ({ attacker, defender, sinceTurn: 11, front, bySea, armies: { attacker: army(), defender: null }, battle: null });
 
 test('icons hold every force once, short numbers, and stars from the average level', () => {
@@ -100,10 +100,22 @@ test('the page gets the enemy army only with a valid spy report, and nothing hid
   const page = playerView(state, player);
   assert.deepEqual([page?.attackShares.ground, page?.attackShares.carriers, page?.attackShares.drones], [0.5, 0, 1]);
   assert.ok(page?.attackNeeds && page.attackNeeds.oil === 5 * page.attackNeeds.food && page.war?.bySea);
-  assert.deepEqual([w?.armies.defender?.parts.weariness, w?.armies.defender?.parts.supplies], [null, null], 'a report says nothing about them');
+  assert.deepEqual([w?.armies.defender?.parts?.weariness, w?.armies.defender?.parts?.supplies], [null, null], 'a report says nothing about them');
   const report = countryViews(state, 'japan').find((c) => c.id === 'korea')?.report;
   assert.ok(w && report, 'the spies succeeded');
   assert.equal(w.armies.defender?.reportTurn, report.turn);
   assert.deepEqual(w.armies.defender?.forces, report.forces);
   assert.equal(w.armies.defender?.soldiers, report.soldiers);
+
+  // Satellites (step 5e): exact numbers of now replace those of the report; without a report only forces and satellites are known.
+  const [japan, korea] = ['japan', 'korea'].map((id) => state.countries.find((c) => c.data.id === id) as (typeof state.countries)[number]);
+  korea.milSatellites = 3;
+  const enemy = (n: number) => { japan.milSatellites = n; return warViews(state, 'japan')[0].armies.defender; };
+  assert.deepEqual([enemy(2)?.forces, enemy(2)?.satellites, enemy(2)?.sight, enemy(2)?.soldiers], [korea.forces, 3, 'exact', report.soldiers]);
+  assert.deepEqual([enemy(1)?.forces, enemy(1)?.sight], [report.forces, null], 'an exact report is better than rounded numbers');
+  state.calcLog.entries = state.calcLog.entries.filter((e) => e.rule !== 'spyingAttempt');
+  assert.equal(enemy(0), null);
+  const rough = enemy(1);
+  assert.deepEqual([rough?.sight, rough?.forces.ground, rough?.soldiers, rough?.morale, rough?.levels, rough?.attacking], ['rounded', Number(korea.forces.ground.toPrecision(1)), null, null, null, null]);
+  assert.equal(starsOf(rough as ArmyView, true), 0);
 });

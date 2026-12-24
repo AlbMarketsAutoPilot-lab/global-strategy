@@ -27,6 +27,7 @@ import { PER, planEnergy, stockNeeds } from './energy.ts';
 import { eatAtHome } from './food.ts';
 import { capitalSectors, fuelMinesOf, isFuelMine, mineCapital, minersNeeded, mineValue, staffShare, type CapitalSector } from './mining.ts';
 import { buildForces } from './forces.ts';
+import { buildSatellites } from './satellites.ts';
 import { researchClaim, useMetals } from './metals.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { atWork, occupiedShare, strikeShare } from './revolts.ts';
@@ -155,6 +156,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   }
   output.mining = roundDown(mined, unit);
   useMetals(state, c);
+  buildSatellites(state, c);
   buildForces(state, c);
   takeSupplies(state, c);
   if (possible.industry > 0) {

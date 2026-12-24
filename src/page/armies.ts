@@ -1,6 +1,7 @@
 // The two armies of a war at the front line (Phase 12 step 5b; owner, 24 December 2026). It only shows what the game has calculated and
 // what the played country knows. A full marker has the name, 0 to 5 stars and four fields (step 5d): land (ground forces and air defence),
-// air (bombers and drones), sea (ships; grey in a war on land) and space, which shows its science level until satellites exist (step 5e).
+// air (bombers and drones), sea (ships; grey in a war on land) and space (military satellites, step 5e).
+// "~" = numbers that the own satellites see only rounded.
 // Of an army on the attack only the forces at the front count, not those at home. On a narrow map, or when the invaded country is small on
 // it, a marker is a shield with all power together. Icons are drawn here: emoji characters look different on every device.
 import { capitals } from './capitals.ts';
@@ -23,6 +24,7 @@ type Field = Arm | 'space';
 export interface Shown { x: number; y: number; w: number; h: number; screen: number }
 
 export function starsOf(a: ArmyView, bySea: boolean): number {
+  if (a.levels === null) return 0; // not known without a spy report
   const mean = (a.levels.land + a.levels.air + (bySea ? a.levels.sea : 0)) / (bySea ? 3 : 2);
   return starLevels.filter((n) => mean >= n).length;
 }
@@ -118,10 +120,12 @@ function drawTag(t: Tag, m: Marker): SVGGElement {
   const [left, top] = [-w / 2, -h / 2];
   const { army, colour } = t;
   const stars = army === null ? 0 : starsOf(army, m.bySea);
+  const about = army?.sight === 'rounded' ? '~' : '';
+  const amount = (n: number): string => `${n > 0 ? about : ''}${brief(n)}`;
   const g = make('g', { 'data-army': t.id, role: 'button', tabindex: 0, 'aria-label': `Army of ${t.name}` }, make('rect', { x: left, y: top, width: w, height: h, rx: 7, fill: '#fff', stroke: colour, 'stroke-width': 2.5 }));
   if (m.small) {
     const down = stars > 0 ? 18 : 22;
-    g.append(make('g', { transform: `translate(${left + 4} ${top + down - 15}) scale(0.88)` }, icons.all()), text(army === null ? '?' : brief(armsOf(army, m.bySea).reduce((n, [, x]) => n + x, 0)), left + 28, top + down));
+    g.append(make('g', { transform: `translate(${left + 4} ${top + down - 15}) scale(0.88)` }, icons.all()), text(army === null ? '?' : amount(armsOf(army, m.bySea).reduce((n, [, x]) => n + x, 0)), left + 28, top + down));
     for (let i = 0; i < stars; i++) g.append(star((i - (stars - 1) / 2) * 9, h / 2 - 7, 4.4));
     return g;
   }
@@ -131,8 +135,8 @@ function drawTag(t: Tag, m: Marker): SVGGElement {
   g.append(text(t.name, left + 7, top + 12.5, { 'font-size': 11, fill: '#fff', ...(t.name.length * 6.6 > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {}) }));
   for (let i = 0; i < stars; i++) g.append(star(w / 2 - 10 - 10 * i, top + 8.8, 5));
   const counts = army === null ? null : new Map(armsOf(army, true));
-  const fields: [Field, string][] = (['land', 'air', 'sea'] as const).map((arm) => [arm, arm === 'sea' && !m.bySea ? '–' : counts === null ? '?' : brief(counts.get(arm) as number)]);
-  fields.push(['space', army === null ? '?' : `L${army.levels.space}`]);
+  const fields: [Field, string][] = (['land', 'air', 'sea'] as const).map((arm) => [arm, arm === 'sea' && !m.bySea ? '–' : counts === null ? '?' : amount(counts.get(arm) as number)]);
+  fields.push(['space', army === null ? '?' : amount(army.satellites)]);
   fields.forEach(([field, shown], i) => {
     const [x, y] = [left + 5 + (i % 2) * 59, top + 20 + Math.floor(i / 2) * 23];
     const grey = field === 'sea' && !m.bySea;

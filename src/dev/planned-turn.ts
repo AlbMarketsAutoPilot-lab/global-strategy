@@ -6,6 +6,7 @@ import { allianceStage, type AllianceOrdersOf, type AllianceResult } from '../ga
 import { inflationStage, taxStage } from '../game/budget.ts';
 import { dealStage, type DealOrdersOf } from '../game/deals.ts';
 import { departmentStage, type ShareOrder } from '../game/departments.ts';
+import { satelliteStage, satelliteUpkeepStage, type SatelliteOrdersOf, type SatelliteResult } from '../game/satellites.ts';
 import { forceShareStage, upkeepStage, type ForceOrdersOf, type ForceResult } from '../game/forces.ts';
 import { spyingShareStage, spyingStage, type SpyingOrdersOf } from '../game/spying.ts';
 import { spyActionStage, type SpyActionOrdersOf, type SpyActionResult } from '../game/spy-actions.ts';
@@ -52,6 +53,8 @@ export interface TestOrders {
   defence?(state: GameState): (countryId: string) => number | null;
   forces?(state: GameState): ForceOrdersOf;
   afterForces?(state: GameState, results: ForceResult[]): void;
+  satellites?(state: GameState): SatelliteOrdersOf;
+  afterSatellites?(state: GameState, results: SatelliteResult[]): void;
   war?(state: GameState): WarOrdersOf;
   afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
   peace?(state: GameState): PeaceOrdersOf;
@@ -102,11 +105,14 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       own?.afterPayments?.(s, paid);
       tributeStage(s);
       upkeepStage(s);
+      satelliteUpkeepStage(s);
       const defence = own?.defence?.(s);
       departmentStage(s, (id) => withDefence(plan.shares(s, country(id)), country(id), defence?.(id) ?? null));
       scienceShareStage(s, own?.science?.(s)); diplomacyShareStage(s, own?.diplomacy?.(s)); spyingShareStage(s, own?.spying?.(s));
       const split = forceShareStage(s, own?.forces?.(s));
       own?.afterForces?.(s, split);
+      const orbit = satelliteStage(s, own?.satellites?.(s));
+      own?.afterSatellites?.(s, orbit);
       const plans = warOrderStage(s, own?.war?.(s));
       own?.afterWarOrders?.(s, plans);
     },

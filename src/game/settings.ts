@@ -91,6 +91,14 @@ export const settings = {
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
   },
+  /** OPEN — to test (sections 47 to 49; owner, 24 December 2026, Phase 12 step 5e). Military satellites: price of one, upkeep a year as a share
+   *  of it, science it needs, materials; battleBonus = strength of all forces per satellite, for at most mostInBattle. sees: from how many
+   *  satellites a country sees the forces of its neighbours and of the whole world, rounded or exact. */
+  satellites: {
+    price: 2_000_000_000, upkeepShare: 0.15, needsLevel: { space: 3, semiconductors: 2 },
+    materials: { rareEarthsT: 40_000, lithiumT: 20_000, bauxiteKt: 100_000, oilKbd: 100_000 },
+    battleBonus: 0.02, mostInBattle: 5, sees: { neighbours: 1, neighboursExact: 2, world: 3, worldExact: 5 },
+  },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
    *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */

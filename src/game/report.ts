@@ -65,6 +65,9 @@ export interface YearlyReport {
   warOrder: { plan: WarPlan | null; refused: string; bombersWithMissiles: number; missilesCost: number };
   /** The own years of war weariness at the end of the year, and the happiness points they cost. */
   weariness: { years: number; points: number };
+  /** Military satellites (Phase 12 step 5e) at the end of the year and the number ordered; built, and lost because their upkeep was not paid; paid =
+   *  their price and what efficiency took; for how many the materials are bought; shortOf; in the war: used up, lost to the enemy, destroyed. */
+  satellites: { now: number; goal: number; built: number; unpaid: number; upkeep: number; paid: number; forNextYear: number; shortOf: string; used: number; lost: number; destroyed: number };
   /** The supplies of this year's attack, null without one, and the oil bought for next year's (supplies.ts). */
   supplies: { soldiers: number; food: number; oil: number; oilShare: number; foodShare: number } | null;
   oilForAttack: { bought: number; missing: number };
@@ -352,11 +355,16 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   const mood = [...entryById.values()].find((e) => e.rule === 'happiness' && e.subject === countryId);
   const weariness = { years: end[`${countryId}.warYears`], points: mood?.inputs.warWeariness ?? 0 };
   const mine = [...entryById.values()].filter((e) => e.subject === countryId);
+  const orbit = (rule: string) => mine.find((e) => e.rule === rule);
+  const [made, kept, fought] = [orbit('satellitesBuilt'), orbit('satelliteUpkeep'), orbit('spaceBattle')];
+  const satellites: YearlyReport['satellites'] = { now: end[`${countryId}.milSatellites`], goal: end[`${countryId}.milSatelliteGoal`], built: made?.result.built ?? 0, unpaid: kept?.result.lost ?? 0, upkeep: kept?.result.paid ?? 0,
+    paid: made === undefined ? 0 : made.result.effective + made.result.lost, forNextYear: made?.result.forNextYear ?? 0, shortOf: (made?.note ?? '').replace('short of ', ''),
+    used: fought?.result.used ?? 0, lost: fought?.result.lost ?? 0, destroyed: fought?.result.destroyed ?? 0 };
   const used = mine.find((e) => e.rule === 'warSupplies');
   const oil = mine.find((e) => e.rule === 'supplyPurchase');
   const supplies = used === undefined ? null : { soldiers: used.inputs.soldiers, food: used.inputs.food, oil: used.inputs.oil, oilShare: used.result.oilShare, foodShare: used.result.foodShare };
   const oilForAttack = { bought: oil?.result.oilKbdBought ?? 0, missing: oil === undefined ? 0 : oil.inputs.oilKbdAsked - oil.result.oilKbdBought };
-  return { supplies, oilForAttack, weariness, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
+  return { satellites, supplies, oilForAttack, weariness, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
 }
 
 function num(n: number): string {
@@ -403,7 +411,7 @@ export function reportText(r: YearlyReport): string[] {
   for (const x of r.spying.reports) {
     const levels = Object.fromEntries(Object.entries(x.levels).filter(([, n]) => n > 0));
     const forces = Object.fromEntries(Object.entries(x.forces).filter(([, n]) => n > 0));
-    lines.push(`spy report on ${x.target}, year ${x.turn}: national income ${num(x.nationalIncome)}, money ${num(x.money)}, debt ${num(x.debt)}, happiness ${num(x.happiness)}; department shares: ${namedNumbers(x.departmentShares)}; science levels: ${namedNumbers(levels)}; forces: ${namedNumbers(forces)}; soldiers ${num(x.soldiers)}${x.warPlan === null ? '' : `; war plan: ${x.warPlan}`}`);
+    lines.push(`spy report on ${x.target}, year ${x.turn}: national income ${num(x.nationalIncome)}, money ${num(x.money)}, debt ${num(x.debt)}, happiness ${num(x.happiness)}; department shares: ${namedNumbers(x.departmentShares)}; science levels: ${namedNumbers(levels)}; forces: ${namedNumbers(forces)}; soldiers ${num(x.soldiers)}${x.satellites > 0 ? `; satellites ${num(x.satellites)}` : ''}${x.warPlan === null ? '' : `; war plan: ${x.warPlan}`}`);
   }
   for (const id of r.spying.caughtBy) lines.push(`our spies were caught by ${id}`);
   for (const id of r.spying.caught) lines.push(`we caught spies of ${id}`);
@@ -416,6 +424,9 @@ export function reportText(r: YearlyReport): string[] {
   if (a.upkeepDue > 0) lines.push(`upkeep of the army: ${num(a.upkeepPaid)} paid of ${num(a.upkeepDue)}${Object.keys(a.disbanded).length > 0 ? `; disbanded: ${namedNumbers(a.disbanded)}` : ''}`);
   if (a.paid > 0 || a.shortOf !== '') lines.push(`new power: ${namedNumbers(a.built)}, for ${num(a.paid)} (${num(a.lost)} lost to budget efficiency); materials used: ${namedNumbers(a.used)}${a.shortOf !== '' ? `; short of ${a.shortOf}` : ''}`);
   if (Object.keys(a.bought).length + Object.keys(a.missing).length > 0) lines.push(`materials bought for next year's forces: ${namedNumbers(a.bought)}, for ${num(a.materialsCost)}; not found or not paid: ${namedNumbers(a.missing)}`);
+  const o = r.satellites;
+  if (o.now + o.goal + o.unpaid + o.used + o.lost > 0) lines.push(`military satellites: ${o.now} of ${o.goal} ordered; built ${o.built}${o.paid > 0 ? ` for ${num(o.paid)}` : ''}${o.forNextYear > 0 ? `; materials bought for ${o.forNextYear} more` : ''}${o.shortOf !== '' ? `; short of ${o.shortOf}` : ''}; upkeep ${num(o.upkeep)}${o.unpaid > 0 ? `, ${o.unpaid} lost because it was not paid` : ''}`);
+  if (o.used + o.lost + o.destroyed > 0) lines.push(`war in space: ${o.used} used up in the attack, ${o.lost} lost to the enemy, ${o.destroyed} of theirs destroyed`);
   if (r.warOrder.plan !== null) lines.push(`war plan of the year: ${r.warOrder.plan}${r.warOrder.refused !== '' ? ` (order refused: ${r.warOrder.refused})` : ''}`);
   if (r.warOrder.bombersWithMissiles > 0) lines.push(`missiles for ${num(r.warOrder.bombersWithMissiles)} bombers, for ${num(r.warOrder.missilesCost)}`);
   const whole = (share: number): string => `${Math.round(share * 100)}%`;

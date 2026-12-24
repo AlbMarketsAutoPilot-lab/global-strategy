@@ -6,6 +6,7 @@
 //   each year. It proposes to pay tribute once it has lost two waves, peace without conditions after 5 years of war weariness, and withdrawal for tribute
 //   once it holds two waves. It answers offers like a country without orders (automaticAnswer in peace.ts) and never declares war.
 import type { ForceOrder } from '../game/forces.ts';
+import { civilSubBranches, type ScienceOrder } from '../game/science.ts';
 import type { PeaceOrder } from '../game/peace.ts';
 import type { SpyingOrder } from '../game/spying.ts';
 import type { GameState } from '../game/state.ts';
@@ -21,6 +22,10 @@ export interface PlayerOrders {
   defence?: number;
   forces?: ForceOrder;
   peace?: PeaceOrder;
+  /** Military satellites to have. */
+  satellites?: number;
+  /** Research for satellites (satelliteScience) or, false, equal shares for the civil sciences. */
+  spaceResearch?: boolean;
   spying?: SpyingOrder;
 }
 
@@ -35,6 +40,9 @@ export interface Player {
 /** Defence share of the other countries in a game with armies. */
 export const armedShare = 0.05;
 const wavesForTribute = 2;
+
+/** The split of research towards satellites: Military space and Semiconductors get five times the share of every other civil science. */
+export const satelliteScience = (on: boolean): ScienceOrder => ({ ...Object.fromEntries(civilSubBranches.map((k) => [k, 1])), ...(on ? { space: 5, semiconductors: 5 } : {}) });
 
 function opponentPlan(state: GameState, id: string): WarOrder {
   let n = state.seed + state.turn * 7919;
@@ -56,6 +64,9 @@ export function playerOrders(player: Player, armed: boolean): TestOrders {
     defence: (s) => (id) => (id === player.id ? player.orders.defence ?? null : armed && s.turn === 1 ? armedShare : null),
     forces: () => (id) => mine(id, player.orders.forces),
     afterForces: (_s, results) => note(results.map((r) => ({ countryId: r.countryId, refusal: r.reason }))),
+    science: () => (id) => { const on = mine(id, player.orders.spaceResearch); return on === null ? null : satelliteScience(on); },
+    satellites: () => (id) => mine(id, player.orders.satellites),
+    afterSatellites: (_s, results) => note(results),
     spying: () => (id) => mine(id, player.orders.spying),
     war: (s) => (id) => (id === player.id ? player.orders.war ?? null : armed && warOf(s, id) !== null ? opponentPlan(s, id) : null),
     afterWarOrders: (_s, results) => note(results),

@@ -6,6 +6,7 @@
 //   made (so this year's discoveries and new forces, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
 // Not in the concept: the soldiers, because power without soldiers does not fight; "budget" = this turn's national income, the money in the treasury, the debt and the department shares; a newer
 // report replaces the old one, a caught attempt does not end it; open proposals, loans and deals are not public.
+// - Only with own military satellites (step 5e): the forces and satellites of now, exact or rounded (satelliteView); nothing else.
 // A report is kept only in the log, in the "spyingAttempt" calculation that made it (spying.ts): the log always keeps two turns.
 import type { AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
@@ -43,6 +44,8 @@ export interface SecretData {
   /** Units of power of each force, and the people in the military. */
   forces: Record<ForceKey, number>;
   soldiers: number;
+  /** Military satellites. */
+  satellites: number;
   /** The plan ordered for the year of the report; null = not at war. */
   warPlan: WarPlan | null;
   /** The share of each force ordered to attack, only those below 1. */
@@ -62,6 +65,7 @@ export function secretNumbers(state: GameState, c: CountryState): Record<string,
   for (const k of subBranchKeys) if ((c.research.level[k] ?? 0) > 0) out[`level.${k}`] = c.research.level[k] as number;
   for (const k of forceKeys) if (c.forces[k] > 0) out[`force.${k}`] = c.forces[k];
   if (soldiersOf(c) > 0) out.soldiers = soldiersOf(c);
+  if (c.milSatellites > 0) out.satellites = c.milSatellites;
   if (c.warPlan > 0) {
     out.warPlan = c.warPlan;
     const shares = attackShares(state, c.data.id);
@@ -79,7 +83,7 @@ function secretData(n: Record<string, number>): SecretData {
   for (const k of forceKeys) forces[k] = n[`force.${k}`] ?? 0;
   const attack: SecretData['attack'] = {};
   for (const k of forceKeys) if (n[`attack.${k}`] !== undefined) attack[k] = n[`attack.${k}`];
-  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
+  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, satellites: n.satellites ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
 }
 
 /** One attempt to spy, from its log entry; null for any other entry. */
@@ -163,9 +167,33 @@ export function publicData(state: GameState, id: string): PublicData {
   };
 }
 
-/** All that `viewer` knows about `target` now: the public data and its valid report, or null. A country knows itself in full. */
-export function knownAbout(state: GameState, viewer: string, target: string): { public: PublicData; report: SpyReport | null } {
+/** What the satellites of a country see of another one, now: its forces and satellites, exact or rounded. */
+export interface SatelliteView { exact: boolean; forces: Record<ForceKey, number>; satellites: number }
+
+/** Rounded to its first digit: 6,240 → 6,000. */
+const firstDigit = (n: number): number => { if (n < 10) return n; const step = Number(`1e${String(Math.floor(n)).length - 1}`); return Math.round(n / step) * step; };
+
+/** What this many satellites see of a country: null = nothing. */
+export function sightOf(n: number, neighbour: boolean, s: GameState['settings']): 'rounded' | 'exact' | null {
+  const { neighbours, neighboursExact, world, worldExact } = s.satellites.sees;
+  const [rounded, exact] = neighbour ? [Math.min(neighbours, world), Math.min(neighboursExact, worldExact)] : [world, worldExact];
+  return n >= exact ? 'exact' : n >= rounded ? 'rounded' : null;
+}
+
+/** What `viewer`'s own satellites see of `target` now (Phase 12 step 5e), or null. It is not kept anywhere: it follows the state. Soldiers,
+ *  plan, science, budget and happiness are never in it. */
+export function satelliteView(state: GameState, viewer: string, target: string): SatelliteView | null {
   const [me, other] = [countryWith(state, viewer), countryWith(state, target)];
-  return { public: publicData(state, target),
+  if (me === other || me.milSatellites === 0) return null;
+  const sight = sightOf(me.milSatellites, [...me.landNeighbours, ...me.seaNeighbours].some((n) => n.id === target), state.settings);
+  if (sight === null) return null;
+  const show = (n: number): number => (sight === 'exact' ? n : firstDigit(n));
+  return { exact: sight === 'exact', forces: Object.fromEntries(forceKeys.map((k) => [k, show(other.forces[k])])) as Record<ForceKey, number>, satellites: show(other.milSatellites) };
+}
+
+/** All that `viewer` knows about `target` now: the public data, its valid report and what its satellites see, or null. A country knows itself in full. */
+export function knownAbout(state: GameState, viewer: string, target: string): { public: PublicData; report: SpyReport | null; satellites: SatelliteView | null } {
+  const [me, other] = [countryWith(state, viewer), countryWith(state, target)];
+  return { public: publicData(state, target), satellites: satelliteView(state, viewer, target),
     report: me === other ? { target, turn: state.turn, ...secretData(secretNumbers(state, me)) } : reportOn(state, viewer, target) };
 }
