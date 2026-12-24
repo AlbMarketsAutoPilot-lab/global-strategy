@@ -355,7 +355,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5f | Yearly report of the Minister of Defence in years of war, and his emergencies | 41, 45, 48 | limits of the advice | medium | Done |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | Done |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | Done |
-| 8 | Atomic bombs | 47 to 49 | all | high | |
+| 8 | Atomic bombs | 47 to 49 | price, damage, penalties | high | Done |
 | 9 | Military alliance, duty to defend, several enemies | 21 to 23, 48 | research bonus | high | |
 | 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | |
 | 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | |
@@ -431,7 +431,7 @@ Rules (the war itself is in section 48 and not repeated here):
 - Length: with equal money the capital almost never falls (1%); with 1.5 × the money in 55% of the wars on land and 6% across the sea within 5 years; with 2 × in about 90% (land and sea), mostly in years 1 to 3; with 3 × in 98%.
 - Forces: on land the best armies spend about 70% on ground forces, 20% on bombers, 5% each on drones and air defence. Air defence does not pay even against an enemy full of planes; half the price does not help. At 200 km across the sea bombers, air defence and battleships are not in the best fleet; at 600 km battleships are, planes are not.
 - Plans: the circle of section 48 does not work. Only 8 of 16 checks hold: a bombing campaign also beats a fast attack, because it has +50% damage and a fast attack loses 50% more.
-- New values: `bombingLoss` 0.70 and `airDefenceLoss` 0.80, and in `plans` `bombingDamage` 1 and `fastLoss` 1.25: 15 of 16 checks hold, 10% air defence pays against many planes, the length of wars stays about the same (1.5 ×: 61% on land, 15% across the sea). Ground forces stay the main force (about 65%), and at sea nothing changes.
+- New values: `bombingLoss` 0.70 and `airDefenceLoss` 0.80, and in `plans` `bombingDamage` 1 and `fastLoss` 1.25: 15 of 16 checks hold, 10% air defence pays against many planes (`airDefenceLoss` was changed again in step 8), the length of wars stays about the same (1.5 ×: 61% on land, 15% across the sea). Ground forces stay the main force (about 65%), and at sea nothing changes.
 - Air defence abroad needing places on carriers: no difference at 200 km, slightly weaker landings at 600 km (front 0.59 → 0.43 with 20% air defence). Kept simple: no places.
 - Full games: of 25 wars about 11 reach a capital, 18 to 19 end with tribute; output lost 7.5%, bombed 3.7% a year, happiness 9.4 → 1.7, about 8 country-years of revolt; GDP on turn 20, four years after the wars, −0.5% ± 2.9 for the countries that fought, so a war leaves no lasting mark until conquest exists. Same with the new values.
 
@@ -641,13 +641,34 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Before step 7 the same games gave the same picture (45 countries left, largest 25%). Nobody missed an instalment in them. In two games of 40 turns with `disasters` about 45 countries were absorbed; the largest country had 18% and 37% of world GDP (19% and 20% without absorption). The 37% is India, which absorbed China: size does not protect a country that cannot pay.
 - Recommended: keep 40, 5 points for 10 turns, turn 11 and 3 missed instalments. In this worst case more than half of all countries are gone by turn 50, and section 6m allows at most 10% of the played ones, so the AI (Phase 13) must attack much less often.
 
+**Step 8 (built):** `src/game/bomb-terms.ts` (sums: `strike`, `leftAfter`, `worldHarvest`, `userPenalty`) and `bombs.ts` (`harvestStage`, `retaliationStage`, `bombsFall`); order, upkeep and building are the code of `satellites.ts` with the kind `atomic`; automatic sanctions in `sanctions.ts` (`blocked`, `blockedGood`); `lastStand` in `war-terms.ts`; setting `atomicBombs`. Rules in section 48. Owner, 24 December 2026:
+- State: `country.atomicBombs`, `atomicBombGoal`, `retaliation`, `harvest` (factor of the farms), `embargoUntil` (last turn of the world's sanctions), `uraniumBanSince` (0 = none), and `state.bombings` by `<turn>|<by>|<target>`, kept for ever (`answer`, `survival`; both false = a first use, which also loses the Diplomacy victory: Phase 14). Conquered countries keep their names in it.
+- Order in a turn: harvests in stage 1; retaliation order in stage 2, bombs of the year in the war order (`bombs`); built in stage 4 before the forces, after the satellites; `bombsFall` in `battleStage` after the space battle and before the normal one. Orders of a test game: `atomicBombs`, `retaliation` in `TestOrders`.
+- ★ Both sides count what was there before the first bomb fell. ★ Damage is a share of what is still there. ★ Bombs fall also when both armies stay home.
+- **First use:** −100 relation target for 30 turns, −60 happiness for 15; all alliances end; nobody trades with the user for 10 turns (from the trade of the same year on), old allies neither, no extra −50; no foreign uranium for ever. ★ An answer in the same year is free.
+- **Caught:** a successful spy of any country sees `bombsStarted` in a country without a bomb: no foreign uranium for ever, public (`uraniumBan`), also from allies; own mines and stock go on. ★ Power plants of that country burn no foreign uranium either.
+- **Last stand:** the attacked country, with exactly three waves lost, strikes without any price; never the attacker. The minister tells it (emergency `survival`, advice `survival`) if a bomb and a bomber can start.
+- Spies see bombs, bombs just started and the retaliation order; satellites only the number of bombs.
+- Changed with it: `war.airDefenceLoss` per target (drones 0.80, bombers 0.40, with missiles 0.20, atomic bombs 0.10; before 0.80 for all) and the price of air defence 100,000 → 50,000.
+- The four known games are exactly as after step 7 with `settings.atomicBombs`, `state.bombings` and the six country values taken out, `airDefenceLoss` 0.80 and the old price put back; now the fingerprints are 159ff5a9806b7c1b with the plan, 6981d377d0e63407 without orders, 5f49998dd405f33e with loans, 6cb07ed04b0d979f with disasters. Compare step 9 with these.
+- Tests: `tests/atomic-bombs.test.ts`, `tests/atomic-bombs-game.test.ts` (14 turns against a separate model), `tests/wars-game.test.ts` (new air defence; other random numbers, because one case no longer came up); 109 rules broken on purpose, 108 caught, the last only touched a comment. Full suite: 737 tests, about 9 minutes.
+- **For later:** step 9: helpers and allies with bombs, and that an alliance ends when a member uses them first; step 10: a first user's vassalages end too, as protector or vassal; Phase 13: the AI strikes first only in its last stand; Phase 14: no Diplomacy victory.
+
+**Trial of step 8:**
+- Who can pay one bomb a year (one game of 80 turns, turn 50, with 10 / 20% for defence): 50 million 105 / 106 countries, 2 billion 20 / 43, **5 billion 7 / 17**, 10 billion 3 / 7. The first bombs come about turn 40.
+- They decide wars (single wars, equal money, attacker won / lost its own capital; before the air defence price was halved): nobody has bombs 4 / 15%, three for the attacker only 89 / 0%, for the defender only 0 / 70%, for both 0 / 8%. Three bombs leave 69% of the machines, 79% of the workers and 83% of the people.
+- Price of a first use (the 12 richest use one in turn 30; their GDP over 15 years): the first values (−40, −20) −3%; −100 and −60 −30%; with the sanctions of the world too −45%. All 12 revolt.
+- Air defence: with the new maximums it hardly paid; at half the price the best armies have 8% of it again (60% ground forces). The length of wars does not change.
+- Constant wars with bombs, 100 turns, 2 runs (robots that do not mind the penalties; now / without bombs): 12 to 14 countries ever have a bomb, 1 to 6 at the same time; 36 to 44 first strikes, 0 or 1 answers; worst harvest of the world 75 to 83%; most food missing 31 to 39% / 18 to 22%; world GDP 4,200 to 5,800 / 7,600 to 8,800 billion; population 4,100 to 5,300 / 6,500 to 7,100 million. With the first, milder penalties and no sanctions of the world it was 5,600 to 7,100 billion: happiness and trade both count, and a user that cannot buy food starves. So the AI must hardly ever strike first.
+- Measured (`docs/measured.md`): games without war do not change. 25 wars: about the same. Constant wars without bombs, average of 6 before and after: countries left 45 → 42, small countries in the top 10 3.7 → 2.3, lead changes 46 → 58, empty years 4.6 → 4.6%, world GDP 13,776 → 13,664 billion.
+
 **Satellite requests (owner, 24 December 2026): not built, look again in Phase 13.** Today only the owner of satellites can offer its view. The idea: any country may ask an owner for it, as a gift or for a price. The owner's two concerns: the AI could flood the market with information, and a human player could get 50 or more requests a turn. Possible limits, not approved and only testable with the AI: one open request per country in the whole world; no popup, only the best three in the satellite window, an automatic no for the rest; the AI asks only at war or with a much stronger neighbour. Also open: the minister's report says "our satellites" even when the view comes from another country.
 
 **Direction for the rest of the phase (agreed by the owner, 24 December 2026; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
 - **Results to keep** (first 5 years): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
 - Astronauts only with space colonization.
-- Later: tanks as a force of their own (less food and fewer soldiers, but a high price and more oil and iron); satellites against missiles and atomic bombs in step 8. Semiconductors stay a civil science with +3% air strength. A game lasts at most 500 turns; who wins on turn 500 is decided in Phase 14.
+- Later: tanks as a force of their own (less food and fewer soldiers, but a high price and more oil and iron); satellites against atomic bombs are built (step 8). Semiconductors stay a civil science with +3% air strength. A game lasts at most 500 turns; who wins on turn 500 is decided in Phase 14.
 
 Waiting: when the AI makes war (Phase 13); the full game screen and the design of the capital, which the owner decides in a design step before Phase 15 (section 44); elections, dark ages, national heroes, culture.
 
@@ -729,7 +750,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 8 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 9 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

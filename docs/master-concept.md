@@ -384,7 +384,7 @@ Allocations change once per turn; cutting a department is allowed, and its formu
 
 | Military cost | Value |
 | --- | --- |
-| One unit of power | 100 × A = 100,000 money units, drones 50,000 |
+| One unit of power | 100 × A = 100,000 money units, drones and air defence 50,000 |
 | Upkeep | 10% of the price per turn, automatic; what cannot be paid is disbanded |
 | Personnel | 10 workers per unit of ground forces, 3 of the others, from the workforce |
 
@@ -513,7 +513,7 @@ Imports, exports, resources, manufactured goods, trade agreements, international
 - The buyer pays transport. Unsold surplus is not stored: mines simply produce less.
 - **Trade alliances and vassals** have a first right to surplus (sections 22 and 26).
 
-**Sanctions — Agreed (23 December 2026).** Every country decides for itself to sanction another country. While a sanction lasts there is no trade at all between the two, and relations take −50, the same as war; two sanctions both ways count once. The country that imposed it can lift it at any time. All other countries are unaffected, except the vassals of the country that imposed it, which stop trading with the sanctioned country too (section 26). Allies must end their alliance before one sanctions the other.
+**Sanctions — Agreed (23 December 2026).** Every country decides for itself to sanction another country. While a sanction lasts there is no trade at all between the two, and relations take −50, the same as war; two sanctions both ways count once. The country that imposed it can lift it at any time. All other countries are unaffected, except the vassals of the country that imposed it, which stop trading with the sanctioned country too (section 26). Allies must end their alliance before one sanctions the other. Only for atomic bombs the world sanctions a country automatically (section 48).
 
 ### 18. Culture and influence
 
@@ -864,7 +864,7 @@ Proposed limits, to be approved and tested when it is built:
 | Work | 10% or more of the workforce has no job |
 | Energy and materials | A sector stands still by 25% or more because something is missing |
 | Money | A loan instalment or tribute could not be paid in full |
-| War (built) | War is declared on the country, only the wave of its capital is left, atomic bombs fell on it, or its enemy has some; also in peace: spies found that a country has started to build atomic bombs |
+| War (built) | War is declared on the country, only the wave of its capital is left (and, if it was attacked, whether it may now use atomic bombs without a penalty), atomic bombs fell on it, or its enemy has some; also in peace: spies found that a country has started to build atomic bombs |
 | Army (built) | Part of the upkeep could not be paid; during a war also: 10% or more of the soldiers or of the food and oil of an attack is missing, or 25% or more of a material for new forces |
 | Culture | A neighbour can propose a referendum (section 51) |
 | Immigration (built, on the test page) | More than 1% of the people arrived in a year: keep the doors open, or close them (section 8). It returns only if this is still happening 5 years later |
@@ -988,7 +988,7 @@ Changed by the owner on 23 December 2026: seven forces (three of them ships), wa
 | Ground forces | Take and hold land | Bombers, drones | Land | 100,000 |
 | Bombers | Ground forces, economy | Air defence | Air | 100,000 |
 | Drones | Ground forces | Air defence | Air | 50,000 |
-| Air defence (jets, anti-aircraft, anti-drone) | Bombers, drones | Does nothing on the ground | Air | 100,000 |
+| Air defence (jets, anti-aircraft, anti-drone) | Bombers, drones | Does nothing on the ground | Air | 50,000 |
 | Destroyers | Strongest at sea for their price; protect carriers | Do nothing on land | Sea | 100,000 |
 | Battleships | Fight at sea and bombard ground forces near the coast | Expensive; destroyers | Sea | 200,000 |
 | Carriers | Carry ground forces, bombers and drones across the sea | Weak at sea; need a destroyer each | Sea | 200,000 |
@@ -1141,10 +1141,13 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 - **No dice:** air defence stops 10% × its share, and the bomber is lost too; each military satellite of the target stops 5% of the rest, at most 25%. Then whole bombs arrive.
 - **Each bomb that arrives** takes, of what is still there: 30% of all forces with their soldiers; 10% of all workers outside farms and the army, with the people of working age who belong to them; 3% of the children and the elderly; 30% of all machines, mines and infrastructure. Nobody bombs farms: farmland, farmers and farm machines are not hit.
 - **Retaliation:** a standing order, "answer with up to N bombs". It starts in the same year, also if no bomb of the enemy arrives and even if the country is being destroyed. A country that strikes by order and is struck sends the larger number.
-- **The user pays:** −40 in the relation target with every country for 20 turns, on top of the −50 for the war; −20 happiness for 10 turns; all its alliances (and vassalages, once they exist) end at once; no Diplomacy victory, for ever. A second use starts the years again but adds nothing. A country that only answers in the same year pays nothing.
+- **The first user pays:** −100 in the relation target with every country for 30 turns, on top of the −50 for the war; −60 happiness for 15 turns, so nearly every country falls into revolt; all its alliances (and vassalages, once they exist) end at once; no Diplomacy victory, for ever. A second use starts the years again but adds nothing.
+- **Sanctions of the world, automatic:** nobody trades with the first user for 10 turns, from the year of the strike on, old allies neither. Nobody orders or can lift them, and they add no −50 of their own. After them it never gets foreign uranium again.
+- **Caught while preparing:** when the spies of any country find that a country without atomic bombs has started its first one, nobody sells it uranium any more, for ever. With its own mines and what it has in store it can go on. The ban is public.
+- **Two uses without any price:** an answer to a strike of the same year; and the **last stand**: a country that was attacked and has only the wave of its capital left may use its bombs to survive, as long as that lasts. The attacker never has this right, also when its own capital is in danger.
 - **World:** from the third bomb that arrives within 10 turns, each one lowers the harvests of the whole world by 1% in the 5 years after it.
 - **Who knows it:** spies see the bombs, the new ones a country has started to build, and the number that answers a strike. Military satellites see only the number of bombs (rounded or exact, as with forces), never whether new ones are started. Every use is public.
-- **The Minister of Defence** shows in a war how many of our bombs would arrive and what is known of the enemy's, and suggests retaliation, satellites or air defence, never to strike first. Three crises open his popup: bombs fell on us; the enemy of a war has bombs; our spies found, also in peace, that a country has started to build some.
+- **The Minister of Defence** shows in a war how many of our bombs would arrive and what is known of the enemy's, and suggests retaliation, satellites or air defence. He never suggests to strike first, but he tells the player in the last stand that the bombs have no price this year. Four crises open his popup: the last stand with a bomb that can start; bombs fell on us; the enemy of a war has bombs; our spies found, also in peace, that a country has started to build some.
 
 **Conquest and peace — Agreed.** A country is conquered only when its capital falls. A war settled by a peace agreement means no conquest: the loser stays independent.
 
@@ -1186,7 +1189,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 | Trade score | 300 × (trade between the two ÷ the smaller GDP of the two) | 30 |
 | Culture score | 20 × (own culture ÷ the world's highest culture) | 20 |
 | Shared satellites | 10 while one of the two shares a military satellite's view or the help of a civil satellite for free (section 48); once per pair, both kinds together, nothing for a sale | 10 |
-| Penalties | War −50 while it lasts; spying caught: R itself drops by 10 at once and recovers by the normal 20% a turn (about 1 point is left after 10 turns); sanction −50 while it lasts; conquest penalty −5 | — |
+| Penalties | War −50 while it lasts; spying caught: R itself drops by 10 at once and recovers by the normal 20% a turn (about 1 point is left after 10 turns); sanction −50 while it lasts; first use of atomic bombs −100 for 30 turns (section 48); conquest penalty −5 | — |
 
 Money is measured against the target's budget, so the same effort works on big and small countries. While one country is the vassal of the other, R between them never falls below 50 (section 25). Relations decide whether an alliance or a vassalage is possible (R of 50 or more), whether a trade agreement is (20 or more), and AI decisions on trade, loans and war.
 
@@ -1209,7 +1212,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
 - **Steal technology:** +1 level in a sub-branch where the target is ahead, for half the research price in money, at most once per target every 5 turns and at most one stolen level a turn per country. It is always the next level; points already collected for it are lost.
-- Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions and trade agreements. Military strength stays hidden, except from military satellites, own ones or those of a country that shares or sells what they see (section 48).
+- Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions (also those for atomic bombs) and trade agreements. Military strength stays hidden, except from military satellites, own ones or those of a country that shares or sells what they see (section 48).
 
 **Agreed on 23 December 2026 (values to test):**
 
