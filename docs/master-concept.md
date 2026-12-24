@@ -972,7 +972,17 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 - Satellites built this year see at once, but help and fight only from the next year.
 - A country orders how many it wants; the order stands, so lost ones are replaced when money and materials allow. Without orders a country has none.
 
-**Sharing and selling what satellites see — Agreed idea (24 December 2026), built in a later step.** A country may share it with another for free, which raises their relation (and the giver's culture, once culture exists), or sell it for a price per year. Each satellite can serve one other country, and the receiver cannot pass it on. **Civil satellites** will be real objects with similar prices, science and materials; their benefits are decided in their own step.
+**Sharing and selling what satellites see — Agreed (24 December 2026, values to test).** A country may let another one see what its military satellites see, for free or for a price per year.
+
+- **Offer:** only the owner of the satellites offers, to any country; the other answers yes or no. No answer by the end of the next turn means no. Either side can end it at any time, without a penalty.
+- **What it sees:** everything the giver's satellites see now, just as exactly, except the giver's own forces. Views do not add up: the best single one counts. The receiver cannot pass it on.
+- **Limit:** each satellite serves one other country, open offers included. When satellites are lost, open offers end first, then the newest agreements. Nothing is paid back.
+- **Free:** +10 in the relation target of the two while it lasts (section 49), and later culture for the giver, once culture exists.
+- **Sale:** from 1 to 600 million a year (twice the upkeep of a satellite), so that nobody can hide gifts of money in it. The buyer's spying department pays at once and then every year in advance, before its spies; if it cannot pay in full, the sale ends. The seller can spend the money from the next turn on; it is part of its national income, but not of GDP.
+- **End:** a war or a sanction between the two ends it at once.
+- Only the two countries know about it. Countries without orders accept every gift, never buy and never offer.
+
+**Civil satellites** will be real objects with similar prices, science and materials; their benefits are decided in their own step.
 
 **Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home × satellites (up to 1.1).
 
@@ -1111,7 +1121,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 **Relations.** Every pair of countries has one relation score R from −100 to +100, starting at 0. Each turn R moves 20% of the way toward a target:
 
 ```latex
-\text{Target} = \text{Diplomacy score} + \text{Trade score} + \text{Culture score} - \text{Penalties}
+\text{Target} = \text{Diplomacy score} + \text{Trade score} + \text{Culture score} + \text{Shared satellites} - \text{Penalties}
 ```
 
 | Part | Formula | Maximum |
@@ -1119,6 +1129,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 | Diplomacy score | 4,000 × (diplomacy money spent on that country ÷ its national budget) | 40 |
 | Trade score | 300 × (trade between the two ÷ the smaller GDP of the two) | 30 |
 | Culture score | 20 × (own culture ÷ the world's highest culture) | 20 |
+| Shared satellites | 10 while one of the two lets the other see for free what its military satellites see (section 48); once per pair, nothing for a sale | 10 |
 | Penalties | War −50 while it lasts; spying caught: R itself drops by 10 at once and recovers by the normal 20% a turn (about 1 point is left after 10 turns); sanction −50 while it lasts; conquest penalty −5 | — |
 
 Money is measured against the target's budget, so the same effort works on big and small countries. While one country is the vassal of the other, R between them never falls below 50 (section 25). Relations decide whether an alliance or a vassalage is possible (R of 50 or more), whether a trade agreement is (20 or more), and AI decisions on trade, loans and war.
@@ -1142,11 +1153,11 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
 - **Steal technology:** +1 level in a sub-branch where the target is ahead, for half the research price in money, at most once per target every 5 turns and at most one stolen level a turn per country. It is always the next level; points already collected for it are lost.
-- Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions and trade agreements. Military strength stays hidden, except from military satellites (section 48).
+- Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions and trade agreements. Military strength stays hidden, except from military satellites, own ones or those of a country that shares or sells what they see (section 48).
 
 **Agreed on 23 December 2026 (values to test):**
 
-- The spying department starts with 1% of the budget, taken from health. Budget efficiency applies.
+- The spying department starts with 1% of the budget, taken from health. Budget efficiency applies. It also pays for satellite images bought from another country (section 48), before its spies and without loss.
 - Each country splits it between counter-spying, target countries and money kept for actions. Without orders everything goes to counter-spying.
 - Tourism lowers counter-spying (section 6). There is no spying staff and no luck.
 - A successful attempt stays secret. A victim of unrest sees "unrest from foreign agents", but not who sent them.
