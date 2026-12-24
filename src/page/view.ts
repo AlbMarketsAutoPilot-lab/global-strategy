@@ -3,6 +3,7 @@
 import { researchTowards, type Player } from '../dev/player.ts';
 import { soldiersFor, soldiersOf, type Forces } from '../game/force-terms.ts';
 import { forceProblem, forceSplit } from '../game/forces.ts';
+import { defenceReport, type Emergency } from '../game/generals.ts';
 import { knownAbout, publicData, reportsOf, satelliteView, type SatelliteView, type SpyReport } from '../game/knowledge.ts';
 import { yearlyReport } from '../game/report.ts';
 import { spyingUses } from '../game/spying.ts';
@@ -105,8 +106,8 @@ export function warViews(g: GameState, viewer: string | null = null): WarView[] 
   });
 }
 
-/** `ask`: the minister asks about the borders (ministerAsks in player.ts). */
-export function playerView(g: GameState, player: Player, ask = false): PlayerView | null {
+/** `ask`: the minister asks about the borders (ministerAsks in player.ts); `emergencies`: those of the Minister of Defence to show now (newEmergencies). */
+export function playerView(g: GameState, player: Player, ask = false, emergencies: Emergency[] = []): PlayerView | null {
   const { id } = player;
   const c = g.countries.find((x) => x.data.id === id);
   if (id === null || c === undefined) return null;
@@ -133,6 +134,7 @@ export function playerView(g: GameState, player: Player, ask = false): PlayerVie
     weariness: { years: c.warYears, points: wearyPoints(c, g.settings) },
     attackShares: lastShares(g, id),
     attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
+    defence: last === null ? null : defenceReport(g, id, last), emergencies,
     refused: [...player.refused],
     year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, migration: last.migration },
   };

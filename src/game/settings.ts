@@ -99,6 +99,11 @@ export const settings = {
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
   },
+  /** OPEN — to test, not in the concept (sections 45 and 48; owner, 24 December 2026, Phase 12 step 5f). The Minister of Defence only informs; no rule
+   *  reads this. An attack is suggested from an average gain of attackGain of the country and with suppliesNeeded of its oil and food; peace when the
+   *  will to fight will be below lowWill or lostWaves are lost; a tribute from heldWaves on. moreForces = by how much of the army's value each force
+   *  is made larger to see which helps most. Emergency: any of the upkeep is not paid, or armyShort of the soldiers or supplies, or materialsShort of a material, is missing. */
+  generals: { attackGain: 0.03, suppliesNeeded: 0.90, lowWill: 0.60, lostWaves: 2, heldWaves: 2, moreForces: 0.10, armyShort: 0.10, materialsShort: 0.25 },
   /** OPEN — to test (sections 47 to 49; owner, 24 December 2026, Phase 12 step 5e). Military satellites: price of one, upkeep a year as a share
    *  of it, science it needs, materials; battleBonus = strength of all forces per satellite, for at most mostInBattle. sees: from how many
    *  satellites a country sees the forces of its neighbours and of the whole world, rounded or exact. */

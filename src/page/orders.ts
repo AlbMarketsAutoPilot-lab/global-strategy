@@ -6,6 +6,7 @@ import type { WarPlan } from '../game/war-terms.ts';
 import type { WarOrder } from '../game/wars.ts';
 import type { ForceKey } from '../game/world-turn1.ts';
 import type { PlayerView } from './messages.ts';
+import { ministry } from './ministry.ts';
 import { heading, percent, plain, short, table, words } from './text.ts';
 
 type NameOf = (id: string) => string;
@@ -15,12 +16,14 @@ let waiting: PlayerOrders = {};
 let redraw = (): void => {};
 export const orders = (): PlayerOrders => waiting;
 export const clearOrders = (): void => { waiting = {}; };
+/** Chooses a border policy (null = the one of now) and draws the page again. */
+export const orderBorders = (order: 'open' | 'closed' | null): void => { if (order === null) delete waiting.borders; else waiting.borders = order; redraw(); };
 
 const highestDefence = 50;
 
 // ---- Small parts ----
 
-function button(text: string, chosen: boolean, problem: string, press: () => void): HTMLElement[] {
+export function button(text: string, chosen: boolean, problem: string, press: () => void): HTMLElement[] {
   const b = document.createElement('button');
   b.textContent = chosen ? `✓ ${text}` : text;
   b.setAttribute('aria-pressed', String(chosen));
@@ -31,13 +34,13 @@ function button(text: string, chosen: boolean, problem: string, press: () => voi
   why.textContent = problem[0].toUpperCase() + problem.slice(1);
   return [b, why];
 }
-function group(...parts: HTMLElement[]): HTMLElement {
+export function group(...parts: HTMLElement[]): HTMLElement {
   const d = document.createElement('div');
   d.className = 'do';
   d.append(...parts);
   return d;
 }
-function hint(text: string, bad = false): HTMLElement {
+export function hint(text: string, bad = false): HTMLElement {
   const p = document.createElement('div');
   p.className = bad ? 'hint bad' : 'hint';
   p.textContent = text;
@@ -288,28 +291,12 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (civil.sold > 0) rows.push(['Help of civil satellites sold for', short(civil.sold)]);
   for (const x of civil.ended) rows.push([`Civil satellite ${x.gives ? 'for' : 'of'} ${nameOf(x.with)}`, x.why]);
   if (y.army.upkeepDue > 0) rows.push(['Upkeep paid', `${short(y.army.upkeepPaid)} of ${short(y.army.upkeepDue)}`]);
-  for (const w of y.wars) {
-    const b = w.battle;
-    if (b === null) rows.push([`War with ${nameOf(w.enemy)}`, w.end || (w.quiet ? 'both armies stayed at home' : 'no battle yet')]);
-    else {
-      rows.push([`Battle against ${nameOf(w.enemy)}`, b.won === null ? 'no winner' : b.won ? 'won' : 'lost'], ['Our plan', words(b.ownPlan)], ['Their plan', words(b.enemyPlan)],
-        ['We lost', some(b.lost)], ['Our dead', plain(b.dead)], ['Our morale', percent(b.morale)]);
-      if (b.crossed) rows.push(['Crossed the sea', `${plain(b.crossed.ground)} ground forces, ${plain(b.crossed.planes)} planes`]);
-      if (w.end !== '') rows.push(['The war is over', w.end]);
-    }
-    if (w.bombed.own > 0) rows.push(['Our economy bombed', percent(w.bombed.own)]);
-    if (w.bombed.enemy > 0) rows.push(['Their economy bombed', percent(w.bombed.enemy)]);
-  }
   const m = y.migration;
   if (m.arrived > 0) rows.push(['People who came', `${short(m.arrived)}, ${percent(m.share)}`]);
   if (m.points > 0) rows.push(['Fast immigration cost', `${plain(m.points, 1)} happiness`]);
   if (m.left > 0) rows.push(['People who left', short(m.left)]);
   if (m.noPlace > 0) rows.push(['Wanted to leave, found no place', short(m.noPlace)]);
-  if (y.supplies !== null) rows.push(['Attack had its food', percent(y.supplies.foodShare)], ['Attack had its oil', percent(y.supplies.oilShare)]);
-  if (y.oilForAttack.bought + y.oilForAttack.missing > 0) rows.push(['Oil bought for next year', short(y.oilForAttack.bought)]);
-  if (y.oilForAttack.missing > 0) rows.push(['Oil not found or not paid', short(y.oilForAttack.missing)]);
   for (const x of y.peaces) if (x.tribute !== null) rows.push([x.tribute === 'we pay' ? `Tribute to ${nameOf(x.with)}` : `Tribute from ${nameOf(x.with)}`, short(x.paid)]);
-  if (y.warOrder.bombersWithMissiles > 0) rows.push(['Bombers with missiles', plain(y.warOrder.bombersWithMissiles)]);
   if (y.spying.caught.length > 0) rows.push(['Foreign spies caught', y.spying.caught.map(nameOf).join(', ')]);
   if (y.spying.caughtBy.length > 0) rows.push(['Our spies were caught by', y.spying.caughtBy.map(nameOf).join(', ')]);
   if (rows.length > 0) out.push(table(rows));
@@ -325,27 +312,6 @@ function borders(p: PlayerView): HTMLElement[] {
     hint(`People come when our happiness is above 20, at most ${percent(highestShare)} of our people a year. Each percent above ${percent(freeShare)} costs ${pointsPerPercent} happiness in that year. Our people can always leave.`)];
 }
 
-const dialog = (): HTMLDialogElement => document.getElementById('minister') as HTMLDialogElement;
-/** The minister's question about fast immigration; closing the window keeps the doors open. */
-export function askMinister(p: PlayerView | null): void {
-  const d = dialog();
-  if (d.open) d.close();
-  const m = p?.year?.migration;
-  if (!p?.borders.ask || !m) return;
-  const title = document.createElement('h2');
-  title.textContent = 'Many people are coming';
-  const text = document.createElement('p');
-  text.textContent = `Last year ${short(m.arrived)} people came to live here, ${percent(m.share)} of our people. That cost ${plain(m.points, 1)} happiness for the year. More people also mean more workers and a larger economy, but a lower quality of life for each. Shall we keep the doors open?`;
-  const answer = (name: string, order: 'closed' | null): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.textContent = name;
-    b.onclick = () => { if (order === null) delete waiting.borders; else waiting.borders = order; d.close(); redraw(); };
-    return b;
-  };
-  d.replaceChildren(title, text, group(answer('Keep the doors open', null), answer('Close the doors', 'closed')), hint('You can change this every year. I ask again in 5 years if it goes on.'));
-  d.showModal();
-}
-
 /** What the played country can order, and its last year. */
 export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTMLElement[] {
   nameOf = names;
@@ -359,7 +325,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   const { years, points } = p.weariness;
   const one = (n: number): string => plain(n, n % 1 === 0 ? 0 : 1);
   const weary = years > 0 ? [hint(`War weariness: ${one(years)} ${years === 1 ? 'year' : 'years'}, −${one(points)} happiness. It also lowers morale: below 50% the army gives up. It grows while we stand on foreign land, or at the border in a war that we declared.`)] : [];
-  return [...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
+  return [...(p.defence ? ministry(p, p.defence, names) : []), ...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
     heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p), ...shared(p), ...civilSatellites(p), ...borders(p),

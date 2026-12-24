@@ -200,6 +200,21 @@ export function satelliteView(state: GameState, viewer: string, target: string):
   return { by, exact: sight === 'exact', forces: Object.fromEntries(forceKeys.map((k) => [k, show(other.forces[k])])) as Record<ForceKey, number>, satellites: show(other.milSatellites) };
 }
 
+/** What the own troops saw of the enemy in last year's battle (Phase 12 step 5f): the forces that fought them, rounded to the first digit. An enemy
+ *  that defended itself fought with everything, so what is missing was not there; of an attacker nobody knows what stayed at home (missing).
+ *  Null = no battle last year. Nothing else of the enemy's own numbers is in it. */
+export function troopsSaw(state: GameState, viewer: string, enemy: string): Partial<Record<ForceKey, number>> | null {
+  const { entries } = state.calcLog;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn >= state.turn - 1; i--) {
+    const e = entries[i];
+    if (e.turn !== state.turn - 1 || e.rule !== 'battleLosses' || e.subject !== enemy || e.note !== `against ${viewer}`) continue;
+    const out: Partial<Record<ForceKey, number>> = {};
+    for (const k of forceKeys) if (e.inputs[k] !== undefined || e.inputs.attacks === 0) out[k] = firstDigit(e.inputs[k] ?? 0);
+    return out;
+  }
+  return null;
+}
+
 /** All that `viewer` knows about `target` now: the public data, its valid report and what its satellites see, or null. A country knows itself in full. */
 export function knownAbout(state: GameState, viewer: string, target: string): { public: PublicData; report: SpyReport | null; satellites: SatelliteView | null } {
   const [me, other] = [countryWith(state, viewer), countryWith(state, target)];

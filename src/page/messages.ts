@@ -1,5 +1,6 @@
 // What the test page and the game beside it say to each other (Phase 8b).
 import type { PlayerOrders } from '../dev/player.ts';
+import type { DefenceReport, Emergency } from '../game/generals.ts';
 import type { PublicData, SatelliteView, SpyReport } from '../game/knowledge.ts';
 import type { EconomicSectorKey } from '../game/ledger.ts';
 import type { YearlyReport } from '../game/report.ts';
@@ -88,6 +89,9 @@ export interface PlayerView {
   attackShares: Record<ForceKey, number>;
   /** Food and oil that all forces with soldiers would need on the attack next year, and the oil in stock now; null at peace. */
   attackNeeds: { food: number; oil: number; oilInStock: number } | null;
+  /** The report of the Minister of Defence after a year of war, else null, and the emergencies to show now (step 5f). */
+  defence: DefenceReport | null;
+  emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
   year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'migration'> | null;

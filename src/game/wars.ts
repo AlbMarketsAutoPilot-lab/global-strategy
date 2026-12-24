@@ -38,7 +38,7 @@ import { basePrices } from './prices.ts';
 import { systemRules } from './systems.ts';
 import { areNeighbours, countryOf } from './trade.ts';
 import { roundUp } from './use.ts';
-import { attackers, bySea, fight, fleetOf, landHolder, moraleOf, moraleParts, planEffects, planNumber, planOf, planProblem, ready, warOf, warPlans, willOf, type MoraleParts, type Side, type SideResult, type WarPlan } from './war-terms.ts';
+import { attackers, bySea, fight, fleetOf, landHolder, moraleOf, moraleParts, planEffects, planNumber, planOf, planProblem, ready, strengthsOf, warOf, warPlans, whoComes, willOf, type MoraleParts, type Side, type SideResult, type WarPlan } from './war-terms.ts';
 
 /** Why a country cannot declare war on another now, or ''. */
 export function declareRefusal(state: GameState, id: string, target: string): string {
@@ -254,20 +254,14 @@ function spaceBattle(state: GameState, war: War, log: TurnLog): void {
 const spiritOf = (state: GameState, c: CountryState, war: War, abroad: boolean, log: TurnLog): MoraleParts =>
   moraleParts(c, war.winner === (war.attacker === c.data.id ? 1 : 2), state.settings, abroad ? log.supply.get(c.data.id) ?? 1 : 1);
 
-/** Who attacks this year: whoever stands on foreign land; at the border whoever ordered it, the one who declared the war if both did;
- *  at the coast the stronger fleet of the two, the defender only with carriers. Null = both stay at home. */
-function whoAttacks(state: GameState, war: War, sent: (Forces | null)[], sea: boolean, effect: readonly number[], log: TurnLog): 0 | 1 | null {
-  if (war.front !== 0) return war.front > 0 ? 0 : 1;
-  const [a, d] = sent;
-  if (a === null || d === null || !sea) return a !== null ? 0 : d !== null && (!sea || d.carriers > 0) ? 1 : null;
-  if (d.carriers === 0) return 0;
+/** Who attacks this year (whoComes in war-terms.ts). */
+const whoAttacks = (state: GameState, war: War, sent: (Forces | null)[], sea: boolean, effect: readonly number[], log: TurnLog): 0 | 1 | null => whoComes(war.front, sent, sea, () => {
   const s = state.settings;
-  const fleet = [war.attacker, war.defender].map((id, i) => {
+  return [war.attacker, war.defender].map((id, i) => {
     const c = countryOf(state, id) as CountryState;
     return fleetOf(sent[i] as Forces, s) * (1 + s.war.perLevel * levelOf(c, 'sea')) * moraleOf(spiritOf(state, c, war, true, log), s) * effect[i] * satelliteBoost(working(c, log), s);
   });
-  return fleet[1] > fleet[0] ? 1 : 0;
-}
+});
 
 /** The battle of one war. Two "battleLosses" calculations, one per side with its own numbers, and one public "battle"; or one "quietYear".
  *  Returns the country that attacked, or null. */
@@ -294,7 +288,7 @@ function battle(state: GameState, war: War, log: TurnLog): string | null {
     const home: number = attacks ? 1 : s.war.homeBonus;
     const boost = satelliteBoost(working(c, log), s);
     const common = spirit * effect[i] * home * boost;
-    const strength = { ground: (1 + s.war.perLevel * levelOf(c, 'land')) * common, air: (1 + s.war.perLevel * levelOf(c, 'air') + s.war.perSemiconductorsLevel * levelOf(c, 'semiconductors')) * common, sea: (1 + s.war.perLevel * levelOf(c, 'sea')) * common };
+    const strength = strengthsOf((k) => levelOf(c, k), common, s);
     const missiles = there.bombers > 0 ? Math.min(1, (log.missiles.get(c.data.id) ?? 0) / there.bombers) : 0;
     const inputs: Record<string, number> = { attacks: attacks ? 1 : 0, morale: spirit, moraleScience: parts.science, moraleHappiness: parts.happiness, moraleVictory: parts.victory, moraleWeariness: parts.weariness, moraleSupplies: parts.supplies,
       planEffect: effect[i], homeBonus: home, groundStrength: strength.ground, airStrength: strength.air, seaStrength: strength.sea, soldiers: soldiersOf(c), missiles, ...(boost > 1 ? { satelliteBoost: boost } : {}) };

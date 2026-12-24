@@ -132,6 +132,23 @@ export function attackers(state: GameState, c: CountryState, units: Forces): For
   return holder === null && totalPower(sent) === 0 ? null : sent;
 }
 
+/** Who attacks this year, 0 = the one who declared the war: whoever stands on foreign land; at the border whoever ordered it (`sent`, null = stays
+ *  at home), the one who declared the war if both did; at the coast the stronger fleet of the two, the defender only with carriers. Null = both stay at home. */
+export function whoComes(front: number, sent: readonly (Forces | null)[], sea: boolean, fleet: () => readonly number[]): 0 | 1 | null {
+  if (front !== 0) return front > 0 ? 0 : 1;
+  const [a, d] = sent;
+  if (a === null || d === null || !sea) return a !== null ? 0 : d !== null && (!sea || d.carriers > 0) ? 1 : null;
+  if (d.carriers === 0) return 0;
+  const power = fleet();
+  return power[1] > power[0] ? 1 : 0;
+}
+
+/** What one unit is worth on the ground, in the air and at sea; `common` = morale × plan × home × satellites. */
+export function strengthsOf(level: (k: 'land' | 'air' | 'sea' | 'semiconductors') => number, common: number, s: Settings): Side['strength'] {
+  const { perLevel, perSemiconductorsLevel } = s.war;
+  return { ground: (1 + perLevel * level('land')) * common, air: (1 + perLevel * level('air') + perSemiconductorsLevel * level('semiconductors')) * common, sea: (1 + perLevel * level('sea')) * common };
+}
+
 /** The units of a country that can fight this year: without what was built this year (`built`, else from the log), and only as many as there
  *  are soldiers for. */
 export function ready(state: GameState, c: CountryState, built?: Partial<Forces>): Forces {

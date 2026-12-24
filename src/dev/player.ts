@@ -14,6 +14,7 @@ import type { PeaceOrder } from '../game/peace.ts';
 import type { CountryState } from '../game/world-turn1.ts';
 import type { SharingOrder } from '../game/sharing.ts';
 import type { SpyingOrder } from '../game/spying.ts';
+import { defenceEmergencies, type Emergency } from '../game/generals.ts';
 import type { GameState } from '../game/state.ts';
 import { landHolder, offerIn, ownWavesLost, planProblem, warOf, warPlans } from '../game/war-terms.ts';
 import type { WarOrder } from '../game/wars.ts';
@@ -50,6 +51,8 @@ export interface Player {
   refused: string[];
   /** The turn in which the minister last asked about fast immigration (step 5e-4); missing = never. */
   asked?: number;
+  /** The emergencies of the Minister of Defence that go on (step 5f): the turn and size when each was last shown. */
+  emergencies?: Record<string, { turn: number; size: number }>;
 }
 
 /** Years before the minister asks again. */
@@ -63,6 +66,22 @@ export function ministerAsks(state: GameState, player: Player): boolean {
   if (player.asked !== undefined && last - player.asked < yearsBetweenQuestions) return false;
   player.asked = last;
   return true;
+}
+
+/** After a turn: the emergencies to show now (section 45): new ones, and those that have doubled or are still there 5 years after they were
+ *  shown. Remembers them. */
+export function newEmergencies(state: GameState, player: Player): Emergency[] {
+  const before = player.emergencies ?? {};
+  const now: typeof before = {};
+  const turn = state.turn - 1;
+  const show = player.id === null ? [] : defenceEmergencies(state, player.id).filter((x) => {
+    const last = before[x.what];
+    const again = last === undefined || x.size >= 2 * last.size || turn - last.turn >= yearsBetweenQuestions;
+    now[x.what] = again ? { turn, size: x.size } : last;
+    return again;
+  });
+  player.emergencies = now;
+  return show;
 }
 
 /** Defence share of the other countries in a game with armies. */

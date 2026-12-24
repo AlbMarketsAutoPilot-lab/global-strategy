@@ -1,7 +1,8 @@
 // The test page (Phase 8b): the map, the "next turn" button and each country's numbers. It is not the real interface
 // (Phase 15). The game itself runs in worker.ts.
 import type { CountryView, FromGame, GameKind, KnownFingerprints, PositionView, ToGame } from './messages.ts';
-import { answered, askMinister, clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
+import { showPopups } from './ministry.ts';
+import { answered,  clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
 import { drawRanking } from './ranking.ts';
 import { mapBox, shapes } from './shapes.ts';
 import { change, heading, percent, plain, short, signed, table, words } from './text.ts';
@@ -437,7 +438,7 @@ worker.onmessage = (e: MessageEvent<FromGame>) => {
   busy = false;
   draw();
   startScene();
-  askMinister(m.player);
+  showPopups(m.player, nameOf, () => { if (m.player) choose(m.player.id, true); });
   drawCheck(m);
   checkAnswer();
   restart.disabled = gameChoice.disabled = false;
