@@ -20,6 +20,7 @@ import { newGame, type Bombing, type GameState } from '../src/game/state.ts';
 import { newEmergencies, type Player } from '../src/dev/player.ts';
 import { calculate } from '../src/game/calclog.ts';
 import { battleStage, declareStage, warOrderStage, type WarOrder } from '../src/game/wars.ts';
+import { ready } from '../src/game/war-terms.ts';
 import type { CountryState, ForceKey } from '../src/game/world-turn1.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
@@ -44,7 +45,7 @@ function atWar(peru = 5, chile = 5): GameState {
 const stay: WarOrder = { plan: 'strongDefence', attack: { ground: 0, bombers: 0 } };
 const war = (g: GameState, orders: Record<string, WarOrder>): string[] => { const out = warOrderStage(g, (id) => orders[id] ?? (Object.keys(g.wars)[0].split('|').includes(id) ? stay : null)).filter((r) => r.refusal !== '').map((r) => r.refusal); battleStage(g); return out; };
 const entries = (g: GameState, rule: string) => g.calcLog.entries.filter((e) => e.rule === rule);
-const used = (g: GameState, turn: number, by: string, arrived: number, more: Partial<Bombing> = {}): void => { g.bombings[`${turn}|${by}|x`] = { by, target: 'x', turn, launched: arrived, arrived, answer: false, ...more }; };
+const used = (g: GameState, turn: number, by: string, arrived: number, more: Partial<Bombing> = {}): void => { g.bombings[`${turn}|${by}|x`] = { by, target: 'x', turn, launched: arrived + 3, arrived, answer: false, ...more }; };
 
 test('an order needs Air 8 and Military space 8 and a whole number; 5 billion each and 500 million upkeep, without which it is lost', () => {
   const g = newGame(1);
@@ -92,10 +93,21 @@ test('one is built with 2,000 uranium that power plants leave alone, before the 
   // Satellites come first: with 7 billion one satellite is built and no bomb.
   const first = build(6_500_000_000, 4000, (c) => { c.milSatelliteGoal = 1; Object.assign(c.stocks, { rareEarthsT: 1e6, lithiumT: 1e6, bauxiteKt: 1e6, oilKbd: 1e6 }); });
   assert.deepEqual([get(first, 'france').milSatellites, get(first, 'france').atomicBombs], [1, 0]);
+  // The money of a satellite is kept back also when it is built next year only, and the forces get what is left after the bombs.
+  const later = build(6_000_000_000, 4000, (c) => { c.milSatelliteGoal = 1; });
+  assert.deepEqual([get(later, 'france').atomicBombs, get(build(5_020_000_000, 4000), 'france').atomicBombs], [1, 1]);
+  assert.deepEqual([0, 1].map((n) => get(build(5_000_000_000, 4000, (c) => { c.milSatelliteGoal = n; }), 'france').atomicBombs), [1, 0], 'the materials of the satellite are paid first');
+  const spent = (g: GameState): number => g.ledger.moves.filter((m) => m.from === 'france.money').reduce((n, m) => n + m.amount, 0);
+  assert.ok(spent(build(5_020_000_000, 4000)) <= 5_020_000_000);
+  // Next year's bombs are planned with the money that next year's satellites leave.
+  const rich = (goal: number): number => entries(build(9_000_000_000, 4000, (c) => { c.milSatelliteGoal = goal; }), 'atomicBombsBuilt')[0].result.forNextYear;
+  assert.ok(rich(5) < rich(0), `${rich(5)} < ${rich(0)}`);
   // Next year's uranium: a quarter more than needed.
-  const next = build(9_000_000_000, 2000);
+  const next = build(9_000_000_000, 2000, (c) => { c.jobs.unskilled.services -= 2_000_000; c.jobs.unskilled.military = 2_000_000; Object.assign(c.stocks, { rareEarthsT: 1e7, oilKbd: 1e7 }); });
   const n = entries(next, 'atomicBombsBuilt')[0].result.forNextYear;
   assert.ok(n >= 1);
+  assert.ok(entries(next, 'forcesBuilt').some((e) => e.subject === 'france' && e.result.ground > 0), 'the forces get the rest');
+  assert.ok(get(next, 'france').budget.defence >= 2000 * n * 1.25 * (next.prices.uraniumTu as number), 'and leave the money for the uranium');
   const wanted = materialOrders(next).filter((o) => o.countryId === 'france' && o.resource === 'uraniumTu').reduce((x, o) => x + o.amount, 0);
   assert.equal(wanted, Math.ceil(2000 * n * 1.25) - get(next, 'france').stocks.uraniumTu);
 });
@@ -166,6 +178,13 @@ test('an order needs bombs and bombers; those built this year wait; a missing so
   calculate(h, { rule: 'atomicBombsBuilt', section: 'test', subject: 'peru', inputs: {}, result: { built: 2 } });
   battleStage(h);
   assert.equal(get(h, 'peru').atomicBombs, 2, 'only the old one starts');
+  // Bombers built this year carry nothing, and after heavy losses no number falls below 0.
+  const n = atWar(3, 0);
+  warOrderStage(n, (id) => (id === 'peru' ? { ...stay, bombs: 3 } : id === 'chile' ? stay : null));
+  calculate(n, { rule: 'forcesBuilt', section: 'test', subject: 'peru', inputs: {}, result: { bombers: 98 } });
+  battleStage(n);
+  assert.equal(get(n, 'peru').atomicBombs, 1, 'two old bombers');
+  assert.equal(ready(n, get(n, 'peru'), { bombers: 1e6 }).bombers, 0);
   // At peace nothing starts.
   const p = newGame(1); p.turn = 12; get(p, 'peru').atomicBombs = 3; arm(get(p, 'peru'), { bombers: 9 });
   assert.match(warOrderStage(p, (id) => (id === 'peru' ? { ...stay, bombs: 1 } : null))[0].refusal, /not at war/);
@@ -211,6 +230,8 @@ test('the bomber is lost with a bomb that is shot down; science and the bonus at
   near(e.result.stoppedBySatellites, 0.2);
   assert.equal(e.result.arrived, Math.round(20 * (1 - shot) * 0.8));
   assert.equal(peru.forces.bombers, 100 - Math.round(20 * shot));
+  assert.equal(peru.atomicBombs, 0, 'also those that did not arrive are used up');
+  assert.equal(entries(g, 'atomicDamage')[0].inputs.bombs, e.result.arrived);
 });
 
 test('bombs fall before the battle: the armies fight with what is left, and a fallen capital hands over the ruins, without the loser\'s bombs', () => {
@@ -243,17 +264,26 @@ test('a first use ends all alliances and costs 40 points of relation for 20 turn
   const mood = (id: string, t: number) => g.calcLog.entries.find((e) => e.rule === 'happiness' && e.subject === id && e.turn === t);
   assert.equal(mood('peru', 12)?.inputs.atomicBombs, 20);
   assert.equal(mood('chile', 12)?.inputs.atomicBombs, undefined);
+  const without = structuredClone(g); // the same turn as if nobody had used a bomb first
+  for (const x of Object.values(without.bombings)) x.answer = true;
+  happinessStage(without);
+  assert.ok(Math.abs(get(without, 'peru').happiness - get(g, 'peru').happiness - 20) < 1e-9);
   g.relations['chile|peru'] = 0; g.relations['france|peru'] = 30; g.relations['france|spain'] = 30;
   relationsStage(g);
   const target = (note: string) => entries(g, 'relation').find((e) => e.note === note && e.turn === g.turn)?.result.target;
   assert.equal(target('chile and peru'), -90, 'on top of the 50 for the war');
   assert.equal(target('france and peru'), -40);
   assert.equal(target('france and spain'), 0);
+  assert.equal(target('egypt and peru'), -40, 'also without a relation until now');
   // It counts from the year of the bomb on; a second use starts the years again without adding up.
   const at = (t: number) => { const p = userPenalty(g, 'peru', t); return [p.relation, p.happiness, p.relationLeft, p.happinessLeft]; };
   assert.deepEqual([11, 12, 21, 22, 31, 32].map(at), [[0, 0, 0, 0], [40, 20, 19, 9], [40, 20, 10, 0], [40, 0, 9, 0], [40, 0, 0, 0], [0, 0, 0, 0]]);
   used(g, 20, 'peru', 0);
   assert.deepEqual(at(29), [40, 20, 10, 0]);
+  used(g, 22, 'france', 1);
+  g.turn = 23;
+  relationsStage(g);
+  assert.equal(target('france and peru'), -80, 'two users');
   assert.deepEqual(userPenalty(g, 'chile', 12), { relation: 0, happiness: 0, relationLeft: 0, happinessLeft: 0 });
 });
 
@@ -275,8 +305,10 @@ test('the food of the world: from the third bomb within ten turns, each takes 1%
   assert.equal(at(61), 1);
   assert.equal(leftAfter(0, 0.3), 1);
   // In the fields: the same land, water and people give 5% less, once.
-  const food = (harvest: number): number => { const h = newGame(1); for (const c of h.countries) c.harvest = harvest; economyStage(h); return get(h, 'france').output.agriculture; };
-  assert.ok(Math.abs(food(0.95) / food(1) - 0.95) < 1e-6);
+  const food = (harvest: number): number[] => { const h = newGame(1); for (const c of h.countries) c.harvest = harvest; economyStage(h); return [get(h, 'france').output.agriculture, entries(h, 'resourceUse').find((e) => e.subject === 'france' && e.note === 'agriculture')?.inputs.waterKm3Need as number]; };
+  const [bad, good] = [food(0.95), food(1)];
+  assert.ok(Math.abs(bad[0] / good[0] - 0.95) < 1e-6);
+  assert.ok(Math.abs(bad[1] / good[1] - 1) < 1e-6, 'the same water');
   const c = get(newGame(1), 'egypt');
   const [land, water] = [farmOutputLimits(c, settings).land, farmOutputLimits(c, settings).water];
   c.harvest = 0.5;
@@ -329,6 +361,25 @@ test('the report and the Minister of Defence: what fell, what we could send, wha
   get(g, 'peru').milSatellites = 1; get(g, 'chile').atomicBombs = 13;
   assert.deepEqual(report('peru')?.enemy, { bombs: 10, exact: false, source: 'satellites', started: null, retaliation: null, turn: 13 });
   assert.deepEqual(what('peru'), [['atomicBombs', 'chile', 100]]);
+  // What we know of the enemy decides how many arrive and what helps us.
+  const bombsOf = (change: (g: GameState) => void) => { const h = atWar(20, 0); change(h); war(h, { peru: { plan: 'fastAttack' } }); h.turn = 13; return h; };
+  const facts = (h: GameState, more: Record<string, number> = {}): void => { calculate(h, { rule: 'spyingAttempt', section: 'test', subject: 'peru', inputs: {}, result: { 'success.chile': 1, ...secretNumbers(h, get(h, 'chile')), ...more } }); };
+  const sky = bombsOf((h) => { get(h, 'chile').milSatellites = 5; });
+  assert.equal(defenceReport(sky, 'peru')?.bombs?.arrive, 20, 'nobody told us of their satellites');
+  facts(sky);
+  assert.equal(defenceReport(sky, 'peru')?.bombs?.arrive, 15);
+  get(sky, 'peru').milSatellites = 2; get(sky, 'chile').milSatellites = 2;
+  assert.equal(defenceReport(sky, 'peru')?.bombs?.arrive, 18, 'our satellites see how many there are now');
+  const guns = bombsOf((h) => { arm(get(h, 'chile'), { ground: 1000, airDefence: 5_000 }); });
+  facts(guns);
+  assert.equal(defenceReport(guns, 'peru')?.bombs?.arrive, 18);
+  const starts = bombsOf((h) => { arm(get(h, 'chile'), { ground: 1000, bombers: 10 }); });
+  facts(starts);
+  assert.deepEqual(defenceReport(starts, 'peru')?.bombs?.advice, ['retaliation']);
+  facts(starts, { bombsStarted: 1 });
+  assert.deepEqual(defenceReport(starts, 'peru')?.bombs?.advice, ['retaliation', 'satellites', 'airDefence'], 'already when they start to build');
+  get(starts, 'peru').milSatellites = 5; get(starts, 'peru').retaliation = 20; get(starts, 'peru').forces.airDefence = 10; get(starts, 'peru').jobs.unskilled.military += 30;
+  assert.deepEqual(defenceReport(starts, 'peru')?.bombs?.advice, []);
   // Nobody has any and none is known: nothing is said.
   const n = atWar(0, 0);
   war(n, {});
