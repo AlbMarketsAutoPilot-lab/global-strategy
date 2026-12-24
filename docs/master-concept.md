@@ -1181,7 +1181,16 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
   3. After at least 10 turns as a vassal, and from an influence of 80, it can propose a second one: the two unite for good, as in a conquest (section 29) but without penalty, unhappy region or uprising.
   4. The vote is calculated, without dice: influence, income per person compared with the neighbour, and happiness (unhappy people vote yes more often). Yes needs 60%. After a no, 10 turns without a new vote.
   5. The government can refuse to hold the vote and pays for it with happiness. So a human player never loses the game by a vote that they could not stop.
-  6. To check: section 28 says there is no other way to lose independence and must change; and united countries and vassals count for the Domination victory, so culture alone could win it.
+  6. To check: section 28 says there is no other way to lose independence and must change.
+- **Countries won by culture never count for the Domination victory (owner, 24 December 2026),** neither united ones nor vassals won by a vote. They only make the culture grow, on the way to the World Wonder. Proposal: they are no conquest for the Diplomacy victory either.
+- **Cultural revolt in non-democracies (owner, 24 December 2026; the numbers and the points marked "proposal" are open).** It balances the limits that only democracies have: war only with happiness above 0, a revolt threshold of 0, faster war weariness, elections.
+  - The influence of a neighbouring democracy with a strong culture works much more strongly on a country that is not a democracy. The higher it is, the greater the danger of a cultural revolt. Calculated, without dice.
+  - Only spies of democracies can push such a revolt, and only in non-democracies. Proposal: the small unrest of section 49 (at most 10 points) stays open to every country.
+  - AI Technocracy is immune to both. Proposal: it pays for this, for example with half the culture points, because otherwise it has the best bonuses and no weakness.
+  - When the protests start, the government decides: **change to a democracy**, and there is no assimilation; or **use force**, and the country is assimilated by the neighbour.
+  - Proposal: force works once and ends the protests for some turns, but influence rises sharply; at the next revolt the country is assimilated. If force always lost the country at once, nobody would choose it.
+  - Proposal for a brake: at least 10 turns between two countries won by the same neighbour, and new regions keep their own culture at first.
+  - Whether this balances the systems must be measured: games with every system, with and without a strong democracy next door.
 - **To decide:** the list of branches; real languages or one own language per country at the start (real ones favour countries that share a language); a brake, because language helps the branches and the branches help the language; how fast assimilation goes; the numbers of the referendum.
 
 ### 52. Golden and dark ages

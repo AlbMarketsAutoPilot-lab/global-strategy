@@ -464,7 +464,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - **5f, generals:** the report joins what the own troops saw and what the spies found; both make the suggestions better.
 - **6, conquest:** as soon as the capital falls the waves disappear and the two countries have one border on the map.
 - **9, alliances:** in an alliance only the attacked country proposes and answers peace; its allies have no say, and when the war ends it ends for all of them.
-- **Ministers (section 45) and culture (section 51):** the owner's new ideas are noted there: popups only in a crisis, with proposed limits; popularity as a second condition of the World Wonder; union with a neighbour by referendum. Culture still has no phase; it should come before the AI (Phase 13), after a design talk with the owner.
+- **Ministers (section 45) and culture (section 51):** the owner's new ideas are noted there: popups only in a crisis, with proposed limits; popularity as a second condition of the World Wonder; union with a neighbour by referendum; cultural revolts in non-democracies, as a balance to the limits of democracies; countries won by culture never count for Domination. Culture still has no phase; it should come before the AI (Phase 13), after a design talk with the owner.
 
 **Steps 5d to 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
