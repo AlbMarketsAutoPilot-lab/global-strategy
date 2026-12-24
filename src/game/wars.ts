@@ -22,9 +22,9 @@
 // `fade` years. What it costs in happiness: wearyPoints in war-terms.ts.
 // Countries without their own orders never declare war, so real games have none until players and the AI exist.
 // What a country may not see of the other is never in the "battle" entry, only in the other's own "battleLosses".
+import { coastBetween } from './conquest-terms.ts';
 import type { GameState, War } from './state.ts';
 import { capitalKeys, forceKeys, shipKeys, type CountryState, type ForceKey } from './world-turn1.ts';
-import { coastKm } from '../maps/coasts.ts';
 import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { levelOf } from './effects.ts';
@@ -268,7 +268,7 @@ const whoAttacks = (state: GameState, war: War, sent: (Forces | null)[], sea: bo
 function battle(state: GameState, war: War, log: TurnLog): string | null {
   const s = state.settings;
   const [a, d] = [countryOf(state, war.attacker) as CountryState, countryOf(state, war.defender) as CountryState];
-  const km = coastKm(war.attacker, war.defender);
+  const km = coastBetween(state, war.attacker, war.defender);
   const sea = bySea(a, war.defender);
   const plans = [planOf(a.warPlan) ?? 'strongDefence', planOf(d.warPlan) ?? 'strongDefence'] as const;
   const effect = planEffects(plans[0], plans[1], s);
@@ -345,10 +345,11 @@ function giveUp(state: GameState, w: War, attacked: string | null, log: TurnLog)
   makePeace(state, w, holder === who.id ? null : who.id, 'world', `the army of ${who.id} has given up`);
 }
 
-/** Stage 6, after the spies: one battle in every war that was declared before this turn; a fallen capital ends the war. Then the war
+/** Stage 6, after the spies: one battle in every war that was declared before this turn; when a capital falls the war is over for the armies, and
+ *  the country is conquered at the end of the turn (conquest.ts). Then the war
  *  weariness of every country. */
 export function battleStage(state: GameState): void {
-  const wars = Object.values(state.wars).filter((w) => w.sinceTurn < state.turn);
+  const wars = Object.values(state.wars).filter((w) => w.sinceTurn < state.turn && Math.abs(w.front) < 1);
   const fought = new Set<string>();
   const tired = new Set<string>();
   const attacked = new Map<War, string | null>();
@@ -358,11 +359,7 @@ export function battleStage(state: GameState): void {
     attacked.set(w, battle(state, w, log as TurnLog));
     fought.add(w.attacker).add(w.defender);
     tired.add(landHolder(w) ?? w.attacker);
-    if (Math.abs(w.front) === 1) {
-      const loser = w.front > 0 ? w.defender : w.attacker;
-      makePeace(state, w, loser, 'world', `the capital of ${loser} has fallen`);
-    }
   }
   wearinessStage(state, fought, tired);
-  if (log !== null) for (const w of wars) if (state.wars[`${w.attacker}|${w.defender}`] === w) giveUp(state, w, attacked.get(w) ?? null, log);
+  if (log !== null) for (const w of wars) if (Math.abs(w.front) < 1) giveUp(state, w, attacked.get(w) ?? null, log);
 }

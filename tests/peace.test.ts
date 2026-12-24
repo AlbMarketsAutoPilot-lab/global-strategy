@@ -1,4 +1,5 @@
 // Peace, tribute and what a war stops (Phase 12 step 4, sections 11, 17, 48 and 49).
+import { conquestStage } from '../src/game/conquest.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
@@ -145,7 +146,7 @@ function still(front: number): GameState {
   return g;
 }
 
-test('a war has no fixed end; a fallen capital ends it, and its country pays', () => {
+test('a war has no fixed end; a fallen capital brings no peace and no tribute', () => {
   const g = still(0.99);
   const calm = structuredClone(g.settings) as { war: { morale: { givesUpBelow: number } } };
   calm.war.morale.givesUpBelow = -9; // no army gives up here: attack.test.ts
@@ -154,12 +155,9 @@ test('a war has no fixed end; a fallen capital ends it, and its country pays', (
   for (const [front, payer] of [[1, 'chile'], [-1, 'peru']] as const) {
     const h = still(front);
     battleStage(h);
-    assert.deepEqual(h.wars, {});
-    assert.deepEqual(Object.values(h.peaces).map((p) => [p.tribute, p.first, p.left]), [[1, payer, 10]]);
-    assert.deepEqual([get(h, 'peru').warPlan, get(h, 'chile').warPlan], [0, 0]);
-    const text = reportText(yearlyReport(h, 13, 'chile')).join('\n');
-    assert.match(text, new RegExp(`peace: the capital of ${payer} has fallen: ${payer} pays tribute`));
-    assert.match(text, payer === 'chile' ? /our capital is lost/ : /the enemy's capital is lost/);
+    conquestStage(h);
+    assert.deepEqual([h.wars, h.peaces, get(h, payer)], [{}, {}, undefined]);
+    assert.equal(get(h, payer === 'chile' ? 'peru' : 'chile').warPlan, 0);
   }
 });
 
@@ -176,13 +174,17 @@ test('war weariness: a year for the side on foreign land, at the border for the 
     assert.deepEqual(checkCalcLog(before, g), []);
     assert.deepEqual([tired, other, 'brazil', 'bolivia', 'france', 'spain'].map((id) => get(g, id).warYears), [5.5, 3, 2.5, 0, 2, 0]);
   }
-  const g = still(1); // the capital falls: the year still counts, and nobody who fought recovers yet
+  const g = war(0.99);
+  Object.assign(get(g, 'peru').forces, { ground: 40_000 }); get(g, 'peru').military = 40_000; get(g, 'peru').jobs.unskilled.military = 400_000; // the capital falls: the year still counts, and nobody who fought recovers yet
   get(g, 'chile').warYears = 2; get(g, 'peru').warYears = 14.5;
+  warOrderStage(g, (id) => (id === 'peru' ? { plan: 'fastAttack' } : null));
   battleStage(g);
+  assert.equal(g.wars[KEY].front, 1);
   assert.deepEqual([get(g, 'peru').warYears, get(g, 'chile').warYears], [15, 2]);
+  conquestStage(g);
   g.turn = 14;
   battleStage(g);
-  assert.deepEqual([get(g, 'peru').warYears, get(g, 'chile').warYears], [14.5, 1.5]);
+  assert.equal(get(g, 'peru').warYears, 14.5);
 });
 
 test('war weariness costs happiness: slowly for five years, then steeply, by system of government, before the food cap', () => {

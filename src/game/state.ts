@@ -105,6 +105,18 @@ export interface Peace {
   missed: number;
 }
 
+/** A conquered country (conquest-terms.ts, sections 29 and 48): it is a region of another one now, and only this stays of it. */
+export interface Conquered {
+  /** Country ids: whose region it is now, and who conquered it. They differ when that country was conquered too. */
+  by: string;
+  conqueror: string;
+  turn: number;
+  /** 1 = by war. */
+  byWar: number;
+  /** Its part of the people of the country it belongs to, 0 to 1, without those of its own former regions. */
+  share: number;
+}
+
 /** A loan, or the offer of one (loans.ts, sections 30 and 35.4). */
 export interface Loan {
   /** Country ids. */
@@ -158,6 +170,9 @@ export interface GameState extends WorldState {
   /** Peace after a war by "<first>|<second>", the oldest first (peace.ts). Empty at the start. Value addresses world.peaces.<key> = the turns
    *  left, and .missed. */
   peaces: Record<string, Peace>;
+  /** The conquered countries by id, the first one first (conquest.ts). Empty at the start; they are no longer in `countries`. Value addresses
+   *  world.conquered.<id> = the share of the people. */
+  conquered: Record<string, Conquered>;
   /** Loans and open offers of loans by "<lender>|<borrower>" (loans.ts). Empty at the start. Value addresses world.loans.<key> = the
    *  status and world.loans.<key>.owed, .interest and .missed. */
   loans: Record<string, Loan>;
@@ -175,5 +190,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, peaces: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, peaces: {}, conquered: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

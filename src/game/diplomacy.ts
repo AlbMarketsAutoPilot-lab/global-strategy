@@ -13,6 +13,7 @@
 // - the budget pays the effective money ÷ budget efficiency and the difference is logged as lost. Not in GDP.
 // Paid in stage 6: every country's income and this turn's efficiency are known by then. One logged "diplomacyPayment" per country
 // holds the effective money of every target ("to.<country>").
+import { heirOf } from './conquest-terms.ts';
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
@@ -94,7 +95,9 @@ export function tradeInTurn(state: GameState, turn: number): Map<string, number>
     if (e.turn !== turn || (e.rule !== 'trade' && e.rule !== 'dealTrade' && e.rule !== 'foodTrade')) continue;
     if (e.moveIds.length === 0) continue; // a deal that could not deliver anything
     const goods = state.ledger.moves[e.moveIds[0] - state.ledger.moves[0].id]; // the first move brings the goods from the seller to the buyer; older turns may be gone (src/dev/planned-turn.ts)
-    const key = pairKey(goods.from.split('.')[0], e.subject);
+    const [seller, buyer] = [heirOf(state, goods.from.split('.')[0]), heirOf(state, e.subject)]; // a conquered country's trade counts for its conqueror
+    if (seller === buyer) continue;
+    const key = pairKey(seller, buyer);
     out.set(key, (out.get(key) ?? 0) + (e.result.worldValue ?? e.result.paid));
   }
   return out;

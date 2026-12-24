@@ -1,4 +1,5 @@
 // The yearly report of the Minister of Defence and his emergencies (Phase 12 step 5f, sections 45 and 48; owner, 24 December 2026).
+import { conquestStage } from '../src/game/conquest.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newEmergencies, type Player } from '../src/dev/player.ts';
@@ -278,9 +279,10 @@ test('a report only for years of war, the last one without advice, and reading c
   arm(get(g, 'peru'), { ground: 60000 });
   warOrderStage(g, (id) => (id === 'peru' ? { plan: 'fastAttack' } : null));
   battleStage(g);
-  assert.equal(g.wars[KEY], undefined, 'the capital has fallen');
+  assert.equal(g.wars[KEY].front, 1, 'the capital has fallen');
+  conquestStage(g);
   g.turn = 14;
-  for (const id of ['peru', 'chile']) {
+  for (const id of ['peru']) {
     const r = reportOf(g, id);
     assert.match(r.war.end, /capital of chile/);
     assert.deepEqual([r.advice, r.outlook, r.turn], [null, [], 13]);

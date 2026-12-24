@@ -10,6 +10,7 @@
 // plants without a use and no factories without power. There are never more new jobs than people who can move. A country
 // with Renewable energy burns the lithium its own mines have to spare, but buys and builds none for fuel. A country
 // without fuel or metals buys them one turn ahead, and builds no more factories of a kind while the world sells it too little.
+import { heirOf } from '../game/conquest-terms.ts';
 import type { GameState } from '../game/state.ts';
 import type { CapitalKey, CountryState, ResourceKey } from '../game/world-turn1.ts';
 import type { CalcEntry } from '../game/calclog.ts';
@@ -101,7 +102,8 @@ export function developmentPlan(): DevelopmentPlan {
       const by = new Map<string, number>();
       for (let i = state.ledger.moves.length - 1; i >= 0 && state.ledger.moves[i].turn >= state.turn - 1; i--) {
         const m = state.ledger.moves[i];
-        if (m.turn === state.turn - 1 && m.department === 'economy') by.set(m.from, (by.get(m.from) ?? 0) + m.amount);
+        const from = `${heirOf(state, m.from.split('.')[0])}.money`;
+        if (m.turn === state.turn - 1 && m.department === 'economy') by.set(from, (by.get(from) ?? 0) + m.amount);
       }
       economySpent = { turn: state.turn, by };
     }

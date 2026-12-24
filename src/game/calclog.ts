@@ -30,6 +30,7 @@
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
 //   <country>.warPlan   <country>.warYears   world.wars.<attacker>|<defender>  .front  .winner  .offer   (Phase 12 steps 3 and 4; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
+//   world.conquered.<id>   (Phase 12 step 6; the region's share of the people; missing = 0)
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
 import type { GameState } from './state.ts';
@@ -38,6 +39,7 @@ import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, resea
 import { earlyPayment, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
 import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
 import { totalPower, upkeepPlan, upkeepReason, upkeepRule } from './force-terms.ts';
+import { conquestMoves, conquestRule, isAdded } from './conquest-terms.ts';
 import { satelliteKindKeys, satelliteKinds, satelliteUpkeepPlan } from './satellite-terms.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
@@ -176,6 +178,12 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       if (what === 'left' && v === 0) delete state.peaces[p[2]];
     } };
   }
+  if (p[0] === 'world' && p[1] === 'conquered' && p.length === 3) {
+    return { get: () => state.conquered[p[2]]?.share ?? 0, set: (v) => {
+      if (state.conquered[p[2]] === undefined) throw new Error(`No conquered country to change: ${address}`);
+      state.conquered[p[2]].share = v;
+    } };
+  }
   if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest' || p[3] === 'missed')))) {
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
@@ -269,8 +277,9 @@ function resolveValue(state: GameState, address: string): ValueSlot {
   throw new Error(`Unknown value address: ${address}`);
 }
 
-/** Current value at a value address. */
+/** Current value at a value address; 0 if it names a conquered country, which has none any more. */
 export function valueAt(state: GameState, address: string): number {
+  if (!address.startsWith('world.conquered.') && address.split(/[.|]/).some((x) => Object.hasOwn(state.conquered, x))) return 0;
   return resolveValue(state, address).get();
 }
 
@@ -401,6 +410,15 @@ function tributeSets(state: GameState, calc: Calculation): { address: string; va
   });
 }
 
+/** Is this a conquest (section 29)? Then its moves must be exactly those of conquest-terms.ts: no department pays, and nothing is left behind. */
+function isConquest(state: GameState, calc: Calculation): boolean {
+  if (calc.rule !== conquestRule) return false;
+  const loser = Object.keys(state.conquered).at(-1) as string;
+  const right = conquestMoves(state, calc.subject, loser);
+  if (JSON.stringify(calc.moves) !== JSON.stringify(right)) throw new Error(`${conquestRule} of ${loser} must make exactly these moves: ${JSON.stringify(right)}`);
+  return true;
+}
+
 /** What the departments have left after these payments, as values to set. Fails if a payment names no department, or more
  *  than its department has left. */
 function departmentSets(state: GameState, moves: NonNullable<Calculation['moves']>): { address: string; value: number }[] {
@@ -435,7 +453,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkSubject(state, calc.subject);
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
-  const inflation = isInflation(calc);
+  const inflation = isInflation(calc) || isConquest(state, calc);
   const loan = inflation ? null : loanSets(state, calc) ?? tributeSets(state, calc) ?? upkeepSets(state, calc) ?? satelliteSets(state, calc);
   const sets = [...(calc.sets ?? []), ...(loan ?? []), ...(inflation || loan !== null ? [] : departmentSets(state, calc.moves ?? []))];
   const slots: ValueSlot[] = [];
@@ -526,6 +544,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`world.peaces.${k}`] = p.left;
     v[`world.peaces.${k}.missed`] = p.missed;
   }
+  for (const [k, x] of Object.entries(state.conquered)) v[`world.conquered.${k}`] = x.share;
   for (const [k, l] of Object.entries(state.loans)) {
     v[`world.loans.${k}`] = l.status;
     for (const what of ['owed', 'interest', 'missed'] as const) v[`world.loans.${k}.${what}`] = l[what];
@@ -560,6 +579,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
  * every change since then is explained:
  * - every value now equals its value then plus the logged changes in between (nothing changed without an entry),
  *   and each logged change starts from the value it found;
+ * - a conquered country has left none of its amounts behind; its other values end with it;
  * - the entries in between are all there, numbered without gaps;
  * - every move in between was made by a logged calculation, and every move an entry names exists and points back
  *   to it.
@@ -581,6 +601,16 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
         problems.push(`Calculation ${e.id} (${e.rule}) found ${ch.address} at ${ch.before}, but it was ${expected[ch.address]}`);
       }
       expected[ch.address] = ch.after;
+    }
+    if (e.rule === conquestRule) {
+      for (const [loser, x] of Object.entries(state.conquered)) {
+        if (x.turn !== e.turn) continue;
+        for (const addr of Object.keys(expected)) {
+          if (!addr.startsWith(`${loser}.`) || !e.changes.some((ch) => ch.address === `world.conquered.${loser}`)) continue;
+          if (isAdded(addr) && expected[addr] !== 0) problems.push(`The conquest of ${loser} left ${expected[addr]} at ${addr}`);
+          delete expected[addr];
+        }
+      }
     }
   }
   if (id !== now.nextCalcId) problems.push(`Calculations ${id} to ${now.nextCalcId - 1} are missing from the log`);

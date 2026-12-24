@@ -11,6 +11,7 @@
 //   settings.research.metalMargin more, less what the country's own mines dug this turn (metalOrders, trade.ts). The money for
 //   it is set aside before the scientists are paid (metalsMoney, science.ts).
 // Needs are rounded up to whole units once per metal and turn.
+import { heirOf } from './conquest-terms.ts';
 import type { GameState } from './state.ts';
 import { resourceKeys, type CountryState, type ResourceKey } from './world-turn1.ts';
 import { calculate } from './calclog.ts';
@@ -55,16 +56,17 @@ export function metalsMoney(state: GameState, c: CountryState, scientists: numbe
   return roundUp(n * dearestTransport(state, c), unitOf(state, 'money'));
 }
 
-/** What each country's mines dug in a turn, from the log, by country id. */
+/** What each country's mines dug in a turn, from the log, by country id; those of a conquered country count for its conqueror. */
 export function dugIn(state: GameState, turn: number): Map<string, Partial<Record<ResourceKey, number>>> {
   const out = new Map<string, Partial<Record<ResourceKey, number>>>();
   const entries = state.calcLog.entries;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn >= turn; i--) {
     const e = entries[i];
     if (e.turn !== turn || e.rule !== 'extraction') continue;
-    const dug = out.get(e.subject) ?? {};
+    const id = heirOf(state, e.subject);
+    const dug = out.get(id) ?? {};
     for (const r of resourceKeys) if (e.result[r] !== undefined) dug[r] = (dug[r] ?? 0) + e.result[r];
-    out.set(e.subject, dug);
+    out.set(id, dug);
   }
   return out;
 }

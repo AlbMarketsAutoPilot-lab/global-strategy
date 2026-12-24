@@ -121,7 +121,7 @@ export function unrestNow(state: GameState): Map<string, number> {
   return out;
 }
 
-/** All reports of a country that are valid now, by target; only the newest on each. */
+/** All reports of a country that are valid now, by target; only the newest on each, and none on a conquered country. */
 export function reportsOf(state: GameState, spy: string): Map<string, SpyReport> {
   const out = new Map<string, SpyReport>();
   const { entries } = state.calcLog;
@@ -129,7 +129,7 @@ export function reportsOf(state: GameState, spy: string): Map<string, SpyReport>
   for (let i = entries.length - 1; i >= 0 && entries[i].turn >= oldest; i--) {
     if (entries[i].subject !== spy) continue;
     const report = attemptIn(entries[i])?.report;
-    if (report && !out.has(report.target)) out.set(report.target, report);
+    if (report && !out.has(report.target) && state.conquered[report.target] === undefined) out.set(report.target, report);
   }
   return out;
 }

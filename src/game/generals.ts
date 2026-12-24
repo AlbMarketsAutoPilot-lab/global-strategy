@@ -8,9 +8,9 @@
 //   its weariness, supplies and missiles are never known and not counted.
 // - Emergencies: about the war and about the army, with the same weight; each kind has its own popup. When they are shown again: player.ts.
 // It is read at the start of a turn: "last year" is state.turn − 1.
+import { coastBetween } from './conquest-terms.ts';
 import type { GameState, War } from './state.ts';
 import { forceKeys, type CountryState, type ForceKey, type SubBranchKey } from './world-turn1.ts';
-import { coastKm } from '../maps/coasts.ts';
 import { levelOf } from './effects.ts';
 import { capacityThisTurn } from './extraction.ts';
 import { noForces, soldiersFor, soldiersOf, totalPower, type Forces } from './force-terms.ts';
@@ -72,6 +72,7 @@ const countryOf = (state: GameState, id: string): CountryState => state.countrie
 const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
 
 function sightings(state: GameState, id: string, enemy: string, spies: SpyReport | null): DefenceReport['seen'] {
+  if (state.conquered[enemy] !== undefined) return {}; // the last report of a war after a conquest
   const sky = satelliteView(state, id, enemy);
   const troops = troopsSaw(state, id, enemy);
   const out: DefenceReport['seen'] = {};
@@ -108,7 +109,7 @@ function battleOf(state: GameState, w: War, sides: readonly Known[], plans: read
     return { units, strength: strengthsOf(x.level, boost(i, attacks) * (attacks ? 1 : s.war.homeBonus), s), plan: plans[i], missiles: 0, mayCross: sent[i]?.ground ?? 0, atHome: x.units.ground - units.ground };
   });
   const per: number = s.war.peoplePerGround;
-  const r = fight(a, d, w.front, sea ? { abroad: comes === 0 ? 'attacker' : 'defender', km: coastKm(w.attacker, w.defender) } : null, { attacker: sides[0].people / per, defender: sides[1].people / per }, s);
+  const r = fight(a, d, w.front, sea ? { abroad: comes === 0 ? 'attacker' : 'defender', km: coastBetween(state, w.attacker, w.defender) } : null, { attacker: sides[0].people / per, defender: sides[1].people / per }, s);
   return mine === 0 ? { gain: r.front - w.front, share: r.share } : { gain: w.front - r.front, share: 1 - r.share };
 }
 

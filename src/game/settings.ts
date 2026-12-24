@@ -88,7 +88,10 @@ export const settings = {
    *  Step 5d (owner, 24 December 2026): morale.weary = morale lost per year of weariness, slowCost for each of the first slowYears and steepCost
    *  after, × the same factor; it never falls below morale.lowest; an army whose morale without science is below givesUpBelow gives up and the
    *  war ends. supplies, per attacking soldier and year on land, × acrossSea over the sea; moraleCost = morale lost when all are missing;
-   *  margin: this × the oil that is not dug at home is bought, because mines and armies change within a year. */
+   *  margin: this × the oil that is not dug at home is bought, because mines and armies change within a year.
+   *  conquest (step 6, section 48): a region is regionUnhappiness points less happy than the rest, so its owner loses that × its share of the
+   *  people; relationPenalty is taken from the conqueror's relation target with every other country for penaltyTurns turns, for each conquest;
+   *  two within that time stay for ever. Not in the concept: the penalties add up, also with that of a war, and the unhappiness does not fade. */
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10, weary: { slowYears: 4, slowCost: 0.02, steepCost: 0.15 }, lowest: 0.10, givesUpBelow: 0.50 },
@@ -98,6 +101,7 @@ export const settings = {
     ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
+    conquest: { regionUnhappiness: 40, relationPenalty: 5, penaltyTurns: 10 },
   },
   /** OPEN — to test, not in the concept (sections 45 and 48; owner, 24 December 2026, Phase 12 step 5f). The Minister of Defence only informs; no rule
    *  reads this. An attack is suggested from an average gain of attackGain of the country and with suppliesNeeded of its oil and food; peace when the

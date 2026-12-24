@@ -12,6 +12,7 @@ import { pairKey } from './diplomacy.ts';
 import { spyingUses } from './spying.ts';
 import { upkeepRule } from './force-terms.ts';
 import { type MoraleParts, offerIn, planOf, wavesLost, type PeaceOffer, type WarPlan } from './war-terms.ts';
+import { conquestPenalty, conquestRule, regionsOf } from './conquest-terms.ts';
 import { tributeRule } from './peace-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
@@ -63,6 +64,10 @@ export interface YearlyReport {
   wars: WarReport[];
   /** The peaces of the year after a war (peace.ts, section 48), with those that ended in it. */
   peaces: PeaceReport[];
+  /** The conquests of the year (conquest.ts, section 29): what came with each country. */
+  conquests: { country: string; people: number; gdp: number; money: number; landKm2: number; writtenOff: number }[];
+  /** All regions at the end of the year with their share of the people, the happiness points they cost together, and the conquest penalty of next year. */
+  regions: { list: { id: string; conqueror: string; turn: number; share: number }[]; points: number; penalty: { points: number; permanent: number; left: number } };
   /** The own plan ordered for the year, null at peace, why the order was refused, and what was paid for missiles. */
   warOrder: { plan: WarPlan | null; refused: string; bombersWithMissiles: number; missilesCost: number };
   /** The own years of war weariness at the end of the year, and the happiness points they cost. */
@@ -146,7 +151,7 @@ export function countryAddresses(id: string): string[] {
 function sanctionAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.sanctions));
   for (const e of state.calcLog.entries) {
-    if (e.rule === 'sanction') for (const ch of e.changes) keys.add(ch.address.slice('world.sanctions.'.length));
+    if (e.rule === 'sanction' || e.rule === conquestRule) for (const ch of e.changes) if (ch.address.startsWith('world.sanctions.')) keys.add(ch.address.slice('world.sanctions.'.length));
   }
   return [...keys].filter((k) => k.split('|').includes(id)).sort().map((k) => `world.sanctions.${k}`);
 }
@@ -154,7 +159,7 @@ function sanctionAddresses(state: GameState, id: string): string[] {
 /** Every alliance and proposal of this country, those that are over too. */
 function allianceAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.alliances));
-  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance')) for (const ch of e.changes) if (ch.address.startsWith('world.alliances.')) keys.add(ch.address.split('.')[2]);
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('alliance') || e.rule === conquestRule) for (const ch of e.changes) if (ch.address.startsWith('world.alliances.')) keys.add(ch.address.split('.')[2]);
   return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.alliances.${k}`, `world.alliances.${k}.ends`, `world.alliances.${k}.renewal`]);
 }
 
@@ -171,7 +176,7 @@ function satelliteShares(state: GameState, id: string, store: 'satelliteShares' 
 /** Every loan and offer that concerns this country as lender or borrower, those that are over too. */
 function loanAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.loans));
-  for (const e of state.calcLog.entries) if (e.rule.startsWith('loan')) for (const ch of e.changes) if (ch.address.startsWith('world.loans.')) keys.add(ch.address.split('.')[2]);
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('loan') || e.rule === conquestRule) for (const ch of e.changes) if (ch.address.startsWith('world.loans.')) keys.add(ch.address.split('.')[2]);
   return [...keys].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.loans.${k}`, ...['owed', 'interest', 'missed'].map((what) => `world.loans.${k}.${what}`)]);
 }
 
@@ -181,7 +186,7 @@ interface PastWar { attacker: string; defender: string; sinceTurn: number; endTu
 function warsOf(state: GameState, id: string): PastWar[] {
   const out: PastWar[] = [];
   for (const e of state.calcLog.entries) {
-    if (e.rule !== 'peace') continue;
+    if (e.rule !== 'peace' && e.rule !== conquestRule) continue;
     const [attacker, defender] = (e.changes.find((x) => /^world\.wars\.[^.]+$/.test(x.address)) as { address: string }).address.slice('world.wars.'.length).split('|');
     out.push({ attacker, defender, sinceTurn: e.inputs.sinceTurn, endTurn: e.turn, front: e.inputs.front, end: (e.note as string).split(': ').slice(1).join(': ') });
   }
@@ -192,7 +197,7 @@ function warsOf(state: GameState, id: string): PastWar[] {
 /** The values of every war of this country, and of every peace, those that are over too. */
 function warAddresses(state: GameState, id: string): string[] {
   const peaces = new Set(Object.keys(state.peaces));
-  for (const e of state.calcLog.entries) if (e.rule === 'peace' || e.rule === tributeRule || e.rule === 'truce') for (const ch of e.changes) if (ch.address.startsWith('world.peaces.')) peaces.add(ch.address.split('.')[2]);
+  for (const e of state.calcLog.entries) if (e.rule === 'peace' || e.rule === tributeRule || e.rule === 'truce' || e.rule === conquestRule) for (const ch of e.changes) if (ch.address.startsWith('world.peaces.')) peaces.add(ch.address.split('.')[2]);
   return [...[...new Set(warsOf(state, id).map((w) => `${w.attacker}|${w.defender}`))].sort().flatMap((k) => [`world.wars.${k}`, `world.wars.${k}.front`, `world.wars.${k}.winner`, `world.wars.${k}.offer`]),
     ...[...peaces].filter((k) => k.split('|').includes(id)).sort().flatMap((k) => [`world.peaces.${k}`, `world.peaces.${k}.missed`])];
 }
@@ -233,7 +238,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = [...countryAddresses(countryId), ...allianceAddresses(state, countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId), ...[...satelliteShares(state, countryId).keys()].map((k) => `world.satelliteShares.${k}`), ...[...satelliteShares(state, countryId, 'civilShares').keys()].map((k) => `world.civilShares.${k}`), ...warAddresses(state, countryId)];
+  const addresses = [...countryAddresses(countryId), ...Object.keys(state.conquered).filter((k) => state.conquered[k].by === countryId).map((k) => `world.conquered.${k}`), ...allianceAddresses(state, countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId), ...[...satelliteShares(state, countryId).keys()].map((k) => `world.satelliteShares.${k}`), ...[...satelliteShares(state, countryId, 'civilShares').keys()].map((k) => `world.civilShares.${k}`), ...warAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 
@@ -395,6 +400,12 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
       if (status > 0) satellites.shares.push({ with: giver === countryId ? receiver : giver, gives: giver === countryId, price, open: status === 1 });
     }
     for (const e of entryById.values()) {
+      if (e.rule === conquestRule) for (const ch of e.changes) {
+        const [, kept, pair] = ch.address.split('.');
+        if (kept !== store || !pair.split('|').includes(countryId)) continue;
+        const [giver, receiver] = pair.split('|');
+        satellites.ended.push({ with: giver === countryId ? receiver : giver, gives: giver === countryId, why: (e.note as string).split(': ').slice(2).join(': ') });
+      }
       if (!e.rule.startsWith(sharingRules[store]) || (e.result.status !== 0 && e.result.ended !== 1)) continue;
       const [giver, receiver] = e.changes[0].address.split('.')[2].split('|');
       if (giver === countryId || receiver === countryId) satellites.ended.push({ with: giver === countryId ? receiver : giver, gives: giver === countryId, why: (e.note as string).split(': ')[0] });
@@ -407,11 +418,20 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   };
   const satellites: YearlyReport['satellites'] = { ...orbitYear('military'), used: fought?.result.used ?? 0, lost: fought?.result.lost ?? 0, destroyed: fought?.result.destroyed ?? 0 };
   const civilSatellites = { ...orbitYear('civil'), helped: end[`${countryId}.civilBenefit`] };
+  const conquests: YearlyReport['conquests'] = [];
+  for (const e of mine) {
+    if (e.rule !== conquestRule) continue;
+    const country = (e.changes.find((x) => x.address.startsWith('world.conquered.') && x.before === 0) as { address: string }).address.split('.')[2];
+    conquests.push({ country, people: e.result.people, gdp: e.result.gdp, money: e.result.money, landKm2: e.result.landKm2, writtenOff: e.result.writtenOff ?? 0 });
+  }
+  const regions: YearlyReport['regions'] = { list: regionsOf(state, countryId).filter((id) => state.conquered[id].turn <= turn).map((id) => ({ id, conqueror: state.conquered[id].conqueror, turn: state.conquered[id].turn, share: end[`world.conquered.${id}`] })),
+    points: 0, penalty: conquestPenalty(state, countryId, turn + 1) };
+  regions.points = state.settings.war.conquest.regionUnhappiness * regions.list.reduce((n, x) => n + x.share, 0);
   const used = mine.find((e) => e.rule === 'warSupplies');
   const oil = mine.find((e) => e.rule === 'supplyPurchase');
   const supplies = used === undefined ? null : { soldiers: used.inputs.soldiers, food: used.inputs.food, oil: used.inputs.oil, oilShare: used.result.oilShare, foodShare: used.result.foodShare };
   const oilForAttack = { bought: oil?.result.oilKbdBought ?? 0, missing: oil === undefined ? 0 : oil.inputs.oilKbdAsked - oil.result.oilKbdBought };
-  return { satellites, civilSatellites, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, warOrder };
+  return { satellites, civilSatellites, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, conquests, regions, warOrder };
 }
 
 function num(n: number): string {
@@ -496,7 +516,7 @@ export function reportText(r: YearlyReport): string[] {
     if (w.bombed.own > 0) lines.push(`  enemy bombers destroyed ${(w.bombed.own * 100).toFixed(1)}% of our machines, mines and infrastructure, worth ${num(w.bombed.ownWorth)}`);
     if (w.bombed.enemy > 0) lines.push(`  our bombers destroyed ${(w.bombed.enemy * 100).toFixed(1)}% of theirs, worth ${num(w.bombed.enemyWorth)}`);
     if (w.offer !== null) lines.push(`  ${w.offer.by} offers peace: ${w.offer.payer === null ? 'nobody pays' : `${w.offer.payer} pays tribute`}`);
-    if (w.end !== '') lines.push(`  peace: ${w.end}; all waves go back`);
+    if (w.end !== '') lines.push(w.ownLost === 1 || w.enemyLost === 1 ? `  the war is over: ${w.end}` : `  peace: ${w.end}; all waves go back`);
     if (w.ownLost === 1) lines.push('  our capital is lost');
     if (w.enemyLost === 1) lines.push('  the enemy\'s capital is lost');
   }
@@ -508,6 +528,9 @@ export function reportText(r: YearlyReport): string[] {
   if (m.closed) lines.push('the country takes no immigrants');
   if (m.refused !== '') lines.push(`order for the borders ${m.refused}`);
   if (r.weariness.years > 0) lines.push(`war weariness: ${r.weariness.years} years, ${signed(-r.weariness.points)} happiness`);
+  for (const x of r.conquests) lines.push(`conquered ${x.country}: ${num(x.people)} people, GDP ${num(x.gdp)}, money ${num(x.money)}, land ${num(Math.round(x.landKm2))} km²${x.writtenOff > 0 ? `; its loans of ${num(x.writtenOff)} are written off` : ''}`);
+  if (r.regions.list.length > 0) lines.push(`regions: ${r.regions.list.map((x) => `${x.id} (since year ${x.turn}, ${num(Math.round(x.share * 1000) / 10)}% of our people)`).join(', ')}: ${signed(-Math.round(r.regions.points * 100) / 100)} happiness`);
+  if (r.regions.penalty.points > 0) lines.push(`conquest penalty: ${signed(-r.regions.penalty.points)} in the relation target with every country${r.regions.penalty.permanent > 0 ? `, ${num(r.regions.penalty.permanent)} of it for ever` : ''}${r.regions.penalty.left > 0 ? `, the rest ends first in ${r.regions.penalty.left} turns` : ''}`);
   for (const p of r.peaces) {
     const money = p.tribute === null ? 'no tribute' : `${p.tribute === 'we pay' ? 'we paid' : 'they paid'} ${num(p.paid)} of ${num(p.due)} tribute`;
     lines.push(`peace with ${p.with}: ${money}, ${p.broken ? 'broken: too many tributes were missed' : `${p.left} turns left`}${p.missed > 0 ? `, ${p.missed} missed in a row` : ''}`);

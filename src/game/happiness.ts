@@ -15,6 +15,7 @@
 // - Quality of life (Phase 12 step 5e-4, quality.ts) is added together with Wellbeing, before the food cap: 10 × (factor − 1). The cost of fast
 //   immigration is taken off there too: 5 points for each percent of arrivals above 1% of the people, for this year only.
 // Later phases add events.
+import { regionPoints } from './conquest-terms.ts';
 import { qualityPoints, servicesPoints, wellbeingPoints } from './effects.ts';
 import { unrestNow } from './knowledge.ts';
 import type { GameState } from './state.ts';
@@ -86,7 +87,7 @@ export function happinessScores(c: CountryState, world: WorldAverages, s: Settin
   };
 }
 
-/** Weighted average of the scores, before Wellbeing, quality of life, immigration, war weariness and the food cap. */
+/** Weighted average of the scores, before Wellbeing, quality of life, immigration, war weariness, conquered regions and the food cap. */
 export function weighted(scores: Scores, freedomWeight: number, s: Settings): number {
   let sum = 0;
   let weights = 0;
@@ -115,12 +116,13 @@ export function happinessStage(state: GameState): void {
     const warWeariness = wearyPoints(c, s);
     const quality = qualityPoints(c, s);
     const immigration = arrivalPoints(arrivals.get(id) ?? 0, s);
-    const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing - warWeariness + quality - immigration);
+    const regions = regionPoints(state, id);
+    const uncapped = limited(weighted(scores, freedomWeight, s) + wellbeing - warWeariness - regions + quality - immigration);
     const capped = c.food.shortage >= s.happiness.foodCapFrom ? Math.min(0, uncapped) : uncapped;
     const foreignAgents = unrest.get(id) ?? 0;
     const happiness = limited(capped - foreignAgents);
     calculate(state, { rule: 'happiness', section: '13', subject: id,
-      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), ...(warWeariness > 0 ? { warWeariness } : {}), ...(quality !== 0 ? { qualityOfLife: quality } : {}), ...(immigration > 0 ? { immigration } : {}), ...(foreignAgents > 0 ? { foreignAgents } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
+      inputs: { ...scores, ...(wellbeing > 0 ? { wellbeing } : {}), ...(warWeariness > 0 ? { warWeariness } : {}), ...(regions > 0 ? { regions } : {}), ...(quality !== 0 ? { qualityOfLife: quality } : {}), ...(immigration > 0 ? { immigration } : {}), ...(foreignAgents > 0 ? { foreignAgents } : {}), freedomWeight, foodShortage: c.food.shortage, unemploymentRate: c.unemploymentRate, taxRate: c.taxRate, population: population(c),
         worldIncome: world.income, worldServices: world.services, worldInfrastructure: world.infrastructure, worldCulture: world.culture },
       result: { uncapped, happiness },
       sets: happiness !== c.happiness ? [{ address: `${id}.happiness`, value: happiness }] : [] });

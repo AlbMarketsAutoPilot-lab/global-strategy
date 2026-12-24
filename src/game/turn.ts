@@ -8,6 +8,7 @@
 // Phase 12 step 5e-2 (sharing.ts): stage 6 pays for, answers and ends shared satellites between the alliances and the spies, and counts the satellites again after the battles; none without satellites.
 // Phase 12 step 5e-3 (civil-satellites.ts): stage 2 pays for and counts the civil satellites that help this year, right after the departments; the rest as for the military ones.
 // Phase 12 step 5e-4: stage 1 works out the quality of life of the year (quality.ts), stage 2 takes orders for the borders after the systems (borders.ts); none until players and the AI exist.
+// Phase 12 step 6 (conquest.ts): stage 9 ends with the conquests of the year; none without wars.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
@@ -45,6 +46,7 @@ import { systemStage } from './systems.ts';
 import { tourismStage } from './tourism.ts';
 import { tradeStage } from './trade.ts';
 import { battleStage, declareStage, warOrderStage } from './wars.ts';
+import { conquestStage } from './conquest.ts';
 import { workforceStage } from './workforce.ts';
 
 /** The 9 stages of section 41, in the order the section lists them. */
@@ -74,7 +76,7 @@ export const stages: Record<StageName, Stage> = {
   internationalActions: (state) => { sanctionStage(state); peaceStage(state); declareStage(state); diplomacyStage(state); allianceStage(state); sharingStage(state); sharingStage(state, undefined, 'civil'); spyingStage(state); spyActionStage(state); battleStage(state); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
   aiDecisions: () => {},
   worldSimulation: (state) => { tradeStage(state); countShortage(state, tradeFood(state)); },
-  annualResults: (state) => { carryOverStage(state); gdpStage(state); tourismStage(state); servicesStage(state); privateInvestmentStage(state); priceStage(state); happinessStage(state); revoltStage(state); relationsStage(state); },
+  annualResults: (state) => { carryOverStage(state); gdpStage(state); tourismStage(state); servicesStage(state); privateInvestmentStage(state); priceStage(state); happinessStage(state); revoltStage(state); relationsStage(state); conquestStage(state); },
 };
 
 /** Checks a stage order: every stage of section 41 exactly once, nothing else. Returns the problems found. */

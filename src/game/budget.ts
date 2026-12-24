@@ -12,6 +12,7 @@
 //   resource sales, tourist fees, satellite images it sold (sharing.ts), interest on loans it gave and tribute it received, before inflation and without the reserve (nationalIncome).
 // Loans are paid right after (loans.ts, Phase 10 step 1), then the departments share out the money (departments.ts, Phase 6
 // step 3). Tribute comes between the loans and the upkeep (peace.ts, Phase 12 step 4). Later steps add the fee of a vassal.
+import { conquestReason, heirOf } from './conquest-terms.ts';
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
@@ -35,8 +36,11 @@ function lateMoney(state: GameState): { income: Map<string, number>; interest: M
     const m = state.ledger.moves[i];
     if (m.turn !== state.turn - 1 || m.kind !== 'money' || m.reason === 'taxes') continue;
     if (m.reason === loanReason || m.reason === repaidReason) continue;
+    if (m.reason === conquestReason) continue; // captured money is no income
     const late = m.reason === interestReason ? interest : m.reason === tributeReason ? tribute : income;
-    late.set(m.to, (late.get(m.to) ?? 0) + m.amount);
+    const [id, account] = m.to.split('.');
+    const to = `${heirOf(state, id)}.${account}`; // what a country earned in its last year goes to its conqueror
+    late.set(to, (late.get(to) ?? 0) + m.amount);
   }
   return { income, interest, tribute };
 }

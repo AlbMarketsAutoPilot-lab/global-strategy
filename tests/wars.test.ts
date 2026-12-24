@@ -1,4 +1,5 @@
 // Declaring war, war plans, missiles and one year's battle (Phase 12 step 3, sections 46 and 48).
+import { conquestStage } from '../src/game/conquest.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, type GameState } from '../src/game/state.ts';
@@ -338,14 +339,24 @@ test('spies see this year\'s plan before the battle; the army keeps the plan tha
   assert.equal(knownAbout(newGame(1), 'peru', 'peru').report?.warPlan, null);
 });
 
-test('a fallen capital ends the war, and both reports say so', () => {
+test('a fallen capital: no more battles and no peace; at the end of the turn the country is conquered, and the winner is told', () => {
   const g = atWarGame();
   arm(get(g, 'peru'), { ground: 40_000 });
   warOrderStage(g, only({ peru: { plan: 'fastAttack' } })); battleStage(g);
-  assert.deepEqual([g.wars, Object.keys(g.peaces)], [{}, ['chile|peru']]);
+  assert.deepEqual([g.wars['peru|chile'].front, g.peaces], [1, {}]);
+  const entries = g.calcLog.entries.length;
+  const again = structuredClone(g);
+  again.turn = 13;
+  battleStage(again);
+  assert.ok(!again.calcLog.entries.slice(entries).some((e) => e.rule === 'battle' || e.rule === 'armyGivesUp'));
   assert.ok(g.calcLog.entries.some((e) => e.rule === 'battle' && e.result.capitalLost === 1 && e.note === 'peru and chile: the capital of chile is lost'));
   assert.ok(reportText(yearlyReport(g, 12, 'chile')).includes('  our capital is lost'));
-  assert.ok(reportText(yearlyReport(g, 12, 'peru')).includes("  the enemy's capital is lost"));
+  conquestStage(g);
+  assert.deepEqual([g.wars, g.peaces, get(g, 'chile')], [{}, {}, undefined]);
+  const text = reportText(yearlyReport(g, 12, 'peru'));
+  assert.ok(text.includes("  the enemy's capital is lost"));
+  assert.ok(text.includes('  the war is over: the capital of chile has fallen: chile is now part of peru'));
+  assert.ok(text.some((l) => l.startsWith('conquered chile: ')));
 });
 
 test('sea neighbours fight across the sea', () => {
