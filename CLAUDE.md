@@ -340,7 +340,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5e | Military satellites, rare and expensive single objects, no force | 47 to 49 | price, science, what they see | high | Done |
 | 5e-2 | Sharing and selling what satellites see (added by the owner, 24 December 2026) | 17, 48, 49 | relation gain, limit per satellite | high | Done |
 | 5e-3 | Civil satellites as real objects (added by the owner, 24 December 2026) | 47, 48 | price, benefits | medium | Done |
-| 5e-4 | Balance: quality of life, fair score, border policy, measuring tool (added by the owner, 24 December 2026; trials in section 6m) | 8, 13, 45, 54 | power 0.1, happiness, cost of fast immigration | high | Plan to be approved |
+| 5e-4 | Balance: quality of life, fair score, border policy, measuring tool (added by the owner, 24 December 2026; trials in section 6m) | 8, 13, 45, 54 | power 0.1, happiness, cost of fast immigration | high | Plan approved |
 | 5f | Yearly report from the generals | 41, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
@@ -532,6 +532,16 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 
   The share of the 10 richest in world GDP goes from 58.3% to 59.4%. Without sharing none of the 70 smaller countries is helped, with it 38. On turn 20 the costs still weigh more: the others are at −1.7% ± 0.6. Kept: 1%.
 
+**Step 5e-4 (plan approved by the owner, 24 December 2026; nothing built yet; all values to test):**
+- **Quality of life:** (57,842,090 ÷ population of this year) ^ 0.1, at most 1.5, multiplies the output per worker of every sector except agriculture, mining and energy. Round the factor, because browsers and Node differ (`**` with a fraction). Happiness: 10 × (factor − 1) points (Iceland +5, India −3).
+- **Two border policies:** open doors or no immigration; people can always leave. "Limited to 1%" was dropped, because it was rarely the best. Countries without their own orders keep their doors open. This is not the "closing the borders" of section 46 (tourism and spies).
+- **Cost of fast immigration:** at most 3% of its people a year for each country; what does not fit is shared among the other receivers, and who finds no place stays home. For each percent above 1%, 5 happiness points less, for that year only.
+- **Minister's popup** on the page when arrivals pass 1% in a year: keep the doors open or close them. It returns only if this is still happening 5 years later.
+- **Fair score:** a ranking on the test page; average of economy (half total GDP, half GDP per person), science, happiness and strong relations (number of relations of 50 or more), each 0 to 100 against the world's best, below 0 = 0. Military and culture join later. It decides no victory yet (Phase 14).
+- **Measuring tool:** one script in `scripts/` that reports boredom, excitement and fairness (section 6m) for every later step.
+- Checks: with the new rules switched off the four known games must have the fingerprints of step 5e-3; with them they get new ones. The effect on wars is not tested yet: measure single wars and games with wars before and after.
+- Start values and trial results are in section 6m. The turn-1 tax (`labourOnlyGdp`) was not changed in the trial.
+
 **Changes the owner asked for after step 5c (24 December 2026; 5c-2, 5d, 5e, 5e-2 and 5e-3 are built; the others are planned and approved in their step):**
 - **5c-2, peace (built):** one side proposes, the other must answer yes or no; no = the war goes on. `peaceStage` in `peace.ts`: first the answers to last turn's offers (no answer = no), then new offers. ★ One offer a year in each war; if both offer in the same year, the attacked country's counts. ★ The payer is fixed when the offer is made and stays when the front moves. This replaces what step 5c says about offers that meet, conflict or lapse. A country without its own orders answers at once by `automaticAnswer`, which is behaviour, no rule (the AI replaces it in Phase 13): pays a tribute from 2 lost waves on; says no to peace without tribute while it holds 2 waves and has less than 5 years of weariness. On the page "Next turn" waits for the answer. The fingerprints are those of step 5c. 12 rules broken on purpose were all caught. Trial as in step 5c, with the peace proposals of the test opponent: again every war is over within 10 years (34% within 5); 10 of 150 end by a fallen capital, 47 with tribute, 93 without.
 - **5f, generals:** the report joins what the own troops saw and what the spies found; both make the suggestions better.
@@ -589,7 +599,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
   The bonus alone, ranked by GDP, changes almost nothing (2 lead changes), and world GDP is 3 to 7% lower. With a power of 0.25 there are 8 and 13 lead changes, but world GDP is 15% lower and the smallest countries become the richest per person by far. Not tested: war, conquest and the five victories.
 
-**Quality of life (idea of the owner, 24 December 2026; tested in a copy, plan of step 5e-4 not approved yet, nothing built).** Fewer people = better quality of life = more output per worker: (57.8 million ÷ population of this year) ^ 0.1, a smooth curve, at most +50%, not for farming, mining and energy (India −28%, half of India −22%, Iceland +50%). It replaces the "small-country bonus" above. A density version was dropped: it helps Russia, Canada and the USA, and 32 of the 70 smallest countries are denser than the world. "With happiness" = also 20 × the change in output as happiness points (Iceland +10, India −6). 2 runs of 40 turns each, ranked by the fair score:
+**Quality of life (idea of the owner, 24 December 2026; tested in a copy, plan of step 5e-4 approved, see section 6l; nothing built).** Fewer people = better quality of life = more output per worker: (57.8 million ÷ population of this year) ^ 0.1, a smooth curve, at most +50%, not for farming, mining and energy (India −28%, half of India −22%, Iceland +50%). It replaces the "small-country bonus" above. A density version was dropped: it helps Russia, Canada and the USA, and 32 of the 70 smallest countries are denser than the world. "With happiness" = also 20 × the change in output as happiness points (Iceland +10, India −6). 2 runs of 40 turns each, ranked by the fair score:
 
 | | Lead changes | Different leaders | Small countries in the top 10 | Good play gains | World GDP | Countries above +20 happiness |
 |---|---|---|---|---|---|---|
@@ -604,7 +614,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5f (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5e-4 (section 6l), then 5f.
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
