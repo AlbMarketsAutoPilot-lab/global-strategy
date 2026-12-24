@@ -1,0 +1,143 @@
+// The two armies of a war at the front line (Phase 12 step 5b; owner, 24 December 2026). It only shows what the game has calculated and
+// what the played country knows. A full marker has the name, 0 to 5 stars and an icon with a number for land (ground forces and air
+// defence), air (bombers and drones) and, across the sea, the ships. On a narrow map, or when the invaded country is small on it, a
+// marker is a shield with all power together. Icons are drawn here: emoji characters look different on every device.
+import { capitals } from './capitals.ts';
+import type { ArmyView, WarView } from './messages.ts';
+import { mapBox } from './shapes.ts';
+import { make } from './svg.ts';
+import { plain } from './text.ts';
+import { ringsOf, shifts, wavesOf } from './waves.ts';
+
+export const armyColours = { own: '#1f5fb0', enemy: '#a3341f' };
+/** Average level of the military sciences from which an army has 1, 2, … 5 stars. */
+const starLevels = [1, 3, 6, 10, 15];
+/** Below this width of the map picture, or of the invaded country in it, in pixels, markers are small. */
+const [narrowMap, smallCountry] = [600, 130];
+
+type Point = readonly [number, number];
+type Arm = 'land' | 'air' | 'sea';
+/** The part of the map that shows, and its width on the screen in pixels. */
+export interface Shown { x: number; y: number; w: number; h: number; screen: number }
+
+export function starsOf(a: ArmyView, bySea: boolean): number {
+  const mean = (a.levels.land + a.levels.air + (bySea ? a.levels.sea : 0)) / (bySea ? 3 : 2);
+  return starLevels.filter((n) => mean >= n).length;
+}
+export function armsOf(a: ArmyView, bySea: boolean): [Arm, number][] {
+  const f = a.forces;
+  return [['land', f.ground + f.airDefence], ['air', f.bombers + f.drones], ...(bySea ? [['sea', f.destroyers + f.battleships + f.carriers] as [Arm, number]] : [])];
+}
+/** 850, 6.2k, 24k, 1.3m. */
+export function brief(n: number): string {
+  if (n < 1000) return plain(n);
+  if (n < 999_500) return `${plain(n / 1000, n < 9_950 ? 1 : 0)}k`;
+  return `${plain(n / 1e6, n < 9_950_000 ? 1 : 0)}m`;
+}
+
+// ---- Icons, each in a box of 24 × 24 ----
+
+const part = (d: string, fill: string, width = 1): SVGPathElement => make('path', { d, fill, stroke: '#1f2933', 'stroke-width': width, 'stroke-linejoin': 'round' });
+export const icons: Record<Arm | 'all', () => SVGGElement> = {
+  land: () => make('g', {}, part('M12.5,8.2L22.5,5.6L23,7.4L13,10.4Z', '#4d7c3a'), part('M6,12.5L7,7.8Q7.3,6.5 8.6,6.5H13Q14.3,6.5 14.7,7.8L16,12.5Z', '#7fb765'), part('M2.2,12H20.4L22,15H1Z', '#5f9a48'),
+    part('M3.5,14.5H19.8A3.2,3.2 0 0 1 19.8,20.9H3.5A3.2,3.2 0 0 1 3.5,14.5Z', '#3e4a53'), ...[4.2, 9.2, 14.2, 19.1].map((cx) => make('circle', { cx, cy: 17.7, r: 1.7, fill: '#c3ccd3' }))),
+  air: () => make('g', { transform: 'rotate(45 12 12)' }, part('M12,1Q13.8,2.6 13.8,6V9L22.5,14.5V17L13.8,14.6V19L16.6,21.2V23L12,21.8L7.4,23V21.2L10.2,19V14.6L1.5,17V14.5L10.2,9V6Q10.2,2.6 12,1Z', '#8ec5f0'), part('M12,3.6Q13,4.6 12.9,6.6H11.1Q11,4.6 12,3.6Z', '#1f4e79', 0.6)),
+  sea: () => make('g', {}, part('M11.2,3H12.6V8H11.2Z', '#6b7780', 0.7), part('M8,12V7.6H15V12Z', '#cfd8de'), part('M4,12.4V10.4H6.8V12.4ZM16.5,12.4V10.4H19.5V12.4Z', '#8c99a3', 0.7), part('M1,12H23L20.4,18.5H4Z', '#7b8a95'),
+    part('M0.8,18.2Q3.2,16.2 5.6,18.2T10.4,18.2T15.2,18.2T20,18.2T23.2,18V22H0.8Z', '#3d8fdc', 0.7)),
+  all: () => make('g', {}, part('M12,1.8Q16,4.6 21,4.6Q21.6,16.4 12,22.4Q2.4,16.4 3,4.6Q8,4.6 12,1.8Z', '#c9a227'), part('M12,4.6Q15,6.7 18.6,7Q18.4,15.2 12,19.6Z', '#5f9a48', 0.6), part('M12,4.6Q9,6.7 5.4,7Q5.6,15.2 12,19.6Z', '#8ec5f0', 0.6)),
+};
+function star(x: number, y: number, r: number): SVGPolygonElement {
+  const points = Array.from({ length: 10 }, (_, i) => { const far = i % 2 === 1 ? r * 0.45 : r; return `${x + far * Math.sin((i * Math.PI) / 5)},${y - far * Math.cos((i * Math.PI) / 5)}`; });
+  return make('polygon', { points: points.join(' '), fill: '#f5b301', stroke: '#8a5a00', 'stroke-width': 0.6 });
+}
+function text(t: string, x: number, y: number, more: Record<string, string | number> = {}): SVGTextElement {
+  const e = make('text', { x, y, fill: '#191919', 'font-size': 12, 'font-weight': 700, ...more });
+  e.textContent = t;
+  return e;
+}
+
+// ---- Markers ----
+
+interface Tag { id: string; name: string; colour: string; army: ArmyView | null; at: Point }
+export interface Marker { bySea: boolean; small: boolean; front: Point; tags: Tag[] }
+const sizeOf = (m: Pick<Marker, 'bySea' | 'small'>): [number, number] => (m.small ? [64, 36] : [m.bySea ? 170 : 116, 46]);
+
+const extents = new Map<string, number>();
+function extentOf(id: string): number {
+  let size = extents.get(id);
+  if (size === undefined) {
+    const points = ringsOf(id).flat();
+    const across = (k: 0 | 1): number => points.reduce((n, p) => Math.max(n, p[k]), -Infinity) - points.reduce((n, p) => Math.min(n, p[k]), Infinity);
+    size = Math.max(across(0), across(1));
+    extents.set(id, size);
+  }
+  return size;
+}
+
+/** This x of a country, or the same place over the edge of the map if that is nearer to `to`: Russia and the United States meet there. */
+export const nearest = (x: number, id: string, enemy: string, to: number): number =>
+  shifts(id, enemy).map((dx) => x + dx).reduce((best, n) => (Math.abs(n - to) < Math.abs(best - to) ? n : best));
+
+/** Where the markers of a war stand: on both sides of the front, never over each other. */
+export function markerOf(w: WarView, me: string | null, nameOf: (id: string) => string, shown: Shown): Marker {
+  const pixel = shown.w / Math.max(1, shown.screen);
+  const [invaded, other] = w.front >= 0 ? [w.defender, w.attacker] : [w.attacker, w.defender];
+  const front = wavesOf(invaded, other).front(Math.abs(w.front));
+  const m = { bySea: w.bySea, small: shown.screen < narrowMap || extentOf(invaded) / pixel < smallCountry };
+  const [width, height] = sizeOf(m).map((n) => n * pixel);
+  const [dx, dy] = [nearest(capitals[invaded].x, invaded, other, front[0]) - nearest(capitals[other].x, other, invaded, front[0]), capitals[invaded].y - capitals[other].y];
+  const long = Math.hypot(dx, dy) || 1;
+  const [ux, uy] = [dx / long, dy / long];
+  const away = Math.min(width / 2 / Math.max(1e-6, Math.abs(ux)), height / 2 / Math.max(1e-6, Math.abs(uy))) + 9 * pixel;
+  // While the front shows, both markers together are moved into the picture (or onto the map).
+  const inPicture = front[0] > shown.x && front[0] < shown.x + shown.w && front[1] > shown.y && front[1] < shown.y + shown.h;
+  const box = inPicture ? shown : { x: mapBox[0], y: mapBox[1], w: mapBox[2], h: mapBox[3] };
+  const into = (at: number, reach: number, from: number, size: number): number => Math.max(from + reach, Math.min(from + size - reach, at)) - at;
+  const [mx, my] = [into(front[0], Math.abs(ux) * away + width / 2 + 3 * pixel, box.x, box.w), into(front[1], Math.abs(uy) * away + height / 2 + 3 * pixel, box.y, box.h)];
+  const tags = ([['attacker', w.attacker], ['defender', w.defender]] as const).map(([side, id]): Tag => {
+    const way = id === invaded ? away : -away;
+    const own = me === w.attacker || me === w.defender ? id === me : side === 'defender';
+    return { id, name: nameOf(id), colour: own ? armyColours.own : armyColours.enemy, army: w.armies[side], at: [front[0] + ux * way + mx, front[1] + uy * way + my] };
+  });
+  return { ...m, front, tags };
+}
+
+/** What a marker covers of the map: left, top, right, bottom. */
+export function boxesOf(m: Marker, pixel: number): [number, number, number, number][] {
+  const [w, h] = sizeOf(m).map((n) => (n / 2) * pixel);
+  return m.tags.map(({ at }) => [at[0] - w, at[1] - h, at[0] + w, at[1] + h]);
+}
+
+function drawTag(t: Tag, m: Marker): SVGGElement {
+  const [w, h] = sizeOf(m);
+  const [left, top] = [-w / 2, -h / 2];
+  const { army, colour } = t;
+  const stars = army === null ? 0 : starsOf(army, m.bySea);
+  const g = make('g', { 'data-army': t.id, role: 'button', tabindex: 0, 'aria-label': `Army of ${t.name}` }, make('rect', { x: left, y: top, width: w, height: h, rx: 7, fill: '#fff', stroke: colour, 'stroke-width': 2.5 }));
+  if (m.small) {
+    const down = stars > 0 ? 18 : 22;
+    g.append(make('g', { transform: `translate(${left + 4} ${top + down - 15}) scale(0.88)` }, icons.all()), text(army === null ? '?' : brief(armsOf(army, m.bySea).reduce((n, [, x]) => n + x, 0)), left + 28, top + down));
+    for (let i = 0; i < stars; i++) g.append(star((i - (stars - 1) / 2) * 9, h / 2 - 7, 4.4));
+    return g;
+  }
+  g.append(make('path', { d: `M${left},${top + 17}V${top + 7}q0,-7 7,-7H${w / 2 - 7}q7,0 7,7V${top + 17}Z`, fill: colour }));
+  // A long name must leave room for the stars.
+  const room = w - 16 - 10 * stars;
+  g.append(text(t.name, left + 7, top + 12.5, { 'font-size': 11, fill: '#fff', ...(t.name.length * 6.6 > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {}) }));
+  for (let i = 0; i < stars; i++) g.append(star(w / 2 - 10 - 10 * i, top + 8.8, 5));
+  const arms: [Arm, number | null][] = army === null ? [['land', null], ['air', null], ...(m.bySea ? [['sea', null] as [Arm, null]] : [])] : armsOf(army, m.bySea);
+  arms.forEach(([arm, n], i) => {
+    const x = left + 5 + i * 55;
+    g.append(make('g', { transform: `translate(${x} ${top + 21}) scale(0.88)` }, icons[arm]()), text(n === null ? '?' : brief(n), x + 23, top + 36));
+  });
+  return g;
+}
+
+export function drawMarker(m: Marker, pixel: number): SVGElement[] {
+  const [fx, fy] = m.front;
+  return [
+    ...m.tags.map((t) => make('line', { x1: fx, y1: fy, x2: t.at[0], y2: t.at[1], stroke: t.colour, 'stroke-width': 3 * pixel })),
+    make('circle', { cx: fx, cy: fy, r: 4 * pixel, fill: '#fff', stroke: '#191919', 'stroke-width': 2 * pixel }),
+    ...m.tags.map((t) => make('g', { transform: `translate(${t.at[0]} ${t.at[1]}) scale(${pixel})` }, drawTag(t, m))),
+  ];
+}

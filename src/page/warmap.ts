@@ -1,20 +1,17 @@
 // Capitals, waves and war signs on the map (Phase 12 step 5; owner, 23 December 2026). The whole world shows only a sign for each war;
 // from `closeWidth` on, the map shows the capitals and, for both countries of a war, the four waves: green = held, red = lost, light red =
-// taken inside a wave that has not fallen. The dark line is the front; the armies of step 5b stand on it, at `meet` in waves.ts.
+// taken inside a wave that has not fallen. The dark line is the front, with the armies on both sides of it (armies.ts). Step 5b added them and
+// the scene in which they move after a turn (scene.ts).
+import { boxesOf, drawMarker, markerOf, type Marker, type Shown } from './armies.ts';
 import { capitals } from './capitals.ts';
 import type { WarView } from './messages.ts';
 import { mapBox, shapes } from './shapes.ts';
+import { make } from './svg.ts';
 import { shifts, wavesOf } from './waves.ts';
 
 /** The map is "close" when it shows at most this width of the world. */
 export const closeWidth = 1600;
 export const waveColours = { held: '#8ccf9b', taken: '#f3aaa2', lost: '#c62f26', front: '#191919' };
-
-const make = <K extends keyof SVGElementTagNameMap>(name: K, attributes: Record<string, string | number>): SVGElementTagNameMap[K] => {
-  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
-  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, String(v));
-  return e;
-};
 
 /** One country's waves. `lost` = the share of it that is lost, `pixel` = the size of a screen pixel on the map. */
 function wavesLayer(id: string, enemy: string, lost: number, pixel: number): SVGGElement {
@@ -56,25 +53,48 @@ function warSign(x: number, y: number, size: number, title: string): SVGGElement
   return g;
 }
 
-/** Draws everything on top of the countries again. `width` = the width of the world shown, `screen` = its width in pixels. */
-export function drawOver(layer: SVGGElement, wars: readonly WarView[], selected: string, width: number, screen: number): void {
-  const pixel = width / Math.max(1, screen);
+const group = (layer: SVGGElement, name: string): SVGGElement => {
+  let g = layer.querySelector<SVGGElement>(`:scope > [data-part=${name}]`);
+  if (g === null) layer.append(g = make('g', { 'data-part': name }));
+  return g;
+};
+
+/** The waves of all wars and the outlines of the countries that fight. */
+export function drawWaves(layer: SVGGElement, wars: readonly Pick<WarView, 'attacker' | 'defender' | 'front'>[], selected: string, pixel: number): void {
   const parts: SVGElement[] = [];
-  const close = width <= closeWidth;
-  if (!close) {
-    for (const w of wars) {
-      const { meet } = wavesOf(w.defender, w.attacker);
-      parts.push(warSign(meet[0], meet[1], 22 * pixel, `${w.attacker}|${w.defender}`));
-    }
-  } else {
-    const fighting = new Set<string>();
-    for (const w of wars) {
-      parts.push(wavesLayer(w.defender, w.attacker, Math.max(0, w.front), pixel), wavesLayer(w.attacker, w.defender, Math.max(0, -w.front), pixel));
-      for (const id of [w.attacker, w.defender]) {
-        fighting.add(id);
-        parts.push(make('path', { d: shapes[id], fill: 'none', stroke: '#191919', 'stroke-width': (id === selected ? 3 : 1.5) * pixel, 'stroke-linejoin': 'round' }));
-      }
-    }
+  for (const w of wars) {
+    parts.push(wavesLayer(w.defender, w.attacker, Math.max(0, w.front), pixel), wavesLayer(w.attacker, w.defender, Math.max(0, -w.front), pixel));
+    for (const id of [w.attacker, w.defender]) parts.push(make('path', { d: shapes[id], fill: 'none', stroke: '#191919', 'stroke-width': (id === selected ? 3 : 1.5) * pixel, 'stroke-linejoin': 'round' }));
+  }
+  group(layer, 'waves').replaceChildren(...parts);
+}
+
+/** The army markers; the name of a capital under one is hidden. `extra` = what flies and sails in the scene. */
+export function drawMarkers(layer: SVGGElement, markers: readonly Marker[], pixel: number, extra: readonly SVGElement[] = []): void {
+  const boxes = markers.flatMap((m) => boxesOf(m, pixel));
+  for (const t of layer.querySelectorAll<SVGTextElement>('[data-part=capitals] > text')) {
+    const [x, y, wide] = [Number(t.getAttribute('x')), Number(t.getAttribute('y')), (t.textContent ?? '').length * 7 * pixel];
+    t.style.display = boxes.some((b) => x < b[2] && x + wide > b[0] && y - 11 * pixel < b[3] && y + 3 * pixel > b[1]) ? 'none' : '';
+  }
+  group(layer, 'armies').replaceChildren(...markers.flatMap((m) => drawMarker(m, pixel)), ...extra);
+}
+
+/** The markers of all wars on the big map, the player's on top; none on the world map. */
+export const markersOf = (wars: readonly WarView[], me: string | null, nameOf: (id: string) => string, shown: Shown): Marker[] =>
+  (shown.w > closeWidth ? [] : [...wars].sort((x, y) => Number(x.attacker === me || x.defender === me) - Number(y.attacker === me || y.defender === me)).map((w) => markerOf(w, me, nameOf, shown)));
+
+/** Draws everything on top of the countries again, except the armies. */
+export function drawOver(layer: SVGGElement, wars: readonly WarView[], selected: string, shown: Shown): void {
+  const pixel = shown.w / Math.max(1, shown.screen);
+  const close = shown.w <= closeWidth;
+  drawWaves(layer, close ? wars : [], selected, pixel);
+  const signs = close ? [] : wars.map((w) => {
+    const { meet } = wavesOf(w.defender, w.attacker);
+    return warSign(meet[0], meet[1], 22 * pixel, `${w.attacker}|${w.defender}`);
+  });
+  const parts: SVGElement[] = [];
+  if (close) {
+    const fighting = new Set(wars.flatMap((w) => [w.attacker, w.defender]));
     for (const [id, c] of Object.entries(capitals)) {
       const named = fighting.has(id) || id === selected;
       parts.push(make('circle', { cx: c.x, cy: c.y, r: (named ? 4 : 2.5) * pixel, fill: '#fff', stroke: '#191919', 'stroke-width': 1.5 * pixel, 'data-capital': id }));
@@ -84,5 +104,5 @@ export function drawOver(layer: SVGGElement, wars: readonly WarView[], selected:
       parts.push(t);
     }
   }
-  layer.replaceChildren(...parts);
+  group(layer, 'capitals').replaceChildren(...parts, ...signs);
 }

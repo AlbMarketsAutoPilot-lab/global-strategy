@@ -81,6 +81,23 @@ export interface WarView {
   sinceTurn: number;
   /** Above 0 the share of the defender that is lost, below 0 of the attacker; 1 = the capital. */
   front: number;
+  /** Across the sea: only then ships fight. */
+  bySea: boolean;
+  /** Both armies as the played country knows them; null = no valid spy report. */
+  armies: { attacker: ArmyView | null; defender: ArmyView | null };
+  /** What everyone saw of last turn's battle: who flew a bombing campaign, and who held land across the sea; null = no battle. */
+  battle: { bombing: string[]; crossed: string | null } | null;
+}
+
+/** An army at the front (Phase 12 step 5b). */
+export interface ArmyView {
+  forces: Record<ForceKey, number>;
+  soldiers: number;
+  /** For the next battle; 1 = normal. */
+  morale: number;
+  levels: Record<'land' | 'air' | 'sea' | 'space', number>;
+  /** The turn of the spy report; null = the numbers of now. */
+  reportTurn: number | null;
 }
 
 /** The game after a turn, or at the start. */

@@ -3,15 +3,15 @@
 import type { Player } from '../dev/player.ts';
 import { soldiersFor, soldiersOf } from '../game/force-terms.ts';
 import { forceProblem, forceSplit } from '../game/forces.ts';
-import { publicData, reportsOf, type SpyReport } from '../game/knowledge.ts';
+import { knownAbout, publicData, reportsOf, type SpyReport } from '../game/knowledge.ts';
 import { yearlyReport } from '../game/report.ts';
 import { spyingUses } from '../game/spying.ts';
 import type { GameState } from '../game/state.ts';
 import { areNeighbours } from '../game/trade.ts';
-import { offerIn, planProblem, warOf } from '../game/war-terms.ts';
+import { morale, offerIn, planNumber, planProblem, warOf } from '../game/war-terms.ts';
 import { declareRefusal, warOrderRefusal } from '../game/wars.ts';
 import { forceKeys, subBranchKeys, type CountryState, type ForceKey } from '../game/world-turn1.ts';
-import type { CountryView, OwnView, PlayerView, WarView, WorldView } from './messages.ts';
+import type { ArmyView, CountryView, OwnView, PlayerView, WarView, WorldView } from './messages.ts';
 
 const populationOf = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
 
@@ -52,7 +52,36 @@ export function worldView(g: GameState): WorldView {
   return w;
 }
 
-export const warViews = (g: GameState): WarView[] => Object.values(g.wars).map((w) => ({ attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, front: w.front }));
+/** An army from the numbers a country knows. Morale is the rule of the game, with the levels and the happiness of the report. */
+function armyView(g: GameState, known: Pick<SpyReport, 'forces' | 'soldiers' | 'levels' | 'happiness'>, won: boolean, reportTurn: number | null): ArmyView {
+  const { land, air, sea, space } = known.levels;
+  return { forces: { ...known.forces }, soldiers: known.soldiers, levels: { land, air, sea, space }, reportTurn,
+    morale: morale({ research: { level: known.levels }, happiness: known.happiness } as unknown as CountryState, won, g.settings) };
+}
+
+/** All wars as `viewer` knows them; null = everything. Its own army is known in full, others only by a valid spy report. */
+export function warViews(g: GameState, viewer: string | null = null): WarView[] {
+  const reports = viewer === null ? null : reportsOf(g, viewer);
+  return Object.values(g.wars).map((w) => {
+    const army = (id: string, number: number): ArmyView | null => {
+      const all = reports === null || id === viewer;
+      const report = all ? knownAbout(g, id, id).report : reports.get(id);
+      return report ? armyView(g, report, w.winner === number, all ? null : report.turn) : null;
+    };
+    const attacker = g.countries.find((c) => c.data.id === w.attacker) as CountryState;
+    const e = g.calcLog.entries.find((x) => x.rule === 'battle' && x.turn === g.turn - 1 && x.note?.split(':')[0] === `${w.attacker} and ${w.defender}`);
+    const abroad = e?.inputs.abroad === 2 ? w.defender : w.attacker;
+    return {
+      attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, front: w.front, bySea: !attacker.landNeighbours.some((n) => n.id === w.defender),
+      armies: { attacker: army(w.attacker, 1), defender: army(w.defender, 2) },
+      battle: e === undefined ? null : {
+        bombing: [[w.attacker, e.inputs.attackerPlan], [w.defender, e.inputs.defenderPlan]].filter(([, plan]) => plan === planNumber('bombing')).map(([id]) => id as string),
+        // Landing is only seen when it took or held ground.
+        crossed: e.inputs.abroad !== undefined && (e.inputs.frontBefore !== 0 || e.result.front !== 0) ? abroad : null,
+      },
+    };
+  });
+}
 
 export function playerView(g: GameState, player: Player): PlayerView | null {
   const { id } = player;

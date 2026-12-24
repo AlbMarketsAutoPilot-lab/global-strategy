@@ -4,7 +4,10 @@ import type { CountryView, FromGame, GameKind, KnownFingerprints, PositionView, 
 import { clearOrders, drawOrders, drawOwn, drawTarget, orders } from './orders.ts';
 import { mapBox, shapes } from './shapes.ts';
 import { change, heading, percent, plain, short, table, words } from './text.ts';
-import { closeWidth, drawOver, waveColours } from './warmap.ts';
+import type { Shown } from './armies.ts';
+import { drawArmyWindow } from './army-window.ts';
+import { playScene } from './scene.ts';
+import { closeWidth, drawMarkers, drawOver, markersOf, waveColours } from './warmap.ts';
 
 const el = <T extends Element = HTMLElement>(id: string): T => document.getElementById(id) as unknown as T;
 const next = el<HTMLButtonElement>('next');
@@ -76,7 +79,16 @@ for (const [id, d] of Object.entries(shapes)) {
 const over = document.createElementNS('http://www.w3.org/2000/svg', 'g');
 over.classList.add('over');
 svg.append(over);
-const drawWars = (): void => drawOver(over, now?.wars ?? [], selected, view.w, svg.clientWidth);
+const shown = (): Shown => ({ x: view.x, y: view.y, w: view.w, h: heightOf(view.w), screen: svg.clientWidth });
+const markers = (wars = now?.wars ?? []) => markersOf(wars, now?.player?.id ?? null, nameOf, shown());
+const drawArmies = (): void => drawMarkers(over, markers(), view.w / Math.max(1, svg.clientWidth));
+/** Ends the scene that is playing, if any. */
+let endScene = (): void => {};
+function drawWars(): void {
+  endScene();
+  drawOver(over, now?.wars ?? [], selected, shown());
+  drawArmies();
+}
 let drawnWidth = 0;
 svg.style.aspectRatio = `${mapBox[2]} / ${mapBox[3]}`;
 let view = { x: mapBox[0], y: mapBox[1], w: mapBox[2] };
@@ -92,6 +104,9 @@ function setView(x: number, y: number, w: number): void {
   if (view.w !== drawnWidth) { // lines, dots and signs keep their size on the screen
     drawnWidth = view.w;
     drawWars();
+  } else if (now !== null && now.wars.length > 0) {
+    endScene();
+    drawArmies(); // they stay in the picture
   }
   svg.style.touchAction = width === mapBox[2] ? 'pan-y' : 'none'; // while the whole map shows, a finger on it still scrolls the page
 }
@@ -113,7 +128,10 @@ svg.addEventListener('wheel', (e) => {
 // One finger or the mouse moves the map, two fingers zoom it; a press without moving chooses a country.
 const fingers = new Map<number, { x: number; y: number }>();
 let travelled = 0;
+let playing = false;
 svg.addEventListener('pointerdown', (e) => {
+  skipped = playing;
+  endScene();
   if (fingers.size === 0) travelled = 0;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
@@ -136,7 +154,23 @@ window.addEventListener('pointermove', (e) => {
   fingers.set(e.pointerId, is);
 });
 for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, (e) => { fingers.delete(e.pointerId); });
+/** The country whose army window is open. */
+let army: string | null = null;
+const drawArmy = (): void => { if (!drawArmyWindow(el('army'), army, now, nameOf, () => { army = null; drawArmy(); })) army = null; };
+const armyAt = (e: Event): string | null => (e.target as Element).closest<SVGGElement>('[data-army]')?.dataset.army ?? null;
+svg.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ' || armyAt(e) === null) return;
+  e.preventDefault();
+  army = armyAt(e);
+  drawArmy();
+});
+let skipped = false; // this press ended a scene, so it chooses nothing
 svg.addEventListener('click', (e) => {
+  if (skipped) return;
+  if (travelled <= 6 && armyAt(e) !== null) {
+    army = armyAt(e);
+    return drawArmy();
+  }
   const id = (e.target as SVGElement).dataset.id;
   if (id && travelled <= 6) choose(id);
 });
@@ -241,7 +275,7 @@ function drawMap(p: PositionView): void {
   }));
 }
 
-const nameOf = (id: string): string => now?.countries.find((x) => x.id === id)?.name ?? id;
+function nameOf(id: string): string { return now?.countries.find((x) => x.id === id)?.name ?? id; }
 const names = (ids: readonly string[]): string => ids.map(nameOf).join(', ');
 
 /** Its wars and what ties it to others: public for everyone. */
@@ -318,8 +352,27 @@ function draw(): void {
   drawWorld(now);
   drawMap(now);
   drawWars();
+  drawArmy();
   drawCountry(now);
   drawOrders(now.player, nameOf, draw);
+}
+
+/** After a turn on the big map: the armies move to the new front. */
+function startScene(): void {
+  if (now === null || before === null || now.played !== before.played + 1 || view.w > closeWidth || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const old = before.wars;
+  const moved = now.wars.filter((w) => w.battle !== null && old.some((o) => o.attacker === w.attacker && o.defender === w.defender));
+  if (moved.length === 0) return;
+  // The numbers of now, at the front of a turn ago.
+  const from = now.wars.map((w) => ({ ...w, front: old.find((o) => o.attacker === w.attacker && o.defender === w.defender)?.front ?? w.front }));
+  playing = true;
+  const stop = playScene(over, from, now.wars, markers(from), markers(), selected, view.w / Math.max(1, svg.clientWidth), () => endScene());
+  endScene = () => {
+    endScene = () => {};
+    playing = false;
+    stop();
+    drawWars();
+  };
 }
 
 // ---- The game ----
@@ -359,6 +412,7 @@ worker.onmessage = (e: MessageEvent<FromGame>) => {
     choose(selected);
   }
   draw();
+  startScene();
   drawCheck(m);
   next.disabled = restart.disabled = gameChoice.disabled = false;
   playerChoice.disabled = !withPlan;

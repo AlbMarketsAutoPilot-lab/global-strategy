@@ -21,6 +21,8 @@ export interface Waves {
   reach(share: number): number;
   /** The place nearest to the enemy, on the way between the two capitals. */
   meet: Point;
+  /** The place on the front line when this share (0 to 1) of the country is lost, on the way from `meet` to the capital: there stand the armies. */
+  front(lost: number): Point;
 }
 
 const rings = new Map<string, Point[][]>();
@@ -115,7 +117,32 @@ export function wavesOf(id: string, enemy: string): Waves {
     const off = toLine(x.p, [capital.x, capital.y], [other.x, other.y]);
     if (off < best) [best, meet] = [off, x.p];
   }
-  const out: Waves = { radius, meet, reach: (share) => (share <= 0 ? 0 : rest[Math.min(rest.length - 1, Math.round(share * rest.length))].far) };
+  const front = (lost: number): Point => {
+    if (lost <= 0) return meet;
+    const [dx, dy] = [meet[0] - capital.x, meet[1] - capital.y];
+    // Inside the fourth wave the front is a circle around the capital.
+    const r = Math.min(1, (radius * Math.sqrt(Math.max(0, Math.min(1, 4 - 4 * lost)))) / (Math.hypot(dx, dy) || 1));
+    const edge: Point = [capital.x + dx * r, capital.y + dy * r];
+    if (lost >= 0.75) return edge;
+    const at = out.reach((lost * 4) / 3);
+    // Once the front has reached the fourth wave the armies wait at its edge, instead of going on behind the capital.
+    let toEdge = Infinity;
+    let there = 0;
+    for (const x of points) {
+      const off = Math.hypot(x.p[0] - edge[0], x.p[1] - edge[1]);
+      if (off < toEdge) [toEdge, there] = [off, x.far];
+    }
+    if (there <= at) return edge;
+    let place = meet;
+    let least = Infinity;
+    for (const x of rest) {
+      if (Math.abs(x.far - at) > step) continue;
+      const off = toLine(x.p, meet, [capital.x, capital.y]);
+      if (off < least) [least, place] = [off, x.p];
+    }
+    return place;
+  };
+  const out: Waves = { radius, meet, front, reach: (share) => (share <= 0 ? 0 : rest[Math.min(rest.length - 1, Math.round(share * rest.length))].far) };
   known.set(key, out);
   return out;
 }

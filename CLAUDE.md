@@ -333,7 +333,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 3b | Three kinds of ships instead of the navy (added by the owner, 23 December 2026) | 48 | prices, sea strength, places, 400 km | high | Done |
 | 4 | War 2: 5-year limit, peace, tribute, no trade, happiness, lost output; trial 1 | 11, 13, 17, 48, 49 | tribute, lost output | high | Done |
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | Done |
-| 5b | Armies on the big map (added by the owner, 23 December 2026); starts with a test picture | 44, 48 | look of the icons, stars, numbers | medium | |
+| 5b | Armies on the big map (added by the owner, 23 December 2026); starts with a test picture | 44, 48 | look of the icons, stars, numbers | medium | Done |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
 | 8 | Atomic bombs | 47 to 49 | all | high | |
@@ -425,20 +425,21 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 **Step 5 (built):** no rule in `src/game` changed; the four known games have the fingerprints of step 4. Owner, 23 December 2026:
 - Capitals: `src/page/capitals.ts`, made by `scripts/capitals-build.ts` (Natural Earth populated places; the member with most people; Pretoria, Sucre, Naypyidaw, Yamoussoukro). `scripts/projection.ts` is shared with `shapes-build.ts`.
 - `src/page/waves.ts` (`wavesOf(id, enemy)`) calculates the waves in the browser on 2,500 points: a circle around the capital with 20% of the area, the rest in three equal parts by the distance to the enemy's nearest land, so across the sea they start at the nearest coast. ★ Drawn as wide lines around the enemy's land inside the country's shape. Russia and the United States meet over the edge of the map (`edgeWidth`).
-- `src/page/warmap.ts` (`drawOver`): above a width of 1,600 of 4,000 only a war sign, below it capitals, waves (green held, light red taken, red lost) and the front as a dark line. For step 5b: `meet` in `wavesOf` is the place at the border on the way between the two capitals; `reach(share)` gives how far the front is from the enemy's land.
+- `src/page/warmap.ts` (`drawOver`): above a width of 1,600 of 4,000 only a war sign, below it capitals, waves (green held, light red taken, red lost) and the front as a dark line. `meet` in `wavesOf` is the place at the border on the way between the two capitals; `reach(share)` gives how far the front is from the enemy's land.
 - `src/page/orders.ts`: waiting orders and the forms. `src/page/view.ts` gives the page only `publicData` and valid reports of the other countries when somebody plays; with "nobody" it shows all numbers as before.
 - `src/dev/player.ts` (never used by `src/game`): the person's orders as `TestOrders`, and the test opponent of the game "with armies": 5% defence for every other country, a plan per year by a fixed calculation, an offer of tribute after two lost waves; it never attacks. ★ At war the played country counts as having its own orders, so offers wait for its answer. ★ "Spy on this country" takes half of the spying money, shared by all targets. The page allows at most 50% defence.
 - The page stops comparing fingerprints at the first order. A country can be played only in games with the test plan.
 - Tests: `tests/waves.test.ts` (`ALL_PAIRS=1` checks all neighbours) and `tests/player.test.ts`.
 
-For step 5b (direction agreed by the owner, 23 December 2026; everything is decided in the step, no code before the owner has approved the test picture):
-- First a picture of a real war on our map, on a computer and a phone size, to judge whether it is too busy.
-- One army marker per side at the front line, only on the big map and only for countries at war; the world map keeps its war sign.
-- At most three icons with a short number ("12k"): land, air, sea (only in sea wars). 0 to 5 stars from the military science levels. A click shows all seven forces, soldiers and morale.
-- Own icons drawn in code in the style of popular emojis, at no cost; no emoji characters, because they look different on every device.
-- The enemy's marker shows "?" without a valid spy report (`knowledge.ts`).
-- When the turn ends, a scene of about 2 seconds: the armies move to the new front line, planes fly in a bombing campaign, ships carry the troops across the sea.
-- No war rule changes; the map only shows what the battle calculated. Main risk: small countries and phones, where the marker may shrink to one icon and a number.
+**Step 5b (built):** no rule in `src/game` changed; the four known games have the fingerprints of step 4. Owner, 24 December 2026, after a test picture:
+- Files in `src/page`: `armies.ts` (icons, stars, where the markers stand), `army-window.ts` (after a click), `scene.ts`, `svg.ts`; `warmap.ts` draws in three parts: waves, capitals, armies.
+- Full marker: name, stars, tank = ground forces + air defence, plane = bombers + drones, ship = all ships (only across the sea). Played country blue, its enemy red-brown; in other wars defender blue, attacker red-brown.
+- Small marker (a shield, all power together, stars) when the map is narrower than 600 pixels or the invaded country smaller than 130.
+- Stars: average level of Land and Air (and Sea across the sea) of 1, 3, 6, 10, 15 = 1 to 5 stars.
+- The enemy is "?" without a valid report: `warViews(g, viewer)` in `view.ts` then sends null. A report shows the forces before that year's battle.
+- Markers stand on both sides of the front (`front(lost)` in `wavesOf`), move into the picture together, and hide the capital names under them. ★ When the front line reaches the capital's circle, the armies wait at its edge until the fourth wave is attacked. Markers of two different wars may still cover each other (possible from step 9).
+- Scene: 2 seconds, only on the big map, only for wars that go on and had a battle. Planes for a bombing campaign, ships for the side that held land across the sea; both are public (`battle` in `WarView`). A click, zoom or move ends it; none with "reduce motion". On a phone size with a processor 4 times slower: about 17 ms a picture.
+- Tests: `tests/armies.test.ts`; 7 rules broken on purpose were all caught.
 
 Waiting: when the AI makes war (Phase 13); the full game screen and the design of the capital, which the owner decides in a design step before Phase 15 (section 44); elections, dark ages, national heroes, culture.
 
@@ -446,7 +447,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5b (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 6 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

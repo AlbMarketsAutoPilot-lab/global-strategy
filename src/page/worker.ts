@@ -33,7 +33,7 @@ self.onmessage = (event: MessageEvent<ToGame>): void => {
     }
     const { state } = game;
     send({ type: 'position', played: state.turn - 1, ms, fingerprint: fingerprint(state), world: worldView(state), countries: countryViews(state, player.id),
-      wars: warViews(state), player: playerView(state, player), comparable, relations: state.relations });
+      wars: warViews(state, player.id), player: playerView(state, player), comparable, relations: state.relations });
   } catch (e) {
     game = null; // a turn that failed halfway must not go on
     send({ type: 'problem', text: e instanceof Error ? e.message : String(e) });

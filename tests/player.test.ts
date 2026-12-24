@@ -37,7 +37,7 @@ test('a war from the page: orders, what the page may know, the opponent and the 
   assert.equal(v.declare.poland, '');
   v = turn({ declare: 'poland', spying: { counterSpying: 0.5, poland: 0.5 } });
   assert.deepEqual([v.war, v.spiesOn], [{ enemy: 'poland', offer: null }, ['poland']]);
-  assert.deepEqual(warViews(state), [{ attacker: 'germany', defender: 'poland', sinceTurn: 11, front: 0 }]);
+  assert.deepEqual(warViews(state).map(({ armies: _a, ...w }) => w), [{ attacker: 'germany', defender: 'poland', sinceTurn: 11, front: 0, bySea: false, battle: null }]);
 
   // Others show only public data, except where a spy report is valid.
   const views = countryViews(state, 'germany');
