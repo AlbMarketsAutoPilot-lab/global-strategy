@@ -100,8 +100,8 @@ export const settings = {
     battleBonus: 0.02, mostInBattle: 5, sees: { neighbours: 1, neighboursExact: 2, world: 3, worldExact: 5 },
   },
   /** OPEN — to test (sections 48 and 49; owner, 24 December 2026, Phase 12 step 5e-2). Sharing what military satellites see: points in the
-   *  relation target while it is free, the highest price a year as a multiple of a satellite's upkeep, and the turns an offer stays open. */
-  satelliteSharing: { relationGain: 10, highestPrice: 2, offerTurns: 1 },
+   *  relation target while it is free, the highest price a year (owner, after the trial of this step: 100 million), and the turns an offer stays open. */
+  satelliteSharing: { relationGain: 10, highestPrice: 100_000_000, offerTurns: 1 },
   /** OPEN — to test (section 49, agreed): diplomacy score = scorePerBudget × money spent on a country ÷ its national budget, at
    *  most highestScore. Not in the concept (owner, 22 December 2026, Phase 8): without an order the money goes to the neighbours
    *  and to partners whose trade last turn was at least partnerTradeShare of the smaller GDP of the two. */

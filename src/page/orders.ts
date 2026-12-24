@@ -217,7 +217,7 @@ function shared(p: PlayerView): HTMLElement[] {
 }
 
 /** The price typed last, in millions. */
-let price = 300;
+let price = 100;
 
 /** Sharing with this country, or ending it. */
 function shareButtons(p: PlayerView, target: string): HTMLElement[] {
@@ -241,7 +241,7 @@ function shareButtons(p: PlayerView, target: string): HTMLElement[] {
     price = Math.max(1, Math.round(n));
     if ((waiting.sharing?.offer?.find((x) => x.to === target)?.price ?? 0) > 0) set({ cancel, offer: [...others, { to: target, price: price * 1e6 }] });
   });
-  parts.push(...button('Share for free', asked?.price === 0, full, () => offerFor(0)), field('Price, million a year', input), button('Offer for this price', asked !== undefined && asked.price > 0, full, () => offerFor(price * 1e6))[0]); // the reason is above
+  parts.push(...button('Share for free', asked?.price === 0, full, () => offerFor(0)), field(`Price, million a year (at most ${plain(highestPrice / 1e6)})`, input), button('Offer for this price', asked !== undefined && asked.price > 0, full, () => offerFor(price * 1e6))[0]); // the reason is above
   return parts;
 }
 

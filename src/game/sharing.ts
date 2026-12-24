@@ -10,7 +10,7 @@
 // - the spying department of the buyer pays, before its spies, a year in advance and at once with the yes; budget efficiency takes
 //   nothing. Without the full price the sale ends; nothing is owed and nothing is paid back;
 // - the seller can spend the money from the next turn on and it counts in its next national income (lateMoney in budget.ts), not in GDP;
-// - the price is at most settings.satelliteSharing.highestPrice times a satellite's upkeep, so that nobody hides gifts of money in it;
+// - the price is at most settings.satelliteSharing.highestPrice, so that small countries can pay it too (owner) and nobody hides gifts of money in it;
 // - a free share adds relationGain to the relation target of the two, once per pair (relations.ts); a sale adds nothing;
 // - no lowest relation, no cost or penalty for cancelling. Only the two countries know of it;
 // - a country without its own orders (null) accepts every gift, never buys and never offers.
@@ -20,7 +20,6 @@ import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { unitOf } from './ledger.ts';
-import { satelliteUpkeep } from './satellite-terms.ts';
 import { blockReason } from './sanctions.ts';
 import { countryOf } from './trade.ts';
 
@@ -60,9 +59,6 @@ function checkSharingSettings(s: Settings): void {
   if (!(Number.isSafeInteger(offerTurns) && offerTurns >= 0)) throw new Error(`satelliteSharing.offerTurns must be a whole number, 0 or more: ${offerTurns}`);
 }
 
-/** The highest price a year, money units. */
-export const highestSharePrice = (s: Settings): number => Math.floor(s.satelliteSharing.highestPrice * satelliteUpkeep(s));
-
 /** The offers and agreements of a giver, the oldest first. */
 export const sharesOf = (state: GameState, giver: string): SatelliteShare[] => Object.values(state.satelliteShares).filter((x) => x.giver === giver).sort(older);
 
@@ -81,7 +77,7 @@ export function offerRefusal(state: GameState, id: string, to: string, price: nu
   const partner = countryOf(state, to);
   if (partner === null) return `unknown country: ${String(to)}`;
   const c = countryOf(state, id) as CountryState;
-  const highest = highestSharePrice(state.settings);
+  const highest = state.settings.satelliteSharing.highestPrice;
   if (!(Number.isSafeInteger(price) && price >= 0 && price <= highest && price % unitOf(state, 'money') === 0)) return `the price must be a whole number from 0 to ${highest}: ${price}`;
   const why = blockReason(state, c, partner);
   if (why !== '') return why;

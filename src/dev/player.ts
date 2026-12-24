@@ -5,12 +5,11 @@
 // - With `armed`, every other country spends 5% of its money on defence from turn 1. When it is attacked it chooses one of the three plans
 //   each year. It proposes to pay tribute once it has lost two waves, peace without conditions after 5 years of war weariness, and withdrawal for tribute
 //   once it holds two waves. It answers offers like a country without orders (automaticAnswer in peace.ts) and never declares war.
-//   It buys what satellites see for at most a satellite's upkeep a year and half of its spying money (step 5e-2), and says yes to every gift.
+//   It buys what satellites see if the price is at most half of its spying money (step 5e-2), and says yes to every gift.
 import type { ForceOrder } from '../game/forces.ts';
 import { civilSubBranches, type ScienceOrder } from '../game/science.ts';
 import type { PeaceOrder } from '../game/peace.ts';
 import type { SharingOrder } from '../game/sharing.ts';
-import { satelliteUpkeep } from '../game/satellite-terms.ts';
 import type { SpyingOrder } from '../game/spying.ts';
 import type { GameState } from '../game/state.ts';
 import { landHolder, offerIn, ownWavesLost, planProblem, warOf, warPlans } from '../game/war-terms.ts';
@@ -64,7 +63,7 @@ function opponentAnswer(state: GameState, player: Player, id: string): SharingOr
   const open = state.satelliteShares[`${me}|${id}`];
   if (open?.status !== 1) return null;
   const { spying } = (state.countries.find((c) => c.data.id === id) as GameState['countries'][number]).budget;
-  return open.price <= satelliteUpkeep(state.settings) && open.price * 2 <= spying ? { accept: [me] } : { refuse: [me] };
+  return open.price * 2 <= spying ? { accept: [me] } : { refuse: [me] };
 }
 
 /** The orders for planned-turn.ts; they read `player` anew every turn. */

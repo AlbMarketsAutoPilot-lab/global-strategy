@@ -978,7 +978,7 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 - **What it sees:** everything the giver's satellites see now, just as exactly, except the giver's own forces. Views do not add up: the best single one counts. The receiver cannot pass it on.
 - **Limit:** each satellite serves one other country, open offers included. When satellites are lost, open offers end first, then the newest agreements. Nothing is paid back.
 - **Free:** +10 in the relation target of the two while it lasts (section 49), and later culture for the giver, once culture exists.
-- **Sale:** from 1 to 600 million a year (twice the upkeep of a satellite), so that nobody can hide gifts of money in it. The buyer's spying department pays at once and then every year in advance, before its spies; if it cannot pay in full, the sale ends. The seller can spend the money from the next turn on; it is part of its national income, but not of GDP.
+- **Sale:** from 1 to 100 million a year. The seller can ask less, never more, so that small countries can pay it too. The buyer's spying department pays at once and then every year in advance, before its spies; if it cannot pay in full, the sale ends. The seller can spend the money from the next turn on; it is part of its national income, but not of GDP.
 - **End:** a war or a sanction between the two ends it at once.
 - Only the two countries know about it. Countries without orders accept every gift, never buy and never offer.
 

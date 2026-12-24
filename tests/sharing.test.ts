@@ -29,7 +29,7 @@ function start(satellites: number, spying = 1000 * million): GameState {
 
 test('a country without orders accepts a gift at once, never buys and never offers', () => {
   const g = start(3);
-  assert.deepEqual(run(g, { peru: { offer: [{ to: 'chile', price: 0 }, { to: 'france', price: 300 * million }] } }), ['', '', '', '']);
+  assert.deepEqual(run(g, { peru: { offer: [{ to: 'chile', price: 0 }, { to: 'france', price: 90 * million }] } }), ['', '', '', '']);
   assert.deepEqual(running(g), ['peru|chile']);
   assert.deepEqual(Object.keys(g.satelliteShares), ['peru|chile']);
   assert.equal(get(g, 'france').money, 5000 * million);
@@ -45,8 +45,8 @@ test('what an offer needs', () => {
   const why = (to: string, price: number): string => run(g, { peru: { offer: [{ to, price }] }, france: {}, spain: {}, italy: {} })[0];
   assert.match(why('peru', 0), /with itself/);
   assert.match(why('atlantis', 0), /unknown country/);
-  for (const bad of [-1, 0.5, NaN, 600 * million + 1]) assert.match(why('france', bad), /price must be a whole number from 0 to 600000000/);
-  assert.equal(why('france', 600 * million), '');
+  for (const bad of [-1, 0.5, NaN, 100 * million + 1]) assert.match(why('france', bad), /price must be a whole number from 0 to 100000000/);
+  assert.equal(why('france', 100 * million), '');
   assert.match(why('france', 0), /still open/); // the offer of this turn; nobody has to answer before the next turn
   assert.equal(why('spain', 1), '');
   assert.match(why('italy', 0), /every satellite already serves/); // open offers count
@@ -57,33 +57,33 @@ test('what an offer needs', () => {
 });
 
 test('a sale is paid at the yes and every year from the spying money; without the full price it ends', () => {
-  const g = start(1, 500 * million);
+  const g = start(1, 100 * million);
   const [peru, france] = [get(g, 'peru'), get(g, 'france')];
   const before = peru.money;
-  run(g, { peru: { offer: [{ to: 'france', price: 400 * million }] }, france: {} });
+  run(g, { peru: { offer: [{ to: 'france', price: 80 * million }] }, france: {} });
   assert.equal(satelliteView(g, 'france', 'chile'), null);
   g.turn++;
-  france.budget.spying = 399 * million;
-  assert.match(run(g, { france: { accept: ['peru'] } })[0], /has 399000000 left, not 400000000/);
+  france.budget.spying = 79 * million;
+  assert.match(run(g, { france: { accept: ['peru'] } })[0], /has 79000000 left, not 80000000/);
   assert.deepEqual(g.satelliteShares, {}); // the turn to answer is over
-  run(g, { peru: { offer: [{ to: 'france', price: 400 * million }] }, france: {} });
+  run(g, { peru: { offer: [{ to: 'france', price: 80 * million }] }, france: {} });
   g.turn++;
-  france.budget.spying = 500 * million;
+  france.budget.spying = 100 * million;
   assert.deepEqual(run(g, { france: { accept: ['peru'] } }), ['']);
-  assert.equal(france.budget.spying, 100 * million);
-  assert.equal(france.money, 4600 * million);
-  assert.equal(peru.money, before + 400 * million);
+  assert.equal(france.budget.spying, 20 * million);
+  assert.equal(france.money, 4920 * million);
+  assert.equal(peru.money, before + 80 * million);
   assert.equal(satelliteView(g, 'france', 'chile')?.by, 'peru');
   g.turn++;
-  france.budget.spying = 400 * million;
+  france.budget.spying = 80 * million;
   run(g, { france: {} });
   assert.equal(france.budget.spying, 0);
-  assert.equal(france.money, 4200 * million);
+  assert.equal(france.money, 4840 * million);
   g.turn++;
-  france.budget.spying = 400 * million - 1;
+  france.budget.spying = 80 * million - 1;
   run(g, { france: {} });
   assert.deepEqual(running(g), []);
-  assert.equal(france.money, 4200 * million); // no part payment
+  assert.equal(france.money, 4840 * million); // no part payment
 });
 
 test('a refused offer ends, an offer lapses after the next turn, and each side can end an agreement', () => {
