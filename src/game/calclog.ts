@@ -25,6 +25,7 @@
 //   world.agreements.<country>|<country>   (Phase 8 step 4; trade agreement: 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.alliances.<country>|<country>  .ends  .renewal   (Phase 9; 1 = proposed, 2 = in force; missing = 0, set to 0 removes it)
 //   world.satelliteShares.<giver>|<receiver>   (Phase 12 step 5e-2; 1 = offered, 2 = in force; missing = 0, set to 0 removes it)
+//   world.civilShares.<giver>|<receiver>   (Phase 12 step 5e-3; the same for civil satellites)
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
 //   <country>.warPlan   <country>.warYears   world.wars.<attacker>|<defender>  .front  .winner  .offer   (Phase 12 steps 3 and 4; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
@@ -36,13 +37,13 @@ import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, resea
 import { earlyPayment, loanAddress, openLoanOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
 import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
 import { totalPower, upkeepPlan, upkeepReason, upkeepRule } from './force-terms.ts';
-import { satelliteUpkeepPlan, satelliteUpkeepReason, satelliteUpkeepRule } from './satellite-terms.ts';
+import { satelliteKindKeys, satelliteKinds, satelliteUpkeepPlan } from './satellite-terms.ts';
 import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type EconomicSectorKey, type Move } from './ledger.ts';
 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
   'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen', 'happiness',
-  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal',
+  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal', 'civilSatellites', 'civilSatelliteGoal', 'civilBenefit',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
@@ -141,14 +142,15 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       state.sanctions[p[2]].status = v;
     } };
   }
-  if (p[0] === 'world' && p[1] === 'satelliteShares' && p.length === 3) {
+  if (p[0] === 'world' && (p[1] === 'satelliteShares' || p[1] === 'civilShares') && p.length === 3) {
+    const shares = state[p[1]];
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
     for (const x of parties) findCountry(state, x);
-    return { get: () => state.satelliteShares[p[2]]?.status ?? 0, set: (v) => {
-      if (v === 0) { delete state.satelliteShares[p[2]]; return; }
-      if (state.satelliteShares[p[2]] === undefined) throw new Error(`No shared satellites or offer to change: ${address}`);
-      state.satelliteShares[p[2]].status = v;
+    return { get: () => shares[p[2]]?.status ?? 0, set: (v) => {
+      if (v === 0) { delete shares[p[2]]; return; }
+      if (shares[p[2]] === undefined) throw new Error(`No shared satellites or offer to change: ${address}`);
+      shares[p[2]].status = v;
     } };
   }
   if (p[0] === 'world' && p[1] === 'wars' && (p.length === 3 || (p.length === 4 && (p[3] === 'front' || p[3] === 'winner' || p[3] === 'offer')))) {
@@ -366,13 +368,15 @@ function upkeepSets(state: GameState, calc: Calculation): { address: string; val
 
 /** The same for the satellites, which are paid right after the forces (satellite-terms.ts). */
 function satelliteSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
-  if (calc.rule !== satelliteUpkeepRule) return null;
+  const kind = satelliteKindKeys.find((k) => satelliteKinds[k].upkeepRule === calc.rule);
+  if (kind === undefined) return null;
+  const { count, upkeepReason: reason } = satelliteKinds[kind];
   const c = findCountry(state, calc.subject);
-  const { paid, kept } = satelliteUpkeepPlan(c, state.settings, c.money);
+  const { paid, kept } = satelliteUpkeepPlan(c, state.settings, c.money, kind);
   const m = calc.moves ?? [];
-  const right = paid === 0 ? m.length === 0 : m.length === 1 && m[0].from === `${calc.subject}.money` && m[0].to === 'outside.economy.money' && m[0].amount === paid && m[0].reason === satelliteUpkeepReason && m[0].department === undefined;
-  if (!right) throw new Error(`${satelliteUpkeepRule} of ${calc.subject} must be one move of ${paid} from its money to outside.economy.money with the reason "${satelliteUpkeepReason}"`);
-  return kept === c.milSatellites ? [] : [{ address: `${calc.subject}.milSatellites`, value: kept }];
+  const right = paid === 0 ? m.length === 0 : m.length === 1 && m[0].from === `${calc.subject}.money` && m[0].to === 'outside.economy.money' && m[0].amount === paid && m[0].reason === reason && m[0].department === undefined;
+  if (!right) throw new Error(`${calc.rule} of ${calc.subject} must be one move of ${paid} from its money to outside.economy.money with the reason "${reason}"`);
+  return kept === c[count] ? [] : [{ address: `${calc.subject}.${count}`, value: kept }];
 }
 
 /** Is this the yearly tribute (section 11: automatic, after the loan and before the upkeep)? Then its moves must be exactly those of the
@@ -512,7 +516,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`world.alliances.${k}.renewal`] = a.renewal;
   }
   for (const [k, x] of Object.entries(state.sanctions)) v[`world.sanctions.${k}`] = x.status;
-  for (const [k, x] of Object.entries(state.satelliteShares)) v[`world.satelliteShares.${k}`] = x.status;
+  for (const what of ['satelliteShares', 'civilShares'] as const) for (const [k, x] of Object.entries(state[what])) v[`world.${what}.${k}`] = x.status;
   for (const [k, w] of Object.entries(state.wars)) {
     v[`world.wars.${k}`] = w.status;
     for (const what of ['front', 'winner', 'offer'] as const) v[`world.wars.${k}.${what}`] = w[what];

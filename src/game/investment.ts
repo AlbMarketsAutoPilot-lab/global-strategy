@@ -21,6 +21,7 @@ import { roundDown, splitAmount, unitOf } from './ledger.ts';
 import { isFuelMine } from './mining.ts';
 import { basePrices, type Prices } from './prices.ts';
 import { yearlyLimit } from './resources.ts';
+import { economyMoney } from './satellites.ts';
 
 /** One public order: pay `amount` money units of the economy department for one sector. */
 export interface InvestmentOrder {
@@ -70,7 +71,7 @@ export function investmentRefusal(state: GameState, c: CountryState, o: Investme
   if (!(capitalKeys as readonly string[]).includes(o.sector)) return `unknown sector: ${String(o.sector)}`;
   const unit = unitOf(state, 'money');
   if (!Number.isSafeInteger(o.amount) || o.amount <= 0 || o.amount % unit !== 0) return `amount must be more than 0 and a whole multiple of ${unit}: ${o.amount}`;
-  if (o.amount > c.budget.economy) return `not enough money: the order costs ${o.amount}, the economy department has ${c.budget.economy}`;
+  if (o.amount > economyMoney(state, c)) return `not enough money: the order costs ${o.amount}, the economy department has ${economyMoney(state, c)}`;
   if (investmentEffect(state, c, o.amount) === 0) return `too small: at ${c.budgetEfficiency} budget efficiency nothing of ${o.amount} arrives`;
   return '';
 }

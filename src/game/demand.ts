@@ -10,6 +10,7 @@
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import { allianceTradeBonus } from './alliance-terms.ts';
+import { satelliteOutput } from './effects.ts';
 
 export const goodsSectors = ['agriculture', 'mining', 'energy', 'industry', 'manufacturing'] as const;
 
@@ -46,5 +47,6 @@ export function demandLimits(state: GameState, c: CountryState): DemandLimits {
   let goods = 0;
   for (const k of goodsSectors) goods += c.output[k];
   goods /= 1 - c.strike; // c.strike belongs to c.output: last turn's before production, this turn's after it
-  return { tourism: goods * s.tourism * cultureFactor(state, c), trade: goods * s.trade * (1 + allianceTradeBonus(state, c.data.id)), finance: goods * s.finance, servicesCapital: goods * s.servicesCapital };
+  const orbit = (k: 'trade' | 'finance' | 'services'): number => 1 + satelliteOutput(c, state.settings, k);
+  return { tourism: goods * s.tourism * cultureFactor(state, c), trade: goods * s.trade * (1 + allianceTradeBonus(state, c.data.id)) * orbit('trade'), finance: goods * s.finance * orbit('finance'), servicesCapital: goods * s.servicesCapital * orbit('services') };
 }

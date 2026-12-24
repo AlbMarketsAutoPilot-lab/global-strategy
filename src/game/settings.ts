@@ -99,6 +99,14 @@ export const settings = {
     materials: { rareEarthsT: 40_000, lithiumT: 20_000, bauxiteKt: 100_000, oilKbd: 100_000 },
     battleBonus: 0.02, mostInBattle: 5, sees: { neighbours: 1, neighboursExact: 2, world: 3, worldExact: 5 },
   },
+  /** OPEN — to test (sections 47 and 48; owner, 24 December 2026, Phase 12 step 5e-3). Civil satellites: price, upkeep, science and materials
+   *  as above. What each one that works adds, for at most mostCounted, own and received ones together: food per hectare, output of services,
+   *  trade and finance, and like a level of Civil satellites to the transport cost per km. */
+  civilSatellites: {
+    price: 2_000_000_000, upkeepShare: 0.15, needsLevel: { satellites: 3, semiconductors: 2 },
+    materials: { rareEarthsT: 40_000, lithiumT: 20_000, bauxiteKt: 100_000, oilKbd: 100_000 },
+    mostCounted: 5, food: 0.01, output: 0.01, transport: 0.05,
+  },
   /** OPEN — to test (sections 48 and 49; owner, 24 December 2026, Phase 12 step 5e-2). Sharing what military satellites see: points in the
    *  relation target while it is free, the highest price a year (owner, after the trial of this step: 100 million), and the turns an offer stays open. */
   satelliteSharing: { relationGain: 10, highestPrice: 100_000_000, offerTurns: 1 },

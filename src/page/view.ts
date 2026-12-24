@@ -1,6 +1,6 @@
 // The numbers of a game position that the test page shows (Phase 8b; Phase 12 step 5). It only reads the game. When a country is
 // played, the page gets of the others only what that country knows (knowledge.ts), by spies and by its satellites: nothing else leaves this file.
-import type { Player } from '../dev/player.ts';
+import { researchTowards, type Player } from '../dev/player.ts';
 import { soldiersFor, soldiersOf, type Forces } from '../game/force-terms.ts';
 import { forceProblem, forceSplit } from '../game/forces.ts';
 import { knownAbout, publicData, reportsOf, satelliteView, type SatelliteView, type SpyReport } from '../game/knowledge.ts';
@@ -106,14 +106,19 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
   const c = g.countries.find((x) => x.data.id === id);
   if (id === null || c === undefined) return null;
   const war = warOf(g, id);
+  const orbit = g.settings.civilSatellites;
   const last = g.turn > 1 ? yearlyReport(g, g.turn - 1, id) : null;
   const plan = (p: 'fastAttack' | 'bombing' | 'strongDefence'): string => planProblem(p, c.forces, g.settings);
   return {
     id, defenceShare: c.departmentShares.defence, forceSplit: forceSplit(c), forces: { ...c.forces },
     usable: Object.fromEntries(forceKeys.map((k) => [k, forceProblem(c, k) === ''])) as Record<ForceKey, boolean>,
     soldiers: soldiersOf(c), soldiersNeeded: soldiersFor(c.forces, g.settings),
-    satellites: { now: c.milSatellites, goal: c.milSatelliteGoal, problem: satelliteProblem(c, g.settings), price: g.settings.satellites.price, upkeep: satelliteUpkeep(g.settings), researching: (c.research.share.space ?? 0) > 0,
+    satellites: { now: c.milSatellites, goal: c.milSatelliteGoal, problem: satelliteProblem(c, g.settings), price: g.settings.satellites.price, upkeep: satelliteUpkeep(g.settings), researching: researchTowards(c).military,
       shares: sharesOf(g, id).map((x) => ({ with: x.receiver, price: x.price, open: x.status === 1 })), highestPrice: g.settings.satelliteSharing.highestPrice },
+    civil: { now: c.civilSatellites, goal: c.civilSatelliteGoal, problem: satelliteProblem(c, g.settings, 'civil'), price: orbit.price, upkeep: satelliteUpkeep(g.settings, 'civil'), researching: researchTowards(c).civil,
+      shares: sharesOf(g, id, 'civil').map((x) => ({ with: x.receiver, price: x.price, open: x.status === 1 })), highestPrice: g.settings.satelliteSharing.highestPrice,
+      from: Object.values(g.civilShares).filter((x) => x.receiver === id).map((x) => ({ with: x.giver, price: x.price, open: x.status === 1 })), helping: c.civilBenefit,
+      mostCounted: orbit.mostCounted, food: orbit.food, output: orbit.output, transport: orbit.transport },
     spiesOn: Object.keys(c.spyingShares).filter((k) => c.spyingShares[k] > 0 && !(spyingUses as readonly string[]).includes(k)),
     declare: Object.fromEntries(g.countries.filter((x) => x !== c && areNeighbours(c, x)).map((x) => [x.data.id, declareRefusal(g, id, x.data.id)])),
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
@@ -123,6 +128,6 @@ export function playerView(g: GameState, player: Player): PlayerView | null {
     attackShares: lastShares(g, id),
     attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites },
+    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites },
   };
 }

@@ -53,6 +53,8 @@ export interface Boosts {
   productivity: number;
   /** What a Trade alliance adds to the trade sector (section 22); left out or 0 in all others. */
   allianceBonus?: number;
+  /** What civil satellites add to services, trade and finance (section 48); left out or 0 in all others. */
+  satelliteBonus?: number;
 }
 
 /** Robotics boost = 1 + robotics level ÷ 10: it multiplies the output per worker and divides the jobs that capital gives. */
@@ -61,12 +63,14 @@ export function roboticsBoost(level: number, s: Settings): number {
   return 1 + level / s.roboticsLevelsToDouble;
 }
 
-/** Science boost × robotics boost × productivity × (1 + alliance bonus). */
+/** Science boost × robotics boost × productivity × (1 + alliance bonus) × (1 + satellite bonus). */
 export function totalBoost(b: Boosts, s: Settings): number {
   if (!(Number.isFinite(b.productivity) && b.productivity > 0)) throw new Error(`Productivity must be above 0: ${b.productivity}`);
   const allied = b.allianceBonus ?? 0;
+  const orbit = b.satelliteBonus ?? 0;
+  if (!(Number.isFinite(orbit) && orbit >= 0)) throw new Error(`Satellite bonus must be 0 or more: ${orbit}`);
   if (!(Number.isFinite(allied) && allied >= 0)) throw new Error(`Alliance bonus must be 0 or more: ${allied}`);
-  return scienceBoost(b.scienceLevel, s) * roboticsBoost(b.roboticsLevel ?? 0, s) * b.productivity * (1 + allied);
+  return scienceBoost(b.scienceLevel, s) * roboticsBoost(b.roboticsLevel ?? 0, s) * b.productivity * (1 + allied) * (1 + orbit);
 }
 
 /** What goes into the production formula of one sector. */

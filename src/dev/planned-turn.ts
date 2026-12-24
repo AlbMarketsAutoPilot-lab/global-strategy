@@ -7,6 +7,7 @@ import { inflationStage, taxStage } from '../game/budget.ts';
 import { dealStage, type DealOrdersOf } from '../game/deals.ts';
 import { departmentStage, type ShareOrder } from '../game/departments.ts';
 import { sharesLeft, sharingStage, type SharingOrdersOf, type SharingResult } from '../game/sharing.ts';
+import { civilSatelliteStage } from '../game/civil-satellites.ts';
 import { satelliteStage, satelliteUpkeepStage, type SatelliteOrdersOf, type SatelliteResult } from '../game/satellites.ts';
 import { forceShareStage, upkeepStage, type ForceOrdersOf, type ForceResult } from '../game/forces.ts';
 import { spyingShareStage, spyingStage, type SpyingOrdersOf } from '../game/spying.ts';
@@ -58,6 +59,9 @@ export interface TestOrders {
   afterSatellites?(state: GameState, results: SatelliteResult[]): void;
   sharing?(state: GameState): SharingOrdersOf;
   afterSharing?(state: GameState, results: SharingResult[]): void;
+  civilSatellites?(state: GameState): SatelliteOrdersOf;
+  civilSharing?(state: GameState): SharingOrdersOf;
+  afterCivilSharing?(state: GameState, results: SharingResult[]): void;
   war?(state: GameState): WarOrdersOf;
   afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
   peace?(state: GameState): PeaceOrdersOf;
@@ -111,11 +115,14 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       satelliteUpkeepStage(s);
       const defence = own?.defence?.(s);
       departmentStage(s, (id) => withDefence(plan.shares(s, country(id)), country(id), defence?.(id) ?? null));
+      civilSatelliteStage(s);
       scienceShareStage(s, own?.science?.(s)); diplomacyShareStage(s, own?.diplomacy?.(s)); spyingShareStage(s, own?.spying?.(s));
       const split = forceShareStage(s, own?.forces?.(s));
       own?.afterForces?.(s, split);
       const orbit = satelliteStage(s, own?.satellites?.(s));
       own?.afterSatellites?.(s, orbit);
+      const civil = satelliteStage(s, own?.civilSatellites?.(s), 'civil');
+      own?.afterSatellites?.(s, civil);
       const plans = warOrderStage(s, own?.war?.(s));
       own?.afterWarOrders?.(s, plans);
     },
@@ -137,6 +144,8 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       own?.afterAlliances?.(s, allied);
       const shared = sharingStage(s, own?.sharing?.(s));
       own?.afterSharing?.(s, shared);
+      const civil = sharingStage(s, own?.civilSharing?.(s), 'civil');
+      own?.afterCivilSharing?.(s, civil);
       spyingStage(s);
       const acted = spyActionStage(s, own?.spyActions?.(s));
       own?.afterSpyActions?.(s, acted);

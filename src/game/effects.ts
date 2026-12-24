@@ -43,12 +43,17 @@ const roboticSectors: readonly EconomicSectorKey[] = ['mining', 'industry', 'man
 /** The Robotics level that counts in this sector: 0 where Robotics does not help. */
 export const roboticsIn = (c: CountryState, k: EconomicSectorKey): number => (roboticSectors.includes(k) ? levelOf(c, 'robotics') : 0);
 
+/** What the civil satellites of this year add to the output of a sector, and in demand.ts to its limit (Phase 12 step 5e-3, section 48). */
+export const satelliteOutput = (c: CountryState, s: Settings, k: EconomicSectorKey): number =>
+  (k === 'services' || k === 'trade' || k === 'finance' ? effectSize('civilSatellites.output', s.civilSatellites.output) * c.civilBenefit : 0);
+
 /** What raises or lowers the output of one sector of a country: science, Robotics and the system of government. For the trade sector use
  *  sectorBoosts, which also counts a Trade alliance. */
 export function boostsOf(c: CountryState, s: Settings, k: EconomicSectorKey): Boosts {
   let scienceLevel = 0;
   for (const b of outputSciences[k]) scienceLevel += levelOf(c, b);
-  return { scienceLevel, roboticsLevel: roboticsIn(c, k), productivity: productivity(c, s) };
+  const satelliteBonus = satelliteOutput(c, s, k);
+  return { scienceLevel, roboticsLevel: roboticsIn(c, k), productivity: productivity(c, s), ...(satelliteBonus > 0 ? { satelliteBonus } : {}) };
 }
 
 /** boostsOf, and in the trade sector what a Trade alliance adds (Phase 9 step 2, section 22). */
@@ -62,7 +67,7 @@ export function sectorBoosts(state: GameState, c: CountryState, k: EconomicSecto
 export const materialsPerOutput = (c: CountryState, k: 'industry' | 'manufacturing', s: Settings): number => 1 / scienceBoost(levelOf(c, k), s);
 
 /** The most food 1 ha of farmland gives a year in this country. */
-export const foodPerHectare = (c: CountryState, s: Settings): number => s.food.perHectare * scienceBoost(levelOf(c, 'biotechnology'), s);
+export const foodPerHectare = (c: CountryState, s: Settings): number => s.food.perHectare * scienceBoost(levelOf(c, 'biotechnology'), s) * (1 + effectSize('civilSatellites.food', s.civilSatellites.food) * c.civilBenefit);
 
 /** Whether lithium counts as energy fuel in this country. */
 export const hasRenewables = (c: CountryState): boolean => levelOf(c, 'renewableEnergy') > 0;
@@ -83,7 +88,8 @@ export const wearRate = (c: CountryState, rate: number, s: Settings): number =>
 export function costPerKm(buyer: CountryState, s: Settings): number {
   const t = s.transportCost;
   return t.perKm / (1 + effectSize('transportCost.perTransportLevel', t.perTransportLevel) * levelOf(buyer, 'transport')
-    + effectSize('transportCost.perSatellitesLevel', t.perSatellitesLevel) * levelOf(buyer, 'satellites'));
+    + effectSize('transportCost.perSatellitesLevel', t.perSatellitesLevel) * levelOf(buyer, 'satellites')
+    + effectSize('civilSatellites.transport', s.civilSatellites.transport) * buyer.civilBenefit);
 }
 
 /** Points that Public health adds to the services score of happiness. */

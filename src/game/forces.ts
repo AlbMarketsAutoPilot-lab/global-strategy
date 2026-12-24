@@ -29,7 +29,7 @@ import { noForces, soldiersFor, soldiersOf, totalPower, upkeepPlan, upkeepReason
 import { roundDown, skillKeys, unitOf, type PlaceKey } from './ledger.ts';
 import { dearestTransport, dugIn, researchClaim, researchStore } from './metals.ts';
 import type { Settings } from './settings.ts';
-import { expectedSatellites, builtNow, satelliteMaterials, satellitesMoney, satelliteStore } from './satellites.ts';
+import { builtNow, satellitesClaim, satellitesMoney, satelliteStore } from './satellites.ts';
 import { suppliesMoney, supplyOil } from './supplies.ts';
 import { systemRules } from './systems.ts';
 import type { TradeOrder } from './trade.ts';
@@ -205,7 +205,7 @@ const freeSoldiers = (state: GameState, c: CountryState): number => soldiersOf(c
 
 /** Whole units the forces take this turn before the factories, if `coming` is still dug and research takes its metals first. */
 export function forcesClaim(state: GameState, c: CountryState, coming: Partial<Record<ResourceKey, number>>): Needs {
-  const forSatellites = c.milSatelliteGoal > c.milSatellites && builtNow(state, c.data.id) === null ? satelliteMaterials(state, expectedSatellites(state, c, coming).now) : {};
+  const forSatellites = satellitesClaim(state, c, coming);
   const { power } = possiblePower(state, payablePower(state, c), (r) => c.stocks[r] + (coming[r] ?? 0) - researchClaim(state, c, r) - (forSatellites[r] ?? 0), freeSoldiers(state, c));
   const out: Needs = {};
   for (const r of resourceKeys) {
@@ -312,6 +312,30 @@ export function materialOrders(state: GameState): TradeOrder[] {
     for (const r of resourceKeys) {
       const own = roundDown(Math.min(dug.get(id)?.[r] ?? 0, capacityThisTurn(state, c, r)), unitOf(state, r));
       const amount = materialStore(state, r, power ?? none()) + satelliteStore(state, orbit, r) - Math.max(0, own - forResearch(id, r));
+      if (amount > 0 && state.prices[r] !== undefined) out.push({ countryId: id, resource: r, amount });
+    }
+  }
+  return out;
+}
+
+/** Stage 8: the materials for next year's civil satellites (Phase 12 step 5e-3), less what the own mines dug this turn beyond the needs of
+ *  research and of this list of the defence department. The economy department pays. */
+export function civilMaterialOrders(state: GameState): TradeOrder[] {
+  if (state.countries.every((c) => c.civilSatelliteGoal <= c.civilSatellites)) return [];
+  const dug = dugIn(state, state.turn);
+  const forResearch = researchStore(state);
+  const power = new Map<string, Forces>();
+  for (const e of state.calcLog.entries) if (e.turn === state.turn && e.rule === 'forcesBuilt') power.set(e.subject, Object.fromEntries(forceKeys.map((k) => [k, e.inputs[`${k}Wanted`] ?? 0])) as Forces);
+  const out: TradeOrder[] = [];
+  for (const c of state.countries) {
+    const id = c.data.id;
+    const n = builtNow(state, id, 'civil')?.result.forNextYear ?? 0;
+    if (n === 0) continue;
+    const military = builtNow(state, id)?.result.forNextYear ?? 0;
+    for (const r of resourceKeys) {
+      const own = roundDown(Math.min(dug.get(id)?.[r] ?? 0, capacityThisTurn(state, c, r)), unitOf(state, r));
+      const defence = materialStore(state, r, power.get(id) ?? none()) + satelliteStore(state, military, r);
+      const amount = satelliteStore(state, n, r, 'civil') - Math.max(0, own - forResearch(id, r) - defence);
       if (amount > 0 && state.prices[r] !== undefined) out.push({ countryId: id, resource: r, amount });
     }
   }

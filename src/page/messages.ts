@@ -66,6 +66,8 @@ export interface PlayerView {
   satellites: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean;
     /** Who gets what they see, the price a year (0 = free), and whether it is only offered; the highest price. */
     shares: { with: string; price: number; open: boolean }[]; highestPrice: number };
+  /** The same for civil satellites; from whom we use one, how many help this year, the most that count, and what each adds. */
+  civil: PlayerView['satellites'] & { from: { with: string; price: number; open: boolean }[]; helping: number; mostCounted: number; food: number; output: number; transport: number };
   /** Countries its agents spy on. */
   spiesOn: string[];
   /** Why war cannot be declared next turn on each neighbour, '' = it can; other countries cannot be attacked. */
@@ -83,7 +85,7 @@ export interface PlayerView {
   attackNeeds: { food: number; oil: number; oilInStock: number } | null;
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites'> | null;
 }
 
 /** A war, as everyone sees it. */

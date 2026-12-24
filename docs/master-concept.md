@@ -898,7 +898,7 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Computing and networks | +10% services, trade and finance output, +5% counter-spying | Helps service economies, not industry |
 | Materials science | Capital wear lowered by 0.2 points per level, wonders 3% cheaper | Slow but lasting |
 | Renewable energy | +10% energy output from lithium and capital, no oil, gas or coal needed | Frees countries without oil; needs lithium |
-| Civil satellites (called Space and satellites elsewhere) | +5% spying power, −3% transport cost per km | Expensive early levels |
+| Civil satellites (called Space and satellites elsewhere) | +5% spying power, −3% transport cost per km; from level 3, with Semiconductors 2, civil satellites can be built (section 48), whose benefits are added to these effects | Expensive early levels |
 | Transport and logistics | −5% transport cost per km, +5% new military power per budget | Favours far-trading countries |
 | Medicine | −10% deaths in all age groups | Faster population growth |
 | Public health | −10% child deaths, +1.5 points to the services input of happiness | Happier, younger population |
@@ -982,7 +982,12 @@ Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, 
 - **End:** a war or a sanction between the two ends it at once.
 - Only the two countries know about it. Countries without orders accept every gift, never buy and never offer.
 
-**Civil satellites** will be real objects with similar prices, science and materials; their benefits are decided in their own step.
+**Civil satellites — Agreed (24 December 2026, values to test).** They are real objects too, built and kept like the military ones, but they help the economy.
+- **Cost:** 2 billion each, an upkeep of 15% a year (300 million) and the same materials, bought a year ahead. They need Civil satellites level 3 and Semiconductors level 2. The economy department pays the price and the materials; the upkeep is paid like that of the military ones, and a satellite whose upkeep is not paid is lost.
+- **Each one adds, from the year after it is built:** 1% food per hectare (weather), 1% output of services, trade and finance and of the limits of their demand (communication), and 5% to what lowers the transport cost per km (navigation).
+- **At most 5 count,** own and received ones together. The effects of the science level stay and are added.
+- **Sharing and selling:** the rules above, with two differences: the buyer pays from its economy department at the start of every year in which the satellite helps, and the help starts in the year after the agreement. Each satellite serves its owner and at most one other country, which gets the help of one satellite. Sharing both kinds for free improves relations only once.
+- **War:** they cannot be attacked. A war or a sanction between the two ends the sharing; what is paid for this year goes on to its end.
 
 **Strength** = power × (1 + science level ÷ 10) × morale × effect of the war plan × 1.2 for the defender at home × satellites (up to 1.1).
 
@@ -1129,7 +1134,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 | Diplomacy score | 4,000 × (diplomacy money spent on that country ÷ its national budget) | 40 |
 | Trade score | 300 × (trade between the two ÷ the smaller GDP of the two) | 30 |
 | Culture score | 20 × (own culture ÷ the world's highest culture) | 20 |
-| Shared satellites | 10 while one of the two lets the other see for free what its military satellites see (section 48); once per pair, nothing for a sale | 10 |
+| Shared satellites | 10 while one of the two shares a military satellite's view or the help of a civil satellite for free (section 48); once per pair, both kinds together, nothing for a sale | 10 |
 | Penalties | War −50 while it lasts; spying caught: R itself drops by 10 at once and recovers by the normal 20% a turn (about 1 point is left after 10 turns); sanction −50 while it lasts; conquest penalty −5 | — |
 
 Money is measured against the target's budget, so the same effort works on big and small countries. While one country is the vassal of the other, R between them never falls below 50 (section 25). Relations decide whether an alliance or a vassalage is possible (R of 50 or more), whether a trade agreement is (20 or more), and AI decisions on trade, loans and war.

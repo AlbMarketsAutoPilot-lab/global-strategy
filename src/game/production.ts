@@ -69,6 +69,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
     if (level > 0) inputs[`${k}Science`] = level;
   }
   if (roboticsIn(c, 'industry') > 0) inputs.robotics = roboticsIn(c, 'industry');
+  if (c.civilBenefit > 0) inputs.civilSatellites = c.civilBenefit;
   if (foodPerHectare(c, s) !== s.food.perHectare) inputs.foodPerHectare = foodPerHectare(c, s);
   for (const k of ['industry', 'manufacturing'] as const) if (materialsPerOutput(c, k, s) !== 1) inputs[`${k}MaterialsPerOutput`] = materialsPerOutput(c, k, s);
   const output = Object.fromEntries(economicSectorKeys.map((k) => [k, 0])) as Record<EconomicSectorKey, number>;
@@ -157,6 +158,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   output.mining = roundDown(mined, unit);
   useMetals(state, c);
   buildSatellites(state, c);
+  buildSatellites(state, c, 'civil');
   buildForces(state, c);
   takeSupplies(state, c);
   if (possible.industry > 0) {

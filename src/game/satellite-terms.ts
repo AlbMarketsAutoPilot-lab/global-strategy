@@ -1,4 +1,4 @@
-// The fixed terms of military satellites (Phase 12 step 5e, sections 47 to 49; owner, 24 December 2026): what they need, their upkeep,
+// The fixed terms of military and civil satellites (Phase 12 steps 5e and 5e-3, sections 47 to 49; owner, 24 December 2026): what they need, their upkeep,
 // what they add to a battle and how they destroy each other. Only type imports, so that calclog.ts can check an upkeep payment.
 import type { Settings } from './settings.ts';
 import type { CountryState, SubBranchKey } from './world-turn1.ts';
@@ -7,24 +7,33 @@ import type { CountryState, SubBranchKey } from './world-turn1.ts';
 export const satelliteUpkeepRule = 'satelliteUpkeep';
 export const satelliteUpkeepReason = 'upkeep of the satellites';
 
+/** Military satellites and civil ones (step 5e-3): the same terms, each with its own numbers, department and names in the log. */
+export const satelliteKinds = {
+  military: { settings: 'satellites', count: 'milSatellites', goal: 'milSatelliteGoal', department: 'defence', goalRule: 'satelliteGoal', upkeepRule: satelliteUpkeepRule, upkeepReason: satelliteUpkeepReason, builtRule: 'satellitesBuilt', use: 'satellites', bought: 'new satellites' },
+  civil: { settings: 'civilSatellites', count: 'civilSatellites', goal: 'civilSatelliteGoal', department: 'economy', goalRule: 'civilSatelliteGoal', upkeepRule: 'civilSatelliteUpkeep', upkeepReason: 'upkeep of the civil satellites', builtRule: 'civilSatellitesBuilt', use: 'civil satellites', bought: 'new civil satellites' },
+} as const;
+export type SatelliteKind = keyof typeof satelliteKinds;
+export const satelliteKindKeys = ['military', 'civil'] as const satisfies readonly SatelliteKind[];
+
 /** A year's upkeep of one satellite, whole money units. */
-export function satelliteUpkeep(s: Settings): number {
-  const { price, upkeepShare } = s.satellites;
+export function satelliteUpkeep(s: Settings, kind: SatelliteKind = 'military'): number {
+  const { price, upkeepShare } = s[satelliteKinds[kind].settings];
   if (!(price > 0 && upkeepShare >= 0 && upkeepShare <= 1)) throw new Error('satellites.price must be above 0 and satellites.upkeepShare from 0 to 1');
   return Math.round(price * upkeepShare);
 }
 
 /** What a country pays with this much money, and the satellites it keeps: one is kept only if its whole upkeep is paid. */
-export function satelliteUpkeepPlan(c: CountryState, s: Settings, money: number): { due: number; paid: number; kept: number } {
-  const each = satelliteUpkeep(s);
-  const kept = each === 0 ? c.milSatellites : Math.min(c.milSatellites, Math.floor(money / each));
-  return { due: c.milSatellites * each, paid: kept * each, kept };
+export function satelliteUpkeepPlan(c: CountryState, s: Settings, money: number, kind: SatelliteKind = 'military'): { due: number; paid: number; kept: number } {
+  const each = satelliteUpkeep(s, kind);
+  const n = c[satelliteKinds[kind].count];
+  const kept = each === 0 ? n : Math.min(n, Math.floor(money / each));
+  return { due: n * each, paid: kept * each, kept };
 }
 
 /** The science a country still misses for satellites, or ''. */
-export function satelliteProblem(c: CountryState, s: Settings): string {
-  const missing = (Object.entries(s.satellites.needsLevel) as [SubBranchKey, number][]).filter(([k, n]) => (c.research.level[k] ?? 0) < n);
-  return missing.length === 0 ? '' : `satellites need ${missing.map(([k, n]) => `${k === 'space' ? 'Military space' : k[0].toUpperCase() + k.slice(1)} level ${n}`).join(' and ')}`;
+export function satelliteProblem(c: CountryState, s: Settings, kind: SatelliteKind = 'military'): string {
+  const missing = (Object.entries(s[satelliteKinds[kind].settings].needsLevel) as [SubBranchKey, number][]).filter(([k, n]) => (c.research.level[k] ?? 0) < n);
+  return missing.length === 0 ? '' : `satellites need ${missing.map(([k, n]) => `${k === 'space' ? 'Military space' : k === 'satellites' ? 'Civil satellites' : k[0].toUpperCase() + k.slice(1)} level ${n}`).join(' and ')}`;
 }
 
 /** What the strength of all forces is multiplied by with this many satellites. */

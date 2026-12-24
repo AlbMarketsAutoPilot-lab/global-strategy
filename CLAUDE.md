@@ -339,7 +339,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5d | Attack or stay home; extra food and oil for attackers; four groups on the map | 8, 48, 53 | supplies per soldier, loss of strength | high | Done |
 | 5e | Military satellites, rare and expensive single objects, no force | 47 to 49 | price, science, what they see | high | Done |
 | 5e-2 | Sharing and selling what satellites see (added by the owner, 24 December 2026) | 17, 48, 49 | relation gain, limit per satellite | high | Done |
-| 5e-3 | Civil satellites as real objects (added by the owner, 24 December 2026) | 47, 48 | price, benefits | medium | |
+| 5e-3 | Civil satellites as real objects (added by the owner, 24 December 2026) | 47, 48 | price, benefits | medium | Done |
 | 5f | Yearly report from the generals | 41, 48 | — | medium | |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | |
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
@@ -510,17 +510,38 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 
   Seven see it with satellites of their own. Free shares and images at 100 million stop at the 65 satellites of the world (one country each, best case: every owner agrees). A report of spies shows more (plan, soldiers, science, budget). So satellites are the way for small countries, and 300 million is too much for most. After this trial the owner set 100 million as the highest price of every sale (before: 600 million); a seller can ask less, never more.
 
-**Changes the owner asked for after step 5c (24 December 2026; 5c-2, 5d, 5e and 5e-2 are built; the others are planned and approved in their step):**
+**Step 5e-3 (built):** `src/game/civil-satellites.ts` (`civilSatelliteStage`: payments, then how many help this year); the rest is the code of 5e and 5e-2 with a kind `military` or `civil` (`satelliteKinds` in `satellite-terms.ts`, `shareKinds` in `sharing.ts`). Setting `civilSatellites`; state `country.civilSatellites`, `civilSatelliteGoal`, `civilBenefit` and `state.civilShares`. Rules in section 48. Owner, 24 December 2026:
+- Order in a turn: upkeep in stage 2 right after that of the military ones; `civilSatelliteStage` right after the departments; the number wanted after the military one; built in stage 4 after the military ones and before the forces; `sharingStage(…, 'civil')` in stage 6 after the military one; in stage 8 the economy department buys the materials (`civilMaterialOrders`, log `civilPurchase`) after the oil of an attack and before deals.
+- `civilBenefit` = own + received ones, at most 5, fixed in stage 2 for the whole year. All effects read only this value (`boostsOf`, `foodPerHectare`, `costPerKm` in `effects.ts`, `demandLimits`).
+- ★ Changed while building: a buyer pays not with the yes but at the start of every year in which the satellite helps, because by stage 6 the economy department has often spent its money. ★ `economyMoney` in `satellites.ts` keeps back the money for next year's materials, so orders for mines and factories see less money.
+- ★ Nobody else sees how many civil satellites a country has or shares; spy reports do not show them.
+- Orders of a test game: `civilSatellites` and `civilSharing` in `TestOrders`. Log: as for the military ones, with names that begin with `civilSatellite` and `civilSharing`. Yearly report: `civilSatellites`.
+- Page: number wanted, research towards them, what they add now, who gets one and from whom; "Help of one of our civil satellites" in the window of another country. ★ The test opponents buy if it adds more to their GDP than the price.
+- The four known games are exactly as after step 5e-2 with `settings.civilSatellites`, `state.civilShares` and the three values taken out; now the fingerprints are 9590da47c391a61c with the plan, b3f156efef0631d7 without orders, 498c07a1b52799b8 with loans, 38f60a9b9fbc263b with disasters. Compare step 5f with these.
+- Tests: `tests/civil-satellites.test.ts`, `tests/civil-satellites-game.test.ts` (14 turns against a separate model); 41 rules broken on purpose, 40 caught, the last only renames a log entry.
+- Is one worth it (test plan, turn 20, +1%)? It adds more to GDP than its upkeep in 49 countries, repays everything within 10 years in 28, and brings the government more tax than the upkeep in 7. The help of one for 100 million a year adds more than it costs in 86.
+- Trial, 6 games of 30 turns, all research towards them; countries want 5 if one adds more than its upkeep; shared ones go to the countries with the fewest, for half of what they add, at most 100 million. The first satellites come on turn 14; on turn 30 about 23 countries have about 106. GDP against the same games without satellites:
+
+| Benefit of each | World, turn 20 | World, turn 30 | 10 richest, turn 30 | All others, turn 30 | Countries helped |
+|---|---|---|---|---|---|
+| 1%, no sharing | +0.1% ± 0.6 | +3.9% ± 0.9 | +6.0% ± 0.9 | +1.1% ± 1.2 | 24 |
+| 0.5%, shared | −0.7% ± 0.7 | +2.8% ± 1.1 | +3.8% ± 1.1 | +1.5% ± 1.2 | 97 |
+| 1%, shared | +0.6% ± 0.8 | +4.8% ± 1.2 | +6.7% ± 1.3 | +2.1% ± 1.3 | 108 |
+| 2%, shared | +2.4% ± 0.8 | +6.7% ± 0.9 | +9.3% ± 1.1 | +3.0% ± 1.3 | 118 |
+
+  The share of the 10 richest in world GDP goes from 58.3% to 59.4%. Without sharing none of the 70 smaller countries is helped, with it 38. On turn 20 the costs still weigh more: the others are at −1.7% ± 0.6. Kept: 1%.
+
+**Changes the owner asked for after step 5c (24 December 2026; 5c-2, 5d, 5e, 5e-2 and 5e-3 are built; the others are planned and approved in their step):**
 - **5c-2, peace (built):** one side proposes, the other must answer yes or no; no = the war goes on. `peaceStage` in `peace.ts`: first the answers to last turn's offers (no answer = no), then new offers. ★ One offer a year in each war; if both offer in the same year, the attacked country's counts. ★ The payer is fixed when the offer is made and stays when the front moves. This replaces what step 5c says about offers that meet, conflict or lapse. A country without its own orders answers at once by `automaticAnswer`, which is behaviour, no rule (the AI replaces it in Phase 13): pays a tribute from 2 lost waves on; says no to peace without tribute while it holds 2 waves and has less than 5 years of weariness. On the page "Next turn" waits for the answer. The fingerprints are those of step 5c. 12 rules broken on purpose were all caught. Trial as in step 5c, with the peace proposals of the test opponent: again every war is over within 10 years (34% within 5); 10 of 150 end by a fallen capital, 47 with tribute, 93 without.
 - **5f, generals:** the report joins what the own troops saw and what the spies found; both make the suggestions better.
 - **6, conquest:** as soon as the capital falls the waves disappear and the two countries have one border on the map.
 - **9, alliances:** in an alliance only the attacked country proposes and answers peace; its allies have no say, and when the war ends it ends for all of them.
 - **Ministers (section 45) and culture (section 51):** the owner's new ideas are noted there: popups only in a crisis, with proposed limits; popularity as a second condition of the World Wonder; union with a neighbour by referendum; cultural revolts in non-democracies, as a balance to the limits of democracies; countries won by culture never count for Domination. Culture still has no phase; it should come before the AI (Phase 13), after a design talk with the owner.
 
-**Steps 5e-3 and 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
+**Step 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
 - **Results to keep** (first 5 years): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
-- **5e-3:** civil satellites cost and need about the same (Civil satellites level 3 instead of Military space 3); the science levels keep their effects, the satellites add benefits (ideas: harvests, transport); they can be shared and sold too (sharing.ts). Astronauts only with space colonization.
+- Astronauts only with space colonization.
 - **5f:** only what the country knows, with suggestions.
 - Later: tanks as a force of their own (less food and fewer soldiers, but a high price and more oil and iron); satellites against missiles and atomic bombs in step 8. Semiconductors stay a civil science with +3% air strength. A game lasts at most 500 turns; who wins on turn 500 is decided in Phase 14.
 
@@ -530,7 +551,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5e-3 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5f (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

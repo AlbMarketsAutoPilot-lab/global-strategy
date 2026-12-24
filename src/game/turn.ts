@@ -6,6 +6,7 @@
 // Phase 12 step 4 (peace.ts): stage 2 pays tributes between the loans and the upkeep, stage 6 takes offers of peace and their answers between the sanctions and new wars; none without wars.
 // Phase 12 step 5d (supplies.ts): stage 4 takes the oil of an attack after the new forces and adds its food to what the people eat, stage 8 buys the oil for the next year after the materials of the forces; none without wars.
 // Phase 12 step 5e-2 (sharing.ts): stage 6 pays for, answers and ends shared satellites between the alliances and the spies, and counts the satellites again after the battles; none without satellites.
+// Phase 12 step 5e-3 (civil-satellites.ts): stage 2 pays for and counts the civil satellites that help this year, right after the departments; the rest as for the military ones.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
@@ -34,6 +35,7 @@ import { sanctionStage } from './sanctions.ts';
 import { scienceShareStage, scienceStage } from './science.ts';
 import { servicesStage } from './services.ts';
 import { sharesLeft, sharingStage } from './sharing.ts';
+import { civilSatelliteStage } from './civil-satellites.ts';
 import { spyingShareStage, spyingStage } from './spying.ts';
 import { spyActionStage } from './spy-actions.ts';
 import { systemStage } from './systems.ts';
@@ -62,11 +64,11 @@ export type Stage = (state: GameState) => void;
 /** The stages as they stand now. Stage 2 takes inflation off the reserve, changes systems and tax rates, takes the taxes and sets the department budgets (sections 9, 11, 12), stage 3 runs workforce allocation, stage 4 runs extraction and production (sections 6, 7, 53), then population and workforce (section 8), stage 6 sanctions (section 17), diplomacy (section 49), alliances (section 21), spying money (section 49), trade agreements and offers of deals (section 17) and of loans (section 30), stage 8 trade and food (sections 6, 17, 53), stage 9 the stocks left over (section 17), GDP, tourist money, services and private investment (sections 6, 11), then next turn's prices (section 53) happiness and revolts (section 13) and relations (section 49); the others are empty until later phases. */
 export const stages: Record<StageName, Stage> = {
   nationalReport: () => {},
-  taxesAndBudget: (state) => { inflationStage(state); systemStage(state); taxStage(state); loanPaymentStage(state); tributeStage(state); upkeepStage(state); satelliteUpkeepStage(state); departmentStage(state); scienceShareStage(state); diplomacyShareStage(state); spyingShareStage(state); forceShareStage(state); satelliteStage(state); warOrderStage(state); },
+  taxesAndBudget: (state) => { inflationStage(state); systemStage(state); taxStage(state); loanPaymentStage(state); tributeStage(state); upkeepStage(state); satelliteUpkeepStage(state); departmentStage(state); civilSatelliteStage(state); scienceShareStage(state); diplomacyShareStage(state); spyingShareStage(state); forceShareStage(state); satelliteStage(state); satelliteStage(state, undefined, 'civil'); warOrderStage(state); },
   workforce: (state) => { workforceStage(state); },
   nationalDevelopment: (state) => { economyStage(state); scienceStage(state); publicInvestmentStage(state); populationStage(state, lastTurnInputs(state)); },
   loanPayments: () => {},
-  internationalActions: (state) => { sanctionStage(state); peaceStage(state); declareStage(state); diplomacyStage(state); allianceStage(state); sharingStage(state); spyingStage(state); spyActionStage(state); battleStage(state); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
+  internationalActions: (state) => { sanctionStage(state); peaceStage(state); declareStage(state); diplomacyStage(state); allianceStage(state); sharingStage(state); sharingStage(state, undefined, 'civil'); spyingStage(state); spyActionStage(state); battleStage(state); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
   aiDecisions: () => {},
   worldSimulation: (state) => { tradeStage(state); countShortage(state, tradeFood(state)); },
   annualResults: (state) => { carryOverStage(state); gdpStage(state); tourismStage(state); servicesStage(state); privateInvestmentStage(state); priceStage(state); happinessStage(state); revoltStage(state); relationsStage(state); },

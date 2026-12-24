@@ -98,3 +98,30 @@ test('satellite view from the page: gifts are taken, a rich test opponent buys, 
   const seen = countryViews(state, 'germany').find((c) => c.id === 'poland')?.seen;
   assert.equal(seen?.by, 'germany');
 });
+
+test('civil satellites from the page: a test opponent buys if it earns more than the price; both kinds of research can be on', () => {
+  const player: Player = { id: 'germany', orders: {}, refused: [] };
+  const game = playedGame(testSeed, true, turnsToKeep, playerOrders(player, true));
+  const { state } = game;
+  const country = (id: string) => state.countries.find((c) => c.data.id === id) as (typeof state.countries)[number];
+  const turn = (orders: PlayerOrders): NonNullable<ReturnType<typeof playerView>> => {
+    player.orders = orders;
+    player.refused = [];
+    country('germany').civilSatellites = 4; // without paying for them here
+    game.play();
+    return playerView(state, player) as NonNullable<ReturnType<typeof playerView>>;
+  };
+  let v = turn({ civilResearch: true });
+  assert.deepEqual([v.civil.researching, v.satellites.researching], [true, false]);
+  v = turn({ spaceResearch: true });
+  assert.deepEqual([v.civil.researching, v.satellites.researching], [true, true]);
+  v = turn({ civilResearch: false, civilSharing: { offer: [{ to: 'poland', price: 0 }, { to: 'india', price: 100e6 }, { to: 'albania', price: 100e6 }] } });
+  assert.deepEqual([v.civil.researching, v.satellites.researching], [false, true]);
+  v = turn({});
+  assert.deepEqual(v.civil.shares.map((x) => `${x.with} ${x.open}`).sort(), ['india false', 'poland false']);
+  assert.match(v.refused.join(), /^Albania does not pay/);
+  v = turn({});
+  assert.equal(v.year?.civilSatellites.sold, 100e6);
+  assert.equal(v.civil.helping, 4);
+  assert.deepEqual([country('india').civilBenefit, country('poland').civilBenefit, country('albania').civilBenefit], [1, 1, 0]);
+});

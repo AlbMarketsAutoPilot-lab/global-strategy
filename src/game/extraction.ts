@@ -12,6 +12,7 @@ import { yearlyLimit } from './resources.ts';
 import type { Settings } from './settings.ts';
 import { roundUp } from './use.ts';
 import { wearRate } from './effects.ts';
+import { economyMoney } from './satellites.ts';
 
 /** One order: build `amount` more units of yearly capacity for one resource. */
 export interface CapacityOrder {
@@ -87,7 +88,7 @@ export function capacityRefusal(state: GameState, c: CountryState, o: CapacityOr
     return `over the yearly limit: ${o.amount} asked, at most ${mayOrder} more may be ordered (limit ${limit}, capacity ${c.extractionCapacity[o.resource]}, being built ${capacityInBuild(c, o.resource)})`;
   }
   const price = capacityOrderPrice(state, c, capacityOrderCost(state, o.resource, o.amount, base));
-  if (s.capacityPayer === 'country' && price > c.budget.economy) return `not enough money: the order costs ${price}, the economy department has ${c.budget.economy}`;
+  if (s.capacityPayer === 'country' && price > economyMoney(state, c)) return `not enough money: the order costs ${price}, the economy department has ${economyMoney(state, c)}`;
   return '';
 }
 

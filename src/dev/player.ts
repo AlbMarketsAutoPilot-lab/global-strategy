@@ -6,9 +6,11 @@
 //   each year. It proposes to pay tribute once it has lost two waves, peace without conditions after 5 years of war weariness, and withdrawal for tribute
 //   once it holds two waves. It answers offers like a country without orders (automaticAnswer in peace.ts) and never declares war.
 //   It buys what satellites see if the price is at most half of its spying money (step 5e-2), and says yes to every gift.
+//   It buys the help of a civil satellite if that adds more to its GDP than the price (step 5e-3).
 import type { ForceOrder } from '../game/forces.ts';
 import { civilSubBranches, type ScienceOrder } from '../game/science.ts';
 import type { PeaceOrder } from '../game/peace.ts';
+import type { CountryState } from '../game/world-turn1.ts';
 import type { SharingOrder } from '../game/sharing.ts';
 import type { SpyingOrder } from '../game/spying.ts';
 import type { GameState } from '../game/state.ts';
@@ -31,6 +33,10 @@ export interface PlayerOrders {
   spying?: SpyingOrder;
   /** Who may see what the satellites see (step 5e-2). */
   sharing?: SharingOrder;
+  /** The same for civil satellites (step 5e-3). */
+  civilSatellites?: number;
+  civilResearch?: boolean;
+  civilSharing?: SharingOrder;
 }
 
 export interface Player {
@@ -45,8 +51,12 @@ export interface Player {
 export const armedShare = 0.05;
 const wavesForTribute = 2;
 
-/** The split of research towards satellites: Military space and Semiconductors get five times the share of every other civil science. */
-export const satelliteScience = (on: boolean): ScienceOrder => ({ ...Object.fromEntries(civilSubBranches.map((k) => [k, 1])), ...(on ? { space: 5, semiconductors: 5 } : {}) });
+/** The split of research towards satellites: Military space or Civil satellites, and Semiconductors, get five times the share of every other civil science. */
+export const satelliteScience = (military: boolean, civil = false): ScienceOrder => ({ ...Object.fromEntries(civilSubBranches.map((k) => [k, 1])),
+  ...(military ? { space: 5 } : {}), ...(civil ? { satellites: 5 } : {}), ...(military || civil ? { semiconductors: 5 } : {}) });
+
+/** Whether research goes towards military and towards civil satellites now. */
+export const researchTowards = (c: CountryState): { military: boolean; civil: boolean } => ({ military: (c.research.share.space ?? 0) > 0, civil: (c.research.share.satellites ?? 0) > (c.research.share.agriculture ?? 0) });
 
 function opponentPlan(state: GameState, id: string): WarOrder {
   let n = state.seed + state.turn * 7919;
@@ -56,12 +66,18 @@ function opponentPlan(state: GameState, id: string): WarOrder {
   return { plan: planProblem(plan, forces, state.settings) === '' ? plan : 'strongDefence' };
 }
 
-/** What the test opponent answers to an offer of satellite images from the played country; null = like a country without orders. */
-function opponentAnswer(state: GameState, player: Player, id: string): SharingOrder | null {
+const countryIn = (state: GameState, id: string): CountryState => state.countries.find((c) => c.data.id === id) as CountryState;
+
+/** What the test opponent answers to an offer of satellite images or of a civil satellite from the played country; null = like a country without orders. */
+function opponentAnswer(state: GameState, player: Player, id: string, civil = false): SharingOrder | null {
   const me = player.id as string;
-  if (player.orders.sharing?.offer?.some((x) => x.to === id && x.price > 0)) return {}; // it answers next turn
-  const open = state.satelliteShares[`${me}|${id}`];
+  if (player.orders[civil ? 'civilSharing' : 'sharing']?.offer?.some((x) => x.to === id && x.price > 0)) return {}; // it answers next turn
+  const open = state[civil ? 'civilShares' : 'satelliteShares'][`${me}|${id}`];
   if (open?.status !== 1) return null;
+  if (civil) {
+    const { agriculture, services, trade, finance } = countryIn(state, id).output;
+    return open.price < state.settings.civilSatellites.output * (agriculture + services + trade + finance) ? { accept: [me] } : { refuse: [me] };
+  }
   const { spying } = (state.countries.find((c) => c.data.id === id) as GameState['countries'][number]).budget;
   return open.price * 2 <= spying ? { accept: [me] } : { refuse: [me] };
 }
@@ -78,9 +94,20 @@ export function playerOrders(player: Player, armed: boolean): TestOrders {
     defence: (s) => (id) => (id === player.id ? player.orders.defence ?? null : armed && s.turn === 1 ? armedShare : null),
     forces: () => (id) => mine(id, player.orders.forces),
     afterForces: (_s, results) => note(results.map((r) => ({ countryId: r.countryId, refusal: r.reason }))),
-    science: () => (id) => { const on = mine(id, player.orders.spaceResearch); return on === null ? null : satelliteScience(on); },
+    science: (s) => (id) => {
+      const { spaceResearch, civilResearch } = player.orders;
+      if (id !== player.id || (spaceResearch === undefined && civilResearch === undefined)) return null;
+      const now = researchTowards(countryIn(s, id));
+      return satelliteScience(spaceResearch ?? now.military, civilResearch ?? now.civil);
+    },
     satellites: () => (id) => mine(id, player.orders.satellites),
     afterSatellites: (_s, results) => note(results),
+    civilSatellites: () => (id) => mine(id, player.orders.civilSatellites),
+    civilSharing: (s) => (id) => (id === player.id ? player.orders.civilSharing ?? {} : armed && player.id !== null ? opponentAnswer(s, player, id, true) : null),
+    afterCivilSharing: (s, results) => {
+      note(results);
+      for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${countryIn(s, r.countryId).data.name} does not pay for the help of our civil satellites`);
+    },
     spying: () => (id) => mine(id, player.orders.spying),
     sharing: (s) => (id) => (id === player.id ? player.orders.sharing ?? {} : armed && player.id !== null ? opponentAnswer(s, player, id) : null),
     afterSharing: (s, results) => {

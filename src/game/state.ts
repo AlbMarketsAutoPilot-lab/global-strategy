@@ -147,6 +147,8 @@ export interface GameState extends WorldState {
   /** Shared or sold sight of military satellites and open offers, by "<giver>|<receiver>" (sharing.ts). Empty at the start. Value addresses
    *  world.satelliteShares.<key> = the status. */
   satelliteShares: Record<string, SatelliteShare>;
+  /** The same for the help of civil satellites (Phase 12 step 5e-3). Value addresses world.civilShares.<key>. */
+  civilShares: Record<string, SatelliteShare>;
   /** Sanctions in force by "<by>|<target>", country ids (sanctions.ts). Empty at the start.
    *  Value addresses world.sanctions.<key> = the status. */
   sanctions: Record<string, Sanction>;
@@ -173,5 +175,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, sanctions: {}, wars: {}, peaces: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, peaces: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

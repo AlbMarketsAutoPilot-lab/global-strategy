@@ -26,6 +26,7 @@ import { yearlyLimit } from '../game/resources.ts';
 import { boostsOf, hasRenewables, lithiumPerFuel, materialsPerOutput, roboticsIn, sectorBoosts, wearRate } from '../game/effects.ts';
 import type { TradeOrder, TradeOrderResult } from '../game/trade.ts';
 import type { WorkforceOrder } from '../game/workforce.ts';
+import { economyMoney } from '../game/satellites.ts';
 
 /** The plan's own numbers. */
 const plan = {
@@ -213,7 +214,7 @@ export function developmentPlan(): DevelopmentPlan {
     // All sums below are money that arrives: the economy department's money × budget efficiency, less a little for the
     // rounding up of each mine's price. Purchases lose nothing, so they weigh × efficiency.
     const efficiency = c.budgetEfficiency;
-    const arrives = Math.max(0, c.budget.economy * efficiency - 20);
+    const arrives = Math.max(0, economyMoney(state, c) * efficiency - 20);
     const id = c.data.id;
     const costOf = (r: ResourceKey): number => capacityUnitCost(s, r, base);
     const capacity = new Map<ResourceKey, number>();
