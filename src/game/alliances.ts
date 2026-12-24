@@ -117,6 +117,14 @@ function end(state: GameState, pair: string, why: string, onlyRenewal = false): 
     sets: onlyRenewal ? [{ address: `world.alliances.${pair}.renewal`, value: 0 }] : removal(state, pair) });
 }
 
+/** Ends every alliance of a country at once, with its open proposals. */
+export function endAlliancesOf(state: GameState, id: string, why: string): number {
+  const mine = Object.keys(state.alliances).filter((pair) => pair.split('|').includes(id));
+  const agreed = mine.filter((pair) => state.alliances[pair].status === 2).length;
+  for (const pair of mine) end(state, pair, why);
+  return agreed;
+}
+
 /** The changes that stop the spying of one country on another; its share is kept, so the money stays in the reserve. */
 function stopSpying(state: GameState, id: string, target: string): { address: string; value: number }[] {
   const shares = (countryOf(state, id) as CountryState).spyingShares;

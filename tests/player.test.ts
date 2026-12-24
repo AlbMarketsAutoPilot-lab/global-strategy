@@ -46,7 +46,7 @@ test('a war from the page: orders, what the page may know, the opponent and the 
   for (const c of views.filter((x) => x.id !== 'germany' && x.report === null)) {
     assert.deepEqual(Object.keys(c), ['id', 'name', 'population', 'gdp', 'gdpPerPerson', 'taxRate', 'system', 'known', 'qualityOfLife', 'own', 'report', 'seen']);
     assert.equal(c.seen, null, 'no satellites');
-    assert.deepEqual(Object.keys(c.known), ['bordersClosed', 'alliances', 'sanctions', 'sanctionedBy', 'tradeAgreements', 'wars', 'peaces']);
+    assert.deepEqual(Object.keys(c.known), ['bordersClosed', 'alliances', 'sanctions', 'sanctionedBy', 'tradeAgreements', 'wars', 'peaces', 'bombings']);
   }
   assert.ok(countryViews(state).every((c) => c.own !== null), 'all numbers when nobody plays');
 

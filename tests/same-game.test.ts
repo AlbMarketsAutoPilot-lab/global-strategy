@@ -1,6 +1,6 @@
 // The same seed and the same orders give the same game, checked once for the whole game (owner, 24 December 2026; before, each phase had its
 // own second game). Two games of 20 turns are played side by side, one with the whole log and one with two turns of it, with random orders for every tool: systems, taxes, borders, defence, forces,
-// satellites of both kinds, sharing, wars, peace, sanctions, science, diplomacy, spying, alliances, agreements, deals and loans. After every
+// satellites of both kinds, atomic bombs, sharing, wars, peace, sanctions, science, diplomacy, spying, alliances, agreements, deals and loans. After every
 // turn the whole state and both logs must be equal. The second test makes sure that nothing is left out: every rule in src/game that writes to
 // the log must have run in this game, so a new rule needs orders here.
 import { test } from 'node:test';
@@ -28,8 +28,9 @@ const quick = (): Settings => {
   const s = structuredClone(settings) as unknown as Record<string, any>;
   s.war.firstTurn = 3;
   s.war.weariness.slowYears = 2;
-  for (const k of ['satellites', 'civilSatellites']) {
-    s[k].price /= 50;
+  s.atomicBombs.worldFrom = 1;
+  for (const k of ['satellites', 'civilSatellites', 'atomicBombs']) {
+    s[k].price /= k === 'atomicBombs' ? 500 : 50;
     s[k].needsLevel = Object.fromEntries(Object.keys(s[k].needsLevel).map((x) => [x, 1]));
     for (const r of Object.keys(s[k].materials)) s[k].materials[r] /= 50;
   }
@@ -61,10 +62,12 @@ function randomOrders(): TestOrders {
     forces: (g) => (id) => (g.turn === 1 && when(g, id, 'split', 0.7) ? { ground: 60, bombers: 25, drones: 5, airDefence: 10 } : null),
     satellites: (g) => (id) => (g.turn % 4 === 2 ? Math.floor(4 * pick(1, id, 'wanted')) : null),
     civilSatellites: (g) => (id) => (g.turn % 4 === 2 ? Math.floor(4 * pick(1, id, 'civil')) : null),
+    atomicBombs: (g) => (id) => (g.turn % 4 === 2 ? Math.floor(4 * pick(1, id, 'bombs')) : null),
+    retaliation: (g) => (id) => (g.turn === 3 ? Math.floor(3 * pick(1, id, 'answer')) : null),
     sharing: (g) => sharing('satelliteShares', g),
     civilSharing: (g) => sharing('civilShares', g),
     war: (g) => (id) => (Object.values(g.wars).some((w) => w.attacker === id || w.defender === id) && when(g, id, 'war', 0.8)
-      ? { plan: (['fastAttack', 'strongDefence', 'bombing'] as const)[Math.floor(pick(g.turn, id, 'plan') * 3)], missiles: when(g, id, 'missiles', 0.5), attack: { ground: pick(g.turn, id, 'ground') }, spaceAttack: when(g, id, 'space', 0.5) ? 1 : 0 } : null),
+      ? { plan: (['fastAttack', 'strongDefence', 'bombing'] as const)[Math.floor(pick(g.turn, id, 'plan') * 3)], missiles: when(g, id, 'missiles', 0.5), attack: { ground: pick(g.turn, id, 'ground') }, spaceAttack: when(g, id, 'space', 0.5) ? 1 : 0, ...(when(g, id, 'bomb', 0.4) ? { bombs: 1 } : {}) } : null),
     peace: (g) => (id) => { const w = Object.values(g.wars).find((x) => x.attacker === id || x.defender === id); return w === undefined || !when(g, id, 'peace', 0.15) ? null : { offer: [{ to: w.attacker === id ? w.defender : w.attacker, tribute: when(g, id, 'tribute', 0.5) }] }; },
     declare: (g) => (id) => (when(g, id, 'declare', 0.1) ? some(g, id, 'declare') : null),
     sanctions: (g) => (id) => (when(g, id, 'sanction', 0.03) ? { impose: [some(g, id, 'sanction')] } : when(g, id, 'lift', 0.05) ? { lift: near(g, id) } : null),

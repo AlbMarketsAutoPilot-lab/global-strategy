@@ -4,10 +4,11 @@
 // - Of the enemy it uses only what the country knows (knowledge.ts) and what everybody knows (front, winner, last plan). For each force the best
 //   source counts: exact satellites, spies, rounded satellites, own troops.
 // - Next year's battle is worked out with the game's own sums (fight in war-terms.ts), for each own plan against each plan the enemy can choose,
-//   all equally likely because its plan is secret. Forces nobody saw count as 0, unknown science as the own level, unknown happiness as 0;
+//   all equally likely because its plan is secret. Forces nobody saw count as 0, unknown science as the own level, unknown happiness as 0, unknown atomic bombs as none;
 //   its weariness, supplies and missiles are never known and not counted.
 // - Emergencies: about the war and about the army, with the same weight; each kind has its own popup. When they are shown again: player.ts.
 // It is read at the start of a turn: "last year" is state.turn − 1.
+import { strike, usableBombs } from './bomb-terms.ts';
 import { coastBetween } from './conquest-terms.ts';
 import type { GameState, War } from './state.ts';
 import { forceKeys, type CountryState, type ForceKey, type SubBranchKey } from './world-turn1.ts';
@@ -15,7 +16,7 @@ import { levelOf } from './effects.ts';
 import { capacityThisTurn } from './extraction.ts';
 import { noForces, soldiersFor, soldiersOf, totalPower, type Forces } from './force-terms.ts';
 import { forceProblem } from './forces.ts';
-import { reportOn, satelliteView, troopsSaw, type SpyReport } from './knowledge.ts';
+import { reportOn, reportsOf, satelliteView, troopsSaw, type SatelliteView, type SpyReport } from './knowledge.ts';
 import { yearlyReport, type WarReport, type YearlyReport } from './report.ts';
 import { satelliteBoost } from './satellite-terms.ts';
 import { needOf } from './supplies.ts';
@@ -43,7 +44,21 @@ export interface Advice {
   look: boolean;
 }
 
+/** Atomic bombs of both sides (step 8). `arrive` = how many of our bombs would reach the enemy if all started, by what we know of its air
+ *  defence and satellites; `enemy` null = nobody saw it; `started` and `retaliation` only from
+ *  spies, null = not known. */
+export interface BombReport {
+  own: number;
+  retaliation: number;
+  arrive: number;
+  enemy: { bombs: number; exact: boolean; source: 'satellites' | 'spies'; started: number | null; retaliation: number | null; turn: number } | null;
+  /** What to do: let all bombs answer a strike; satellites, then air defence, against theirs. Never to strike first. */
+  advice: ('retaliation' | 'satellites' | 'airDefence')[];
+}
+
 export interface DefenceReport {
+  /** Null when neither side is known to have or have used atomic bombs, or the war is over. */
+  bombs: BombReport | null;
   turn: number;
   /** Last year's war as in the yearly report. */
   war: WarReport;
@@ -61,7 +76,7 @@ export interface DefenceReport {
 
 export interface Emergency {
   area: 'war' | 'army';
-  what: 'declared' | 'capital' | 'upkeep' | 'soldiers' | 'supplies' | 'materials';
+  what: 'declared' | 'capital' | 'upkeep' | 'soldiers' | 'supplies' | 'materials' | 'bombed' | 'atomicBombs' | 'bombsStarted';
   /** How bad, 0 to 1: the share that is missing, or that is lost of the country. */
   size: number;
   /** The enemy, or the material that is missing most. */
@@ -113,7 +128,7 @@ function battleOf(state: GameState, w: War, sides: readonly Known[], plans: read
   return mine === 0 ? { gain: r.front - w.front, share: r.share } : { gain: w.front - r.front, share: 1 - r.share };
 }
 
-function advise(state: GameState, c: CountryState, w: War, report: Omit<DefenceReport, 'outlook' | 'advice'>): Pick<DefenceReport, 'outlook' | 'advice'> {
+function advise(state: GameState, c: CountryState, w: War, report: Omit<DefenceReport, 'outlook' | 'advice' | 'bombs'>): Pick<DefenceReport, 'outlook' | 'advice'> {
   const s = state.settings;
   const g = s.generals;
   const id = c.data.id;
@@ -178,6 +193,28 @@ function advise(state: GameState, c: CountryState, w: War, report: Omit<DefenceR
   return { outlook, advice: { plan, why, force, peace: answer === 'yes' ? null : peace, answer, look: !Object.values(seen).some((x) => x.exact) } };
 }
 
+/** What the minister says about atomic bombs in a war. */
+function bombReport(state: GameState, c: CountryState, enemy: string, seen: DefenceReport['seen'], spies: SpyReport | null): BombReport | null {
+  const used = Object.values(state.bombings).some((x) => x.by === enemy && x.target === c.data.id);
+  const sky = satelliteView(state, c.data.id, enemy);
+  const seesNow = sky !== null && (sky.exact || spies === null);
+  const theirs: BombReport['enemy'] = !seesNow && spies === null ? null
+    : { bombs: seesNow ? (sky as SatelliteView).atomicBombs : (spies as SpyReport).atomicBombs, exact: !seesNow || (sky as SatelliteView).exact, source: seesNow ? 'satellites' : 'spies', started: spies?.bombsStarted ?? null, retaliation: spies?.retaliation ?? null, turn: seesNow ? state.turn : (spies as SpyReport).turn };
+  const danger = used || (theirs?.bombs ?? 0) + (theirs?.started ?? 0) > 0;
+  if (c.atomicBombs === 0 && !danger) return null;
+  const s = state.settings;
+  const units = ready(state, c);
+  const bombs = usableBombs(c, 0, units.bombers);
+  const level = (k: SubBranchKey): number => spies?.levels[k] ?? levelOf(c, k);
+  const { arrived } = strike(bombs, units.bombers * strengthsOf((k) => levelOf(c, k), 1, s).air, (seen.airDefence?.units ?? 0) * strengthsOf(level, s.war.homeBonus, s).air,
+    sky?.satellites ?? spies?.satellites ?? 0, s);
+  const advice: BombReport['advice'] = [];
+  if (c.retaliation < c.atomicBombs) advice.push('retaliation');
+  if (danger && c.milSatellites < s.atomicBombs.mostSatellites) advice.push('satellites');
+  if (danger && units.airDefence < (seen.bombers?.units ?? 1)) advice.push('airDefence');
+  return { own: c.atomicBombs, retaliation: c.retaliation, arrive: arrived, enemy: theirs, advice };
+}
+
 /** The report after a year of war, also the last one; null in peace. `year` = last year's report of the country, if it is there already. */
 export function defenceReport(state: GameState, id: string, year?: YearlyReport): DefenceReport | null {
   const turn = state.turn - 1;
@@ -196,18 +233,23 @@ export function defenceReport(state: GameState, id: string, year?: YearlyReport)
   const tires = w !== null && (holder === id || (holder === null && w.attacker === id));
   const will = willOf(moraleParts({ ...c, warYears: Math.min(state.settings.war.weariness.highestYears, c.warYears + (tires ? 1 : 0)) }, w !== null && w.winner === (w.attacker === id ? 1 : 2), state.settings, tires ? supply : 1));
   const report = { turn, war, seen: sightings(state, id, war.enemy, spies), spies, supply, will };
-  return w === null ? { ...report, outlook: [], advice: null } : { ...report, ...advise(state, c, w, report) };
+  return w === null ? { ...report, outlook: [], advice: null, bombs: null } : { ...report, ...advise(state, c, w, report), bombs: bombReport(state, c, war.enemy, report.seen, spies) };
 }
 
 /** What is an emergency after last year, about the war first. Missing soldiers, supplies and materials count only while the war goes on. */
 export function defenceEmergencies(state: GameState, id: string, year?: YearlyReport): Emergency[] {
   if (state.turn < 2) return [];
-  const { wars, army, supplies, oilForAttack } = year ?? yearlyReport(state, state.turn - 1, id);
+  const { wars, army, supplies, oilForAttack, atomicBombs } = year ?? yearlyReport(state, state.turn - 1, id);
   const { armyShort, materialsShort } = state.settings.generals;
   const out: Emergency[] = [];
+  // A strike is an emergency also when it ended the war; bombs that a country starts, also in
+  // peace, and those the enemy has, only if our spies or satellites saw them.
+  for (const x of atomicBombs.hits) out.push({ area: 'war', what: 'bombed', size: x.economyShare, about: x.by });
+  for (const r of reportsOf(state, id).values()) if (r.bombsStarted > 0) out.push({ area: 'war', what: 'bombsStarted', size: 1, about: r.target });
   const war = warOf(state, id) === null ? undefined : wars.find((x) => x.end === '');
   if (war !== undefined) {
     if (war.declaredBy !== id && war.sinceTurn === state.turn - 1) out.push({ area: 'war', what: 'declared', size: 1, about: war.enemy });
+    if ((reportOn(state, id, war.enemy)?.atomicBombs ?? 0) + (satelliteView(state, id, war.enemy)?.atomicBombs ?? 0) > 0) out.push({ area: 'war', what: 'atomicBombs', size: 1, about: war.enemy });
     if (war.ownWaves === 3) out.push({ area: 'war', what: 'capital', size: war.ownLost, about: war.enemy });
   }
   if (army.upkeepPaid < army.upkeepDue) out.push({ area: 'army', what: 'upkeep', size: 1 - army.upkeepPaid / army.upkeepDue, about: '' });

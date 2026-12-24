@@ -87,7 +87,7 @@ const offerText = (p: PlayerView, tribute: boolean): string => (p.war?.abroad ==
 const planText = (): string => {
   const w = waiting.war;
   if (!w) return '';
-  return `${words(w.plan)}${w.missiles ? ', with missiles' : ''}${w.spaceAttack ? `, ${w.spaceAttack} satellites attack` : ''}`;
+  return `${words(w.plan)}${w.missiles ? ', with missiles' : ''}${w.spaceAttack ? `, ${w.spaceAttack} satellites attack` : ''}${w.bombs ? `, ${w.bombs} atomic bombs` : ''}`;
 };
 function drawList(): void {
   const box = document.getElementById('orders') as HTMLElement;
@@ -102,6 +102,9 @@ function drawList(): void {
   if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
   if (waiting.satellites !== undefined) lines.push(['satellites', `Military satellites: ${waiting.satellites}`]);
   if (waiting.civilSatellites !== undefined) lines.push(['civilSatellites', `Civil satellites: ${waiting.civilSatellites}`]);
+  if (waiting.atomicBombs !== undefined) lines.push(['atomicBombs', `Atomic bombs: ${waiting.atomicBombs}`]);
+  if (waiting.retaliation !== undefined) lines.push(['retaliation', `Answer a strike with up to ${waiting.retaliation} atomic bombs`]);
+  if (waiting.atomicResearch !== undefined) lines.push(['atomicResearch', waiting.atomicResearch ? 'Research towards atomic bombs' : 'No special research for atomic bombs']);
   for (const [k, what] of [['sharing', 'Satellite view'], ['civilSharing', 'Civil satellites']] as const) {
     const { cancel = [], offer = [] } = waiting[k] ?? {};
     if (cancel.length + offer.length > 0) lines.push([k, `${what}: ${[...offer.map((x) => `${x.price > 0 ? `offer to ${nameOf(x.to)} for ${short(x.price)} a year` : `free for ${nameOf(x.to)}`}`), ...cancel.map((id) => `stop for ${nameOf(id)}`)].join(', ')}`]);
@@ -201,7 +204,19 @@ function warPlan(p: PlayerView): HTMLElement[] {
     hint(p.war.abroad === p.id ? 'We stand on foreign land: only those who attack fight there. If all stay home, the army goes back to the border.' : p.war.abroad === null ? 'With a strong defence nobody attacks. Attackers fight alone; on our own land everybody fights.' : 'The enemy stands on our land: everybody fights, and pushes it back to the border at most.'),
     ...(needs ? [hint(`If all attack, next year needs ${short(needs.food)} more food and ${short(needs.oil)} oil; ${short(needs.oilInStock)} oil is in stock. The defence department buys oil a year ahead.`)] : []),
     field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems,
-    ...(p.satellites.now > 0 ? [field(`Satellites that attack enemy satellites, of ${p.satellites.now} (each is used up)`, numberInput(waiting.war?.spaceAttack ?? 0, p.satellites.now, (n) => set({ spaceAttack: Math.round(n) })))] : [])];
+    ...(p.satellites.now > 0 ? [field(`Satellites that attack enemy satellites, of ${p.satellites.now} (each is used up)`, numberInput(waiting.war?.spaceAttack ?? 0, p.satellites.now, (n) => set({ spaceAttack: Math.round(n) })))] : []),
+    ...(p.atomic.now > 0 ? [field(`Atomic bombs on the enemy, of ${p.atomic.now} (each needs a bomber)`, numberInput(waiting.war?.bombs ?? 0, p.atomic.now, (n) => set({ bombs: Math.round(n) }))),
+      hint(`Using them first costs ${p.atomic.penalty.relation} points in the relation target with everybody for ${p.atomic.penalty.relationTurns} years, ${p.atomic.penalty.happiness} happiness for ${p.atomic.penalty.happinessTurns} years, all our alliances and the Diplomacy victory. An answer to a strike costs nothing.`)] : [])];
+}
+
+function atomicBombs(p: PlayerView): HTMLElement[] {
+  const a = p.atomic;
+  const goal = numberInput(waiting.atomicBombs ?? a.goal, 99, (n) => { waiting.atomicBombs = Math.round(n); });
+  goal.disabled = a.problem !== '' && a.goal === 0;
+  const on = waiting.atomicResearch ?? a.researching;
+  return [heading(`Atomic bombs (${a.now} now)`), field('How many we want', goal), field('How many answer a strike in the same year', numberInput(waiting.retaliation ?? a.retaliation, 99, (n) => { waiting.retaliation = Math.round(n); })),
+    ...(a.problem === '' ? [] : [hint(`${a.problem}.`.replace('atomic', 'Atomic')), field('Research towards atomic bombs', tick(on, '', (is) => { if (is === a.researching) delete waiting.atomicResearch; else waiting.atomicResearch = is; }))]),
+    hint(`${short(a.price)} each, paid from the defence money in one year, and ${short(a.upkeep)} upkeep a year. The uranium is bought a year ahead. A bomb built this year can be used from next year on.`)];
 }
 
 function satellites(p: PlayerView): HTMLElement[] {
@@ -284,6 +299,14 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (o.destroyed > 0) rows.push(['Enemy satellites destroyed', plain(o.destroyed)]);
   if (o.sold > 0) rows.push(['Satellite images sold for', short(o.sold)]);
   for (const x of o.ended) if (x.gives) rows.push([`Satellite view for ${nameOf(x.with)}`, x.why]);
+  const a = y.atomicBombs;
+  if (a.built > 0) rows.push(['New atomic bombs', plain(a.built)]);
+  if (a.shortOf !== '') rows.push(['Atomic bombs: short of', a.shortOf.split(', ').map((k) => words(k).toLowerCase()).join(', ')]);
+  if (a.unpaid > 0) rows.push(['Atomic bombs lost, upkeep not paid', plain(a.unpaid)]);
+  for (const x of a.strikes) rows.push([`Our atomic bombs on ${nameOf(x.on)}${x.answer ? ' (answer)' : ''}`, `${plain(x.arrived)} of ${plain(x.sent)} arrived`]);
+  for (const x of a.hits) rows.push([`Atomic bombs of ${nameOf(x.by)} on us`, `${plain(x.bombs)}: ${short(x.dead)} dead, ${percent(x.economyShare)} of the economy destroyed`]);
+  if (a.penalty.relation + a.penalty.happiness > 0) rows.push(['We pay for our atomic bombs', `${plain(a.penalty.relationLeft)} more years with worse relations, ${plain(a.penalty.happinessLeft)} with less happiness`]);
+  if (a.harvest < 1) rows.push(['Harvest, after atomic bombs in the world', percent(a.harvest)]);
   const civil = y.civilSatellites;
   if (civil.built > 0) rows.push(['New civil satellites', plain(civil.built)]);
   if (civil.shortOf !== '') rows.push(['Civil satellites: short of', civil.shortOf.split(', ').map((k) => words(k).toLowerCase()).join(', ')]);
@@ -348,7 +371,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   return [...(p.defence ? ministry(p, p.defence, names) : []), ...lastYear(p), ...loans(p), ...regions(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
-    heading('Split of the defence money, % (forces now)'), ...rows, ...satellites(p), ...shared(p), ...civilSatellites(p), ...borders(p),
+    heading('Split of the defence money, % (forces now)'), ...rows, ...atomicBombs(p), ...satellites(p), ...shared(p), ...civilSatellites(p), ...borders(p),
     ...(p.war === null && turnsPlayed < 10 ? [hint('The first war can be declared on turn 11. Click a neighbour to declare it.')] : [])];
 }
 

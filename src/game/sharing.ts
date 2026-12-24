@@ -22,16 +22,18 @@ import type { GameState, SatelliteShare } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
-import { satelliteKinds, type SatelliteKind } from './satellite-terms.ts';
+import { satelliteKinds } from './satellite-terms.ts';
 import { pairKey } from './diplomacy.ts';
 import { unitOf } from './ledger.ts';
 import { blockReason } from './sanctions.ts';
 import { countryOf } from './trade.ts';
 
 /** Where the two kinds of agreements are kept, and how their rules begin in the log. */
+/** What can be shared: atomic bombs cannot. */
+export type ShareKind = 'military' | 'civil';
 const shareKinds = { military: { store: 'satelliteShares', rule: 'sharing' }, civil: { store: 'civilShares', rule: 'civilSharing' } } as const;
-const sharesIn = (state: GameState, kind: SatelliteKind): Record<string, SatelliteShare> => state[shareKinds[kind].store];
-const satellitesOf = (c: CountryState, kind: SatelliteKind): number => c[satelliteKinds[kind].count];
+const sharesIn = (state: GameState, kind: ShareKind): Record<string, SatelliteShare> => state[shareKinds[kind].store];
+const satellitesOf = (c: CountryState, kind: ShareKind): number => c[satelliteKinds[kind].count];
 
 type Action = 'cancel' | 'leave' | 'refuse' | 'accept' | 'offer';
 
@@ -60,7 +62,7 @@ export interface SharingResult {
 export const imagesReason = 'satellite images';
 export const civilHelpReason = 'use of a civil satellite';
 
-const addressOf = (key: string, kind: SatelliteKind): string => `world.${shareKinds[kind].store}.${key}`;
+const addressOf = (key: string, kind: ShareKind): string => `world.${shareKinds[kind].store}.${key}`;
 export const shareKey = (giver: string, receiver: string): string => `${giver}|${receiver}`;
 
 function checkSharingSettings(s: Settings): void {
@@ -71,7 +73,7 @@ function checkSharingSettings(s: Settings): void {
 }
 
 /** The offers and agreements of a giver, the oldest first. */
-export const sharesOf = (state: GameState, giver: string, kind: SatelliteKind = 'military'): SatelliteShare[] => Object.values(sharesIn(state, kind)).filter((x) => x.giver === giver).sort(older);
+export const sharesOf = (state: GameState, giver: string, kind: ShareKind = 'military'): SatelliteShare[] => Object.values(sharesIn(state, kind)).filter((x) => x.giver === giver).sort(older);
 
 const older = (a: SatelliteShare, b: SatelliteShare): number => {
   if (a.offeredTurn !== b.offeredTurn) return a.offeredTurn - b.offeredTurn;
@@ -83,7 +85,7 @@ const older = (a: SatelliteShare, b: SatelliteShare): number => {
 export const giftPairs = (state: GameState): Set<string> => new Set([...Object.values(state.satelliteShares), ...Object.values(state.civilShares)].filter((x) => x.status === 2 && x.price === 0).map((x) => pairKey(x.giver, x.receiver)));
 
 /** Why this offer must be refused, or ''. */
-export function offerRefusal(state: GameState, id: string, to: string, price: number, kind: SatelliteKind = 'military'): string {
+export function offerRefusal(state: GameState, id: string, to: string, price: number, kind: ShareKind = 'military'): string {
   if (to === id) return 'a country cannot share with itself';
   const partner = countryOf(state, to);
   if (partner === null) return `unknown country: ${String(to)}`;
@@ -99,7 +101,7 @@ export function offerRefusal(state: GameState, id: string, to: string, price: nu
 }
 
 /** Why this answer or cancellation must be refused, or ''. */
-function answerRefusal(state: GameState, id: string, what: 'cancel' | 'leave' | 'refuse' | 'accept', other: string, kind: SatelliteKind): string {
+function answerRefusal(state: GameState, id: string, what: 'cancel' | 'leave' | 'refuse' | 'accept', other: string, kind: ShareKind): string {
   const shares = sharesIn(state, kind);
   if (what === 'cancel') return shares[shareKey(id, other)] !== undefined ? '' : 'there is no agreement or own offer to cancel';
   const got = shares[shareKey(other, id)];
@@ -110,14 +112,14 @@ function answerRefusal(state: GameState, id: string, what: 'cancel' | 'leave' | 
   return what === 'accept' && got.price > spying ? `the spying department has ${spying} left, not ${got.price}` : '';
 }
 
-const payment = (x: SatelliteShare, kind: SatelliteKind) => (x.price === 0 ? [] : [{ from: `${x.receiver}.money`, to: `${x.giver}.money`, amount: x.price, ...(kind === 'civil' ? { reason: civilHelpReason, department: 'economy' as const } : { reason: imagesReason, department: 'spying' as const }) }]);
-const text = (x: SatelliteShare, kind: SatelliteKind): string => `${x.receiver} ${kind === 'civil' ? `uses a civil satellite of ${x.giver}` : `sees what the satellites of ${x.giver} see`}, ${x.price === 0 ? 'free' : `${x.price} a year`}`;
+const payment = (x: SatelliteShare, kind: ShareKind) => (x.price === 0 ? [] : [{ from: `${x.receiver}.money`, to: `${x.giver}.money`, amount: x.price, ...(kind === 'civil' ? { reason: civilHelpReason, department: 'economy' as const } : { reason: imagesReason, department: 'spying' as const }) }]);
+const text = (x: SatelliteShare, kind: ShareKind): string => `${x.receiver} ${kind === 'civil' ? `uses a civil satellite of ${x.giver}` : `sees what the satellites of ${x.giver} see`}, ${x.price === 0 ? 'free' : `${x.price} a year`}`;
 const rules = { cancel: 'Cancel', leave: 'Cancel', refuse: 'Answer', accept: 'Answer', offer: 'Offer' } as const;
 const words = { cancel: 'cancelled', leave: 'cancelled', refuse: 'not accepted', accept: 'accepted', offer: 'offered' } as const;
 const statusAfter = { cancel: 0, leave: 0, refuse: 0, accept: 2, offer: 1 } as const;
 
 /** Carries out or refuses one part of an order: one logged calculation. */
-function act(state: GameState, kind: SatelliteKind, id: string, what: Action, other: string, price = 0, why = ''): SharingResult {
+function act(state: GameState, kind: ShareKind, id: string, what: Action, other: string, price = 0, why = ''): SharingResult {
   const rule = `${shareKinds[kind].rule}${rules[what]}`;
   const shares = sharesIn(state, kind);
   const refusal = what === 'offer' ? offerRefusal(state, id, other, price, kind) : answerRefusal(state, id, what, other, kind);
@@ -134,13 +136,13 @@ function act(state: GameState, kind: SatelliteKind, id: string, what: Action, ot
 }
 
 /** Ends an offer or agreement by rule, not by order. One logged "sharingEnd" calculation. */
-function end(state: GameState, x: SatelliteShare, why: string, kind: SatelliteKind): void {
+function end(state: GameState, x: SatelliteShare, why: string, kind: ShareKind): void {
   calculate(state, { rule: `${shareKinds[kind].rule}End`, section: '48', subject: 'world', inputs: { price: x.price, agreed: x.status === 2 ? 1 : 0 }, result: { ended: 1 }, note: `${why}: ${text(x, kind)}`,
     sets: [{ address: addressOf(shareKey(x.giver, x.receiver), kind), value: 0 }] });
 }
 
 /** Ends what the satellites that are left cannot serve: open offers first, then the newest agreement. */
-export function sharesLeft(state: GameState, kind: SatelliteKind = 'military'): void {
+export function sharesLeft(state: GameState, kind: ShareKind = 'military'): void {
   if (Object.keys(sharesIn(state, kind)).length === 0) return;
   for (const c of state.countries) {
     const all = sharesOf(state, c.data.id, kind);
@@ -151,7 +153,7 @@ export function sharesLeft(state: GameState, kind: SatelliteKind = 'military'): 
 
 /** The price of the year for every sale in force, the oldest first; one that cannot be paid in full ends. Military ones in sharingStage,
  *  civil ones in stage 2 (civil-satellites.ts). */
-export function payForShares(state: GameState, kind: SatelliteKind): void {
+export function payForShares(state: GameState, kind: ShareKind): void {
   const department = kind === 'civil' ? 'economy' : 'spying';
   for (const x of Object.values(sharesIn(state, kind)).sort(older)) {
     if (x.status !== 2 || x.price === 0) continue;
@@ -165,7 +167,7 @@ export function payForShares(state: GameState, kind: SatelliteKind): void {
 export type SharingOrdersOf = (countryId: string) => SharingOrder | null;
 
 /** Stage 6, before the spies: endings, payments, answers and offers. Nothing is logged without agreements or orders. */
-export function sharingStage(state: GameState, ordersOf: SharingOrdersOf = () => null, kind: SatelliteKind = 'military'): SharingResult[] {
+export function sharingStage(state: GameState, ordersOf: SharingOrdersOf = () => null, kind: ShareKind = 'military'): SharingResult[] {
   checkSharingSettings(state.settings);
   const out: SharingResult[] = [];
   const own = new Map<string, SharingOrder>();

@@ -1,12 +1,12 @@
 // What a country knows about another (Phase 11 step 2, sections 41 and 49; owner, 23 December 2026). It only reads, nothing here is a
 // rule that changes the game; hiding the rest from the player and the AI comes with Phases 13 and 15.
-// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force, wars with their front, peace after them with its tribute; not an offer of peace.
-// - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2), this year's war plan (step 3) and which forces attack (step 5d), science
+// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force, wars with their front, peace after them with its tribute, every use of atomic bombs (step 8); not an offer of peace.
+// - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2), this year's war plan (step 3) and which forces attack (step 5d), atomic bombs, those just started and the order for retaliation (step 8), science
 //   levels, happiness and the budget. A report is exact, shows the moment of stage 6 in which it was
 //   made (so this year's discoveries and new forces, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
 // Not in the concept: the soldiers, because power without soldiers does not fight; "budget" = this turn's national income, the money in the treasury, the debt and the department shares; a newer
 // report replaces the old one, a caught attempt does not end it; open proposals, loans and deals are not public.
-// - Only with own military satellites (step 5e): the forces and satellites of now, exact or rounded (satelliteView); nothing else. The same through the
+// - Only with own military satellites (step 5e): the forces, satellites and atomic bombs (step 8; not whether new ones are started) of now, exact or rounded (satelliteView); nothing else. The same through the
 //   satellites of a country that shares or sells what they see (step 5e-2, sharing.ts), but not that country itself; it is not public who shares.
 // A report is kept only in the log, in the "spyingAttempt" calculation that made it (spying.ts): the log always keeps two turns.
 import type { AllianceType } from './alliance-terms.ts';
@@ -32,6 +32,8 @@ export interface PublicData {
   tradeAgreements: string[];
   /** Its wars: the share of itself and of the enemy that is lost now (1 = the capital). */
   wars: { with: string; declaredBy: string; sinceTurn: number; ownLost: number; enemyLost: number }[];
+  /** Every use of atomic bombs, for ever: on whom, when, how many started and arrived, and whether it only answered a strike of the same year. */
+  bombings: { on: string; turn: number; sent: number; arrived: number; answer: boolean }[];
   /** Peace after its wars: who pays tribute, null = nobody, and the turns left. */
   peaces: { with: string; payer: string | null; left: number }[];
 }
@@ -49,6 +51,11 @@ export interface SecretData {
   soldiers: number;
   /** Military satellites. */
   satellites: number;
+  /** Atomic bombs, those started this year (paid for and ready next year; satellites do not see this), and how many would answer a strike (a hidden
+   *  threat deters nobody). */
+  atomicBombs: number;
+  bombsStarted: number;
+  retaliation: number;
   /** The plan ordered for the year of the report; null = not at war. */
   warPlan: WarPlan | null;
   /** The share of each force ordered to attack, only those below 1. */
@@ -61,6 +68,13 @@ export interface SpyReport extends SecretData {
   turn: number;
 }
 
+/** Atomic bombs that a country prepares this year and builds next year: its uranium is bought or in store and the money set aside. */
+export function bombsStarted(state: GameState, id: string): number {
+  const { entries } = state.calcLog;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) if (entries[i].rule === 'atomicBombsBuilt' && entries[i].subject === id) return entries[i].result.forNextYear;
+  return 0;
+}
+
 /** The secret data as named numbers for the log; levels, forces and soldiers of 0 are left out. */
 export function secretNumbers(state: GameState, c: CountryState): Record<string, number> {
   const out: Record<string, number> = { nationalIncome: c.nationalIncome, money: c.money, debt: c.debt, happiness: c.happiness };
@@ -69,6 +83,9 @@ export function secretNumbers(state: GameState, c: CountryState): Record<string,
   for (const k of forceKeys) if (c.forces[k] > 0) out[`force.${k}`] = c.forces[k];
   if (soldiersOf(c) > 0) out.soldiers = soldiersOf(c);
   if (c.milSatellites > 0) out.satellites = c.milSatellites;
+  if (c.atomicBombs > 0) out.atomicBombs = c.atomicBombs;
+  if (bombsStarted(state, c.data.id) > 0) out.bombsStarted = bombsStarted(state, c.data.id);
+  if (c.retaliation > 0) out.retaliation = c.retaliation;
   if (c.warPlan > 0) {
     out.warPlan = c.warPlan;
     const shares = attackShares(state, c.data.id);
@@ -86,7 +103,7 @@ function secretData(n: Record<string, number>): SecretData {
   for (const k of forceKeys) forces[k] = n[`force.${k}`] ?? 0;
   const attack: SecretData['attack'] = {};
   for (const k of forceKeys) if (n[`attack.${k}`] !== undefined) attack[k] = n[`attack.${k}`];
-  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, satellites: n.satellites ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
+  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, satellites: n.satellites ?? 0, atomicBombs: n.atomicBombs ?? 0, bombsStarted: n.bombsStarted ?? 0, retaliation: n.retaliation ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
 }
 
 /** One attempt to spy, from its log entry; null for any other entry. */
@@ -166,12 +183,13 @@ export function publicData(state: GameState, id: string): PublicData {
     tradeAgreements: partners(state.agreements, id).filter(([, a]) => a.status === 2).map(([other]) => other),
     wars: Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => ({ with: w.attacker === id ? w.defender : w.attacker, declaredBy: w.attacker, sinceTurn: w.sinceTurn,
       ownLost: Math.max(0, w.attacker === id ? -w.front : w.front), enemyLost: Math.max(0, w.attacker === id ? w.front : -w.front) })),
+    bombings: Object.values(state.bombings).filter((x) => x.by === id).map((x) => ({ on: x.target, turn: x.turn, sent: x.launched, arrived: x.arrived, answer: x.answer })),
     peaces: partners(state.peaces, id).map(([other, p]) => ({ with: other, payer: p.tribute === 1 ? p.first : null, left: p.left })),
   };
 }
 
-/** What a country sees of another one by satellite, now: its forces and satellites, exact or rounded, and whose satellites see it. */
-export interface SatelliteView { by: string; exact: boolean; forces: Record<ForceKey, number>; satellites: number }
+/** What a country sees of another one by satellite, now: its forces, satellites and atomic bombs, exact or rounded, and whose satellites see it. */
+export interface SatelliteView { by: string; exact: boolean; forces: Record<ForceKey, number>; satellites: number; atomicBombs: number }
 
 /** Rounded to its first digit: 6,240 → 6,000. */
 const firstDigit = (n: number): number => { if (n < 10) return n; const step = Number(`1e${String(Math.floor(n)).length - 1}`); return Math.round(n / step) * step; };
@@ -197,7 +215,7 @@ export function satelliteView(state: GameState, viewer: string, target: string):
   }
   if (sight === null) return null;
   const show = (n: number): number => (sight === 'exact' ? n : firstDigit(n));
-  return { by, exact: sight === 'exact', forces: Object.fromEntries(forceKeys.map((k) => [k, show(other.forces[k])])) as Record<ForceKey, number>, satellites: show(other.milSatellites) };
+  return { by, exact: sight === 'exact', forces: Object.fromEntries(forceKeys.map((k) => [k, show(other.forces[k])])) as Record<ForceKey, number>, satellites: show(other.milSatellites), atomicBombs: show(other.atomicBombs) };
 }
 
 /** What the own troops saw of the enemy in last year's battle (Phase 12 step 5f): the forces that fought them, rounded to the first digit. An enemy

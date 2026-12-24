@@ -2,7 +2,7 @@
 // conquest, calclog.ts checks it, happiness.ts and relations.ts read its costs.
 // - Everything of the loser goes to the winner: people, workers in their jobs, money, stocks, machines, mines, infrastructure, satellites, last
 //   year's GDP and output. The winner keeps its own system, tax rate, science, orders and centre for distances.
-// - Not in the concept: the loser's army is disbanded and its soldiers are unassigned workers; captured money is no income; money
+// - Not in the concept: the loser's army is disbanded, its atomic bombs are destroyed (step 8) and its soldiers are unassigned workers; captured money is no income; money
 //   others spent on it is shared out again.
 // - Loans go on by their terms, only the borrower or the lender is now the winner (section 35.3). Loans between the two are gone; so are offers and
 //   loans not paid out yet. Not in the concept: a debt taken over starts with no missed instalments, because the winner has missed none; a
@@ -227,5 +227,5 @@ export function conquestSets(state: GameState, winner: string, loser: string): {
     const spies = c.spyingShares[loser] ?? 0;
     if (spies > 0) sets.push({ address: `${id}.spyingShares.${loser}`, value: 0 }, { address: `${id}.spyingShares.actions`, value: (c.spyingShares.actions ?? 0) + spies });
   }
-  return { sets, result: { people: pl, workforce: l.workforce, gdp: l.gdp, money: l.money, landKm2: l.data.landKm2, machines: capitalKeys.reduce((n, k) => n + l.capital[k], 0), share: part, happinessBefore: w.happiness, happiness, forcesGone: l.military, ...(loans.debts.length > 0 ? { debts: sum(loans.debts) } : {}), ...(loans.credits.length > 0 ? { credits: sum(loans.credits) } : {}), ...(loans.gone.length > 0 ? { debtsGone: sum(loans.gone) } : {}) } };
+  return { sets, result: { people: pl, workforce: l.workforce, gdp: l.gdp, money: l.money, landKm2: l.data.landKm2, machines: capitalKeys.reduce((n, k) => n + l.capital[k], 0), share: part, happinessBefore: w.happiness, happiness, forcesGone: l.military, ...(l.atomicBombs > 0 ? { bombsGone: l.atomicBombs } : {}), ...(loans.debts.length > 0 ? { debts: sum(loans.debts) } : {}), ...(loans.credits.length > 0 ? { credits: sum(loans.credits) } : {}), ...(loans.gone.length > 0 ? { debtsGone: sum(loans.gone) } : {}) } };
 }

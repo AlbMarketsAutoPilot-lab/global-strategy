@@ -407,7 +407,9 @@ test('17 turns of random wars follow a model written here', () => {
         const home_ = i === guest ? stay : { bombers: 0, drones: 0 };
         const [fly, shoot] = [(u[i].bombers + u[i].drones - home_.bombers - home_.drones) * air[i], u[1 - i].airDefence * air[1 - i]];
         if (fly === 0 || shoot === 0) return;
-        for (const k of ['bombers', 'drones'] as const) u[i][k] -= Math.round((u[i][k] - home_[k]) * 0.8 * (shoot / (shoot + fly)));
+        const armed = start[i].bombers > 0 ? Math.min(1, (rockets.get(ids[i]) ?? 0) / start[i].bombers) : 0;
+        count('missile bombers shot at', armed > 0);
+        for (const k of ['bombers', 'drones'] as const) u[i][k] -= Math.round((u[i][k] - home_[k]) * (k === 'drones' ? 0.8 : 0.4 - 0.2 * armed) * (shoot / (shoot + fly)));
         count('shot down');
       });
       const front = [0, 1].map((i) => (over && i === guest ? Math.min(crossing, u[i].ground) : u[i].ground));
@@ -537,6 +539,6 @@ test('17 turns of random wars follow a model written here', () => {
       assert.ok(reportText(r).some((l) => l.startsWith(`war with ${w.d}`)));
     }
   }
-  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'shot down', 'held', 'front moved', 'over the border', 'capital', 'conquest', 'a peace ends with the country', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands', 'carrier alone', 'planes on carriers', 'planes stay', 'shells', 'coast lost', 'peace with tribute', 'peace without tribute', 'both proposed', 'proposal', 'answer: yes', 'answer: no', 'no answer: no', 'robot: yes', 'robot: no', 'robot, tribute asked: yes', 'robot, tribute asked: no', 'peace order refused', 'peace stops a war', 'asked for tribute', 'the defender is tired', 'weariness fades', 'steep weariness', 'tribute paid', 'tribute missed', 'part of a tribute', 'peace broken', 'peace over', 'economy bombed', 'bombed to the limit', 'output lost', 'traded the turn before', 'war and tribute', 'tribute in peace', 'the defender attacks', 'quiet year', 'part of the army', 'withdrawal', 'short of supplies', 'stopped at the border', 'home army stops them', 'gives up', 'goes home', 'supplies across the sea', 'some oil']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
+  for (const k of ['war', 'war refused', 'refused', 'battle', 'sea battle', 'landing', 'missiles', 'missiles hit', 'missile bombers shot at', 'shot down', 'held', 'front moved', 'over the border', 'capital', 'conquest', 'a peace ends with the country', 'cannot hold', 'short of soldiers', 'new power waits', 'soldiers died', 'the defender lands', 'carrier alone', 'planes on carriers', 'planes stay', 'shells', 'coast lost', 'peace with tribute', 'peace without tribute', 'both proposed', 'proposal', 'answer: yes', 'answer: no', 'no answer: no', 'robot: yes', 'robot: no', 'robot, tribute asked: yes', 'robot, tribute asked: no', 'peace order refused', 'peace stops a war', 'asked for tribute', 'the defender is tired', 'weariness fades', 'steep weariness', 'tribute paid', 'tribute missed', 'part of a tribute', 'peace broken', 'peace over', 'economy bombed', 'bombed to the limit', 'output lost', 'traded the turn before', 'war and tribute', 'tribute in peace', 'the defender attacks', 'quiet year', 'part of the army', 'withdrawal', 'short of supplies', 'stopped at the border', 'home army stops them', 'gives up', 'goes home', 'supplies across the sea', 'some oil']) assert.ok((seen[k] ?? 0) > 0, `${k} never happened: ${JSON.stringify(seen)}`);
   if (process.env.SHOW) console.log(JSON.stringify(seen));
 });

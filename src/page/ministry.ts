@@ -47,6 +47,15 @@ function enemyParts(p: PlayerView, r: DefenceReport): HTMLElement[] {
 
 const outlookText = (x: PlanOutlook): string => `${moved(x.gain)} (${moved(x.worst)} to ${moved(x.best)})`;
 
+/** What the minister knows about the atomic bombs of both sides. */
+function bombRows(r: DefenceReport): HTMLElement[] {
+  const b = r.bombs;
+  if (b === null) return [];
+  return [heading('Atomic bombs'), table([['Ours', `${plain(b.own)}, ${plain(b.retaliation)} answer a strike`], ['Would reach them, if all start', plain(b.arrive)],
+    ['Theirs', b.enemy === null ? 'not known' : `${b.enemy.exact ? '' : 'about '}${plain(b.enemy.bombs)} (${sources[b.enemy.source]}, year ${b.enemy.turn})`],
+    ['They have started new ones', b.enemy?.started == null ? 'only spies can see it' : plain(b.enemy.started)], ['Theirs that answer a strike', b.enemy?.retaliation == null ? 'only spies can see it' : plain(b.enemy.retaliation)]])];
+}
+
 /** The minister's suggestions, as sentences. */
 export function advice(r: DefenceReport, p: PlayerView, nameOf: NameOf): string[] {
   const a = r.advice;
@@ -66,6 +75,10 @@ export function advice(r: DefenceReport, p: PlayerView, nameOf: NameOf): string[
   if (a.peace === 'askTribute') out.push(`Propose withdrawal for a tribute: we hold ${r.war.enemyWaves} of 4 waves.`);
   if (a.peace === 'payTribute') out.push(`Propose peace and pay tribute: we have lost ${r.war.ownWaves} of 4 waves.`);
   if (a.peace === 'noConditions') out.push('Propose peace without conditions: our army is tired.');
+  const b = r.bombs;
+  if (b?.advice.includes('retaliation')) out.push(`Order all ${b.own} atomic bombs to answer a strike: that keeps them from using theirs.`);
+  if (b?.advice.includes('satellites')) out.push('Build military satellites: they stop a part of their atomic bombs.');
+  if (b?.advice.includes('airDefence')) out.push('Build air defence: it shoots down a few of the bombers with atomic bombs.');
   if (a.look) out.push('Send spies, or use satellites: with better numbers this advice gets better.');
   return out;
 }
@@ -80,7 +93,7 @@ const listOf = (lines: readonly string[]): HTMLElement => {
 export function ministry(p: PlayerView, r: DefenceReport, nameOf: NameOf): HTMLElement[] {
   const lines = advice(r, p, nameOf);
   return [heading(`Ministry of Defence: war with ${nameOf(r.war.enemy)}, year ${r.turn}`), table(ownRows(p, r)),
-    ...(r.advice === null ? [] : [...enemyParts(p, r),
+    ...(r.advice === null ? [] : [...enemyParts(p, r), ...bombRows(r),
       ...(r.outlook.length > 0 ? [heading('Next year, by our plan'), table(r.outlook.map((x): [string, string] => [words(x.plan), outlookText(x)])), hint('How far the front moves our way on average, and in the worst and best case, because their plan is secret.')] : []),
       heading('The minister suggests'), listOf(lines), hint(`${percent(r.will)} will to fight next year; below 50% the army gives up. You decide: nothing is ordered by itself.`)])];
 }
@@ -93,6 +106,9 @@ interface Popup { title: string; lines: string[]; ends: string; buttons: [string
 function emergencyText(e: Emergency, p: PlayerView, nameOf: NameOf): string[] {
   const missing = percent(e.size);
   if (e.what === 'declared') return [`${nameOf(e.about)} has declared war on us. The first battle comes next year.`, 'Without an order our army keeps a strong defence. Forces built now fight from the year after.'];
+  if (e.what === 'bombed') return [`Atomic bombs of ${nameOf(e.about)} fell on us and destroyed ${missing} of our machines, mines and infrastructure.`, 'Satellites and air defence stop only a part of the next ones. Peace stops all of them.'];
+  if (e.what === 'bombsStarted') return [`Our spies report: ${nameOf(e.about)} has started to build atomic bombs. They can be ready this year and used next year.`, 'More atomic bombs of our own, military satellites or good relations can protect us.'];
+  if (e.what === 'atomicBombs') return [`${nameOf(e.about)} has atomic bombs: we have seen them.`, 'An order to answer a strike, or peace, is the best protection.'];
   if (e.what === 'capital') return [`${nameOf(e.about)} holds ${missing} of our country. Only the wave of our capital is left.`, ...(p.defence ? advice(p.defence, p, nameOf).slice(0, 2) : []), 'If the capital falls, the war is lost.'];
   if (e.what === 'upkeep') return [`${missing} of the army's upkeep could not be paid, so that part of our forces is gone.`, 'Build no new forces until our income pays for those we have.'];
   if (e.what === 'soldiers') return [`${missing} of the soldiers our forces need are missing. Forces without soldiers do not fight.`, 'Put less money into ground forces: they need the most soldiers.'];

@@ -29,7 +29,7 @@ const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 10472
 
 /** Every field of a country is on one of these lists, so that a new field of a later step is not forgotten. */
 const ADDED = ['people', 'workforce', 'workers', 'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'milSatellites', 'civilSatellites', 'unemployed', 'output', 'capital', 'money', 'stocks', 'capacityBuilds', 'education'];
-const OWN = ['science', 'research', 'military', 'forces', 'forceShares', 'warYears', 'milSatelliteGoal', 'civilSatelliteGoal', 'civilBenefit', 'qualityOfLife', 'bordersClosed', 'culture', 'diplomaticInfluence', 'budgetEfficiency', 'system',
+const OWN = ['science', 'research', 'military', 'forces', 'forceShares', 'warYears', 'milSatelliteGoal', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'harvest', 'civilSatelliteGoal', 'civilBenefit', 'qualityOfLife', 'bordersClosed', 'culture', 'diplomaticInfluence', 'budgetEfficiency', 'system',
   'systemChangeOpen', 'unhappyTurns', 'revolt', 'taxRate', 'departmentShares', 'budget'];
 const SPECIAL = ['data', 'landNeighbours', 'seaNeighbours', 'jobs', 'warPlan', 'unemploymentRate', 'servicesPerPerson', 'strike', 'happiness', 'diplomacyShares', 'spyingShares', 'thefts', 'extractionCapacity', 'timberM3', 'debt', 'food'];
 
@@ -194,6 +194,7 @@ test('one country after the other is conquered: the winner gets everything, noth
   // Things that take too long to grow.
   g.countries.forEach((c, i) => {
     if (i % 3 === 0) Object.assign(c, { milSatellites: 1 + (i % 4), civilSatellites: i % 5 });
+    Object.assign(c, { atomicBombs: i % 4, retaliation: i % 3 });
     if (i % 4 === 0) Object.assign(c, { strike: 0.1, happiness: c.happiness - 30, warYears: i % 7 });
     const other = c.landNeighbours[0]?.id;
     if (other === undefined) return;

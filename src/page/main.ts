@@ -325,8 +325,8 @@ function drawKnown(c: CountryView): HTMLElement[] {
 /** What the player sees now by its own satellites or by those of a country that shares. */
 function drawSeen(c: CountryView): HTMLElement[] {
   if (c.seen === null) return [];
-  const { exact, forces, satellites } = c.seen;
-  const all = Object.entries({ ...forces, milSatellites: satellites }).filter(([, n]) => n > 0).map(([k, n]): [string, string] => [words(k), `${exact ? '' : 'about '}${plain(n)}`]);
+  const { exact, forces, satellites, atomicBombs } = c.seen;
+  const all = Object.entries({ ...forces, milSatellites: satellites, atomicBombs }).filter(([, n]) => n > 0).map(([k, n]): [string, string] => [words(k), `${exact ? '' : 'about '}${plain(n)}`]);
   return [heading(c.seen.by === now?.player?.id ? 'Seen by our satellites now' : `Seen by the satellites of ${nameOf(c.seen.by)} now`), table(all.length > 0 ? all : [['Forces', 'none']])];
 }
 
@@ -337,7 +337,7 @@ function drawReport(c: CountryView): HTMLElement[] {
   const above = (all: Record<string, number>): [string, string][] => Object.entries(all).filter(([, n]) => n > 0).map(([k, n]) => [words(k), plain(n)]);
   return [heading(`Spy report of turn ${r.turn}`), table([
     ['Happiness', plain(r.happiness, 1)], ['National income', short(r.nationalIncome)], ['Reserve', short(r.money)], ['Debt', short(r.debt)],
-    ['Defence share', percent(r.departmentShares.defence)], ...above(r.forces), ...above({ milSatellites: r.satellites }), ['Soldiers', short(r.soldiers)],
+    ['Defence share', percent(r.departmentShares.defence)], ...above(r.forces), ...above({ milSatellites: r.satellites, atomicBombs: r.atomicBombs, bombsStarted: r.bombsStarted }), ...(r.retaliation > 0 ? [['Bombs that answer a strike', plain(r.retaliation)] satisfies [string, string]] : []), ['Soldiers', short(r.soldiers)],
     ['War plan', r.warPlan === null ? 'at peace' : words(r.warPlan)],
   ]), ...(above(r.levels).length > 0 ? [heading('Science in the report'), table(above(r.levels))] : [])];
 }

@@ -66,6 +66,8 @@ export interface PlayerView {
   usable: Record<ForceKey, boolean>;
   soldiers: number;
   soldiersNeeded: number;
+  /** Atomic bombs: as for satellites, bombs that answer a strike, and what the use of bombs costs. */
+  atomic: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean; retaliation: number; penalty: { relation: number; relationTurns: number; happiness: number; happinessTurns: number } };
   /** Military satellites: now, ordered, why none can be ordered ('' = they can), and whether research goes towards them. */
   satellites: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean;
     /** Who gets what they see, the price a year (0 = free), and whether it is only offered; the highest price. */
@@ -96,7 +98,7 @@ export interface PlayerView {
   emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'atomicBombs' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
 }
 
 /** A war, as everyone sees it. */

@@ -27,6 +27,7 @@ import type { GameState, War } from './state.ts';
 import { capitalKeys, forceKeys, shipKeys, type CountryState, type ForceKey } from './world-turn1.ts';
 import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
+import { bombsFall, type BombSide } from './bombs.ts';
 import { levelOf } from './effects.ts';
 import { capacityUnitCost, minedKeys } from './extraction.ts';
 import { satelliteBoost, spaceFight } from './satellite-terms.ts';
@@ -100,6 +101,8 @@ export interface WarOrder {
   attack?: Partial<Record<ForceKey, number>>;
   /** Satellites that attack those of the enemy this year; missing = none. */
   spaceAttack?: number;
+  /** Atomic bombs to use on the enemy this year (bombs.ts, step 8); missing = none. */
+  bombs?: number;
 }
 
 export interface WarOrderResult {
@@ -121,6 +124,10 @@ export function warOrderRefusal(state: GameState, c: CountryState, order: WarOrd
   const n = order.spaceAttack ?? 0;
   if (!(Number.isSafeInteger(n) && n >= 0)) return `the number of satellites that attack must be a whole number, 0 or more: ${n}`;
   if (n > c.milSatellites) return `only ${c.milSatellites} satellites are there to attack`;
+  const bombs = order.bombs ?? 0;
+  if (!(Number.isSafeInteger(bombs) && bombs >= 0)) return `the number of atomic bombs must be a whole number, 0 or more: ${bombs}`;
+  if (bombs > c.atomicBombs) return `only ${c.atomicBombs} atomic bombs are there`;
+  if (bombs > c.forces.bombers) return `only ${c.forces.bombers} bombers are there to carry the atomic bombs`;
   if (order.missiles === true) {
     const { spaceLevel } = state.settings.war.missiles;
     if (levelOf(c, 'space') < spaceLevel) return `missiles need Space level ${spaceLevel}`;
@@ -161,6 +168,7 @@ export function warOrderStage(state: GameState, ordersOf: WarOrdersOf = () => nu
     const shares: Record<string, number> = {}; // read by attackShares in war-terms.ts
     if (done) for (const k of forceKeys) if ((order.attack?.[k] ?? 1) < 1) shares[`attack.${k}`] = order.attack?.[k] as number;
     if (done && (order.spaceAttack ?? 0) > 0) shares.spaceAttack = order.spaceAttack as number;
+    if (done && (order.bombs ?? 0) > 0) shares.bombs = order.bombs as number;
     const e = calculate(state, { rule: 'warPlan', section: '48', subject: id, inputs: { before: c.warPlan }, result: { ...(war === null ? {} : { plan: planNumber(plan) }), ...shares, refused: refusal === '' ? 0 : 1 },
       note: refusal !== '' ? `refused: ${refusal}` : order === null ? `no order: ${plan}` : plan,
       sets: war === null || c.warPlan === planNumber(plan) ? [] : [{ address: `${id}.warPlan`, value: planNumber(plan) }] });
@@ -179,17 +187,24 @@ interface TurnLog {
   /** Satellites built this year, which do not work yet, and those ordered to attack. */
   newSatellites: Map<string, number>;
   spaceAttack: Map<string, number>;
+  /** Atomic bombs built this year, which cannot start yet, and those ordered to start. */
+  newBombs: Map<string, number>;
+  bombs: Map<string, number>;
 }
 
 function readTurn(state: GameState): TurnLog {
-  const out: TurnLog = { built: new Map(), missiles: new Map(), supply: new Map(), newSatellites: new Map(), spaceAttack: new Map() };
+  const out: TurnLog = { built: new Map(), missiles: new Map(), supply: new Map(), newSatellites: new Map(), spaceAttack: new Map(), newBombs: new Map(), bombs: new Map() };
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
     const e = entries[i];
     if (e.rule === 'forcesBuilt') out.built.set(e.subject, Object.fromEntries(forceKeys.map((k) => [k, e.result[k] ?? 0])) as Forces);
     else if (e.rule === 'missiles') out.missiles.set(e.subject, e.result.bombersWithMissiles);
     else if (e.rule === 'satellitesBuilt') out.newSatellites.set(e.subject, e.result.built);
-    else if (e.rule === 'warPlan') out.spaceAttack.set(e.subject, e.result.spaceAttack ?? 0);
+    else if (e.rule === 'atomicBombsBuilt') out.newBombs.set(e.subject, e.result.built);
+    else if (e.rule === 'warPlan') {
+      out.spaceAttack.set(e.subject, e.result.spaceAttack ?? 0);
+      out.bombs.set(e.subject, e.result.bombs ?? 0);
+    }
     else if (e.rule === 'warSupplies') out.supply.set(e.subject, e.result.supply);
   }
   return out;
@@ -248,6 +263,15 @@ function spaceBattle(state: GameState, war: War, log: TurnLog): void {
     calculate(state, { rule: 'spaceBattle', section: '48', subject: c.data.id, inputs: { ...sides[i] }, result: { used, lost, destroyed }, note: `against ${both[1 - i].data.id}`,
       sets: used + lost > 0 ? [{ address: `${c.data.id}.milSatellites`, value: c.milSatellites - used - lost }] : [] });
   }
+}
+
+/** Right after the battle in space, also when both armies stay at home: the atomic bombs of both sides, at the same time (bombs.ts). */
+function dropBombs(state: GameState, war: War, log: TurnLog): void {
+  const sides = [war.attacker, war.defender].map((id): BombSide => {
+    const c = countryOf(state, id) as CountryState;
+    return { c, units: ready(state, c, log.built.get(id) ?? {}), order: log.bombs.get(id) ?? 0, built: log.newBombs.get(id) ?? 0, satellites: working(c, log) };
+  });
+  bombsFall(state, sides);
 }
 
 /** The parts of a country's morale now; `abroad` = it is on the attack, so missing supplies count. */
@@ -356,6 +380,7 @@ export function battleStage(state: GameState): void {
   const log = wars.length > 0 ? readTurn(state) : null;
   for (const w of wars) {
     spaceBattle(state, w, log as TurnLog);
+    dropBombs(state, w, log as TurnLog);
     attacked.set(w, battle(state, w, log as TurnLog));
     fought.add(w.attacker).add(w.defender);
     tired.add(landHolder(w) ?? w.attacker);

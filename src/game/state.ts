@@ -114,8 +114,6 @@ export interface Bombing {
   launched: number;
   /** Whole bombs that exploded. */
   arrived: number;
-  /** The countries whose old land was hit: the target and the regions it had then. */
-  land: string[];
   /** True = only the answer to a strike of the same year. */
   answer: boolean;
 }

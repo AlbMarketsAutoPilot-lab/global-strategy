@@ -125,7 +125,7 @@ export interface CountryState {
   atomicBombs: number;
   atomicBombGoal: number;
   retaliation: number;
-  /** What atomic bombs leave of this year's harvest, 1 = all (bombs.ts, Phase 12 step 8). */
+  /** What atomic bombs anywhere in the world leave of this year's harvest, 1 = all (bombs.ts, Phase 12 step 8). */
   harvest: number;
   /** What a small or large population does to output per worker and happiness this year, 1 = nothing (quality.ts, Phase 12 step 5e-4). */
   qualityOfLife: number;

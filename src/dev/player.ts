@@ -40,6 +40,10 @@ export interface PlayerOrders {
   civilSatellites?: number;
   civilResearch?: boolean;
   civilSharing?: SharingOrder;
+  /** Atomic bombs to have, research towards them, and how many answer a strike (step 8); those to use are in the war order. */
+  atomicBombs?: number;
+  atomicResearch?: boolean;
+  retaliation?: number;
   /** Open doors or no immigration (step 5e-4). */
   borders?: BorderPolicy;
 }
@@ -76,9 +80,10 @@ export function newEmergencies(state: GameState, player: Player): Emergency[] {
   const now: typeof before = {};
   const turn = state.turn - 1;
   const show = player.id === null ? [] : defenceEmergencies(state, player.id).filter((x) => {
-    const last = before[x.what];
+    const key = x.what === 'bombsStarted' || x.what === 'atomicBombs' ? `${x.what} ${x.about}` : x.what; // each country on its own
+    const last = before[key];
     const again = last === undefined || x.size >= 2 * last.size || turn - last.turn >= yearsBetweenQuestions;
-    now[x.what] = again ? { turn, size: x.size } : last;
+    now[key] = again ? { turn, size: x.size } : last;
     return again;
   });
   player.emergencies = now;
@@ -89,12 +94,12 @@ export function newEmergencies(state: GameState, player: Player): Emergency[] {
 export const armedShare = 0.05;
 const wavesForTribute = 2;
 
-/** The split of research towards satellites: Military space or Civil satellites, and Semiconductors, get five times the share of every other civil science. */
-export const satelliteScience = (military: boolean, civil = false): ScienceOrder => ({ ...Object.fromEntries(civilSubBranches.map((k) => [k, 1])),
-  ...(military ? { space: 5 } : {}), ...(civil ? { satellites: 5 } : {}), ...(military || civil ? { semiconductors: 5 } : {}) });
+/** The split of research towards satellites and atomic bombs (Air and Military space): Military space or Civil satellites, and Semiconductors, get five times the share of every other civil science. */
+export const satelliteScience = (military: boolean, civil = false, atomic = false): ScienceOrder => ({ ...Object.fromEntries(civilSubBranches.map((k) => [k, 1])),
+  ...(military || atomic ? { space: 5 } : {}), ...(atomic ? { air: 5 } : {}), ...(civil ? { satellites: 5 } : {}), ...(military || civil ? { semiconductors: 5 } : {}) });
 
 /** Whether research goes towards military and towards civil satellites now. */
-export const researchTowards = (c: CountryState): { military: boolean; civil: boolean } => ({ military: (c.research.share.space ?? 0) > 0, civil: (c.research.share.satellites ?? 0) > (c.research.share.agriculture ?? 0) });
+export const researchTowards = (c: CountryState): { military: boolean; civil: boolean; atomic: boolean } => ({ military: (c.research.share.semiconductors ?? 0) > (c.research.share.agriculture ?? 0) && (c.research.share.space ?? 0) > 0, atomic: (c.research.share.air ?? 0) > 0, civil: (c.research.share.satellites ?? 0) > (c.research.share.agriculture ?? 0) });
 
 function opponentPlan(state: GameState, id: string): WarOrder {
   let n = state.seed + state.turn * 7919;
@@ -133,13 +138,16 @@ export function playerOrders(player: Player, armed: boolean, loans: LoanPlan | n
     forces: () => (id) => mine(id, player.orders.forces),
     afterForces: (_s, results) => note(results.map((r) => ({ countryId: r.countryId, refusal: r.reason }))),
     science: (s) => (id) => {
-      const { spaceResearch, civilResearch } = player.orders;
-      if (id !== player.id || (spaceResearch === undefined && civilResearch === undefined)) return null;
+      const { spaceResearch, civilResearch, atomicResearch } = player.orders;
+      if (id !== player.id || (spaceResearch === undefined && civilResearch === undefined && atomicResearch === undefined)) return null;
       const now = researchTowards(countryIn(s, id));
-      return satelliteScience(spaceResearch ?? now.military, civilResearch ?? now.civil);
+      return satelliteScience(spaceResearch ?? now.military, civilResearch ?? now.civil, atomicResearch ?? now.atomic);
     },
     satellites: () => (id) => mine(id, player.orders.satellites),
     afterSatellites: (_s, results) => note(results),
+    atomicBombs: () => (id) => mine(id, player.orders.atomicBombs),
+    retaliation: () => (id) => mine(id, player.orders.retaliation),
+    afterRetaliation: (_s, results) => note(results),
     civilSatellites: () => (id) => mine(id, player.orders.civilSatellites),
     civilSharing: (s) => (id) => (id === player.id ? player.orders.civilSharing ?? {} : armed && player.id !== null ? opponentAnswer(s, player, id, true) : null),
     afterCivilSharing: (s, results) => {

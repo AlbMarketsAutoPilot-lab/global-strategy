@@ -9,6 +9,7 @@ import { dealStage, type DealOrdersOf } from '../game/deals.ts';
 import { departmentStage, type ShareOrder } from '../game/departments.ts';
 import { sharesLeft, sharingStage, type SharingOrdersOf, type SharingResult } from '../game/sharing.ts';
 import { civilSatelliteStage } from '../game/civil-satellites.ts';
+import { retaliationStage, type RetaliationOrdersOf, type RetaliationResult } from '../game/bombs.ts';
 import { satelliteStage, satelliteUpkeepStage, type SatelliteOrdersOf, type SatelliteResult } from '../game/satellites.ts';
 import { forceShareStage, upkeepStage, type ForceOrdersOf, type ForceResult } from '../game/forces.ts';
 import { spyingShareStage, spyingStage, type SpyingOrdersOf } from '../game/spying.ts';
@@ -68,6 +69,10 @@ export interface TestOrders {
   civilSatellites?(state: GameState): SatelliteOrdersOf;
   civilSharing?(state: GameState): SharingOrdersOf;
   afterCivilSharing?(state: GameState, results: SharingResult[]): void;
+  /** Phase 12 step 8: the number of atomic bombs wanted, and how many answer a strike; the bombs to use are in the war order. */
+  atomicBombs?(state: GameState): SatelliteOrdersOf;
+  retaliation?(state: GameState): RetaliationOrdersOf;
+  afterRetaliation?(state: GameState, results: RetaliationResult[]): void;
   war?(state: GameState): WarOrdersOf;
   afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
   peace?(state: GameState): PeaceOrdersOf;
@@ -133,6 +138,10 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       own?.afterSatellites?.(s, orbit);
       const civil = satelliteStage(s, own?.civilSatellites?.(s), 'civil');
       own?.afterSatellites?.(s, civil);
+      const atomic = satelliteStage(s, own?.atomicBombs?.(s), 'atomic');
+      own?.afterSatellites?.(s, atomic);
+      const answers = retaliationStage(s, own?.retaliation?.(s));
+      own?.afterRetaliation?.(s, answers);
       const plans = warOrderStage(s, own?.war?.(s));
       own?.afterWarOrders?.(s, plans);
     },

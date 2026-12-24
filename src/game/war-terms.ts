@@ -251,13 +251,16 @@ export function fight(a: Side, d: Side, front: number, sea: Crossing | null, nee
   }
   const took = [0, 1].map((i) => ({ landed: ground[i], planes: fly[i].bombers + fly[i].drones, guns: guns[i] }));
   const down = (i: number, k: 'bombers' | 'drones', n: number): void => { left[i][k] -= n; fly[i][k] -= n; };
-  // Air defence hits the bombers and drones, both alike.
+  // Air defence shoots down drones much more easily than bombers, and bombers with missiles least of all.
   for (const i of [0, 1]) {
     const e = sides[1 - i];
     const planes = (fly[i].bombers + fly[i].drones) * sides[i].strength.air;
     if (planes === 0) continue;
-    const shot = w.airDefenceLoss * part(left[1 - i].airDefence * e.strength.air, planes);
-    for (const k of ['bombers', 'drones'] as const) down(i, k, loss(fly[i][k], shot));
+    const met = part(left[1 - i].airDefence * e.strength.air, planes);
+    const { drones, bombers, missiles } = w.airDefenceLoss;
+    const { missiles: carried } = sides[i];
+    down(i, 'bombers', loss(fly[i].bombers, met * (bombers * (1 - carried) + missiles * carried)));
+    down(i, 'drones', loss(fly[i].drones, met * drones));
   }
   // The survivors and the battleships hit the ground forces that take part.
   const ownLoss = sides.map((x) => (x.plan === 'fastAttack' ? w.plans.fastLoss : x.plan === 'strongDefence' ? w.plans.defenceLoss : 1));

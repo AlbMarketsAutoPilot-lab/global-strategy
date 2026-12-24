@@ -124,6 +124,8 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     soldiers: soldiersOf(c), soldiersNeeded: soldiersFor(c.forces, g.settings),
     satellites: { now: c.milSatellites, goal: c.milSatelliteGoal, problem: satelliteProblem(c, g.settings), price: g.settings.satellites.price, upkeep: satelliteUpkeep(g.settings), researching: researchTowards(c).military,
       shares: sharesOf(g, id).map((x) => ({ with: x.receiver, price: x.price, open: x.status === 1 })), highestPrice: g.settings.satelliteSharing.highestPrice },
+    atomic: { now: c.atomicBombs, goal: c.atomicBombGoal, problem: satelliteProblem(c, g.settings, 'atomic'), price: g.settings.atomicBombs.price, upkeep: satelliteUpkeep(g.settings, 'atomic'), researching: researchTowards(c).atomic, retaliation: c.retaliation,
+      penalty: { relation: g.settings.atomicBombs.relationPenalty, relationTurns: g.settings.atomicBombs.relationTurns, happiness: g.settings.atomicBombs.unhappiness, happinessTurns: g.settings.atomicBombs.unhappyTurns } },
     civil: { now: c.civilSatellites, goal: c.civilSatelliteGoal, problem: satelliteProblem(c, g.settings, 'civil'), price: orbit.price, upkeep: satelliteUpkeep(g.settings, 'civil'), researching: researchTowards(c).civil,
       shares: sharesOf(g, id, 'civil').map((x) => ({ with: x.receiver, price: x.price, open: x.status === 1 })), highestPrice: g.settings.satelliteSharing.highestPrice,
       from: Object.values(g.civilShares).filter((x) => x.receiver === id).map((x) => ({ with: x.giver, price: x.price, open: x.status === 1 })), helping: c.civilBenefit,
@@ -140,6 +142,6 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     attackNeeds: war === null ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, c, sentUnits(ready(g, c), lastShares(g, ''), bySea(c, war.attacker === id ? war.defender : war.attacker)))),
     defence: last === null ? null : defenceReport(g, id, last), emergencies,
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, migration: last.migration, conquests: last.conquests, loans: last.loans, regions: last.regions },
+    year: last === null ? null : { army: last.army, wars: last.wars, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, atomicBombs: last.atomicBombs, migration: last.migration, conquests: last.conquests, loans: last.loans, regions: last.regions },
   };
 }

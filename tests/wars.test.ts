@@ -124,21 +124,21 @@ test('the front never goes further than the ground forces can hold, and falls ba
 });
 
 test('air defence, bombers, drones and missiles', () => {
-  // 100 bombers and 100 drones against 200 air defence: 80% × ½ = 40% shot down. 120 left against 120 ground forces: 70% × ½.
+  // 100 bombers and 100 drones against 200 air defence: 80% × ½ of the drones and 40% × ½ of the bombers are shot down. 140 left against 120 ground forces: 70% × 140 ÷ 260.
   const a = side({ bombers: 100, drones: 100 }, 'strongDefence');
   const d = side({ ground: 120, airDefence: 200 }, 'bombing');
   const r = fight(a, d, 0, null, easy, settings);
-  assert.deepEqual(r.attacker.lost, { ground: 0, bombers: 40, drones: 40 + 30, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
-  assert.deepEqual(r.defender.lost, { ground: 42, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
-  // Missiles on all bombers: 1.25 × for half bombers, half drones. A bombing campaign does no more than another plan. Against a strong defence half.
-  assert.equal(fight({ ...a, missiles: 1 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(120 * 0.35 * 1.25));
-  assert.equal(fight({ ...a, missiles: 0.5 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(120 * 0.35 * 1.125));
-  assert.equal(fight({ ...a, plan: 'bombing' }, d, 0, null, easy, settings).defender.lost.ground, 42);
-  assert.equal(fight(a, { ...d, plan: 'strongDefence' }, 0, null, easy, settings).defender.lost.ground, 21);
+  assert.deepEqual(r.attacker.lost, { ground: 0, bombers: 20, drones: 40 + 30, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
+  assert.deepEqual(r.defender.lost, { ground: 45, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 });
+  // Missiles: only 20% × ½ of those bombers are shot down, and they do 1.5 × the damage. A bombing campaign does no more than another plan. Against a strong defence half.
+  assert.equal(fight({ ...a, missiles: 1 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(120 * 0.7 * (90 * 1.5 + 60) / (150 + 120)));
+  assert.equal(fight({ ...a, missiles: 0.5 }, d, 0, null, easy, settings).defender.lost.ground, Math.round(120 * 0.7 * (85 * 1.25 + 60) / (145 + 120)));
+  assert.equal(fight({ ...a, plan: 'bombing' }, d, 0, null, easy, settings).defender.lost.ground, 45);
+  assert.equal(fight(a, { ...d, plan: 'strongDefence' }, 0, null, easy, settings).defender.lost.ground, 23);
   assert.equal(fight(a, side({ airDefence: 200 }), 0, null, easy, settings).attacker.lost.drones, 40, 'without a target no drone is used');
   // Stronger air forces lose less and hit more.
   const strong = fight({ ...a, strength: { ground: 1, air: 3, sea: 1 } }, d, 0, null, easy, settings);
-  assert.deepEqual([strong.attacker.lost.bombers, strong.defender.lost.ground], [20, Math.round(120 * 0.7 * ((160 * 3) / (160 * 3 + 120)))]);
+  assert.deepEqual([strong.attacker.lost.bombers, strong.defender.lost.ground], [10, 68]);
 });
 
 const over = (abroad: 'attacker' | 'defender' = 'attacker', km = 100): { abroad: 'attacker' | 'defender'; km: number } => ({ abroad, km });

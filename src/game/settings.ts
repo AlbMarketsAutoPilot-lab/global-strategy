@@ -73,7 +73,7 @@ export const settings = {
    *  perLevel per military level up to mostFromLevels, `happiness` at ±100, `victory` for the side that won the last battle. The front moves
    *  by frontSpeed × (share of the strength − 0.5) of the country; peoplePerGround people need 1 unit of ground forces to be held.
    *  Not in the concept (owner, 23 December 2026, Phase 12 step 3): the largest shares lost in a battle, each × the enemy's share
-   *  of the two strengths that meet: airDefenceLoss of the bombers and drones, bombingLoss and groundLoss of the ground forces,
+   *  of the two strengths that meet: airDefenceLoss of the drones, bombers, bombers with missiles and atomic bombs (owner, 24 December 2026: 80% is only for drones), bombingLoss and groundLoss of the ground forces,
    *  navalLoss of the ships; dronesUsed of the drones are gone after an attack; ships (step 3b): the strength of each kind at sea; a carrier
    *  without a destroyer loses loneCarrier × as much; perCarrier units of ground forces or planes on a carrier; from land planes reach
    *  coasts up to planeRangeKm away; guns = what a battleship is worth against ground forces until the first wave has fallen; a plan's own ground losses (…Loss), front (…Front) and air damage (bombingDamage); bombingNeeds = smallest share of
@@ -97,7 +97,7 @@ export const settings = {
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10, weary: { slowYears: 4, slowCost: 0.02, steepCost: 0.15 }, lowest: 0.10, givesUpBelow: 0.50 },
     supplies: { foodPerSoldier: 1, oilPerSoldier: 5, acrossSea: 2, moraleCost: 0.40, margin: 1.05 },
     plans: { better: 0.25, worse: 0.20, fastFront: 1.25, fastLoss: 1.25, bombingFront: 0.5, bombingDamage: 1, defenceLoss: 0.5 },
-    bombingNeeds: 0.10, airDefenceLoss: 0.80, bombingLoss: 0.70, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
+    bombingNeeds: 0.10, airDefenceLoss: { drones: 0.80, bombers: 0.40, missiles: 0.20, atomicBombs: 0.10 }, bombingLoss: 0.70, groundLoss: 0.30, navalLoss: 0.30, dronesUsed: 0.50,
     ships: { strength: { destroyers: 1, battleships: 1, carriers: 0.25 }, loneCarrier: 2, perCarrier: 8, planeRangeKm: 400, guns: 1 },
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
@@ -118,12 +118,13 @@ export const settings = {
   },
   /** OPEN — to test (sections 47 to 49; owner, 24 December 2026, Phase 12 step 8). Atomic bombs: price of one, upkeep a year as a share of it, science
    *  and materials as above. Each military satellite of the victim stops perSatellite of the bombs that air defence leaves, for at most mostSatellites.
-   *  Each bomb that arrives takes this share of what is left: forces, people, economy (machines, mines, infrastructure) and food (own harvests, foodTurns
-   *  turns). From bomb number worldFrom within worldWindow turns each one also takes worldFood of the harvests of the whole world for worldTurns turns. The
-   *  user pays relationPenalty points in the relation target with everybody for relationTurns turns and unhappiness points for unhappyTurns turns. */
+   *  Each bomb that arrives takes this share of what is left: forces; workers = those outside farms and the army; others = children and the
+   *  elderly; economy = machines, mines and infrastructure. Nobody bombs farms (owner). From bomb number worldFrom within worldWindow turns each one takes
+   *  worldFood of the harvests of the whole world for worldTurns turns. The user pays relationPenalty points in the relation target with everybody
+   *  for relationTurns turns and unhappiness points for unhappyTurns turns. */
   atomicBombs: {
-    price: 50_000_000, upkeepShare: 0.10, needsLevel: { air: 8, space: 8 }, materials: { uraniumTu: 2_000 },
-    perSatellite: 0.10, mostSatellites: 5, forces: 0.30, people: 0.03, economy: 0.10, food: 0.20, foodTurns: 10,
+    price: 5_000_000_000, upkeepShare: 0.10, needsLevel: { air: 8, space: 8 }, materials: { uraniumTu: 2_000 },
+    perSatellite: 0.05, mostSatellites: 5, forces: 0.30, workers: 0.10, others: 0.03, economy: 0.30,
     worldFrom: 3, worldWindow: 10, worldFood: 0.01, worldTurns: 5,
     relationPenalty: 40, relationTurns: 20, unhappiness: 20, unhappyTurns: 10,
   },
