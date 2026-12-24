@@ -3,6 +3,8 @@
 import type { PlayerOrders } from '../dev/player.ts';
 import type { ForceOrder } from '../game/forces.ts';
 import type { WarPlan } from '../game/war-terms.ts';
+import type { WarOrder } from '../game/wars.ts';
+import type { ForceKey } from '../game/world-turn1.ts';
 import type { PlayerView } from './messages.ts';
 import { heading, percent, plain, short, table, words } from './text.ts';
 
@@ -156,6 +158,19 @@ function peaceButtons(p: PlayerView): HTMLElement[] {
 
 function warPlan(p: PlayerView): HTMLElement[] {
   if (p.war === null) return [];
+  const attack = { ...p.attackShares, ...waiting.war?.attack };
+  // Last year's choice of who attacks stays until it is changed; without a plan there is no order, and then everything can attack.
+  const set = (part: Partial<WarOrder>): void => { waiting.war = { plan: 'strongDefence', attack, ...waiting.war, ...part }; };
+  const arms = ([['Land', ['ground', 'airDefence']], ['Air', ['bombers', 'drones']], ['Sea', ['destroyers', 'battleships', 'carriers']]] as [string, ForceKey[]][]).filter(([arm]) => arm !== 'Sea' || p.war?.bySea);
+  const shares = arms.map(([arm, kinds]) => {
+    const s = document.createElement('select');
+    for (const n of [100, 75, 50, 25, 0]) s.append(new Option(n === 0 ? 'all stay home' : n === 100 ? 'all attack' : `${n}% attack`, String(n)));
+    s.value = String(waiting.war ? Math.round(attack[kinds[0]] * 100) : 100);
+    s.disabled = waiting.war === undefined;
+    s.onchange = () => { set({ attack: { ...attack, ...Object.fromEntries(kinds.map((k) => [k, Number(s.value) / 100])) } }); redraw(); };
+    return field(`${arm} forces`, s);
+  });
+  const needs = p.attackNeeds;
   const choice = document.createElement('select');
   choice.append(new Option('no order (strong defence)', ''));
   for (const [plan, problem] of Object.entries(p.plans)) {
@@ -166,12 +181,13 @@ function warPlan(p: PlayerView): HTMLElement[] {
   choice.value = waiting.war?.plan ?? '';
   choice.onchange = () => {
     if (choice.value === '') delete waiting.war;
-    else waiting.war = { ...waiting.war, plan: choice.value as WarPlan };
+    else set({ plan: choice.value as WarPlan });
     redraw();
   };
-  const set = (part: { missiles?: boolean }): void => { waiting.war = { plan: 'strongDefence', ...waiting.war, ...part }; };
   const problems = [p.plans.bombing, p.missiles].filter((x) => x !== '').map((x) => hint(x[0].toUpperCase() + x.slice(1)));
-  return [heading(`War plan against ${nameOf(p.war.enemy)}`), field('Plan for next year', choice),
+  return [heading(`War plan against ${nameOf(p.war.enemy)}`), field('Plan for next year', choice), ...shares,
+    hint(p.war.abroad === p.id ? 'We stand on foreign land: only those who attack fight there. If all stay home, the army goes back to the border.' : p.war.abroad === null ? 'With a strong defence nobody attacks. Attackers fight alone; on our own land everybody fights.' : 'The enemy stands on our land: everybody fights, and pushes it back to the border at most.'),
+    ...(needs ? [hint(`If all attack, next year needs ${short(needs.food)} more food and ${short(needs.oil)} oil; ${short(needs.oilInStock)} oil is in stock. The defence department buys oil a year ahead.`)] : []),
     field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems];
 }
 
@@ -186,16 +202,19 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (y.army.upkeepDue > 0) rows.push(['Upkeep paid', `${short(y.army.upkeepPaid)} of ${short(y.army.upkeepDue)}`]);
   for (const w of y.wars) {
     const b = w.battle;
-    if (b === null) rows.push([`War with ${nameOf(w.enemy)}`, w.end || 'no battle yet']);
+    if (b === null) rows.push([`War with ${nameOf(w.enemy)}`, w.end || (w.quiet ? 'both armies stayed at home' : 'no battle yet')]);
     else {
       rows.push([`Battle against ${nameOf(w.enemy)}`, b.won === null ? 'no winner' : b.won ? 'won' : 'lost'], ['Our plan', words(b.ownPlan)], ['Their plan', words(b.enemyPlan)],
-        ['We lost', some(b.lost)], ['Our dead', plain(b.dead)]);
+        ['We lost', some(b.lost)], ['Our dead', plain(b.dead)], ['Our morale', percent(b.morale)]);
       if (b.crossed) rows.push(['Crossed the sea', `${plain(b.crossed.ground)} ground forces, ${plain(b.crossed.planes)} planes`]);
       if (w.end !== '') rows.push(['The war is over', w.end]);
     }
     if (w.bombed.own > 0) rows.push(['Our economy bombed', percent(w.bombed.own)]);
     if (w.bombed.enemy > 0) rows.push(['Their economy bombed', percent(w.bombed.enemy)]);
   }
+  if (y.supplies !== null) rows.push(['Attack had its food', percent(y.supplies.foodShare)], ['Attack had its oil', percent(y.supplies.oilShare)]);
+  if (y.oilForAttack.bought + y.oilForAttack.missing > 0) rows.push(['Oil bought for next year', short(y.oilForAttack.bought)]);
+  if (y.oilForAttack.missing > 0) rows.push(['Oil not found or not paid', short(y.oilForAttack.missing)]);
   for (const x of y.peaces) if (x.tribute !== null) rows.push([x.tribute === 'we pay' ? `Tribute to ${nameOf(x.with)}` : `Tribute from ${nameOf(x.with)}`, short(x.paid)]);
   if (y.warOrder.bombersWithMissiles > 0) rows.push(['Bombers with missiles', plain(y.warOrder.bombersWithMissiles)]);
   if (y.spying.caught.length > 0) rows.push(['Foreign spies caught', y.spying.caught.map(nameOf).join(', ')]);
@@ -216,7 +235,7 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   })));
   const { years, points } = p.weariness;
   const one = (n: number): string => plain(n, n % 1 === 0 ? 0 : 1);
-  const weary = years > 0 ? [hint(`War weariness: ${one(years)} ${years === 1 ? 'year' : 'years'}, −${one(points)} happiness. It grows while we stand on foreign land, or at the border in a war that we declared.`)] : [];
+  const weary = years > 0 ? [hint(`War weariness: ${one(years)} ${years === 1 ? 'year' : 'years'}, −${one(points)} happiness. It also lowers morale: below 50% the army gives up. It grows while we stand on foreign land, or at the border in a war that we declared.`)] : [];
   return [...lastYear(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),

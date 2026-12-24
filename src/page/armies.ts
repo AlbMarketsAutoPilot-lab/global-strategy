@@ -1,7 +1,8 @@
 // The two armies of a war at the front line (Phase 12 step 5b; owner, 24 December 2026). It only shows what the game has calculated and
-// what the played country knows. A full marker has the name, 0 to 5 stars and an icon with a number for land (ground forces and air
-// defence), air (bombers and drones) and, across the sea, the ships. On a narrow map, or when the invaded country is small on it, a
-// marker is a shield with all power together. Icons are drawn here: emoji characters look different on every device.
+// what the played country knows. A full marker has the name, 0 to 5 stars and four fields (step 5d): land (ground forces and air defence),
+// air (bombers and drones), sea (ships; grey in a war on land) and space, which shows its science level until satellites exist (step 5e).
+// Of an army on the attack only the forces at the front count, not those at home. On a narrow map, or when the invaded country is small on
+// it, a marker is a shield with all power together. Icons are drawn here: emoji characters look different on every device.
 import { capitals } from './capitals.ts';
 import type { ArmyView, WarView } from './messages.ts';
 import { mapBox } from './shapes.ts';
@@ -17,6 +18,7 @@ const [narrowMap, smallCountry] = [600, 130];
 
 type Point = readonly [number, number];
 type Arm = 'land' | 'air' | 'sea';
+type Field = Arm | 'space';
 /** The part of the map that shows, and its width on the screen in pixels. */
 export interface Shown { x: number; y: number; w: number; h: number; screen: number }
 
@@ -24,8 +26,9 @@ export function starsOf(a: ArmyView, bySea: boolean): number {
   const mean = (a.levels.land + a.levels.air + (bySea ? a.levels.sea : 0)) / (bySea ? 3 : 2);
   return starLevels.filter((n) => mean >= n).length;
 }
+/** The units at the front: of an army on the attack those it sent, else all. */
 export function armsOf(a: ArmyView, bySea: boolean): [Arm, number][] {
-  const f = a.forces;
+  const f = a.attacking ?? a.forces;
   return [['land', f.ground + f.airDefence], ['air', f.bombers + f.drones], ...(bySea ? [['sea', f.destroyers + f.battleships + f.carriers] as [Arm, number]] : [])];
 }
 /** 850, 6.2k, 24k, 1.3m. */
@@ -38,12 +41,14 @@ export function brief(n: number): string {
 // ---- Icons, each in a box of 24 × 24 ----
 
 const part = (d: string, fill: string, width = 1): SVGPathElement => make('path', { d, fill, stroke: '#1f2933', 'stroke-width': width, 'stroke-linejoin': 'round' });
-export const icons: Record<Arm | 'all', () => SVGGElement> = {
+export const icons: Record<Field | 'all', () => SVGGElement> = {
   land: () => make('g', {}, part('M12.5,8.2L22.5,5.6L23,7.4L13,10.4Z', '#4d7c3a'), part('M6,12.5L7,7.8Q7.3,6.5 8.6,6.5H13Q14.3,6.5 14.7,7.8L16,12.5Z', '#7fb765'), part('M2.2,12H20.4L22,15H1Z', '#5f9a48'),
     part('M3.5,14.5H19.8A3.2,3.2 0 0 1 19.8,20.9H3.5A3.2,3.2 0 0 1 3.5,14.5Z', '#3e4a53'), ...[4.2, 9.2, 14.2, 19.1].map((cx) => make('circle', { cx, cy: 17.7, r: 1.7, fill: '#c3ccd3' }))),
   air: () => make('g', { transform: 'rotate(45 12 12)' }, part('M12,1Q13.8,2.6 13.8,6V9L22.5,14.5V17L13.8,14.6V19L16.6,21.2V23L12,21.8L7.4,23V21.2L10.2,19V14.6L1.5,17V14.5L10.2,9V6Q10.2,2.6 12,1Z', '#8ec5f0'), part('M12,3.6Q13,4.6 12.9,6.6H11.1Q11,4.6 12,3.6Z', '#1f4e79', 0.6)),
   sea: () => make('g', {}, part('M11.2,3H12.6V8H11.2Z', '#6b7780', 0.7), part('M8,12V7.6H15V12Z', '#cfd8de'), part('M4,12.4V10.4H6.8V12.4ZM16.5,12.4V10.4H19.5V12.4Z', '#8c99a3', 0.7), part('M1,12H23L20.4,18.5H4Z', '#7b8a95'),
     part('M0.8,18.2Q3.2,16.2 5.6,18.2T10.4,18.2T15.2,18.2T20,18.2T23.2,18V22H0.8Z', '#3d8fdc', 0.7)),
+  space: () => make('g', { transform: 'rotate(-35 12 12)' }, part('M0.8,8.5H7.6V15.5H0.8ZM16.4,8.5H23.2V15.5H16.4Z', '#3b62b5', 0.8), part('M4.2,8.5V15.5M0.8,12H7.6M19.8,8.5V15.5M16.4,12H23.2', 'none', 0.6), part('M7.6,11.2H16.4V12.8H7.6Z', '#8c99a3', 0.7),
+    part('M9.2,7H14.8V17H9.2Z', '#d9b44a'), part('M9.4,20.6Q12,17.2 14.6,20.6Z', '#cfd8de', 0.8)),
   all: () => make('g', {}, part('M12,1.8Q16,4.6 21,4.6Q21.6,16.4 12,22.4Q2.4,16.4 3,4.6Q8,4.6 12,1.8Z', '#c9a227'), part('M12,4.6Q15,6.7 18.6,7Q18.4,15.2 12,19.6Z', '#5f9a48', 0.6), part('M12,4.6Q9,6.7 5.4,7Q5.6,15.2 12,19.6Z', '#8ec5f0', 0.6)),
 };
 function star(x: number, y: number, r: number): SVGPolygonElement {
@@ -60,7 +65,7 @@ function text(t: string, x: number, y: number, more: Record<string, string | num
 
 interface Tag { id: string; name: string; colour: string; army: ArmyView | null; at: Point }
 export interface Marker { bySea: boolean; small: boolean; front: Point; tags: Tag[] }
-const sizeOf = (m: Pick<Marker, 'bySea' | 'small'>): [number, number] => (m.small ? [64, 36] : [m.bySea ? 170 : 116, 46]);
+const sizeOf = (m: Pick<Marker, 'bySea' | 'small'>): [number, number] => (m.small ? [64, 36] : [122, 68]);
 
 const extents = new Map<string, number>();
 function extentOf(id: string): number {
@@ -125,10 +130,13 @@ function drawTag(t: Tag, m: Marker): SVGGElement {
   const room = w - 16 - 10 * stars;
   g.append(text(t.name, left + 7, top + 12.5, { 'font-size': 11, fill: '#fff', ...(t.name.length * 6.6 > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {}) }));
   for (let i = 0; i < stars; i++) g.append(star(w / 2 - 10 - 10 * i, top + 8.8, 5));
-  const arms: [Arm, number | null][] = army === null ? [['land', null], ['air', null], ...(m.bySea ? [['sea', null] as [Arm, null]] : [])] : armsOf(army, m.bySea);
-  arms.forEach(([arm, n], i) => {
-    const x = left + 5 + i * 55;
-    g.append(make('g', { transform: `translate(${x} ${top + 21}) scale(0.88)` }, icons[arm]()), text(n === null ? '?' : brief(n), x + 23, top + 36));
+  const counts = army === null ? null : new Map(armsOf(army, true));
+  const fields: [Field, string][] = (['land', 'air', 'sea'] as const).map((arm) => [arm, arm === 'sea' && !m.bySea ? '–' : counts === null ? '?' : brief(counts.get(arm) as number)]);
+  fields.push(['space', army === null ? '?' : `L${army.levels.space}`]);
+  fields.forEach(([field, shown], i) => {
+    const [x, y] = [left + 5 + (i % 2) * 59, top + 20 + Math.floor(i / 2) * 23];
+    const grey = field === 'sea' && !m.bySea;
+    g.append(make('g', { 'data-field': field, ...(grey ? { opacity: 0.35, style: 'filter: grayscale(1)' } : {}) }, make('g', { transform: `translate(${x} ${y}) scale(0.88)` }, icons[field]()), text(shown, x + 23, y + 15)));
   });
   return g;
 }

@@ -68,9 +68,11 @@ export interface PlayerView {
   plans: Record<WarPlan, string>;
   missiles: string;
   /** The enemy, the open offer of peace, and who stands on foreign land (null = nobody). */
-  war: { enemy: string; offer: PeaceOffer | null; abroad: string | null } | null;
+  war: { enemy: string; bySea: boolean; offer: PeaceOffer | null; abroad: string | null } | null;
   /** The own years of war weariness and the happiness points they cost. */
   weariness: { years: number; points: number };
+  /** The shares of the forces that attack, by the last order. */
+  attackShares: Record<ForceKey, number>;
   /** Food and oil that all forces with soldiers would need on the attack next year, and the oil in stock now; null at peace. */
   attackNeeds: { food: number; oil: number; oilInStock: number } | null;
   /** Orders of the last turn that were refused. */

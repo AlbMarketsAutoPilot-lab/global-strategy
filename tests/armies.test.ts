@@ -18,6 +18,7 @@ const war = (attacker: string, defender: string, front: number, bySea = false): 
 test('icons hold every force once, short numbers, and stars from the average level', () => {
   assert.deepEqual(armsOf(army(), true), [['land', 9], ['air', 6], ['sea', 112]]);
   assert.deepEqual(armsOf(army(), false), [['land', 9], ['air', 6]]);
+  assert.deepEqual(armsOf({ ...army(), attacking: { ...forces, ground: 0, drones: 1, carriers: 0 } }, true), [['land', 8], ['air', 3], ['sea', 48]], 'only those who attack are at the front');
   assert.deepEqual([0, 850, 999, 1000, 6237, 9949, 9950, 24_000, 999_499, 999_500, 12_400_000].map(brief), ['0', '850', '999', '1.0k', '6.2k', '9.9k', '10k', '24k', '999k', '1.0m', '12m']);
   assert.deepEqual([0, 1, 2, 3, 6, 10, 14, 15, 20].map((n) => starsOf(army(n, n), false)), [0, 1, 1, 2, 3, 4, 4, 5, 5]);
   assert.deepEqual([starsOf(army(3, 3, 0), false), starsOf(army(3, 3, 0), true), starsOf(army(3, 2), false)], [2, 1, 1]);
@@ -94,7 +95,12 @@ test('the page gets the enemy army only with a valid spy report, and nothing hid
   assert.deepEqual(warViews(state, 'france')[0].armies, { attacker: null, defender: null });
   assert.deepEqual(warViews(state)[0].armies.defender?.forces, hidden.forces);
 
-  w = turn({ war: { plan: 'strongDefence' }, peace: {}, spying: { counterSpying: 0.1, 'korea': 0.9 } });
+  w = turn({ war: { plan: 'fastAttack', attack: { ground: 0.5, carriers: 0 } }, peace: {}, spying: { counterSpying: 0.1, 'korea': 0.9 } });
+  if (w && w.front >= 0) assert.deepEqual([w.armies.attacker?.attacking?.ground, w.armies.attacker?.attacking?.carriers, w.armies.attacker?.attacking?.bombers], [Math.floor(seen.forces.ground / 2), 0, seen.forces.bombers]);
+  const page = playerView(state, player);
+  assert.deepEqual([page?.attackShares.ground, page?.attackShares.carriers, page?.attackShares.drones], [0.5, 0, 1]);
+  assert.ok(page?.attackNeeds && page.attackNeeds.oil === 5 * page.attackNeeds.food && page.war?.bySea);
+  assert.deepEqual([w?.armies.defender?.parts.weariness, w?.armies.defender?.parts.supplies], [null, null], 'a report says nothing about them');
   const report = countryViews(state, 'japan').find((c) => c.id === 'korea')?.report;
   assert.ok(w && report, 'the spies succeeded');
   assert.equal(w.armies.defender?.reportTurn, report.turn);
