@@ -5,13 +5,12 @@ import type { GameState } from '../src/game/state.ts';
 import { subBranchKeys, type CountryState, type SubBranchKey } from '../src/game/world-turn1.ts';
 import type { CalcEntry } from '../src/game/calclog.ts';
 import type { SpyingOrder } from '../src/game/spying.ts';
-import { position } from '../src/dev/fingerprint.ts';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 
 const get = (g: GameState, id: string): CountryState => g.countries.find((c) => c.data.id === id) as CountryState;
 const near = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${what}: ${a}, expected ${b}`);
 
-test('20 turns with random spying: every action follows formulas written here, and the first 10 turns played again are identical', () => {
+test('20 turns with random spying: every action follows formulas written here', () => {
   const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 104729 + k * 1299709) % 10007) / 10007;
   const seen = { stolen: 0, unrest: 0, cut: 0, short: 0, refused: 0, below: 0 };
   let kept: Record<string, number> = {};
@@ -89,9 +88,8 @@ test('20 turns with random spying: every action follows formulas written here, a
       Object.assign(g, { perVictim });
     },
   };
-  const play = (turns: number): string => {
+  const play = (turns: number): void => {
     thefts.clear();
-    let ten = '';
     const game = playedGame(testSeed, true, 2, orders);
     const g = game.state as GameState & { perVictim?: Record<string, number> };
     for (let t = 1; t <= turns; t++) {
@@ -106,12 +104,9 @@ test('20 turns with random spying: every action follows formulas written here, a
         if (e.result.happiness < 0) seen.below++;
       }
       for (const c of g.countries) assert.equal(c.science, Object.values(c.research.level).reduce((a, b) => a + b, 0));
-      if (t === 10) ten = position(g);
     }
-    return ten;
   };
-  const first = play(20);
+  play(20);
   console.log(JSON.stringify(seen));
   assert.ok(seen.stolen > 100 && seen.unrest > 500 && seen.cut > 20 && seen.short > 100 && seen.refused > 500, JSON.stringify(seen));
-  assert.equal(play(10), first);
 });

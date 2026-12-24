@@ -1,10 +1,10 @@
 // A conqueror and its regions as one shape on the map (Phase 12 step 6).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { map140 } from '../src/maps/map140.ts';
-import { landOf, ownerOf, partsOf, ringsIn, setOwners } from '../src/page/lands.ts';
-import { shapes } from '../src/page/shapes.ts';
-import { ringsOf, shifts, wavesOf } from '../src/page/waves.ts';
+import { map140 } from '../../src/maps/map140.ts';
+import { landOf, ownerOf, partsOf, ringsIn, setOwners } from '../../src/page/lands.ts';
+import { shapes } from '../../src/page/shapes.ts';
+import { ringsOf, shifts, wavesOf } from '../../src/page/waves.ts';
 
 const linesOf = (path: string): string[] => ringsIn(path).flatMap((ring) => ring.map((a, i) => { const b = ring[(i + 1) % ring.length]; return `${a} ${b}`; })).filter((x) => { const [a, b] = x.split(' '); return a !== b; });
 const area = (path: string): number => ringsIn(path).reduce((sum, ring) => sum + ring.reduce((n, a, i) => { const b = ring[(i + 1) % ring.length]; return n + a[0] * b[1] - b[0] * a[1]; }, 0), 0) / 2;

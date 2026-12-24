@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { map140 } from '../src/maps/map140.ts';
-import { sea140 } from '../src/maps/sea140.ts';
-import { capitals } from '../src/page/capitals.ts';
-import { ringsOf, shifts, wavesOf } from '../src/page/waves.ts';
+import { map140 } from '../../src/maps/map140.ts';
+import { sea140 } from '../../src/maps/sea140.ts';
+import { capitals } from '../../src/page/capitals.ts';
+import { ringsOf, shifts, wavesOf } from '../../src/page/waves.ts';
 
 const distance = (x: number, y: number, a: readonly number[], b: readonly number[]): number => {
   const long = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;

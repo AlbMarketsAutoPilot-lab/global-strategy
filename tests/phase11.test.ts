@@ -406,7 +406,6 @@ function mixedGame(check: boolean): Run {
 }
 
 const mixed = mixedGame(true);
-const again = mixedGame(false);
 
 test('the mixed game: every power, attempt, relation, report, theft, unrest and payment is what the model said', (t) => {
   for (let turn = 1; turn <= TURNS; turn++) mixed.game.play();
@@ -414,15 +413,6 @@ test('the mixed game: every power, attempt, relation, report, theft, unrest and 
   const least: Record<string, number> = { successes: 1000, caught: 1000, 'both caught': 10, stolen: 30, unrest: 300, 'unrest cut for money': 50, 'unrest cut at 10 points': 20, 'missions stopped': 5, 'alliance bonus': 100, 'tourism counts': 100,
     'efficiency below 100%': 100, 'spied on another ally': 5, 'spied across a sanction': 5, 'caught across a sanction': 3, 'reports of last year': 100, 'secret successes checked': 20 };
   for (const [k, n] of Object.entries(least)) assert.ok((mixed.stats[k] ?? 0) >= n, `${k}: ${mixed.stats[k] ?? 0}`);
-});
-
-test('the game played twice with one seed is identical, both logs included', () => {
-  for (let turn = 1; turn <= TURNS; turn++) again.game.play();
-  const [g, h] = [mixed.game.state, again.game.state];
-  assert.ok(JSON.stringify({ ...h, ledger: 0, calcLog: 0 }) === JSON.stringify({ ...g, ledger: 0, calcLog: 0 }));
-  assert.ok(JSON.stringify(h.ledger) === JSON.stringify(g.ledger));
-  assert.equal(h.calcLog.entries.length, g.calcLog.entries.length);
-  for (let i = 0; i < g.calcLog.entries.length; i++) if (JSON.stringify(h.calcLog.entries[i]) !== JSON.stringify(g.calcLog.entries[i])) assert.fail(`calculation ${i} differs`);
 });
 
 test('impossible orders are refused with a logged reason and change nothing', (t) => {

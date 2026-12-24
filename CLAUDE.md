@@ -32,6 +32,17 @@ Read this file at the start of every session. It is kept short on purpose.
 - Missing data values are listed for the owner, never guessed.
 - Keep answers short, concrete and in plain language. Make technical recommendations yourself, then ask for approval.
 
+## 4b. Testing (approved by the owner, 24 December 2026)
+
+**Quality and precision come first; time is saved only where nothing is lost.** If in doubt, keep the test.
+- **Always keep:** the separate models that work out every rule again, balanced totals, the four known games, rules broken on purpose, and the full suite (`npm test`) once at the end of each step, in the background, with nothing else running. While working only the touched tests.
+- **No design:** no design decisions and no tests of design, layout or screen sizes until the owner's design step. The test page shows data in the simple way used until now; for it, `npm run build:page` and the tests of its data are enough. The tests of map drawing are in `tests/design/` (`npm run test:design`) and not part of `npm test`; run them only if that code changes.
+- **Same seed, same game** is checked once, in `tests/same-game.test.ts`, with random orders for every tool, also with a log of only two turns. It fails if a rule in `src/game` never ran in it: give a new rule its orders there, never take the rule out of the check. A new phase needs no second game of its own.
+- **Rules broken on purpose:** all of them, first against the short tests of that rule; what these miss, against the long games too.
+- **Measuring:** the "before" numbers are in `docs/measured.md`; do not measure them again. After a rule change measure and replace them there. If the machine or `scripts/measure.ts` changed what is measured, measure both.
+- **Trials:** first one long game of each version, to find crashes; then 2 games each; 6 only for versions that matter for a decision. A small difference between 2 games decides nothing. Leave out versions that cannot show anything yet.
+- At the end of a step tell the owner how long all testing really took, not only the full suite.
+
 ## 5. Project documents
 
 - `docs/master-concept.md`: the master concept. Since 17 December 2026 this repository file is the only master; the old online doc is no longer used. About 94 KB: **open only the sections a step needs** (search for the heading).
@@ -439,7 +450,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - `src/page/orders.ts`: waiting orders and the forms. `src/page/view.ts` gives the page only `publicData` and valid reports of the other countries when somebody plays; with "nobody" it shows all numbers as before.
 - `src/dev/player.ts` (never used by `src/game`): the person's orders as `TestOrders`, and the test opponent of the game "with armies": 5% defence for every other country, a plan per year by a fixed calculation, an offer of tribute after two lost waves; it never attacks. ★ At war the played country counts as having its own orders, so offers wait for its answer. ★ "Spy on this country" takes half of the spying money, shared by all targets. The page allows at most 50% defence.
 - The page stops comparing fingerprints at the first order. A country can be played only in games with the test plan.
-- Tests: `tests/waves.test.ts` (`ALL_PAIRS=1` checks all neighbours) and `tests/player.test.ts`.
+- Tests: `tests/design/waves.test.ts` (`ALL_PAIRS=1` checks all neighbours) and `tests/player.test.ts`.
 
 **Step 5b (built):** no rule in `src/game` changed; the four known games have the fingerprints of step 4. Owner, 24 December 2026, after a test picture:
 - Files in `src/page`: `armies.ts` (icons, stars, where the markers stand), `army-window.ts` (after a click), `scene.ts`, `svg.ts`; `warmap.ts` draws in three parts: waves, capitals, armies.
@@ -449,7 +460,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - The enemy is "?" without a valid report: `warViews(g, viewer)` in `view.ts` then sends null. A report shows the forces before that year's battle.
 - Markers stand on both sides of the front (`front(lost)` in `wavesOf`), move into the picture together, and hide the capital names under them. ★ When the front line reaches the capital's circle, the armies wait at its edge until the fourth wave is attacked. Markers of two different wars may still cover each other (possible from step 9).
 - Scene: 2 seconds, only on the big map, only for wars that go on and had a battle. Planes for a bombing campaign, ships for the side that held land across the sea; both are public (`battle` in `WarView`). A click, zoom or move ends it; none with "reduce motion". On a phone size with a processor 4 times slower: about 17 ms a picture.
-- Tests: `tests/armies.test.ts`; 7 rules broken on purpose were all caught.
+- Tests: `tests/design/armies.test.ts` and `tests/hidden-data.test.ts`; 7 rules broken on purpose were all caught.
 
 **Step 5c (built):** peace in `peace.ts`, weariness in `wars.ts` (`wearinessStage`, end of `battleStage`) and `war-terms.ts` (`wearyPoints`, `landHolder`, `offerOf`, `offerIn`, `isDemand`); settings `war.weariness` (slowYears 5, slowPoints 1, steepPoints 4, highestYears 15, fade 0.5) and `warWeariness` per system; `longestYears` and `adapt` are gone. State: `country.warYears`. Rules in section 48. Owner, 24 December 2026:
 - A fallen capital ends the war at once and its country pays tribute (`battleStage`); step 6 must put conquest there.

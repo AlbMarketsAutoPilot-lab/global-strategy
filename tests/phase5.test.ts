@@ -409,17 +409,6 @@ const first = play(SEED, true);
 const g = first.game;
 const total = (m: ReadonlyMap<string, number>): number => [...m.values()].reduce((a, b) => a + b, 0);
 
-test('20 turns played twice with one seed are identical', () => {
-  const second = play(SEED, true);
-  assert.equal(g.turn, TURNS + 1);
-  assert.deepEqual(second.gdp, first.gdp);
-  // Piece by piece: the whole game is too long for one text.
-  assert.equal(JSON.stringify({ ...second.game, ledger: 0, calcLog: 0 }), JSON.stringify({ ...g, ledger: 0, calcLog: 0 }));
-  assert.equal(JSON.stringify(second.game.ledger), JSON.stringify(g.ledger));
-  assert.equal(second.game.calcLog.entries.length, g.calcLog.entries.length);
-  for (let i = 0; i < g.calcLog.entries.length; i++) if (JSON.stringify(second.game.calcLog.entries[i]) !== JSON.stringify(g.calcLog.entries[i])) assert.fail(`calculation ${i} differs`);
-});
-
 test('every country develops from GDP 0, and the world does better with the plan than without orders', (t) => {
   for (const c of newGame(SEED).countries) {
     assert.equal(c.gdp, 0);

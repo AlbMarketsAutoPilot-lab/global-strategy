@@ -669,16 +669,6 @@ const plain = play('plain');
 const mixed = play('mixed');
 const runs = [plain, mixed];
 
-test('20 turns played twice with one seed are identical', () => {
-  const g = mixed.game;
-  const again = play('mixed').game;
-  assert.equal(g.turn, TURNS + 1);
-  assert.equal(JSON.stringify({ ...again, ledger: 0, calcLog: 0 }), JSON.stringify({ ...g, ledger: 0, calcLog: 0 }));
-  assert.equal(JSON.stringify(again.ledger), JSON.stringify(g.ledger));
-  assert.equal(again.calcLog.entries.length, g.calcLog.entries.length);
-  for (let i = 0; i < g.calcLog.entries.length; i++) if (JSON.stringify(again.calcLog.entries[i]) !== JSON.stringify(g.calcLog.entries[i])) assert.fail(`calculation ${i} differs`);
-});
-
 test('diplomacy, relations, deals, agreements, sanctions and market shares match the formulas', (t) => {
   for (const x of runs) {
     const g = x.game;

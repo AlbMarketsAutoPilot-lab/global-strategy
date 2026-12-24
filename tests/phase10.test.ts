@@ -199,21 +199,11 @@ function mixedGame(): Run {
 }
 
 const mixed = mixedGame();
-const again = mixedGame();
 
 test('the mixed game: every order, payment, warning, debt, tax and GDP follows the formulas', (t) => {
   playChecked({ state: mixed.game, play: mixed.play });
   t.diagnostic(`turn 20: GDP and reserve ${world(mixed.game).join(' / ')}; ${JSON.stringify(mixed.stats)}`);
   for (const k of ['loanPayout', 'loanInstalment', 'loanMissed', 'row1', 'row2', 'row3', 'silentPays', 'refusedByRule', 'agreed across a sanction', 'loanPayout across a sanction', 'loanInstalment across a sanction', 'loanMissed across a sanction']) assert.ok(mixed.stats[k] > 0, `${k} happened`);
-});
-
-test('20 turns played twice with one seed are identical, both logs included', () => {
-  for (let turn = 1; turn <= 20; turn++) again.play();
-  const [g, h] = [mixed.game, again.game];
-  assert.ok(JSON.stringify({ ...h, ledger: 0, calcLog: 0 }) === JSON.stringify({ ...g, ledger: 0, calcLog: 0 }));
-  assert.ok(JSON.stringify(h.ledger) === JSON.stringify(g.ledger));
-  assert.equal(h.calcLog.entries.length, g.calcLog.entries.length);
-  for (let i = 0; i < g.calcLog.entries.length; i++) if (JSON.stringify(h.calcLog.entries[i]) !== JSON.stringify(g.calcLog.entries[i])) assert.fail(`calculation ${i} differs`);
 });
 
 test('impossible orders are refused with a logged reason and change nothing', (t) => {

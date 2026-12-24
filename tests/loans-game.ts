@@ -1,7 +1,6 @@
-// A 20-turn game with the test plan and random loans (src/dev/loan-plan.ts), played twice and checked with formulas written here
+// A 20-turn game with the test plan and random loans (src/dev/loan-plan.ts) and checked with formulas written here
 // (Phase 10). Used by two test files, so that the games without and with missed instalments run at the same time.
 import assert from 'node:assert/strict';
-import { position } from '../src/dev/fingerprint.ts';
 import { playedGame, testSeed, type LoanChoice, type PlayedGame } from '../src/dev/planned-turn.ts';
 import { basePrices } from '../src/game/prices.ts';
 import type { GameState } from '../src/game/state.ts';
@@ -238,11 +237,8 @@ export const world = (g: GameState): number[] => [g.countries.reduce((n, c) => n
 
 /** Plays the game; returns how often each loan rule was used. */
 export function loanGame(withLoans: LoanChoice, known: number[]): Record<string, number> {
-  const [game, short] = [playedGame(testSeed, true, null, withLoans), playedGame(testSeed, true, undefined, withLoans)];
-  playChecked(game, (turn) => {
-    short.play();
-    assert.ok(position(game.state) === position(short.state), `turn ${turn} differs`);
-  });
+  const game = playedGame(testSeed, true, null, withLoans);
+  playChecked(game);
   assert.deepEqual(world(game.state), known);
   const used: Record<string, number> = {};
   for (const e of game.state.calcLog.entries) if (e.rule.startsWith('loan')) used[e.rule] = (used[e.rule] ?? 0) + 1;

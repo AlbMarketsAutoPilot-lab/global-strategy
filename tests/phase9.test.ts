@@ -492,7 +492,6 @@ function mixedGame(check: boolean): Run {
 }
 
 const mixed = mixedGame(true);
-const again = mixedGame(false);
 
 test('the mixed game: every order, alliance, research point, trade and trade sector follows the rules', (t) => {
   for (let turn = 1; turn <= TURNS; turn++) mixed.play();
@@ -506,15 +505,6 @@ test('the mixed game: every order, alliance, research point, trade and trade sec
 test('a Trade alliance that runs its full time: 10 turns of free transport, 10 of the bonus from the next turn on', () => {
   assert.ok(mixed.full.length > 0);
   for (const x of mixed.full) assert.deepEqual([x.free, x.bonus], [10, 10]);
-});
-
-test('the game played twice with one seed are identical, both logs included', () => {
-  for (let turn = 1; turn <= TURNS; turn++) again.play();
-  const [g, h] = [mixed.game, again.game];
-  assert.ok(JSON.stringify({ ...h, ledger: 0, calcLog: 0 }) === JSON.stringify({ ...g, ledger: 0, calcLog: 0 }));
-  assert.ok(JSON.stringify(h.ledger) === JSON.stringify(g.ledger));
-  assert.equal(h.calcLog.entries.length, g.calcLog.entries.length);
-  for (let i = 0; i < g.calcLog.entries.length; i++) if (JSON.stringify(h.calcLog.entries[i]) !== JSON.stringify(g.calcLog.entries[i])) assert.fail(`calculation ${i} differs`);
 });
 
 test('impossible orders are refused with a logged reason and change nothing', (t) => {

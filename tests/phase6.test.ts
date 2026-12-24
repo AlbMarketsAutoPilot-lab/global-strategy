@@ -477,17 +477,6 @@ const plain = play('plain');
 const mixed = play('mixed');
 const runs = [plain, mixed];
 
-test('20 turns played twice with one seed are identical, with mixed systems, tax rates and revolts', () => {
-  const again = play('mixed').game;
-  const g = mixed.game;
-  assert.equal(g.turn, TURNS + 1);
-  // Piece by piece: the whole game is too long for one text.
-  assert.equal(JSON.stringify({ ...again, ledger: 0, calcLog: 0 }), JSON.stringify({ ...g, ledger: 0, calcLog: 0 }));
-  assert.equal(JSON.stringify(again.ledger), JSON.stringify(g.ledger));
-  assert.equal(again.calcLog.entries.length, g.calcLog.entries.length);
-  for (let i = 0; i < g.calcLog.entries.length; i++) if (JSON.stringify(again.calcLog.entries[i]) !== JSON.stringify(g.calcLog.entries[i])) assert.fail(`calculation ${i} differs`);
-});
-
 test('income = spending + change in reserve, every payment is explained, and services, infrastructure, happiness, migration and revolts match the formulas', (t) => {
   for (const r of runs) {
     assert.deepEqual(r.problems.slice(0, 20), []);
