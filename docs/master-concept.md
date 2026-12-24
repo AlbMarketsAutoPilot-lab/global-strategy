@@ -822,6 +822,8 @@ Once unlocked, always unlocked. The same thresholds apply to the AI. With 3–5%
 
 Each country has a minister per ministry (science, military, culture and others) who reports and recommends, which also serves as a guide. The reports also give advice on alliances and vassalage. Recommendations are probability-based. The AI uses the same recommendation math.
 
+**Alerts (owner, 24 December 2026; direction agreed, details open).** Like the generals in a war, a minister or counsellor (the title depends on the system of government) speaks up in a popup as soon as something in the economy, science or another area leaves its normal range, and suggests solutions. The adviser only informs; the player decides. The AI uses the same calculation. Open: the normal ranges and how many popups a turn. AI Technocracy keeps its difference: there the suggestions are applied automatically.
+
 ### 46. Systems of government
 
 At the start every player either picks a premade system or builds **My own system** by picking each rule from the full list. Both options are open to every player and to the AI from the start, so the choice is fair.
@@ -1152,6 +1154,13 @@ Great people appear at random times (seeded), not in historical order. Only peop
 Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 points; with one wonder 59.6; with an active artist 71.5 per turn. Kept steady, culture settles near 1,430. The World Wonder would cost this country 1.12 billion, about a full year of its budget.
 
 **Top-country culture bonus** (small, added together): top 20 by budget +2%, top 7 by budget +5%, top 3 by army power +3%.
+
+**New ideas for culture (owner, 24 December 2026; direction agreed, nothing decided in detail; more to be discussed).**
+
+- **Branches:** culture gets branches such as music, cinema and books. A branch can become popular in other countries. The more countries, the more the culture of its home country grows; this counts for the culture victory.
+- **Language:** plays the part that religion has in Civilization 6. A language spreads when other countries use it between them. This counts for the culture victory too, and films, songs and books succeed more easily where their language is used.
+- **Culture in a conquered country:** the people keep their own culture and are assimilated only slowly. The less they are assimilated, the more of them join an uprising (section 48).
+- **To decide:** the list of branches; real languages or one own language per country at the start (real ones favour countries that share a language); a brake, because language helps the branches and the branches help the language; how fast assimilation goes; whether popularity replaces the World Wonder as the culture victory (section 54) or joins it.
 
 ### 52. Golden and dark ages
 

@@ -335,6 +335,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5 | Capitals and waves on the test page; click a country and give war orders | 44, 48 | — | medium | Done |
 | 5b | Armies on the big map (added by the owner, 23 December 2026); starts with a test picture | 44, 48 | look of the icons, stars, numbers | medium | Done |
 | 5c | Length of war, war weariness, peace choices, no "adapt to my spies" | 13, 48 | weariness per year, fading | high | Done |
+| 5c-2 | Simple peace: one side proposes, the other answers yes or no (owner, 24 December 2026) | 48 | — | medium | |
 | 5d | Attack or stay home; extra food and oil for attackers; four groups on the map | 8, 48, 53 | supplies per soldier, loss of strength | high | |
 | 5e | Military satellites, an eighth force | 47 to 49 | price, what they see, losses in space | high | |
 | 5f | Yearly report from the generals | 41, 48 | — | medium | |
@@ -457,6 +458,14 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Trial, 6 games of 40 turns with 25 wars each: with the peace offers of the test opponent every war is over within 10 years (35% within 5; 34% with tribute, 1 of 150 by a capital), and the countries that fought have about the same GDP as without wars. If everybody refuses every peace, 47% still fight after 29 years; the first revolts come at 7 to 8 years of weariness in the democracies, 9 in autocracy, 10 in AI technocracy, 13 in the single-party state, none under military rule, and GDP is 21% lower (without weariness: no loss). So the AI (Phase 13) must accept or offer peace. Values kept.
 - Tests: `tests/peace.test.ts`, `tests/wars-game.test.ts` (model with the new offers and weariness); 26 rules broken on purpose were all caught.
 
+**Changes the owner asked for after step 5c (24 December 2026; nothing built; each is planned and approved in its step):**
+- **5c-2, peace:** the rules for offers that meet, conflict or lapse are too complicated and go. In a war each side can propose one of its options at any time; the other must answer yes or no; no = the war goes on. The computer also has to answer every proposal, so the rule "countries without orders pay tribute only after two lost waves" goes as a game rule; how the computer decides is behaviour (test opponent now, AI in Phase 13).
+- **5d, length:** with equal armies weariness, morale, happiness and food on the attacker's side must decide the war much sooner. Not so yet: in the trial of step 5c 78% of equal wars on land were undecided after 30 years, because weariness takes at most 9% of the strength in autocracy. Tune it together with the supplies.
+- **5f, generals:** the report joins what the own troops saw and what the spies found; both make the suggestions better.
+- **6, conquest:** as soon as the capital falls the waves disappear and the two countries have one border on the map.
+- **9, alliances:** in an alliance only the attacked country proposes and answers peace; its allies have no say, and when the war ends it ends for all of them.
+- **Ministers (section 45) and culture (section 51):** the owner's new ideas are noted there. Culture still has no phase; it should come before the AI (Phase 13), after a design talk with the owner.
+
 **Steps 5d to 5f (direction agreed by the owner, 24 December 2026; nothing built; numbers and details are proposed and approved in each step):**
 - Aim: a simple map with detailed calculations underneath. Reports and spies only inform; nothing decides for the player.
 - **Results to keep** (first 5 years): equal money, the capital almost never falls; 1.5 times, 55 to 61% on land; twice, about 90%; ground forces about 65 to 70% of the best armies on land.
@@ -471,7 +480,7 @@ Update this table when a step is done.
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5d (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 5c-2 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
