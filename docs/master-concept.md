@@ -1437,7 +1437,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Decisions | Sanctions, war, spying, diplomacy and trade stay with each single country |
 | Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war; the relation must be 50 first and never falls below 50 while it lasts |
 | Duty to defend | Only when the ally or vassal is attacked; it does not pass on |
-| War | Five forces, one secret war plan a year, a front in four waves with the capital last, no fixed end but war weariness (24 December 2026); atomic bombs as a deterrent (23 December 2026) |
+| War | Seven forces, one secret war plan a year, a front in four waves with the capital last; no fixed end: a war ends when a capital falls, by agreed peace, or when an army worn out by war weariness gives up (24 December 2026); atomic bombs as a deterrent (23 December 2026) |
 | Game screen | Neighbours on the big map, the world map and a view of the capital beside it; the design of the capital is open (section 44) |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
 | Independence | Only by an uprising, only for countries run by the computer |
