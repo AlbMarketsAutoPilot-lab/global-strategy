@@ -194,7 +194,7 @@ function possiblePower(state: GameState, wanted: Forces, there: (r: ResourceKey)
   }
   for (const k of forceKeys) power[k] = Math.floor(wanted[k] * share[k]);
   const people = soldiersFor(power, s);
-  if (people > free) {
+  if (people > Math.max(0, free)) { // no new power, and soldiers of the old one missing: nothing to cut
     short.push('soldiers');
     for (const k of forceKeys) power[k] = Math.floor((power[k] * Math.max(0, free)) / people);
   }

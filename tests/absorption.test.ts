@@ -175,8 +175,11 @@ test('a country with debts it took over can neither borrow nor lend; early repay
   assert.deepEqual([...checkLedger(a, g), ...checkCalcLog(b, g), ...checkLoans(g)], []);
   assert.deepEqual(paid.map((x) => [x.with, x.refusal]), [['portugal', ''], ['germany', '']]);
   assert.deepEqual(['portugal|spain' in g.loans, g.loans['germany|algeria'].owed < 200 * million - 50 * million, g.loans['germany|france'].owed > 250 * million], [false, true, true]);
-  // More than everything it owes needs only what it owes; more than it has is refused.
-  assert.match(loanPaymentStage(g, (id) => (id === 'france' ? 5000 * million : null)).map((x) => x.refusal).join(), /^(|,)$|^not enough money/);
+  // More than it has for all of them together is refused, also when it is enough for the oldest one.
+  const h = heir(400);
+  const [r] = loanPaymentStage(h, (id) => (id === 'france' ? 5000 * million : null));
+  assert.ok(get(h, 'france').money > h.loans['portugal|spain'].owed);
+  assert.equal(r.refusal, `not enough money: it has ${get(h, 'france').money}`);
 });
 
 test('a payment must name its loan when there are several, and follow the terms of that loan', () => {
@@ -189,6 +192,10 @@ test('a payment must name its loan when there are several, and follow the terms 
   assert.throws(() => calculate(g, { ...calc, loan: 'spain|morocco' }), /no loan/);
   calculate(g, { ...calc, loan: 'portugal|spain' });
   assert.equal(l.owed, 107 * million - instalmentOf(100 * million, g.settings));
-  l.borrower = 'italy';
-  assert.ok(checkLoans(g).some((x) => x.includes('is between')));
+  for (const side of ['borrower', 'lender'] as const) {
+    const right = l[side];
+    l[side] = 'italy';
+    assert.ok(checkLoans(g).some((x) => x.includes('is between')), side);
+    l[side] = right;
+  }
 });

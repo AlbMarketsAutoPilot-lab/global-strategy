@@ -601,7 +601,7 @@ The loan and then a tribute come before the fee. If the rest of a vassal's budge
 
 There is no forced membership and no independence by better indicators. A conquered country can become free again only by winning an uprising (section 48).
 
-### 29. What conquest means — Agreed (built on 24 December 2026, except the debts)
+### 29. What conquest means — Agreed (built on 24 December 2026)
 
 - The conquered country **no longer exists as a country**. Its people, territory, resources, taxes, output and everything else become part of the winner.
 - Only its memory stays: its culture, its territory and its share of the people. It is a possible country, nothing more. Under certain conditions an uprising brings it back; this is only for countries run by the computer.
@@ -618,7 +618,8 @@ There is no forced membership and no independence by better indicators. A conque
 - **Neighbours:** the winner now borders on all neighbours of the conquered country. Across the sea the nearest coast of all its parts counts.
 - **What ends:** all alliances, trade agreements, deals, sanctions, tributes, relations, spying and shared satellites of the conquered country.
 - **When a conqueror is conquered,** its regions go on to the new winner, with all the rest.
-- Until the rules of section 35.3 are built, all loans of a conquered country, given and taken, are written off.
+- **Its loans** go on under the new owner (section 35.3).
+- **Absorption after missed instalments** (section 31) works in the same way, with the same unhappiness of the region, but without the conquest penalty.
 
 ## Part VIII — Loans and debt
 
@@ -644,7 +645,12 @@ Only countries lend and borrow, each for itself. Loans carry a **fixed interest 
 - It gets a clear warning: "warning 1 of 3". It can save itself by raising its taxes or spending less.
 - One full instalment ends the row, and the count starts again at 0.
 - After **3 missed instalments in a row** the lender **absorbs** the country (section 29). For a human player the game is lost.
-- Absorption is built in the military phase, after conquest by war. Until then such a country goes on paying all it has.
+- It is absorbed at the end of that turn, **before the conquests by war** (built on 24 December 2026, to test):
+  - With several lenders, only one that has missed 3 in a row can take it. If there are several, the one it owes the most takes it (if equal, the one with the oldest loan). That lender takes over its debts to the others.
+  - If its capital falls in the same year, the lender still gets the country; the attacker gets nothing and the war ends. If lender and attacker are the same country, it counts as absorption, without a penalty.
+  - A country that is absorbed conquers nobody, even if it took a capital that year.
+  - A lender that is conquered in the same year absorbs first; then everything goes to its conqueror.
+  - A lender can be at war with a third country. That war goes on, and the front stays at the same share of the country.
 
 Example: 1,000 are owed, the instalment is 143 and the country has only 100. It pays 100: 70 of interest and 30 of the loan. It still owes 970, and this is warning 1 of 3.
 
@@ -672,13 +678,16 @@ Loans have nothing to do with war or politics. They continue to be paid under th
 
 A loan does not hinder an alliance or a vassalage, and neither changes a loan. Only a vassal's fee has to wait for the loan (section 26).
 
-### 35.3 Conquest of a country with debt — Agreed (details in the military phase)
+### 35.3 Conquest of a country with debt — Agreed (built on 24 December 2026, to test)
 
 1. The winner takes over the debt of the conquered country and cannot refuse. It pays the lender by the same terms.
 2. A debt taken over like this is the only exception to the one-open-loan rule.
 3. If the winner misses its instalments, the normal rules hold: after 3 in a row the lender absorbs it.
 4. If the conquered country owed money to the winner, that debt is gone.
-5. What others owed the conquered country, they now owe the winner.
+5. What others owed the conquered country, they now owe the winner. Their count of missed instalments goes on.
+6. So a country can have several debts, also two to the same lender and to countries that are not its neighbours. The oldest is paid first and in full, then the next; early repayments work the same way. Until all are repaid it can neither borrow nor lend.
+7. A debt taken over starts with no missed instalments, because the winner has missed none. Unpaid interest stays owed.
+8. Open offers, and loans that are agreed but not paid out yet, lapse.
 
 ### 35.4 Loan terms — Agreed
 
@@ -1509,7 +1518,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Game screen | Neighbours on the big map, the world map and a view of the capital beside it; the design of the capital is open (section 44) |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
 | Independence | Only by an uprising, only for countries run by the computer |
-| Loans | Only between neighbouring countries; fixed rate; one open loan per country; paid before everything else |
+| Loans | Only between neighbouring countries; fixed rate; one open loan per country, except debts taken over by a conquest; paid before everything else |
 | Missed instalment | The country pays all it has; the rest stays owed with interest; warnings 1 and 2, absorbed at 3 in a row |
 | AI | Randomized models plus dynamic decisions; makes alliances on calculated advantage |
 | Victory | Multiple measurable rankings |

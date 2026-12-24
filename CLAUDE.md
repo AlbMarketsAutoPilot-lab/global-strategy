@@ -246,14 +246,14 @@ Rules:
 - **Offer and answer (stage 6):** ★ either side proposes an amount, the terms are fixed; the other answers in the same turn or the next, then the offer lapses. ★ Countries without their own orders never propose and refuse everything; their instalments are paid automatically. At most 30% of the latest GDP. ★ A lender promises at most its national income, open offers included; ★ one open offer between two countries.
 - **Terms:** 7% a year on what is still owed, 10 equal instalments (14.24% of the loan, 142% in total). ★ Instalment rounded up, interest rounded down, the last payment settles the rest; the power is calculated by repeated multiplication, not with `**`. ★ Early repayment at any time, without a penalty; the instalment stays the same.
 - **Stage 2 order:** inflation, system, taxes, instalments, early repayments, new loans paid out, then the departments. Efficiency takes nothing. ★ If the lender no longer has the full amount, the loan lapses. ★ Money that arrives in one of these three parts does not count for payments of the same part.
-- **Missed instalment:** the borrower pays everything it has; ★ interest first (older unpaid interest, then this turn's), then the loan; unpaid interest joins the debt and bears interest too; ★ the payment asked is never below the interest of the turn. The log gives "warning 1 of 3", then 2. One full instalment sets the count to 0. From 3 in a row the log says that the lender may absorb it; until Phase 12 the loan simply goes on.
+- **Missed instalment:** the borrower pays everything it has; ★ interest first (older unpaid interest, then this turn's), then the loan; unpaid interest joins the debt and bears interest too; ★ the payment asked is never below the interest of the turn. The log gives "warning 1 of 3", then 2. One full instalment sets the count to 0. After 3 in a row the lender absorbs it at the end of the turn (Phase 12, step 7).
 - **Income:** a loan and its repayment are no income: not in GDP, taxes or national income (`lateMoney` in `budget.ts`). Interest counts in the lender's next national income.
 
 Code: terms and moves in `src/game/loan-terms.ts` (`paymentOf`, `earlyPayment`, `repayMoves`; no imports of `calclog.ts`), orders and stages in `src/game/loans.ts` (`loanPaymentStage` in stage 2, `loanStage` last in stage 6, `checkLoans` at the end of every turn); setting `loans` (`absorbAfter` 3). Stored in `state.loans` by `<lender>\|<borrower>` (1 = offer or request, 2 = agreed, 3 = running) with `owed`, `interest` (the unpaid interest inside `owed`) and `missed` (in a row); value addresses `world.loans.<key>`, `.owed`, `.interest`, `.missed`. `calculate` accepts loan money without a department only by the rules `loanPayout`, `loanInstalment`, `loanMissed` and `loanRepayment`, if the moves are exactly those of the terms, and sets the three values itself. The instalment has its own rounding up, because `roundUp` in `use.ts` ignores small parts of amounts above about a billion.
 
 Tests: `src/dev/loan-plan.ts` gives random orders; `playedGame(seed, true, keep, true)` plays with them (turn 20: 8,888 / 306, nothing missed), `playedGame(seed, true, keep, 'disasters')` also takes most of the money of random borrowers (8,728 / 317; 67 loans, 113 missed instalments, up to 9 in a row). `tests/loans-game.ts` checks both with formulas written separately, taxes and GDP included; `tests/phase10.test.ts` adds a game with sanctions, low taxes, countries without orders and impossible orders (`TestOrders` in `planned-turn.ts`).
 
-Waiting (Phase 12): absorption, the winner taking over a debt; after the loan come tribute, vassal fee and upkeep, in this order. Phase 13: when the AI lends, borrows and repays early (its limit of 10% of the budget means loans of about 14% of GDP). Also the dark age after a missed instalment (section 52) and the financial crisis without new loans (53.2). A loan does not raise GDP with the test plan; keep 7% and look again when armies and the AI exist.
+Waiting (Phase 12): after the loan come tribute, vassal fee and upkeep, in this order. Phase 13: when the AI lends, borrows and repays early (its limit of 10% of the budget means loans of about 14% of GDP). Also the dark age after a missed instalment (section 52) and the financial crisis without new loans (53.2). A loan does not raise GDP with the test plan; keep 7% and look again when armies and the AI exist.
 
 Update this table when a step is done.
 
@@ -343,7 +343,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 5e-4 | Balance: quality of life, fair score, border policy, measuring tool (added by the owner, 24 December 2026; trials in section 6m) | 8, 13, 45, 54 | power 0.1, happiness, cost of fast immigration | high | Done |
 | 5f | Yearly report of the Minister of Defence in years of war, and his emergencies | 41, 45, 48 | limits of the advice | medium | Done |
 | 6 | Conquest by war | 21, 27 to 29, 48 | ground forces needed, unhappiness of the region | high | Done |
-| 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | |
+| 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | Done |
 | 8 | Atomic bombs | 47 to 49 | all | high | |
 | 9 | Military alliance, duty to defend, several enemies | 21 to 23, 48 | research bonus | high | |
 | 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | |
@@ -570,10 +570,10 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
   So the advice helps most the side that is not clearly stronger; spies add little to the plan, because the plan itself stays secret for next year.
 
 **Step 6 (built):** `src/game/conquest-terms.ts` (what changes and what it costs; only calculations) and `conquest.ts` (`conquestStage`, the very last part of stage 9); setting `war.conquest` (`regionUnhappiness` 40, `relationPenalty` 5, `penaltyTurns` 10). Rules in sections 29 and 48. Owner, 24 December 2026:
-- `battleStage` leaves a war with the front at ±1 (no more battles, nobody gives up); at the end of the same turn `conquestStage` makes one country of two. Absorption (step 7) must come to the same place, before the wars.
+- `battleStage` leaves a war with the front at ±1 (no more battles, nobody gives up); at the end of the same turn `conquestStage` makes one country of two. Absorption (step 7) is in the same place, before the wars.
 - State: `state.conquered` by country id: `by` (owner now), `conqueror`, `turn`, `byWar`, `share` of the owner's people without its own former regions; value address `world.conquered.<id>` = the share. Conquered countries are gone from `state.countries`: never use an index or 140, and read an id from last turn's log through `heirOf(state, id)`.
 - One `calculate` call, rule `conquest`, subject = the winner. `calclog.ts` accepts its money without a department only if the moves are exactly `conquestMoves`, and `checkCalcLog` demands that every amount of the loser (`isAdded`) went to 0; its choices and rates end with it.
-- ★ No garrison: the ground forces needed are those of the waves (1 unit per 2,000 people). ★ The unhappiness comes at once and does not fade until culture is built. ★ Penalties add up, also with −50 for a war or a sanction; only own conquests by war count (`conquestPenalty`), not regions that came along. ★ The army is disbanded, satellites go to the winner. ★ Until step 7 all loans of the loser are written off ("loan written off after a conquest").
+- ★ No garrison: the ground forces needed are those of the waves (1 unit per 2,000 people). ★ The unhappiness comes at once and does not fade until culture is built. ★ Penalties add up, also with −50 for a war or a sanction; only own conquests by war count (`conquestPenalty`), not regions that came along. ★ The army is disbanded, satellites go to the winner.
 - Strike, unemployment, services and missing food are averages of both; the winner's data are added up from `countries140` (`dataWith`), neighbours are worked out again (`neighboursOf`), across the sea with the nearest coast of all parts (`coastBetween`).
 - Others: spying shares on the loser move to `actions`, own diplomacy shares are split over the other targets, thefts are forgotten.
 - Yearly report: `conquests`, `regions` (with the penalty of next year), the end of the war; input `regions` of `happiness`, `conquest` of `relation`. `valueAt` gives 0 for a conquered country.
@@ -596,6 +596,39 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 | World GDP, billion | 10,674 and 10,985 | 10,794 and 10,967 |
 
   Conquest changes little, because these games have only one round of wars. How fast one country swallows others is trial 2, after step 7.
+
+**Step 7 (built):** `absorbed` conquests in `conquest.ts` (`dueLoan`, first in `conquestStage`), `loansAfter` in `conquest-terms.ts`, `loansOf` and `keyOf` in `loan-terms.ts`; no new setting and no new state field. Rules in sections 31 and 35.3. Owner, 24 December 2026:
+- ★ A loan keeps its key `<lender>|<borrower>` for ever: it names the two that made it. Only `lender` and `borrower` change. So always read these two, never the key; `checkLoans` compares them through `heirOf`. Step 12 (uprisings) must solve one case: a freed country could make a loan with the same key as an old one that still runs.
+- `openLoanOf` gives the oldest loan, `loansOf` all of them, the oldest first (turn of the offer). A loan calculation names its loan with `loan: <key>` when the country has several.
+- ★ The oldest loan is paid first and in full, then the next; early repayments too. ★ Until all are repaid the country neither borrows nor lends.
+- ★ A debt taken over starts with 0 missed instalments; a borrower whose lender is conquered keeps its count. ★ Offers and loans not paid out yet lapse.
+- ★ Several lenders at 3 in a row: the one it owes the most in all, if equal the oldest loan. ★ A capital that falls in the same year counts for nothing. ★ The war of an absorbed country ends without a winner; a war of the lender goes on with the same front. ★ The region's unhappiness counts, the penalty does not (`byWar` 0).
+- Log: the rule `conquest` with the inputs `missed` and `owed` for an absorption (`sinceTurn` and `front` only with a war); results `debts`, `credits`, `debtsGone`. Moves: "debt taken over after a conquest", "debt between winner and loser is gone". Yearly report: `loans` (with `from` = the conquered country that made it), `conquests` with `byWar`.
+- Page: "Loans" with warnings in the own window; the game "Test plan, with loans and missed payments" (random loans, also for the played country, `disasters` in `TestOrders`); "You have lost" says why. The page has no loan orders yet.
+- The four known games: with the plan, without orders and with loans exactly as after step 6 (f978bbc275ad9c9c, bce2647dc7ee96ce, a061893899a294a0; nothing had to be taken out). With disasters the rule itself changes the game: with `absorbAfter` very high it is exactly as after step 6 (78c5791a8ee91f85); now it is 6e4cb6761896e063, 8,404 / 314, and 20 countries are absorbed. Compare step 8 with these.
+- Tests: `tests/absorption.test.ts`, `tests/conquest.test.ts`, `tests/loans-game.ts` and `tests/phase10.test.ts` (their separate models now have absorption); 33 rules broken on purpose were all caught, two of them only after the tests were made stricter.
+- Fixed on the way: a country with no money for new forces and too few soldiers for the old ones stopped the game with an error (0 ÷ 0 in `possiblePower` in `forces.ts`). It changes no known game.
+- Measured with `scripts/measure.ts` before and after: every number of the usual games is the same (section 6m and step 6), because they have no loans.
+
+**Trial 2 (after step 7; no value changed):** `node scripts/measure.ts … --only=rounds --turns=100 --runs=6`: the worst case, in which every country has an army and, whenever it is free, attacks its weakest neighbour if it has 1.5 times its GDP and 1.5 times its army; also random loans. Average of 6 games of 100 turns:
+
+| | Now (first war turn 11) | First war turn 1 | Unhappiness 80 | Unhappiness 120 | Penalty 15 or 30 |
+|---|---|---|---|---|---|
+| Wars / conquered countries | 868 / 95 | 935 / 100 | 828 / 96 | 841 / 96 | 868 / 95 |
+| Countries left after 25 / 50 / 100 turns | 84 / 64 / 45 | 83 / 59 / 40 | 84 / 62 / 44 | 84 / 64 / 44 | 84 / 64 / 45 |
+| Largest country, share of GDP (highest game) | 24% (34%) | 24% (28%) | 25% (32%) | 24% (26%) | 24% (34%) |
+| Most regions of one country | 13 | 17 | 14 | 15 | 13 |
+| Revolts, of them conquerors | 68, 55 | 76, 60 | 69, 51 | 78, 57 | 68, 55 |
+| Happiness of conquerors at the end | −8 | −6 | −28 | −41 | −8 |
+| Empty turns (boredom) | 4.6% | 4.4% | 3.6% | 3.0% | 4.7% |
+| Lead changes / different leaders (excitement) | 46 / 19 | 62 / 24 | 51 / 20 | 53 / 19 | 52 to 54 / 22 |
+| Small countries in the top 10 (fairness) | 3.7 | 3.0 | 4.0 | 3.7 | 3.8 to 4.0 |
+| World GDP, billion | 13,776 | 13,604 | 11,757 | 10,597 | 13,776 |
+
+- Nobody swallows the world: the largest country has 24% of world GDP after 100 turns of permanent war (17% after 40 turns of peace). Only one war in nine ends with a conquest.
+- More unhappiness does not slow conquest; it only costs world GDP (−15% and −23%). The penalty cannot be judged before the AI reacts to relations.
+- Before step 7 the same games gave the same picture (45 countries left, largest 25%). Nobody missed an instalment in them. In two games of 40 turns with `disasters` about 45 countries were absorbed; the largest country had 18% and 37% of world GDP (19% and 20% without absorption). The 37% is India, which absorbed China: size does not protect a country that cannot pay.
+- Recommended: keep 40, 5 points for 10 turns, turn 11 and 3 missed instalments. In this worst case more than half of all countries are gone by turn 50, and section 6m allows at most 10% of the played ones, so the AI (Phase 13) must attack much less often.
 
 **Satellite requests (owner, 24 December 2026): not built, look again in Phase 13.** Today only the owner of satellites can offer its view. The idea: any country may ask an owner for it, as a gift or for a price. The owner's two concerns: the AI could flood the market with information, and a human player could get 50 or more requests a turn. Possible limits, not approved and only testable with the AI: one open request per country in the whole world; no popup, only the best three in the satellite window, an automatic no for the rest; the AI asks only at war or with a much stronger neighbour. Also open: the minister's report says "our satellites" even when the view comes from another country.
 
@@ -621,7 +654,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 | Fair choices | each of 4 profiles wins 20 to 30% | each of the 6 systems wins 8 to 30%; no kind of victory more than 40% | market democracy +8% GDP |
 | Skill counts | the hard robot beats the easy one in 88 to 95% | the strong AI beats the weak one with the same country in at least 85% | — |
 | Never stuck | stuck-state checker, longest blocked streak 2 turns | every country always has a useful order; at most 2 blocked turns in a row | — |
-| Out of the game | "go home" counted | at most 10% of played countries conquered before turn 50 | needs step 6 |
+| Out of the game | "go home" counted | at most 10% of played countries conquered before turn 50 | needs the AI; worst case 54% (section 6l, trial 2) |
 | Every tool is used | robots pay for 39 to 59% of trips | each main tool (trade, alliances, loans, spies, satellites, war) used in at least 20% of games | — |
 
 - Method, as in KAJ: on a temporary copy, never in the game itself; every rule change is measured before and after; a good result is confirmed with new seeds. At least 100 games for each line (a share is then accurate to about ±10 points), in the background.
@@ -685,7 +718,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 7 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 8 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

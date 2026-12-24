@@ -149,6 +149,14 @@ test('existing power has the first claim on the soldiers', () => {
   assert.equal(missing.c.forces.ground, 60); // stays, nothing new
 });
 
+test('no money for new power and too few soldiers for the old one: nothing is claimed or built', () => {
+  const { g, c } = barracks('france', 0, 100, null);
+  Object.assign(c.forces, { ground: 5000, destroyers: 50 });
+  assert.deepEqual(forcesClaim(g, c, {}), {});
+  buildForces(g, c);
+  assert.deepEqual([c.forces.ground, c.forces.destroyers], [5000, 50]);
+});
+
 test('upkeep is 10% of the list price; with too little money all forces shrink by the same share', () => {
   const { g, c } = barracks('spain', 0, 0, null);
   army(g, c, { ground: 1000, bombers: 500, drones: 200, destroyers: 7 });

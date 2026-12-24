@@ -4,7 +4,7 @@ One country can lend money to a neighbour. The rules are in the master concept, 
 - at most 30% of the borrower's GDP, 7% a year, 10 equal instalments (142% in total), early repayment without a penalty;
 - one open loan per country; a lender promises at most its national income;
 - instalments come first, right after the taxes. Who cannot pay pays all it has; the rest stays owed with interest and it gets a warning;
-- after 3 missed in a row the lender may absorb the country. Until Phase 12 the log only says so and the loan goes on.
+- after 3 missed in a row the lender absorbs the country at the end of the turn (built in Phase 12, step 7).
 
 Orders come only from tests until players and the AI exist. Checked by `npm test`: 490 tests, all passing on 23 December 2026.
 
