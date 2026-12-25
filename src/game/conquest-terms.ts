@@ -193,6 +193,7 @@ export function conquestSets(state: GameState, winner: string, loser: string): {
     if (frontsOf(state, enemy).every((f) => f.war.attacker === loser || f.war.defender === loser)) set(`${enemy}.warPlan`, 0, countryIn(state, enemy).warPlan);
   }
   const its = (pair: string): boolean => pair.split('|').includes(loser);
+  for (const [k, q] of Object.entries(state.warQuestions)) if (its(k) || q.target === loser) sets.push({ address: `world.warQuestions.${k}`, value: 0 });
   for (const [k, r] of Object.entries(state.relations)) if (its(k)) set(`world.relations.${k}`, 0, r);
   for (const [k, d] of Object.entries(state.deals)) if (d.seller === loser || d.buyer === loser) sets.push({ address: `world.deals.${k}`, value: 0 });
   for (const what of ['agreements', 'sanctions', 'satelliteShares', 'civilShares'] as const) for (const k of Object.keys(state[what])) if (its(k)) sets.push({ address: `world.${what}.${k}`, value: 0 });

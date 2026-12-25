@@ -2,7 +2,7 @@
 // Whole games with many of them against separate models: wars-game.test.ts and atomic-bombs-game.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AllianceType } from '../src/game/alliance-terms.ts';
+import { allyOf, type AllianceType } from '../src/game/alliance-terms.ts';
 import { allianceStage } from '../src/game/alliances.ts';
 import { calculate } from '../src/game/calclog.ts';
 import { conquestStage } from '../src/game/conquest.ts';
@@ -41,6 +41,11 @@ function ally(g: GameState, a: string, b: string, type: AllianceType = 'military
 const declare = (g: GameState, from: string, to: string): string => declareStage(g, (id) => (id === from ? to : null))[0].refusal;
 const warOf = (g: GameState, a: string, d: string): War => g.wars[`${a}|${d}`];
 const order = (g: GameState, plans: Record<string, WarOrder>): Record<string, string> => Object.fromEntries(warOrderStage(g, (id) => plans[id] ?? null).map((r) => [r.countryId, r.refusal]));
+/** The military ally has said yes to this attack last year (step 9c). */
+function agreed(g: GameState, asker: string, target: string): void {
+  const by = allyOf(g, asker, 'military') as string;
+  g.warQuestions[`${asker}|${by}`] = { asker, ally: by, target, askedTurn: g.turn - 1, answeredTurn: g.turn - 1, status: 2 };
+}
 /** The game lets only one country attack another at a time (step 9b). These tests let several, so that a country has many fronts. */
 const several = { ...settings, war: { ...settings.war, attackersAtOnce: 9 } } as unknown as Settings;
 /** Peru attacks Chile, whose military ally is Argentina, and it is the start of turn 12. */
@@ -119,14 +124,15 @@ test('the duty to defend: the military ally joins at once, only if the alliance 
   assert.equal(declare(h, 'bolivia', 'peru'), '');
   assert.equal(declare(h, 'peru', 'chile'), '', 'an attacked country may declare a war of its own');
   assert.equal(declare(h, 'peru', 'ecuador'), 'a country can lead only 1 war of its own at a time');
+  agreed(h, 'argentina', 'bolivia');
   assert.equal(declare(h, 'argentina', 'bolivia'), '', 'a helper may declare its own war');
 });
 
-test('an ally that attacks another ally of mine loses its alliance with me, whatever the types; an old peace ends when a helper joins', () => {
+test('an ally that attacks another ally of mine loses its alliance with me, whatever the types, except a Military alliance; an old peace ends when a helper joins', () => {
   const g = newGame(1);
   g.turn = 11;
   ally(g, 'chile', 'argentina', 'trade');
-  ally(g, 'peru', 'bolivia', 'military');
+  ally(g, 'peru', 'bolivia', 'trade');
   ally(g, 'chile', 'bolivia', 'research');
   assert.equal(declare(g, 'peru', 'chile'), '');
   assert.deepEqual(Object.keys(g.alliances).sort(), ['argentina|chile', 'bolivia|chile']);
@@ -147,6 +153,7 @@ test('the split: by the armies of the enemies in round numbers, or by order; shi
   assert.equal(declare(g, 'bolivia', 'chile'), '');
   const split = armySplit(g, 'chile');
   near(split.peru, 6000 / 8000); near(split.bolivia, 2000 / 8000);
+  agreed(g, 'argentina', 'bolivia');
   assert.equal(declare(g, 'argentina', 'bolivia'), '', 'now the helper has a war of its own');
   // It helps Chile against both, Bolivia's army counts at each of its fronts; no least share any more.
   const three = armySplit(g, 'argentina');
@@ -154,7 +161,7 @@ test('the split: by the armies of the enemies in round numbers, or by order; shi
   near(armySplit(g, 'argentina', { bolivia: 0.9 })['peru|chile'], 0.075);
   assert.equal(order(g, { chile: { plan: 'strongDefence', fronts: { peru: { army: 0.9 } } } }).chile, '');
   const at = (id: string, key: string) => unitsAt(g, id, { ...get(g, id).forces }, frontsOf(g, id).find((f) => f.key === key) as never);
-  assert.deepEqual([at('chile', 'peru').ground, at('chile', 'bolivia').ground], [2700, 300]);
+  assert.deepEqual([at('chile', 'peru').ground, at('chile', 'bolivia').ground, at('chile', 'argentina|bolivia').ground], [2700, 150, 150], 'Chile also fights beside Argentina against Bolivia');
   // Ships go to the war across the sea in full.
   const [a, b] = (() => { const s = newGame(1, several); const c = s.countries.find((x) => x.data.coastal && x.landNeighbours.length > 0 && x.seaNeighbours.length > 0) as CountryState; return [c, s]; })();
   b.turn = 11;
@@ -180,7 +187,7 @@ test('orders for single fronts: a plan and a part of the army each; what is impo
   assert.equal(say('chile', { plan, bombs: 1 }), 'the order must say which enemy');
   assert.equal(say('chile', { plan, bombs: { argentina: 1 } }), 'argentina is no enemy');
   assert.equal(say('chile', { plan, bombs: { peru: 1, bolivia: 2 } }), 'only 2 atomic bombs are there');
-  assert.equal(say('argentina', { plan, fronts: { 'peru|chile': { army: 0.3 }, 'bolivia|chile': { army: 0.19 } } }), 'a helper must send at least 50% of its forces');
+  assert.equal(say('argentina', { plan, fronts: { 'peru|chile': { army: 0.3 }, 'bolivia|chile': { army: 0.19 } } }), 'whoever fights beside an ally must send at least 50% of its forces');
   assert.equal(say('argentina', { plan, fronts: { 'peru|chile': { attack: { ground: 1.1 } } } }), 'the share of ground that attacks must be from 0 to 1: 1.1');
   assert.equal(say('argentina', { plan, fronts: { 'peru|chile': { plan: 'fastAttack' } } }), 'chile chooses the plan of its war');
   assert.equal(say('argentina', { plan, fronts: { 'peru|chile': { army: 1 } } }), '');
@@ -214,7 +221,7 @@ test('peace: only the two decide, the helper goes home with 10 turns without war
   const g = helped();
   warOf(g, 'peru', 'chile').front = 0.6;
   const said = peaceStage(g, (id) => (id === 'argentina' ? { offer: [{ to: 'peru', tribute: true }] } : null));
-  assert.equal(said.find((r) => r.countryId === 'argentina')?.refusal, 'only the attacker and the attacked country decide on peace, not who helps');
+  assert.equal(said.find((r) => r.countryId === 'argentina')?.refusal, 'only the attacker and the attacked country decide on peace, not their allies');
   get(g, 'argentina').warPlan = 3;
   makePeace(g, warOf(g, 'peru', 'chile'), 'chile', 'chile', 'test');
   assert.deepEqual(g.wars, {});
@@ -392,6 +399,7 @@ test('a peace holds also while the two still face each other in the war of an al
   // Argentina helps Chile against Bolivia and attacks Bolivia itself; after their own peace it still helps, but nobody can declare that war again.
   const g = helped();
   assert.equal(declare(g, 'bolivia', 'chile'), '');
+  agreed(g, 'argentina', 'bolivia');
   assert.equal(declare(g, 'argentina', 'bolivia'), '');
   makePeace(g, warOf(g, 'argentina', 'bolivia'), null, 'bolivia', 'test');
   assert.equal(warOf(g, 'bolivia', 'chile').helping, 1);

@@ -93,8 +93,25 @@ export interface War {
   helper: string;
   /** 1 = it still helps; 0 = nobody does. */
   helping: number;
+  /** The military ally of the attacker that said yes to this attack (step 9c), a country id, or ''; never changes. */
+  supporter: string;
+  /** 1 = it fights beside the attacker, to the end of the war; 0 = nobody does, or it is no country any more. */
+  supporting: number;
   /** 1 = the army of the attacker has been on the attack in a battle (step 9b). */
   attacked: number;
+}
+
+/** A country asks its military ally to attack another country together (war-questions.ts, section 48), before it declares the war. */
+export interface WarQuestion {
+  /** Country ids: who asks whom about an attack on whom. */
+  asker: string;
+  ally: string;
+  target: string;
+  askedTurn: number;
+  /** 0 = not answered. */
+  answeredTurn: number;
+  /** 1 = open, 2 = yes, 3 = no (removed the next year); one that is over is removed. */
+  status: number;
 }
 
 /** The years after a war in which the two cannot attack each other (peace.ts, section 48). */
@@ -186,8 +203,11 @@ export interface GameState extends WorldState {
    *  Value addresses world.sanctions.<key> = the status. */
   sanctions: Record<string, Sanction>;
   /** Wars by "<attacker>|<defender>", country ids (wars.ts). Empty at the start. Value addresses world.wars.<key> = the status, and
-   *  .front, .winner, .offer and .helping. */
+   *  .front, .winner, .offer, .helping and .supporting. */
   wars: Record<string, War>;
+  /** Questions to a military ally about a common attack by "<asker>|<ally>" (war-questions.ts). Empty at the start. Value addresses
+   *  world.warQuestions.<key> = the status. */
+  warQuestions: Record<string, WarQuestion>;
   /** Peace after a war by "<first>|<second>", the oldest first (peace.ts). Empty at the start. Value addresses world.peaces.<key> = the turns
    *  left, and .missed. */
   peaces: Record<string, Peace>;
@@ -213,5 +233,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, peaces: {}, conquered: {}, bombings: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, warQuestions: {}, peaces: {}, conquered: {}, bombings: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

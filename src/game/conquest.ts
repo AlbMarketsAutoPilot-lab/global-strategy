@@ -11,17 +11,19 @@ import type { GameState, Loan, War } from './state.ts';
 import { calculate } from './calclog.ts';
 import { conquestMoves, conquestRule, conquestSets, dataWith, loansAfter, neighboursOf, regionsOf } from './conquest-terms.ts';
 import { loansOf } from './loan-terms.ts';
-import { endHelp } from './peace.ts';
-import { hasFallen, helperOf, lostShare, oldestWar } from './war-terms.ts';
+import { endHelp, endSupport } from './peace.ts';
+import { hasFallen, helperOf, lostShare, oldestWar, supporterOf } from './war-terms.ts';
 import { settleWars, warsNow } from './war-results.ts';
 
 /** Makes one country part of another: after the war between them, or because of missed instalments (`absorbed`). One logged "conquest"
  *  calculation; then the loser leaves the list of countries. */
 function conquer(state: GameState, winner: string, loser: string, absorbed: { missed: number; owed: number } | null = null): void {
-  // Its helpers go home, and it helps nobody any more (step 9).
+  // The allies beside it and beside its enemies go home, and it fights beside nobody any more (steps 9 and 9c).
   for (const w of Object.values(state.wars)) {
-    if (w.attacker === loser || w.defender === loser) endHelp(state, w, `${loser} is no country any more`, w.attacker !== loser);
-    else if (helperOf(w) === loser) endHelp(state, w, `${loser} is no country any more`, false);
+    const why = `${loser} is no country any more`;
+    if (w.attacker === loser || w.defender === loser) { endHelp(state, w, why, loser); endSupport(state, w, why, loser); }
+    else if (helperOf(w) === loser) endHelp(state, w, why, loser);
+    else if (supporterOf(w) === loser) endSupport(state, w, why, loser);
   }
   const wars = Object.entries(state.wars).filter(([, w]) => w.attacker === loser || w.defender === loser);
   const war = wars.find(([, w]) => w.attacker === winner || w.defender === winner) ?? wars[0];

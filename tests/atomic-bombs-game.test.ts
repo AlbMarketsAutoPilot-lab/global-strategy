@@ -31,8 +31,10 @@ test('14 turns with atomic bombs follow a model written here', () => {
   let orders = new Map<string, Record<string, number>>();
   /** All wars in which a country fights, and in them its enemies; the helper is only on the side of the attacked one. */
   const helps = (w: War): string => (w.helping === 1 ? w.helper : '');
-  const warsOf = (g: GameState, id: string): War[] => Object.values(g.wars).filter((w) => [w.attacker, w.defender, helps(w)].includes(id));
-  const rivals = (g: GameState, id: string): string[] => [...new Set(warsOf(g, id).flatMap((w) => (w.attacker === id ? [w.defender, helps(w)] : [w.attacker])).filter((x) => x !== ''))];
+  /** The attacker, and the ally beside it (step 9c). */
+  const attackersIn = (w: War): string[] => (w.supporting === 1 ? [w.attacker, w.supporter] : [w.attacker]);
+  const warsOf = (g: GameState, id: string): War[] => Object.values(g.wars).filter((w) => [...attackersIn(w), w.defender, helps(w)].includes(id));
+  const rivals = (g: GameState, id: string): string[] => [...new Set(warsOf(g, id).flatMap((w) => (attackersIn(w).includes(id) ? [w.defender, helps(w)] : attackersIn(w))).filter((x) => x !== ''))];
   let expected = new Map<string, Record<string, number>>();
   /** Wars whose helper leaves this year, because the attacked country struck first, and those where it stays. */
   let leaves: string[] = [];
@@ -75,11 +77,12 @@ test('14 turns with atomic bombs follow a model written here', () => {
         orders.set(id, bombs);
         count('two targets', Object.keys(bombs).length > 1); count('several wars', wars.length > 1);
         // Every front has its own plan; a helper only defends.
-        const fronts = Object.fromEntries(wars.map((w) => (helps(w) === id ? [`${w.attacker}|${w.defender}`, {}] : [w.attacker === id ? w.defender : w.attacker, home(w) ? { plan: 'strongDefence' as const, attack: Object.fromEntries(FORCES.map((k) => [k, 0])) } : { plan: 'fastAttack' as const }])));
+        const fronts = Object.fromEntries(wars.map((w) => (helps(w) === id || (w.supporting === 1 && w.supporter === id) ? [`${w.attacker}|${w.defender}`, {}] : [w.attacker === id ? w.defender : w.attacker, home(w) ? { plan: 'strongDefence' as const, attack: Object.fromEntries(FORCES.map((k) => [k, 0])) } : { plan: 'fastAttack' as const }])));
         return { plan: 'strongDefence', fronts, bombs };
       };
     },
     afterWarOrders: (_g, results) => { for (const r of results) assert.equal(r.refusal, ''); },
+    questions: (g) => (id) => { const i = g.countries.findIndex((c) => c.data.id === id); const n = g.countries[i].landNeighbours[0]; return { ...(n !== undefined && pick(g.turn, i, 12) < 0.7 ? { ask: n.id } : {}), answer: pick(g.turn, i, 13) < 0.95 }; },
     declare: (g) => {
       built = new Map();
       for (const c of g.countries) {
@@ -95,7 +98,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
       }
       return (id) => {
         const i = g.countries.findIndex((c) => c.data.id === id);
-        return g.turn >= 3 && pick(g.turn, i, 7) < 0.25 ? g.countries[i].landNeighbours[0]?.id ?? null : null;
+        return g.turn >= 3 && (pick(g.turn, i, 7) < 0.25 || Object.values(g.warQuestions).some((q) => q.asker === id && q.status === 2)) ? g.countries[i].landNeighbours[0]?.id ?? null : null;
       };
     },
     spying: (g) => (id) => { const c = find(g, id); return g.turn === 4 && c.landNeighbours[0] !== undefined ? { counterSpying: 1, [c.landNeighbours[0].id]: 5 } : null; },
@@ -111,7 +114,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
       const lost = (id: string, attacked: boolean): number => Object.values(g.wars).reduce((n, w) => n + (w.defender === id ? Math.max(0, w.front) : w.attacker === id && !attacked ? Math.max(0, -w.front) : 0), 0);
       const wars = Object.values(g.wars).filter((w) => w.sinceTurn < g.turn && lost(w.attacker, false) < 1 && lost(w.defender, false) < 1);
       const foes = new Map<string, Set<string>>();
-      for (const w of wars) for (const x of [w.defender, helps(w)]) if (x !== '') { foes.set(x, (foes.get(x) ?? new Set()).add(w.attacker)); foes.set(w.attacker, (foes.get(w.attacker) ?? new Set()).add(x)); }
+      for (const w of wars) for (const x of [w.defender, helps(w)]) if (x !== '') for (const a of attackersIn(w)) { foes.set(x, (foes.get(x) ?? new Set()).add(a)); foes.set(a, (foes.get(a) ?? new Set()).add(x)); }
       const s = new Map([...foes].map(([id, against]) => {
         const c = find(g, id);
         const old = Object.fromEntries(FORCES.map((k) => [k, Math.max(0, c.forces[k] - Math.max(0, newForces(g, id, k)))])) as Record<Force, number>;
@@ -131,7 +134,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
       for (const x of s.values()) for (const on of x.against) {
         const y = s.get(on) as typeof x;
         // Struck itself, or the one beside it was.
-        const beside = wars.filter((w) => w.attacker === on && helps(w) !== '' && [w.defender, helps(w)].includes(x.id)).map((w) => (w.defender === x.id ? helps(w) : w.defender));
+        const beside = wars.flatMap((w) => { const sides = [attackersIn(w), [w.defender, helps(w)].filter((id) => id !== '')]; return [sides, [sides[1], sides[0]]].flatMap(([us, them]) => (us.includes(x.id) && them.includes(on) ? us.filter((id) => id !== x.id) : [])); });
         const forPartner = !y.first.has(x.id) && beside.some((p) => y.first.has(p));
         const own_ = x.first.get(on) ?? 0;
         let sent = own_;
@@ -139,11 +142,13 @@ test('14 turns with atomic bombs follow a model written here', () => {
         if (sent === 0) continue;
         const shot = y.shield === 0 ? 0 : 0.1 * (y.shield / (y.shield + x.bombers));
         const arrived = Math.round(sent * (1 - shot) * (1 - 0.05 * Math.min(5, y.satellites)));
-        const survival = own_ > 0 && lost(x.id, true) >= 0.75 && lost(x.id, true) < 1 && Object.values(g.wars).some((w) => w.attacker === on && w.defender === x.id);
+        const survival = own_ > 0 && lost(x.id, true) >= 0.75 && lost(x.id, true) < 1 && Object.values(g.wars).some((w) => attackersIn(w).includes(on) && w.defender === x.id);
         now.push({ by: x.id, on, turn: g.turn, sent, arrived, first: own_ > 0, survival });
         const mine = expected.get(x.id) as Record<string, number>;
         mine.atomicBombs -= sent;
         mine.bombers -= Math.round(sent * shot);
+        const beside_ = (id: string, d: string): boolean => wars.some((w) => attackersIn(w)[1] === id && [w.defender, helps(w)].includes(d));
+        count('an attacking ally is struck', beside_(on, x.id)); count('an attacking ally strikes first', own_ > 0 && beside_(x.id, on)); count('the last stand strikes the attacking ally', survival && beside_(on, x.id));
         const isHelper = (id: string, a: string): boolean => wars.some((w) => helps(w) === id && w.attacker === a) && !wars.some((w) => w.defender === id && w.attacker === a);
         count('strike', own_ > 0); count('answer', own_ === 0); count('both at once', own_ > 0 && y.first.has(x.id)); count('last stand', survival);
         count('answer for the partner', own_ === 0 && forPartner); count('a helper is struck', isHelper(on, x.id)); count('a helper strikes first', own_ > 0 && isHelper(x.id, on));
@@ -167,6 +172,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
       return () => null;
     },
     agreements: (g) => {
+      for (const w of Object.values(g.wars)) if (w.supporter !== '') { assert.equal(w.supporting === 1 || g.conquered[w.supporter] !== undefined, true, 'it stays to the end'); count('an attacking ally stays', strikes.some((k) => k.turn === g.turn && k.by === w.attacker && k.first)); }
       for (const k of leaves) { assert.ok(g.wars[k] === undefined || g.wars[k].helping === 0, `the helper leaves ${k}`); count('a helper leaves'); }
       for (const k of stays) if (g.wars[k] !== undefined && !g.calcLog.entries.some((e) => e.turn === g.turn && e.rule === 'armyGivesUp')) { assert.equal(g.wars[k].helping, 1, k); count('a helper stays'); }
       for (const c of g.countries) {
@@ -237,5 +243,5 @@ test('14 turns with atomic bombs follow a model written here', () => {
   const list = (all: readonly unknown[][]): string[] => all.map((x) => JSON.stringify(x)).sort();
   assert.deepEqual(list(Object.values(g.bombings).map((x) => [x.by, x.target, x.turn, x.launched, x.arrived, !x.answer, x.survival])), list(strikes.map((k) => [k.by, k.on, k.turn, k.sent, k.arrived, k.first, k.survival])));
   if (process.env.SHOW) console.log(JSON.stringify(seen));
-  for (const k of ['built', 'refused', 'strike', 'answer', 'both at once', 'waits, just built', '1 bombs', '2 bombs', '3 bombs', 'battle after bombs', 'alliance ends', 'hungry world', 'less happiness', 'worse relation', 'spies see a start', 'seen from space', 'uranium ban', 'uranium sold', 'trades again', 'last stand', 'two targets', 'several wars', 'answer for the partner', 'a helper is struck', 'a helper strikes first', 'struck by two', 'a helper leaves', 'a helper stays']) assert.ok((seen[k] ?? 0) > 0, `the game must have this: ${k}`);
+  for (const k of ['built', 'refused', 'strike', 'answer', 'both at once', 'waits, just built', '1 bombs', '2 bombs', '3 bombs', 'battle after bombs', 'alliance ends', 'hungry world', 'less happiness', 'worse relation', 'spies see a start', 'seen from space', 'uranium ban', 'uranium sold', 'trades again', 'last stand', 'two targets', 'several wars', 'answer for the partner', 'a helper is struck', 'a helper strikes first', 'struck by two', 'a helper leaves', 'a helper stays', 'an attacking ally is struck', 'an attacking ally strikes first', 'an attacking ally stays']) assert.ok((seen[k] ?? 0) > 0, `the game must have this: ${k}`);
 });

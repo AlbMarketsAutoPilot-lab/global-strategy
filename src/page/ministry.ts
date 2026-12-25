@@ -1,6 +1,7 @@
 // The Ministry of Defence on the test page (Phase 12 step 5f, section 45): the minister's yearly report in years of war, and the popups. Every kind of
 // emergency (war, army, immigration) has its own popup with the same weight; they come one after another. Nothing here gives an order by itself.
 import type { DefenceReport, Emergency, PlanOutlook } from '../game/generals.ts';
+import { partnerOf } from '../game/report.ts';
 import type { PlayerView } from './messages.ts';
 import { group, hint, orderBorders } from './orders.ts';
 import { heading, percent, plain, short, table, words } from './text.ts';
@@ -20,10 +21,11 @@ function ownRows(p: PlayerView, r: DefenceReport, nameOf: NameOf, whole: boolean
   else {
     rows.push(['Battle', b.won === null ? 'no winner' : b.won ? 'won' : 'lost'], [w.helps === '' ? 'Our plan' : `Plan of ${nameOf(w.helps)}`, words(b.ownPlan)], ['Their plan', words(b.enemyPlan)],
       ['We lost', some(b.lost)], ['Our dead', plain(b.dead)], ['Our morale', percent(b.morale)]);
-    if (w.partner !== null) { const x = nameOf(w.helps === '' ? w.helper : w.helps); rows.push([`${x} fought beside us with`, some(w.partner.fought)], [`${x} lost`, some(w.partner.lost)]); }
+    if (w.partner !== null) { const x = nameOf(partnerOf(w)); rows.push([`${x} fought beside us with`, some(w.partner.fought)], [`${x} lost`, some(w.partner.lost)]); }
     if (b.crossed) rows.push(['Crossed the sea', `${plain(b.crossed.ground)} ground forces, ${plain(b.crossed.planes)} planes`]);
   }
   if (w.helper !== '' && w.helps === '') rows.push([w.declaredBy === p.id ? 'They are helped by' : 'We are helped by', nameOf(w.helper)]);
+  if (w.supporter !== '' && w.helps === '') rows.push([w.declaredBy === p.id ? 'Attacks with us' : 'Attacks with them', nameOf(w.supporter)]);
   if (w.bombed.own > 0) rows.push(['Our economy bombed', percent(w.bombed.own)]);
   if (w.bombed.enemy > 0) rows.push(['Their economy bombed', percent(w.bombed.enemy)]);
   // Supplies, oil and missiles are for all fronts together, so only the first report has them.
@@ -34,7 +36,7 @@ function ownRows(p: PlayerView, r: DefenceReport, nameOf: NameOf, whole: boolean
   if (y && y.warOrder.bombersWithMissiles > 0) rows.push(['Bombers with missiles', plain(y.warOrder.bombersWithMissiles)]);
   const [we, land] = w.helps === '' ? ['we hold', 'our country'] : ['we both hold', nameOf(w.helps)];
   if (w.end === '') rows.push(['The front', w.enemyLost > 0 ? `${we} ${percent(w.enemyLost)} of their country` : w.ownLost > 0 ? `they hold ${percent(w.ownLost)} of ${land}` : 'at the border']);
-  else if (w.helps !== '') rows.push(['Our help is over', w.end]);
+  else if (w.helps !== '') rows.push(['For us the war is over', w.end]);
   else rows.push(['The war is over', p.year?.conquests.some((x) => x.country === w.enemy) ? 'their capital has fallen, their country is now ours' : w.end]);
   return rows;
 }
@@ -102,7 +104,7 @@ const listOf = (lines: readonly string[]): HTMLElement => {
 /** The yearly report on one war, only after a year of war. */
 export function ministry(p: PlayerView, r: DefenceReport, nameOf: NameOf, whole = true): HTMLElement[] {
   const lines = advice(r, p, nameOf);
-  return [heading(`Ministry of Defence: ${r.war.helps === '' ? `war with ${nameOf(r.war.enemy)}` : `we help ${nameOf(r.war.helps)} against ${nameOf(r.war.enemy)}`}, year ${r.turn}`), table(ownRows(p, r, nameOf, whole)),
+  return [heading(`Ministry of Defence: ${r.war.helps === '' ? `war with ${nameOf(r.war.enemy)}` : `we ${r.war.helps === r.war.declaredBy ? 'attack with' : 'help'} ${nameOf(r.war.helps)} against ${nameOf(r.war.enemy)}`}, year ${r.turn}`), table(ownRows(p, r, nameOf, whole)),
     ...(r.advice === null ? [] : [...enemyParts(p, r), ...bombRows(r),
       ...(r.outlook.length > 0 ? [heading(r.war.helps === '' ? 'Next year, by our plan' : `Next year, by the plan of ${nameOf(r.war.helps)}`), table(r.outlook.map((x): [string, string] => [words(x.plan), outlookText(x)])), hint('How far the front moves our way on average, and in the worst and best case, because their plan is secret.')] : []),
       heading('The minister suggests'), listOf(lines), hint(`${percent(r.will)} will to fight next year; below 50% the army gives up. You decide: nothing is ordered by itself.`)])];
@@ -116,6 +118,7 @@ interface Popup { title: string; lines: string[]; ends: string; buttons: [string
 function emergencyText(e: Emergency, p: PlayerView, nameOf: NameOf): string[] {
   const missing = percent(e.size);
   if (e.what === 'declared') return [`${nameOf(e.about)} has declared war on us. The first battle comes next year.`, 'Without an order our army keeps a strong defence. Forces built now fight from the year after.'];
+  if (e.what === 'attackPlanned') return [`Our spies report: ${nameOf(e.about)} has asked ${nameOf(e.ally ?? '')} to attack us together. The war can come next year.`, 'New forces, an ally of our own or good relations can protect us.'];
   if (e.what === 'allyAttacked') return [`${nameOf(e.about)} has attacked our ally ${nameOf(e.ally ?? '')}. Our Military alliance says that we must join. The first battle comes next year.`, `Our troops go to the front of ${nameOf(e.ally ?? '')}. Without an order ${percent(p.leastHelp)} of our forces go, or our part of them if we have a war of our own, and they only defend. We do not trade with ${nameOf(e.about)} until this war ends.`];
   if (e.what === 'bombed') return [`Atomic bombs of ${nameOf(e.about)} fell on us and destroyed ${missing} of our machines, mines and infrastructure.`, 'Satellites and air defence stop only a part of the next ones. Peace stops all of them.'];
   if (e.what === 'bombsStarted') return [`Our spies report: ${nameOf(e.about)} has started to build atomic bombs. They can be ready this year and used next year.`, 'More atomic bombs of our own, military satellites or good relations can protect us.'];

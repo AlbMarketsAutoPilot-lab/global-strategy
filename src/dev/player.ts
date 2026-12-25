@@ -18,12 +18,15 @@ import type { SpyingOrder } from '../game/spying.ts';
 import { defenceEmergencies, type Emergency } from '../game/generals.ts';
 import type { GameState } from '../game/state.ts';
 import { frontsOf, landHolder, offerIn, ownWavesLost, planProblem, warPlans } from '../game/war-terms.ts';
+import type { QuestionOrder } from '../game/war-questions.ts';
 import type { WarOrder } from '../game/wars.ts';
 import type { LoanPlan } from './loan-plan.ts';
 import type { TestOrders } from './planned-turn.ts';
 
 /** What the person orders for the next turn; a missing part = no order. */
 export interface PlayerOrders {
+  /** Asks the military ally about a common attack, or answers such a question (step 9c). */
+  questions?: QuestionOrder;
   declare?: string;
   /** Proposes a Military alliance to a country, or ends it (step 9). */
   alliances?: AllianceOrder;
@@ -83,7 +86,7 @@ export function newEmergencies(state: GameState, player: Player): Emergency[] {
   const now: typeof before = {};
   const turn = state.turn - 1;
   const show = player.id === null ? [] : defenceEmergencies(state, player.id).filter((x) => {
-    const key = x.what === 'bombsStarted' || x.what === 'atomicBombs' || x.what === 'declared' || x.what === 'allyAttacked' ? `${x.what} ${x.about}` : x.what; // each country on its own
+    const key = x.what === 'bombsStarted' || x.what === 'atomicBombs' || x.what === 'declared' || x.what === 'attackPlanned' || x.what === 'allyAttacked' ? `${x.what} ${x.about}` : x.what; // each country on its own
     const last = before[key];
     const again = last === undefined || x.size >= 2 * last.size || turn - last.turn >= yearsBetweenQuestions;
     now[key] = again ? { turn, size: x.size } : last;
@@ -184,6 +187,8 @@ export function playerOrders(player: Player, armed: boolean, loans: LoanPlan | n
     },
     // The other countries answer as without orders: they accept from a relation of 50.
     ...(player.id === null ? {} : { alliances: () => (id: string) => mine(id, player.orders.alliances) }),
+    questions: () => (id) => (id === player.id ? player.orders.questions ?? {} : null),
+    afterQuestions: (_s, results) => note(results),
     declare: () => (id) => mine(id, player.orders.declare),
     afterDeclare: (_s, results) => note(results),
   };

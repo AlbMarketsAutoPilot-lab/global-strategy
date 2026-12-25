@@ -30,6 +30,7 @@ import { systemStage, type RuleOrders } from '../game/systems.ts';
 import { tradeStage, type TradeOrder } from '../game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../game/turn.ts';
 import { battleStage, declareStage, warOrderStage, type DeclareOrdersOf, type DeclareResult, type WarOrderResult, type WarOrdersOf } from '../game/wars.ts';
+import { questionStage, type QuestionOrdersOf, type QuestionResult } from '../game/war-questions.ts';
 import { workforceStage } from '../game/workforce.ts';
 import type { CountryState, DepartmentKey, StartSystems } from '../game/world-turn1.ts';
 import { developmentPlan } from './dev-plan.ts';
@@ -77,6 +78,9 @@ export interface TestOrders {
   afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
   peace?(state: GameState): PeaceOrdersOf;
   afterPeace?(state: GameState, results: PeaceResult[]): void;
+  /** Phase 12 step 9c: questions to the military ally before an attack, and answers. */
+  questions?(state: GameState): QuestionOrdersOf;
+  afterQuestions?(state: GameState, results: QuestionResult[]): void;
   declare?(state: GameState): DeclareOrdersOf;
   afterDeclare?(state: GameState, results: DeclareResult[]): void;
   sanctions?(state: GameState): SanctionOrdersOf;
@@ -156,6 +160,8 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       sanctionStage(s, own?.sanctions?.(s));
       const agreed = peaceStage(s, own?.peace?.(s));
       own?.afterPeace?.(s, agreed);
+      const asked = questionStage(s, own?.questions?.(s));
+      own?.afterQuestions?.(s, asked);
       const declared = declareStage(s, own?.declare?.(s));
       own?.afterDeclare?.(s, declared);
       diplomacyStage(s);

@@ -129,7 +129,7 @@ function singleWars(state: GameState, ratio: number): number {
     const refill = new Map<string, Forces>();
     for (const [a, d] of now) {
       const money = 0.1 * (byId.get(d) as CountryState).gdp;
-      g.wars[`${a}|${d}`] = { attacker: a, defender: d, sinceTurn: g.turn - 1, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, attacked: 0 };
+      g.wars[`${a}|${d}`] = { attacker: a, defender: d, sinceTurn: g.turn - 1, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, supporter: '', supporting: 0, attacked: 0 };
       for (const [id, m] of [[a, money * ratio], [d, money]] as const) {
         arm(here.get(id) as CountryState, army(m));
         refill.set(id, army(m / 10));

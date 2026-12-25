@@ -34,7 +34,7 @@ test('the page gets the enemy army only with a valid spy report, and nothing hid
   }
   assert.equal(w?.battle?.crossed, w?.front ? 'japan' : null);
   // Another viewer without reports knows neither army; nobody playing sees both.
-  assert.deepEqual(warViews(state, 'france')[0].armies, { attacker: null, defender: null, helper: null });
+  assert.deepEqual(warViews(state, 'france')[0].armies, { attacker: null, defender: null, helper: null, supporter: null });
   assert.deepEqual(warViews(state)[0].armies.defender?.forces, hidden.forces);
 
   w = turn({ war: { plan: 'fastAttack', attack: { ground: 0.5, carriers: 0 } }, peace: {}, spying: { counterSpying: 0.1, 'korea': 0.9 } });

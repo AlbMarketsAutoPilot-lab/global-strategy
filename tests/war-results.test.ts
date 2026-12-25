@@ -24,7 +24,7 @@ const world = (turn = 11): GameState => { const g = newGame(1); g.turn = turn; r
 const declare = (g: GameState, orders: Record<string, string>): Record<string, string> => Object.fromEntries(declareStage(g, (id) => orders[id] ?? null).map((r) => [r.countryId, r.refusal]));
 /** A war that is on, without the declaration, so that a country can have several. */
 const war = (g: GameState, attacker: string, defender: string, front = 0, sinceTurn = g.turn - 2, attacked = 1): War =>
-  (g.wars[`${attacker}|${defender}`] = { attacker, defender, sinceTurn, status: 1, front, winner: 0, offer: 0, helper: '', helping: 0, attacked });
+  (g.wars[`${attacker}|${defender}`] = { attacker, defender, sinceTurn, status: 1, front, winner: 0, offer: 0, helper: '', helping: 0, supporter: '', supporting: 0, attacked });
 const levels = (g: GameState, id: string, land: number, air: number, sea = 0, space = 0): void => { Object.assign(get(g, id).research.level, { land, air, sea, space }); get(g, id).science = land + air + sea + space; };
 const levelsOf = (g: GameState, id: string): number[] => { const l = get(g, id).research.level; return [l.land ?? 0, l.air ?? 0, l.sea ?? 0, l.space ?? 0]; };
 const end = (g: GameState): GameState => { const log = calcSnapshot(g); conquestStage(g); assert.deepEqual(checkCalcLog(log, g), []); return g; };
@@ -176,7 +176,7 @@ test('everybody knows who lost a war; the new levels are only in the own report'
   const [lost, learned] = ['germany', 'austria'].map((id) => yearlyReport(g, 15, id));
   assert.deepEqual([lost.defeat, lost.lessons], [{ against: ['austria'], years: 10 }, []]);
   assert.deepEqual([learned.defeat, learned.lessons], [{ against: [], years: 0 }, [{ from: 'germany', levels: { land: 2, air: 2 } }]]);
-  assert.ok(reportText(lost).some((l) => l.includes('we lost the war that we had declared on austria')));
+  assert.ok(reportText(lost).some((l) => l.includes('we lost the attack on austria')));
   assert.ok(reportText(learned).some((l) => l.includes('learned from the attack by germany: land level 2, air level 2')));
   assert.ok(!JSON.stringify(publicData(g, 'austria')).includes('level'));
 });

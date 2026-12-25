@@ -88,8 +88,8 @@ export const nearest = (x: number, id: string, enemy: string, to: number): numbe
   shifts(id, enemy).map((dx) => x + dx).reduce((best, n) => (Math.abs(n - to) < Math.abs(best - to) ? n : best));
 
 /** Whether this side of a war has the colour of the own one: that of the played country and its partner; in a war of others the attacked one. */
-export const onOwnSide = (w: Pick<WarView, 'attacker' | 'defender' | 'helper'>, id: string, me: string | null): boolean =>
-  (me !== null && w.attacker === me ? id === me : id === w.defender);
+export const onOwnSide = (w: Pick<WarView, 'attacker' | 'defender' | 'supporter'>, id: string, me: string | null): boolean =>
+  (me !== null && (w.attacker === me || w.supporter === me) ? id === w.attacker : id === w.defender);
 
 /** Where the markers of a war stand: on both sides of the front, never over each other. */
 export function markerOf(w: WarView, me: string | null, nameOf: (id: string) => string, shown: Shown): Marker {
@@ -110,7 +110,7 @@ export function markerOf(w: WarView, me: string | null, nameOf: (id: string) => 
   const tags = ([['attacker', w.attacker], ['defender', w.defender]] as const).map(([side, id]): Tag => {
     const way = id === invaded ? away : -away;
     const helped = side === 'defender' && w.helper !== '';
-    return { id, name: helped ? `${nameOf(id)} + ${nameOf(w.helper)}` : nameOf(id), colour: onOwnSide(w, id, me) ? armyColours.own : armyColours.enemy, armies: [w.armies[side], ...(helped ? [w.armies.helper] : [])], at: [front[0] + ux * way + mx, front[1] + uy * way + my] };
+    return { id, name: helped ? `${nameOf(id)} + ${nameOf(w.helper)}` : nameOf(id), colour: onOwnSide(w, id, me) ? armyColours.own : armyColours.enemy, armies: [w.armies[side], ...(helped ? [w.armies.helper] : side === 'attacker' && w.supporter !== '' ? [w.armies.supporter] : [])], at: [front[0] + ux * way + mx, front[1] + uy * way + my] };
   });
   return { ...m, front, tags };
 }

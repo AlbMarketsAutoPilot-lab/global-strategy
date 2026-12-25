@@ -7,7 +7,8 @@
 // Not in the concept:
 // - a military ally that helps the attacked country is an enemy too (step 9; owner, 25 December 2026): either side may hit it, and it may use bombs, both at
 //   the full price. It answers for the attacked country and the attacked country for it, by the same standing order; the last stand is only for the
-//   attacked country, on those that attacked it. When the attacked country itself strikes first, its helper is free to go (endHelp in peace.ts);
+//   attacked country, on those that attacked it. When the attacked country itself strikes first, its helper is free to go (endHelp in peace.ts). The same for the ally beside the attacker
+//   (step 9c), but it never goes home before the war is over, and the last stand counts against it too;
 // - bombs only fall on the enemy of a war, from its first year of battle on, also when both armies stay at home, and at any distance;
 // - bombs built this year cannot start yet; each one needs a bomber that can fight, and is used up;
 // - retaliation: "send up to N bombs". It starts when the enemy sends bombs this year, even if none arrives. A country that also strikes by
@@ -77,8 +78,8 @@ export function onTheWay(from: BombSide, to: BombSide, bombs: number, s: Setting
   return strike(bombs, from.units.bombers * air(from, 1), to.units.airDefence * air(to, s.war.homeBonus), to.satellites, s);
 }
 
-/** All bombs of this year. `enemies` = the pairs that may hit each other; `helps` = [attacked country, its helper, the attacker]: both answer a
- *  strike of that attacker on the other. Per country and target: one "atomicStrike" calculation, and one "atomicDamage" for the victim if one arrives. */
+/** All bombs of this year. `enemies` = the pairs that may hit each other; `helps` = [country, its ally beside it, an enemy of both]: both answer a
+ *  strike of that enemy on the other. Per country and target: one "atomicStrike" calculation, and one "atomicDamage" for the victim if one arrives. */
 export function bombsFall(state: GameState, sides: ReadonlyMap<string, BombSide>, enemies: readonly (readonly [string, string])[], helps: readonly (readonly [string, string, string])[] = []): void {
   const s = state.settings;
   const foes = new Map<string, string[]>();

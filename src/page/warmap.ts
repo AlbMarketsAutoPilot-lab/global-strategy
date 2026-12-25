@@ -91,7 +91,7 @@ export function drawMarkers(layer: SVGGElement, markers: readonly Marker[], pixe
 /** The markers of all wars on the big map, the player's on top and in their place; others give way to them. None on the world map. */
 export function markersOf(wars: readonly WarView[], me: string | null, nameOf: (id: string) => string, shown: Shown): Marker[] {
   if (shown.w > closeWidth) return [];
-  const mine = (w: WarView): number => Number(me !== null && [w.attacker, w.defender, w.helper].includes(me));
+  const mine = (w: WarView): number => Number(me !== null && [w.attacker, w.defender, w.helper, w.supporter].includes(me));
   const all = [...wars].sort((x, y) => mine(y) - mine(x)).map((w) => markerOf(w, me, nameOf, shown));
   return apart(all, shown.w / Math.max(1, shown.screen)).reverse();
 }

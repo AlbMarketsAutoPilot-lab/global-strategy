@@ -74,11 +74,12 @@ function randomOrders(): TestOrders {
       const target = [...own, ...others][Math.floor(pick(g.turn, id, 'target') * (own.length + others.length))];
       const plan = (use: string) => (['fastAttack', 'strongDefence', 'bombing'] as const)[Math.floor(pick(g.turn, id, use) * 3)];
       // Every front with its own part of the army, and its own plan or, for a helper, troops that cross the border.
-      const single = Object.fromEntries(fronts.map((f) => [f.key, { ...(when(g, id, `army${f.key}`, 0.5) ? { army: 0.6 / fronts.length } : {}), ...(f.side === 2 ? { attack: { ground: 0.5 } } : when(g, id, `other${f.key}`, 0.5) ? { plan: plan(f.key) } : {}) }]));
+      const single = Object.fromEntries(fronts.map((f) => [f.key, { ...(when(g, id, `army${f.key}`, 0.5) ? { army: 0.6 / fronts.length } : {}), ...(f.side === 3 ? {} : f.side === 2 ? { attack: { ground: 0.5 } } : when(g, id, `other${f.key}`, 0.5) ? { plan: plan(f.key) } : {}) }]));
       return { plan: plan('plan'), missiles: when(g, id, 'missiles', 0.5), attack: { ground: pick(g.turn, id, 'ground') }, ...(when(g, id, 'fronts', 0.6) ? { fronts: single } : {}), ...(when(g, id, 'space', 0.5) ? { spaceAttack: { [target]: 1 } } : {}), ...(when(g, id, 'bomb', 0.4) ? { bombs: { [target]: 1 } } : {}) };
     },
     peace: (g) => (id) => { const w = Object.values(g.wars).find((x) => x.attacker === id || x.defender === id); return w === undefined || !when(g, id, 'peace', 0.15) ? null : { offer: [{ to: w.attacker === id ? w.defender : w.attacker, tribute: when(g, id, 'tribute', 0.5) }] }; },
-    declare: (g) => (id) => (when(g, id, 'declare', 0.1) ? some(g, id, 'declare') : null),
+    questions: (g) => (id) => ({ ...(when(g, id, 'ask', 0.8) ? { ask: some(g, id, 'ask') } : {}), ...(when(g, id, 'no answer', 0.1) ? {} : { answer: when(g, id, 'yes', 0.9) }) }),
+    declare: (g) => (id) => { const q = Object.values(g.warQuestions).find((x) => x.asker === id && x.status === 2); return q !== undefined ? q.target : when(g, id, 'declare', 0.1) ? some(g, id, 'declare') : null; },
     sanctions: (g) => (id) => (when(g, id, 'sanction', 0.03) ? { impose: [some(g, id, 'sanction')] } : when(g, id, 'lift', 0.05) ? { lift: near(g, id) } : null),
     science: (g) => (id) => (g.turn === 1 ? { space: 4, satellites: 4, semiconductors: 4, artificialIntelligence: 1, land: 1, air: 1 } : null),
     diplomacy: (g) => (id) => (when(g, id, 'friends', 0.1) ? Object.fromEntries(near(g, id).map((x) => [x, 1])) : null),

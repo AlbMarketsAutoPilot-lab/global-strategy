@@ -83,14 +83,16 @@ export interface PlayerView {
   missiles: string;
   /** What to know before declaring war on a neighbour (step 9): the military ally that must defend it, our alliances that end, and who would get its land instead of us (step 9b); '' = nothing. */
   declareWarning: Record<string, string>;
-  /** All fronts, the oldest war first (`key` as in war-terms.ts): the enemy, the ally that we help there ('' = our own war), who helps the attacked
-   *  country, the open offer of peace, who stands on foreign land (null = nobody), and the share of our army there by the last split. */
-  wars: { key: string; enemy: string; /** By us. */ declared: boolean; helps: string; helper: string; bySea: boolean; offer: PeaceOffer | null; abroad: string | null; army: number }[];
+  /** All fronts, the oldest war first (`key` as in war-terms.ts): the enemy, the ally beside which we fight there ('' = our own war; if `declared`, an attack of that ally), who fights beside the attacked country
+   *  and beside the attacker, the open offer of peace, who stands on foreign land (null = nobody), and the share of our army there by the last split. */
+  wars: { key: string; enemy: string; /** By our side. */ declared: boolean; helps: string; helper: string; supporter: string; bySea: boolean; offer: PeaceOffer | null; abroad: string | null; army: number }[];
   /** Every country that our satellites and atomic bombs can be used on. */
   enemies: string[];
   /** The least share of the army that a helper without a war of its own must send. */
   leastHelp: number;
   /** Our military ally with the turns left, our open proposal ('' = none), and why one cannot be proposed to each neighbour, '' = it can. */
+  /** Common attacks (step 9c): why our ally cannot be asked about each neighbour ('' = it can), our question with its answer, and the one that waits for ours. */
+  questions: { problems: Record<string, string>; own: { ally: string; target: string; answer: 'open' | 'yes' | 'no' } | null; asked: { by: string; target: string } | null };
   military: { ally: string; left: number; proposed: string; problems: Record<string, string> };
   /** Closed = no immigrants. ask = the minister asks now; freeShare and pointsPerPercent: what fast immigration costs. */
   /** After how many missed instalments in a row a lender takes the country. */
@@ -124,9 +126,11 @@ export interface WarView {
   /** Across the sea: only then ships fight. */
   bySea: boolean;
   /** Both armies as the played country knows them; null = no valid spy report and no satellites that see it. */
-  armies: { attacker: ArmyView | null; defender: ArmyView | null; helper: ArmyView | null };
+  armies: { attacker: ArmyView | null; defender: ArmyView | null; helper: ArmyView | null; supporter: ArmyView | null };
   /** The military ally that helps the defender now; '' = nobody (step 9). */
   helper: string;
+  /** The military ally that attacks with the attacker now; '' = nobody (step 9c). */
+  supporter: string;
   /** What everyone saw of last turn's battle: who flew a bombing campaign, and who held land across the sea; null = no battle. */
   battle: { bombing: string[]; crossed: string | null } | null;
 }

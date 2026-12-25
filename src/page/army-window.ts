@@ -58,6 +58,7 @@ export function drawArmyWindow(box: HTMLElement, key: string | null, p: Position
   bar.append(title, x);
   const own = (who: string): PlayerView | null => (who === me ? p?.player ?? null : null);
   box.replaceChildren(bar, ...armyParts(id === w.attacker ? w.armies.attacker : w.armies.defender, w.bySea, own(id)),
+    ...(id === w.attacker && w.supporter !== '' ? [heading(`Troops of ${nameOf(w.supporter)}, who attacks with it`), ...armyParts(w.armies.supporter, w.bySea, own(w.supporter))] : []),
     ...(id === w.defender && w.helper !== '' ? [heading(`Troops of ${nameOf(w.helper)}, who helps`), ...armyParts(w.armies.helper, w.bySea, own(w.helper))] : []));
   return true;
 }

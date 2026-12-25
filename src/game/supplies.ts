@@ -77,10 +77,11 @@ export function takeSupplies(state: GameState, c: CountryState): void {
   calculate(state, { rule: 'warSupplies', section: '48', subject: id, inputs: { soldiers: need.soldiers, food: need.food, oil: need.oil }, result: { oilShare, foodShare, supply: Math.min(oilShare, foodShare) } });
 }
 
-/** Whether a country will probably attack at this front next year: this year's order again; in a new war only the one that declared it. */
+/** Whether a country will probably attack at this front next year: this year's order again; in a new war only the one that declared it and the ally beside it, whose attacks follow it. */
 function goesOn(state: GameState, id: string, f: Front): boolean {
   const { war, side } = f;
-  if (war.sinceTurn === state.turn) return side === 0;
+  if (war.sinceTurn === state.turn) return side === 0 || side === 3;
+  if (side === 3) return goesOn(state, war.attacker, { key: war.defender, war, side: 0 });
   const holder = landHolder(war);
   if (side === 2) return (holder === war.defender || (holder === null && attacksAtBorder(state, { key: war.attacker, war, side: 1 }))) && totalPower(attackShares(state, id, f)) > 0;
   return holder === id || (holder === null && attacksAtBorder(state, f));

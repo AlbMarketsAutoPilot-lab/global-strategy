@@ -9,7 +9,7 @@
 // - Emergencies: about the war and about the army, with the same weight; each kind has its own popup. When they are shown again: player.ts.
 // - Step 9 (owner, 25 December 2026): one report for every war, also where the country only helps its ally; there the ally chooses plan and peace. Of an enemy
 //   with several fronts only the part of its army that spies saw at this one counts, else an equal part for each of its public fronts (a mere
-//   helper: the least it must send). Of the own partner only its troops at the front are known, its science and morale count as ours and as 100%.
+//   helper: the least it must send). The same where it fights beside an attacker (step 9c); that ally goes along with its attacks. Of the own partner only its troops at the front are known, its science and morale count as ours and as 100%.
 // It is read at the start of a turn: "last year" is state.turn − 1.
 import { strike, usableBombs } from './bomb-terms.ts';
 import { coastBetween } from './conquest-terms.ts';
@@ -23,7 +23,7 @@ import { partnerTroops, reportOn, reportsOf, satelliteView, troopsSaw, type Sate
 import { yearlyReport, type WarReport, type YearlyReport } from './report.ts';
 import { satelliteBoost } from './satellite-terms.ts';
 import { needOf } from './supplies.ts';
-import { bySea, enemiesOf, fight, fleetOf, frontsOf, helperOf, landHolder, lastSplit, lastStand, moraleOf, moraleParts, offerIn, oldestWar, planEffects, planProblem, ready, seaWar, sentUnits, strengthsOf, unitsAt, warKey, warPlans, wavesLost, whoComes, willOf, type Front, type Side, type Troops, type WarPlan } from './war-terms.ts';
+import { bySea, enemiesOf, fight, fleetOf, frontsOf, landHolder, lastSplit, lastStand, moraleOf, moraleParts, offerIn, oldestWar, planEffects, planProblem, ready, seaWar, sentUnits, sidesOf, strengthsOf, unitsAt, warKey, warPlans, wavesLost, whoComes, willOf, type Front, type Side, type Troops, type WarPlan } from './war-terms.ts';
 
 export type Source = 'satellites' | 'spies' | 'troops';
 /** How strong a force of the enemy is, who saw it, whether the number is exact, and the turn it is from. */
@@ -82,12 +82,12 @@ export interface DefenceReport {
 
 export interface Emergency {
   area: 'war' | 'army';
-  what: 'declared' | 'allyAttacked' | 'capital' | 'upkeep' | 'soldiers' | 'supplies' | 'materials' | 'bombed' | 'atomicBombs' | 'bombsStarted' | 'survival';
+  what: 'declared' | 'attackPlanned' | 'allyAttacked' | 'capital' | 'upkeep' | 'soldiers' | 'supplies' | 'materials' | 'bombed' | 'atomicBombs' | 'bombsStarted' | 'survival';
   /** How bad, 0 to 1: the share that is missing, or that is lost of the country. */
   size: number;
   /** The enemy, or the material that is missing most. */
   about: string;
-  /** Only for 'allyAttacked': our ally. */
+  /** 'allyAttacked': our ally; 'attackPlanned': who was asked to attack us together with `about`. */
   ally?: string;
 }
 
@@ -123,6 +123,8 @@ function battleOf(state: GameState, w: War, sides: readonly Known[], plans: read
   const sent = sides.map((x, i) => {
     if (holder === null ? plans[i] === 'strongDefence' : holder !== [w.attacker, w.defender][i]) return null;
     const units = sentUnits(x.units, all, sea);
+    const beside = i === 0 && x.helper !== undefined ? sentUnits(x.helper.units, all, sea) : null; // it goes along
+    if (beside !== null) for (const k of forceKeys) units[k] += beside[k];
     return holder === null && totalPower(units) === 0 ? null : units;
   });
   const boost = (i: number, attacks: boolean): number => sides[i].morale(attacks) * effect[i] * satelliteBoost(sides[i].satellites, s);
@@ -130,10 +132,11 @@ function battleOf(state: GameState, w: War, sides: readonly Known[], plans: read
   if (comes === null) return null;
   const [a, d] = sides.map((x, i): Side => {
     const attacks = i === comes;
-    const units = attacks ? sent[i] as Forces : x.units;
+    const units = attacks ? sentUnits(x.units, all, sea) : x.units;
     const h = x.helper;
+    const along = attacks && i === 0;
     // A helper stays at home when the attacked country crosses the border: that is so without an order for it.
-    const helper: Troops | undefined = h && { units: attacks ? noForces() : h.units, strength: strengthsOf(h.level, h.morale(false) * effect[i] * satelliteBoost(h.satellites, s), s), missiles: 0, mayCross: 0, atHome: attacks ? h.units.ground : 0 };
+    const helper: Troops | undefined = h && { units: along ? sentUnits(h.units, all, sea) : attacks ? noForces() : h.units, strength: strengthsOf(h.level, h.morale(attacks) * effect[i] * satelliteBoost(h.satellites, s), s), missiles: 0, mayCross: i === 0 ? h.units.ground : 0, atHome: attacks && !along ? h.units.ground : 0 };
     return { ...(helper === undefined ? {} : { helper }), units, strength: strengthsOf(x.level, boost(i, attacks) * (attacks ? 1 : s.war.homeBonus), s), plan: plans[i], missiles: 0, mayCross: sent[i]?.ground ?? 0, atHome: x.units.ground - units.ground };
   });
   const per: number = s.war.peoplePerGround;
@@ -154,7 +157,7 @@ function advise(state: GameState, c: CountryState, f: Front, report: Omit<Defenc
   const g = s.generals;
   const id = c.data.id;
   const w = f.war;
-  const mine = f.side === 0 ? 0 : 1;
+  const mine = f.side === 0 || f.side === 3 ? 0 : 1;
   const { seen, spies, supply, will } = report;
   const holder = landHolder(w);
   const known = Object.keys(seen).length > 0;
@@ -174,17 +177,17 @@ function advise(state: GameState, c: CountryState, f: Front, report: Omit<Defenc
   };
   const enemy = countryOf(state, mine === 0 ? w.defender : w.attacker);
   const them = knownOf(enemy.data.id, seen, spies, mine === 0 ? 1 : 0);
-  if (mine === 0 && helperOf(w) !== '') {
-    const help = helperOf(w);
+  const help = sidesOf(w)[1 - mine][1];
+  if (help !== undefined) {
     const its = reportOn(state, id, help);
-    them.helper = knownOf(help, sightings(state, id, help, its), its, 1);
+    them.helper = knownOf(help, sightings(state, id, help, its), its, mine === 0 ? 1 : 0);
   }
   const me = (own: Forces): Known => ({ units: own, level: (k) => levelOf(c, k), satellites: c.milSatellites, people: people(c), morale: (attacks) => moraleOf(moraleParts(c, has[mine], s, attacks ? supply : 1), s) });
   const partner = partnerTroops(state, id, w);
   const its: Known | undefined = partner === null ? undefined : { units: partner.forces, level: (k) => levelOf(c, k), morale: () => 1, satellites: 0, people: people(countryOf(state, partner.id)) };
-  const us = (own: Forces): Known => (f.side === 2 ? { ...(its as Known), helper: me(own) } : { ...me(own), ...(its === undefined ? {} : { helper: its }) });
+  const us = (own: Forces): Known => (f.side >= 2 ? { ...(its as Known), helper: me(own) } : { ...me(own), ...(its === undefined ? {} : { helper: its }) });
   const army = unitsAt(state, id, ready(state, c), f, lastSplit(state, id));
-  const chooses = f.side === 2 ? (its as Known).units : c.forces; // whose forces allow a plan
+  const chooses = f.side >= 2 ? (its as Known).units : c.forces; // whose forces allow a plan
   const enemyPlans = warPlans.filter((p) => planProblem(p, them.units, s) === '');
   const years = (own: Forces, plan: WarPlan) => enemyPlans.map((p) => battleOf(state, w, mine === 0 ? [us(own), them] : [them, us(own)], mine === 0 ? [plan, p] : [p, plan], mine));
   const outlook: PlanOutlook[] = !known ? [] : warPlans.filter((p) => planProblem(p, chooses, s) === '').map((plan) => {
@@ -229,8 +232,8 @@ function advise(state: GameState, c: CountryState, f: Front, report: Omit<Defenc
   const offer = offerIn(w);
   const goodForUs = offer?.payer === enemy.data.id ? !winsSoon : offer?.payer === id ? lost >= g.lostWaves || tired : peace === 'noConditions' || peace === 'payTribute' || (held < g.heldWaves && !winsSoon && (best?.gain ?? 0) < g.attackGain);
   const answer = offer?.to !== id ? null : goodForUs ? 'yes' : 'no';
-  // A helper has no say in the peace.
-  if (f.side === 2) return { outlook, advice: { plan, why, force, peace: null, answer: null, look: !Object.values(seen).some((x) => x.exact) } };
+  // Whoever fights beside an ally has no say in the peace.
+  if (f.side >= 2) return { outlook, advice: { plan, why, force, peace: null, answer: null, look: !Object.values(seen).some((x) => x.exact) } };
   // After a yes the war is over, so there is nothing more to propose.
   return { outlook, advice: { plan, why, force, peace: answer === 'yes' ? null : peace, answer, look: !Object.values(seen).some((x) => x.exact) } };
 }
@@ -270,21 +273,21 @@ export function defenceReports(state: GameState, id: string, year?: YearlyReport
   const all = Object.fromEntries(forceKeys.map((k) => [k, 1])) as Forces;
   const split = lastSplit(state, id);
   const army = ready(state, c);
-  // What all attacks together need; a helper attacks nobody without an order.
-  const need = needOf(state, fronts.filter((f) => f.side < 2).map((f) => { const sea = seaWar(state, f.war); return { units: sentUnits(unitsAt(state, id, army, f, split), all, sea), sea }; }));
+  // What all attacks together need; a helper of an attacked country attacks nobody without an order.
+  const need = needOf(state, fronts.filter((f) => f.side !== 2).map((f) => { const sea = seaWar(state, f.war); return { units: sentUnits(unitsAt(state, id, army, f, split), all, sea), sea }; }));
   const oil = c.stocks.oilKbd + capacityThisTurn(state, c, 'oilKbd');
   const supply = need.oil > 0 ? Math.min(1, oil / need.oil, 1 - c.food.shortage) : 1;
-  const tiresAt = (f: Front): boolean => f.side < 2 && (landHolder(f.war) === id || (landHolder(f.war) === null && f.side === 0));
+  const tiresAt = (f: Front): boolean => (f.side < 2 && landHolder(f.war) === id) || ((f.side === 0 || f.side === 3) && (landHolder(f.war) ?? f.war.attacker) === f.war.attacker);
   const warYears = Math.min(state.settings.war.weariness.highestYears, c.warYears + (fronts.some(tiresAt) ? 1 : 0));
   const out: DefenceReport[] = [];
-  const at = (x: WarReport): Front | undefined => fronts.find((f) => f.key === (x.helps === '' ? x.enemy : `${x.enemy}|${x.helps}`) && f.war.sinceTurn === x.sinceTurn);
+  const at = (x: WarReport): Front | undefined => fronts.find((f) => f.key === (x.helps === '' ? x.enemy : x.helps === x.declaredBy ? `${x.helps}|${x.enemy}` : `${x.enemy}|${x.helps}`) && f.war.sinceTurn === x.sinceTurn);
   const going = fronts.map((f) => wars.find((x) => x.end === '' && at(x) === f)).filter((x) => x !== undefined);
   for (const war of [...going, ...wars.filter((x) => x.end !== '')]) {
     const spies = reportOn(state, id, war.enemy);
     const f = war.end === '' ? at(war) : undefined;
     const tires = f !== undefined && tiresAt(f);
-    const will = willOf(moraleParts({ ...c, warYears }, f !== undefined && f.war.winner === (f.side === 0 ? 1 : 2), state.settings, tires ? supply : 1));
-    const report = { turn, war, seen: sightings(state, id, war.enemy, spies), spies, supply, will, landGoesTo: f === undefined || f.side === 2 ? '' : enemyOfOldest(state, war.enemy) };
+    const will = willOf(moraleParts({ ...c, warYears }, f !== undefined && f.war.winner === (f.side === 0 || f.side === 3 ? 1 : 2), state.settings, tires ? supply : 1));
+    const report = { turn, war, seen: sightings(state, id, war.enemy, spies), spies, supply, will, landGoesTo: f === undefined || f.side >= 2 ? '' : enemyOfOldest(state, war.enemy) };
     out.push(f === undefined ? { ...report, outlook: [], advice: null, bombs: null } : { ...report, ...advise(state, c, f, report), bombs: bombReport(state, c, war.enemy, report.seen, spies) });
   }
   return out;
@@ -303,9 +306,12 @@ export function defenceEmergencies(state: GameState, id: string, year?: YearlyRe
   // peace, and those the enemy has, only if our spies or satellites saw them.
   for (const x of atomicBombs.hits) out.push({ area: 'war', what: 'bombed', size: x.economyShare, about: x.by });
   for (const r of reportsOf(state, id).values()) if (r.bombsStarted > 0) out.push({ area: 'war', what: 'bombsStarted', size: 1, about: r.target });
+  // A question about a common attack on us, also in peace, if our spies found it.
+  const plans = new Map([...reportsOf(state, id).values()].flatMap((r) => r.questions).filter((q) => state.conquered[q.asker] === undefined && state.wars[`${q.asker}|${id}`] === undefined).map((q) => [`${q.asker}|${q.ally}`, q]));
+  for (const q of plans.values()) out.push({ area: 'war', what: 'attackPlanned', size: 1, about: q.asker, ally: q.ally });
   const fronts = frontsOf(state, id);
   const going = fronts.length === 0 ? [] : wars.filter((x) => x.end === '');
-  for (const x of going) if (x.sinceTurn === state.turn - 1 && x.declaredBy !== id) out.push(x.helps === '' ? { area: 'war', what: 'declared', size: 1, about: x.enemy } : { area: 'war', what: 'allyAttacked', size: 1, about: x.enemy, ally: x.helps });
+  for (const x of going) if (x.sinceTurn === state.turn - 1 && x.declaredBy !== id && x.helps !== x.declaredBy) out.push(x.helps === '' ? { area: 'war', what: 'declared', size: 1, about: x.enemy } : { area: 'war', what: 'allyAttacked', size: 1, about: x.enemy, ally: x.helps });
   const { own: enemies, others } = enemiesOf(state, id);
   for (const x of [...enemies, ...others]) if ((reportOn(state, id, x)?.atomicBombs ?? 0) + (satelliteView(state, id, x)?.atomicBombs ?? 0) > 0) out.push({ area: 'war', what: 'atomicBombs', size: 1, about: x });
   // Our land that all enemies hold together; the one that holds most is named.

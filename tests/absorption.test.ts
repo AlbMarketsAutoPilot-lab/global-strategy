@@ -37,7 +37,7 @@ function world(loans: Record<string, [number, number, number]>, money: Record<st
   return g;
 }
 const war = (g: GameState, attacker: string, defender: string, front: number): void => {
-  g.wars[`${attacker}|${defender}`] = { attacker, defender, sinceTurn: 17, status: 1, front, winner: front > 0 ? 1 : 2, offer: 0, helper: '', helping: 0, attacked: 0 };
+  g.wars[`${attacker}|${defender}`] = { attacker, defender, sinceTurn: 17, status: 1, front, winner: front > 0 ? 1 : 2, offer: 0, helper: '', helping: 0, supporter: '', supporting: 0, attacked: 0 };
   get(g, attacker).warPlan = 1; get(g, defender).warPlan = 3;
 };
 /** Ends the turn: who was taken by whom, "by war" or not. */

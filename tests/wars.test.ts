@@ -71,7 +71,7 @@ test('war: only from turn 11, only a neighbour, not an ally, a democracy needs h
   const done = declareStage(g, (id) => ({ chile: 'peru', bolivia: 'peru', peru: 'chile', brazil: 'peru' })[id] ?? null);
   // The shortest way between the capitals first: Bolivia (Sucre), then Chile, which declares before Peru only because of the list, then Brazil.
   assert.deepEqual(done.map((r) => [r.countryId, r.refusal]), [['bolivia', ''], ['chile', 'peru is already attacked by bolivia'], ['peru', ''], ['brazil', 'peru is already attacked by bolivia']]);
-  assert.deepEqual(g.wars, Object.fromEntries([['bolivia', 'peru'], ['peru', 'chile']].map(([attacker, defender]) => [`${attacker}|${defender}`, { attacker, defender, sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, attacked: 0 }])));
+  assert.deepEqual(g.wars, Object.fromEntries([['bolivia', 'peru'], ['peru', 'chile']].map(([attacker, defender]) => [`${attacker}|${defender}`, { attacker, defender, sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, supporter: '', supporting: 0, attacked: 0 }])));
   assert.match(why('peru', 'ecuador'), /only 1 war of its own/);
   assert.equal(why('chile', 'bolivia'), '', 'an attacked country can still declare one war, also on a country that attacks another');
   battleStage(g);
@@ -419,6 +419,6 @@ test('the report shows own numbers, the enemy\'s plan and the front, never the e
   assert.deepEqual([mine.wars[0].battle?.fought, mine.wars[0].declaredBy, mine.wars[0].sinceTurn], [{ ground: 9000, airDefence: 5 }, 'peru', 11]);
   const hidden = [4321, d.forces.ground, 4321 - d.forces.ground].flatMap((n) => [String(n), n.toLocaleString('en-US')]);
   for (const line of reportText(mine)) for (const n of hidden) assert.ok(!line.split(/[^\d,.]+/).includes(n), `${n} in: ${line}`);
-  assert.deepEqual(publicData(g, 'chile').wars, [{ with: 'peru', declaredBy: 'peru', sinceTurn: 11, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), helper: '' }]);
+  assert.deepEqual(publicData(g, 'chile').wars, [{ with: 'peru', declaredBy: 'peru', sinceTurn: 11, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), helper: '', supporter: '' }]);
   assert.deepEqual(publicData(g, 'france').wars, []);
 });

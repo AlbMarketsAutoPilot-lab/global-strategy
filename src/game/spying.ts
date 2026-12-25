@@ -176,7 +176,7 @@ export function spyingStage(state: GameState): void {
     const success = power > counterSpying;
     calculate(state, { rule: 'spyingAttempt', section: '49', subject: spy,
       inputs: { [`power.${target}`]: power, [`counterSpying.${target}`]: counterSpying },
-      result: { [`success.${target}`]: success ? 1 : 0, ...(success ? secretNumbers(state, state.countries.find((x) => x.data.id === target) as CountryState) : {}) },
+      result: { [`success.${target}`]: success ? 1 : 0, ...(success ? secretNumbers(state, state.countries.find((x) => x.data.id === target) as CountryState, spy) : {}) },
       note: `${success ? 'success' : 'caught'}: ${target}` });
     // Spies found the first atomic bomb being prepared: no foreign uranium for ever (sanctions.ts).
     const t = state.countries.find((x) => x.data.id === target) as CountryState;

@@ -103,6 +103,8 @@ function drawList(): void {
   box.hidden = shown === null;
   if (shown === null) return;
   const lines: [keyof PlayerOrders, string][] = [];
+  if (waiting.questions?.ask) lines.push(['questions', `Ask our ally to attack ${nameOf(waiting.questions.ask)} with us`]);
+  if (waiting.questions?.answer !== undefined) lines.push(['questions', `Answer ${waiting.questions.answer ? 'yes' : 'no'} to our ally`]);
   if (waiting.declare) lines.push(['declare', `Declare war on ${nameOf(waiting.declare)}`]);
   if (waiting.war) lines.push(['war', `War plan: ${planText()}`]);
   const { offer = [], accept = [], refuse = [] } = waiting.peace ?? {};
@@ -194,7 +196,7 @@ function bombInput(p: PlayerView, enemy: string, order: (bombs: number) => void)
   const i = numberInput(now, p.atomic.now, () => {});
   i.onchange = () => {
     const n = Math.round(Math.min(p.atomic.now, Math.max(0, Number(i.value) || 0)));
-    const partners = p.wars.filter((w) => w.declared && w.helper !== '').flatMap((w) => (w.enemy === enemy ? [w.helper] : w.helper === enemy ? [w.enemy] : []));
+    const partners = p.wars.flatMap((w) => { const side = [w.enemy, w.declared ? w.helper : w.supporter].filter((x) => x !== ''); return side.includes(enemy) ? side.filter((x) => x !== enemy) : []; });
     const helpers = p.wars.filter((w) => !w.declared && w.helper !== '').map((w) => w.helper);
     if (n > 0 && now === 0) askBombs({ ...p.atomic, survival: p.atomic.survivalOn.includes(enemy) }, nameOf(enemy), () => order(n), redraw, { partners: partners.map(nameOf), helpers: helpers.map(nameOf) });
     else { order(n); redraw(); }
@@ -245,6 +247,8 @@ function warPlan(p: PlayerView): HTMLElement[] {
     const army = numberInput((o?.army ?? w.army) * 100, 100, (n) => at(w.key, { army: n / 100 }));
     const here = field(`Share of our army there, %${o?.army === undefined ? ' (the game splits it by their armies)' : ''}`, army);
     if (w.helps === '') return [heading(`Front against ${nameOf(w.enemy)}`), here, field('Another plan there', plans(o?.plan ?? '', 'the same plan', (plan) => at(w.key, { plan: plan === '' ? undefined : plan as WarPlan }))), hint(where(w))];
+    if (w.declared) return [heading(`We attack ${nameOf(w.enemy)} with ${nameOf(w.helps)}`), here,
+      hint(`${nameOf(w.helps)} chooses the plan and what attacks, and makes the peace. We fight to the end of the war, and win or lose with it.${own.length === 0 ? ` We must send at least ${percent(p.leastHelp)} of our forces.` : ''}`)];
     return [heading(`We help ${nameOf(w.helps)} against ${nameOf(w.enemy)}`), here,
       field('Cross the border with them', shareChoice(o?.attack?.ground ?? 0, ['nobody', 'cross'], true, (n) => at(w.key, { attack: Object.fromEntries(arms.flatMap(([, kinds]) => kinds).map((k) => [k, n])) }))),
       hint(`${nameOf(w.helps)} chooses the plan and makes the peace. Our land is not in danger in this war.${own.length === 0 ? ` We must send at least ${percent(p.leastHelp)} of our forces.` : ''}`)];
@@ -367,7 +371,7 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (civil.unpaid > 0) rows.push(['Civil satellites lost, upkeep not paid', plain(civil.unpaid)]);
   if (civil.sold > 0) rows.push(['Help of civil satellites sold for', short(civil.sold)]);
   for (const x of civil.ended) rows.push([`Civil satellite ${x.gives ? 'for' : 'of'} ${nameOf(x.with)}`, x.why]);
-  for (const x of y.defeat.against) rows.push(['We lost the war that we declared on', nameOf(x)]);
+  for (const x of y.defeat.against) rows.push(['We lost the attack on', nameOf(x)]);
   if (y.defeat.years > 0) rows.push(['Less morale after a lost war', `${percent(p.defeat.morale)}, ${plain(y.defeat.years)} more years`]);
   for (const x of y.lessons) rows.push([`Learned from the attack by ${nameOf(x.from)}`, Object.entries(x.levels).map(([k, n]) => `${words(k)} level ${n}`).join(', ')]);
   if (y.army.upkeepDue > 0) rows.push(['Upkeep paid', `${short(y.army.upkeepPaid)} of ${short(y.army.upkeepDue)}`]);
@@ -452,7 +456,15 @@ export function drawTarget(p: PlayerView, target: string, names: NameOf): HTMLEl
   const next = spied ? now.filter((k) => k !== target) : [...now, target];
   const order = { counterSpying: next.length > 0 ? 0.5 : 1, ...Object.fromEntries(next.map((k) => [k, 0.5 / next.length])) };
   const same = next.length === p.spiesOn.length && next.every((k) => p.spiesOn.includes(k));
-  return [group(...(war ? peaceButtons(p, war) : button('Declare war', declared, problem, () => {
+  const q = p.questions;
+  const ask = q.own?.target === target ? [hint(q.own.answer === 'open' ? `${nameOf(q.own.ally)} has not answered yet.` : `${nameOf(q.own.ally)} said ${q.own.answer} to our attack.${q.own.answer === 'yes' ? ' If we declare war, it fights with us to the end.' : ' Our Military alliance is over.'}`)]
+    : m.ally === '' || war ? [] : button(`Ask ${nameOf(m.ally)} to attack with us`, waiting.questions?.ask === target, q.problems[target] ?? 'only a neighbour can be attacked', () => {
+      if (waiting.questions?.ask === target) delete waiting.questions; else waiting.questions = { ask: target };
+      redraw();
+    });
+  const asked = q.asked?.target === target ? [hint(`${nameOf(q.asked.by)} asks: will you attack ${nameOf(target)} with me? No answer is a no; after a no our Military alliance ends.`),
+    ...[true, false].flatMap((yes) => button(yes ? 'Yes, we fight with them' : 'No', waiting.questions?.answer === yes, '', () => { waiting.questions = { answer: yes }; redraw(); }))] : [];
+  return [group(...ask, ...asked, ...(war ? peaceButtons(p, war) : button('Declare war', declared, problem, () => {
     const first = p.landGoesTo[target];
     if (declared || first === undefined) toggle('declare', target, declared);
     else askAttack(p.defeat, nameOf(target), nameOf(first), () => toggle('declare', target, declared), redraw);

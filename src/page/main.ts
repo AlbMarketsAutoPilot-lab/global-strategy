@@ -309,11 +309,12 @@ function drawKnown(c: CountryView): HTMLElement[] {
       ['Declared by', `${nameOf(w.declaredBy)}, turn ${w.sinceTurn}`],
       ['Lost by this country', `${percent(w.ownLost)}, ${Math.floor(4 * w.ownLost + 1e-9)} of 4 waves`],
       ...(w.helper === '' ? [] : [['Helped by its ally', `${nameOf(w.declaredBy === w.with ? c.id : w.with)}: ${nameOf(w.helper)}`] as [string, string]]),
+      ...(w.supporter === '' ? [] : [['Attacks with its ally', `${nameOf(w.declaredBy)}: ${nameOf(w.supporter)}`] as [string, string]]),
       [`Lost by ${nameOf(w.with)}`, `${percent(w.enemyLost)}, ${Math.floor(4 * w.enemyLost + 1e-9)} of 4 waves`],
     ]), show);
   }
   const ties: [string, string][] = [
-    ...c.known.helps.map((x): [string, string] => [`Helps ${nameOf(x.country)}`, `against ${nameOf(x.against)}, since turn ${x.sinceTurn}`]),
+    ...c.known.helps.map((x): [string, string] => [`${x.attacks ? 'Attacks with' : 'Helps'} ${nameOf(x.country)}`, `against ${nameOf(x.against)}, since turn ${x.sinceTurn}`]),
     ...peaces.map((x): [string, string] => [`Peace with ${nameOf(x.with)}`, `${x.left} turns left, ${x.payer === null ? 'no tribute' : `${nameOf(x.payer)} pays tribute`}`]),
     ...alliances.map((x): [string, string] => [`${words(x.type)} alliance`, nameOf(x.with)]),
   ];

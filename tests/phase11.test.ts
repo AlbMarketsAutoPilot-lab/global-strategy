@@ -153,7 +153,7 @@ function mixedGame(check: boolean): Run {
       perWorker: c.gdp / (c.workers.unskilled + c.workers.skilled + c.workers.expert), levels: { ...c.research.level },
       report: { nationalIncome: c.nationalIncome, money: c.money, debt: c.debt, happiness: c.happiness, departmentShares: { ...c.departmentShares },
         levels: Object.fromEntries(subBranchKeys.map((k) => [k, c.research.level[k] ?? 0])) as Record<SubBranchKey, number>,
-        forces: { ...c.forces }, soldiers: c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military, satellites: c.milSatellites, atomicBombs: 0, bombsStarted: 0, retaliation: 0, warPlan: null, attack: {}, fronts: {} } }]));
+        forces: { ...c.forces }, soldiers: c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military, satellites: c.milSatellites, atomicBombs: 0, bombsStarted: 0, retaliation: 0, warPlan: null, attack: {}, fronts: {}, questions: [] } }]));
   }
 
   /** The attempts and the actions of the whole world, worked out before the actions happen. */

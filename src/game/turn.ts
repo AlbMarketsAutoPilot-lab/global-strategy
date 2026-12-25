@@ -47,6 +47,7 @@ import { spyActionStage } from './spy-actions.ts';
 import { systemStage } from './systems.ts';
 import { tourismStage } from './tourism.ts';
 import { tradeStage } from './trade.ts';
+import { questionStage } from './war-questions.ts';
 import { battleStage, declareStage, warOrderStage } from './wars.ts';
 import { conquestStage } from './conquest.ts';
 import { workforceStage } from './workforce.ts';
@@ -75,7 +76,7 @@ export const stages: Record<StageName, Stage> = {
   workforce: (state) => { workforceStage(state); },
   nationalDevelopment: (state) => { economyStage(state); scienceStage(state); publicInvestmentStage(state); populationStage(state, lastTurnInputs(state)); },
   loanPayments: () => {},
-  internationalActions: (state) => { sanctionStage(state); peaceStage(state); declareStage(state); diplomacyStage(state); allianceStage(state); sharingStage(state); sharingStage(state, undefined, 'civil'); spyingStage(state); spyActionStage(state); battleStage(state); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
+  internationalActions: (state) => { sanctionStage(state); peaceStage(state); questionStage(state); declareStage(state); diplomacyStage(state); allianceStage(state); sharingStage(state); sharingStage(state, undefined, 'civil'); spyingStage(state); spyActionStage(state); battleStage(state); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
   aiDecisions: () => {},
   worldSimulation: (state) => { tradeStage(state); countShortage(state, tradeFood(state)); },
   annualResults: (state) => { carryOverStage(state); gdpStage(state); tourismStage(state); servicesStage(state); privateInvestmentStage(state); priceStage(state); happinessStage(state); revoltStage(state); relationsStage(state); conquestStage(state); },
