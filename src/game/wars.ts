@@ -455,9 +455,8 @@ function battle(state: GameState, war: War, units: ReadonlyMap<string, Forces>, 
     const boost = satelliteBoost(working(c, log), s);
     const common = spirit * effect[i] * home * boost;
     const strength = strengthsOf((k) => levelOf(c, k), common, s);
-    // The bombers with missiles are shared over the fronts like the bombers.
-    const bombers = frontsOf(state, c.data.id).length === 1 ? there.bombers : (units.get(c.data.id) as Forces).bombers;
-    const missiles = bombers > 0 && there.bombers > 0 ? Math.min(1, (log.missiles.get(c.data.id) ?? 0) / bombers) : 0;
+    // The missiles are shared over the fronts like the bombers.
+    const missiles = there.bombers > 0 ? Math.min(1, ((log.missiles.get(c.data.id) ?? 0) * (all.bombers / (units.get(c.data.id) as Forces).bombers)) / there.bombers) : 0;
     const inputs: Record<string, number> = { attacks: attacks ? 1 : 0, morale: spirit, moraleScience: parts.science, moraleHappiness: parts.happiness, moraleVictory: parts.victory, moraleWeariness: parts.weariness, moraleSupplies: parts.supplies,
       planEffect: effect[i], homeBonus: home, groundStrength: strength.ground, airStrength: strength.air, seaStrength: strength.sea, soldiers: soldiersOf(c), missiles, ...(boost > 1 ? { satelliteBoost: boost } : {}), ...(front.side === 2 ? { helper: 1 } : {}) };
     for (const k of forceKeys) if (there[k] > 0 && (sea || !(shipKeys as readonly string[]).includes(k))) inputs[k] = there[k]; // ships do nothing in a war on land
