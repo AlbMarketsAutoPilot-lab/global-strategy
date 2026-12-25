@@ -770,8 +770,8 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 | World GDP, billion | 13,222 | 13,782 | 14,391 | 14,985 |
 
 - Why: the question costs a year, and about half of the allies say no, which ends the alliance. So there are fewer wars.
-- "Now" against "before" is partly luck: lead changes go from 28 to 69 between single games.
-- With easy alliances the lead changes far less often (every game now has fewer than the average before). So when Phase 13 looks at a relation of 40 instead of 50, measure excitement with it.
+- **Lead changes, checked with 12 games each (25 December 2026):** real rules 54 → 46 (single games 39 to 73 → 28 to 69): small and perhaps luck. Easy alliances 66 → 24 (54 to 73 → 11 to 38): real. There India and China become allies and stay together: in the second half of the 6 new games India led with China as its ally in 82% of the years, and the two have about 32% of world GDP. Why it starts with step 9c is not known for certain.
+- **Warning for Phase 13:** keep the relation of 50 for alliances; much easier alliances make the game more boring. An AI that cares for its relations could bring India and China to 50 anyway, so measure lead changes and this pair again then, also before trying 40.
 - Recommended: change nothing.
 
 Notes for later (owner, 25 December 2026):
