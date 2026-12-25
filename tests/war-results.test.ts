@@ -83,7 +83,7 @@ test('a fallen country goes to the enemy of its oldest war, whoever holds the la
 
 test('an attacker wins only with the land or a tribute; everything else is a defeat', () => {
   const ending = (how: (g: GameState, w: War) => void, front = 0.5, attacked = 1): GameState => { const g = world(15); const w = war(g, 'germany', 'austria', front, 13, attacked); how(g, w); return end(g); };
-  const peace = (payer: string | null) => (g: GameState, w: War): void => { makePeace(g, w, payer, 'austria', 'test'); };
+  const peace = (payer: string | null) => (g: GameState, w: War): void => { const log = calcSnapshot(g); makePeace(g, w, payer, 'austria', 'test'); assert.deepEqual(checkCalcLog(log, g), []); };
   assert.equal(sore(ending(peace('austria')), 'germany'), 0, 'a tribute');
   assert.equal(sore(ending(() => {}, 1), 'germany'), 0, 'the country');
   assert.equal(sore(ending(() => {}), 'germany'), 0, 'the war goes on');
@@ -198,4 +198,21 @@ test('the minister: who would get the land, and what a peace without tribute mea
   assert.match(says('germany'), /Propose withdrawal for a tribute/, 'instead of waiting for the capital');
   assert.ok(!says('italy').includes('declared this war') && !says('italy').includes('older war'));
   assert.match(says('austria'), /without their country or a tribute/);
+  // Close to the capital he waits for it only if the country will be ours; and an enemy that lost a war is known to be weaker.
+  const close = (older: boolean, enemyLost = 0, front = 0.95): ReturnType<typeof defenceReports>[number] => {
+    const x = world(15);
+    if (older) war(x, 'austria', 'italy', 0, 12);
+    war(x, 'germany', 'austria', 0.95, 13);
+    for (const [id, n] of [['germany', front > 0.9 ? 30000 : 11000], ['austria', 6000]] as const) { const c = get(x, id); c.forces.ground = n; c.military = n; c.jobs.unskilled.services -= 10 * n; c.jobs.unskilled.military = 10 * n; }
+    warOrderStage(x, (id) => ({ plan: id === 'germany' ? 'fastAttack' : 'strongDefence' }));
+    battleStage(x);
+    x.wars['germany|austria'].front = front;
+    x.turn = 16;
+    get(x, 'austria').defeatYears = enemyLost;
+    get(x, 'germany').stocks.oilKbd = 1e9; // the attack of next year has its oil
+    return defenceReports(x, 'germany')[0];
+  };
+  assert.deepEqual([close(false).advice?.peace, close(true).advice?.peace], [null, 'askTribute']);
+  const gain = (r: ReturnType<typeof defenceReports>[number]): number => r.outlook.find((o) => o.plan === 'fastAttack')?.gain ?? 0;
+  assert.ok(gain(close(false, 5, 0.3)) > gain(close(false, 0, 0.3)) + 0.001, `${gain(close(false, 5, 0.3))} and ${gain(close(false, 0, 0.3))}`);
 });
