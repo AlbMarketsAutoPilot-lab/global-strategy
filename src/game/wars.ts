@@ -64,7 +64,7 @@ export function declareRefusal(state: GameState, id: string, target: string): st
   if (Object.values(state.wars).some((w) => (w.defender === target && helperOf(w) === id) || (w.defender === id && helperOf(w) === target))) return 'they fight side by side in a war'; // also when their alliance is over
   if (Object.values(state.wars).filter((w) => w.attacker === id).length >= ownWars) return `a country can lead only ${ownWars} war${ownWars === 1 ? '' : 's'} of its own at a time`;
   const peace = peaceBetween(state, id, target);
-  if (peace !== null && !atWar(state, id, target)) return `there is peace between the two: ${peace.left} more turns${peace.tribute === 1 ? ' of tribute' : ''}`;
+  if (peace !== null) return `there is peace between the two: ${peace.left} more turns${peace.tribute === 1 ? ' of tribute' : ''}`;
   return '';
 }
 

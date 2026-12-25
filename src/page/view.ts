@@ -157,7 +157,7 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     spiesOn: Object.keys(c.spyingShares).filter((k) => c.spyingShares[k] > 0 && !(spyingUses as readonly string[]).includes(k)),
     declare: Object.fromEntries(neighbours.map((x) => [x, declareRefusal(g, id, x)])),
     declareWarning: Object.fromEntries(neighbours.map((x) => [x, warningBefore(g, id, x)])),
-    military: { ally: ally ?? '', left: ally === null ? 0 : (allianceBetween(g, id, ally)?.ends ?? g.turn) - g.turn, proposed: asked, problems: Object.fromEntries(neighbours.map((x) => [x, allianceRefusal(g, id, 'propose', x, 'military')])) },
+    military: { ally: ally ?? '', left: ally === null ? 0 : (allianceBetween(g, id, ally)?.ends ?? g.turn) - g.turn, proposed: asked, problems: Object.fromEntries(neighbours.map((x) => [x, allianceRefusal(g, id, 'propose', x, 'military').replace(/-?\d+\.\d+/g, (n) => Number(n).toFixed(1))])) },
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
     missiles: warOrderRefusal(g, c, { plan: 'strongDefence', missiles: true }),
     wars: fronts.map(({ key, war, side }) => ({ key, enemy: side === 0 ? war.defender : war.attacker, declared: side === 0, helps: side === 2 ? war.defender : '', helper: side === 2 ? '' : helperOf(war), bySea: seaWar(g, war), offer: side === 2 ? null : offerIn(war), abroad: landHolder(war), army: split[key] ?? 1 })),

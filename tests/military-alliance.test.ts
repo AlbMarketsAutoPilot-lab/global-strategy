@@ -384,3 +384,17 @@ test('the test page: every front in the own window, a warning before a war, part
   assert.notEqual(war('chile')?.armies.helper, null);
   assert.equal(war('peru')?.armies.helper, null, 'the attacker has no report on the helper');
 });
+
+test('a peace holds also while the two still face each other in the war of an ally', () => {
+  // Argentina helps Chile against Bolivia and attacks Bolivia itself; after their own peace it still helps, but nobody can declare that war again.
+  const g = helped();
+  assert.equal(declare(g, 'bolivia', 'chile'), '');
+  assert.equal(declare(g, 'argentina', 'bolivia'), '');
+  makePeace(g, warOf(g, 'argentina', 'bolivia'), null, 'bolivia', 'test');
+  assert.equal(warOf(g, 'bolivia', 'chile').helping, 1);
+  assert.match(declare(g, 'argentina', 'bolivia'), /there is peace/);
+  (g.settings.war as { ownWars: number }).ownWars = 3;
+  assert.match(declare(g, 'bolivia', 'argentina'), /there is peace/);
+  makePeace(g, warOf(g, 'bolivia', 'chile'), null, 'chile', 'test');
+  assert.equal(Object.keys(g.peaces).filter((k) => k.includes('argentina') && k.includes('bolivia')).length, 1, 'the older peace goes on, no second one');
+});

@@ -324,7 +324,7 @@ test('17 turns of random wars follow a model written here', () => {
         const c = nation(g, r.countryId);
         const calm = c.system === 'marketDemocracy' || c.system === 'socialDemocracy';
         const worn = 1 + 0.002 * c.happiness - tiring(r.countryId) < 0.5;
-        const fine = g.turn >= FIRST && !(calm && c.happiness <= 0) && wars.every((w) => w.a !== r.countryId) && between(r.countryId, r.target) === undefined && !worn && (peaceOf(r.countryId, r.target) === undefined || enemies(r.countryId, r.target)) && !friends.has(pair(r.countryId, r.target)) && !wars.some((w) => (w.d === r.target && w.helper === r.countryId) || (w.d === r.countryId && w.helper === r.target));
+        const fine = g.turn >= FIRST && !(calm && c.happiness <= 0) && wars.every((w) => w.a !== r.countryId) && between(r.countryId, r.target) === undefined && !worn && peaceOf(r.countryId, r.target) === undefined && !friends.has(pair(r.countryId, r.target)) && !wars.some((w) => (w.d === r.target && w.helper === r.countryId) || (w.d === r.countryId && w.helper === r.target));
         count('peace stops a war', r.refusal.includes('peace')); count('too tired for war', worn);
         assert.equal(r.refusal === '', fine, `${r.countryId} ${r.target}: ${r.refusal}`);
         count('war refused', !fine); count('unhappy democracy', r.refusal.includes('democracy'));

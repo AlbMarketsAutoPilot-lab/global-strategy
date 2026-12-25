@@ -13,7 +13,7 @@
 // - blocks (only when named, as rounds): constant wars with Military alliances (Phase 12 step 9). As rounds, but a country also attacks one that others
 //   attack already, leads up to war.ownWars wars, and counts the army it will meet: that of the enemy, shared over its fronts, and half of its ally's.
 //   Everybody wants a Military alliance with its strongest neighbour, once a relation allows it, and renews it. The same without alliances:
-//   <name>:alliances.startRelation=101.
+//   <name>:alliances.startRelation=100.
 // - deter, strike (only when named, as rounds): constant wars with atomic bombs (Phase 12 step 8). Everybody spends 10% on defence, researches Air and
 //   Military space, wants 5 bombs and answers a strike with all it has. In deter a country strikes first only if its enemy has no bombs or holds two
 //   of its waves; in strike always. The same without bombs: <name>:atomicBombs.price=1e15.
