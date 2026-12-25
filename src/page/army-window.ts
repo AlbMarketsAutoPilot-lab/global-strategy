@@ -23,7 +23,7 @@ function armyParts(a: ArmyView | null, bySea: boolean, p: PlayerView | null): HT
   if (!bySea) note.textContent += ' Ships do not fight in this war on land.';
   const away = a.attacking;
   const moraleOf = a.parts;
-  const parts: [string, number | null][] = moraleOf === null ? [] : [['happiness', moraleOf.happiness], ['victory', moraleOf.victory], ['war weariness', moraleOf.weariness], ['missing supplies', moraleOf.supplies], ['science', moraleOf.science]];
+  const parts: [string, number | null][] = moraleOf === null ? [] : [['happiness', moraleOf.happiness], ['victory', moraleOf.victory], ['war weariness', moraleOf.weariness], ['missing supplies', moraleOf.supplies], ['a lost war', moraleOf.defeat], ['science', moraleOf.science]];
   const made = parts.flatMap(([k, n]) => (n === null || Math.abs(n) < 0.0005 ? [] : [`${k} ${signed(n, percent(n))}`])).join(', ');
   if (moraleOf?.weariness === null) note.textContent += ' Its war weariness and its supplies are not known, so its real morale can be lower.';
   const needs = p?.attackNeeds;

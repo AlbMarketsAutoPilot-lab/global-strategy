@@ -1,8 +1,9 @@
 // The fixed terms of a war (Phase 12 step 3, section 48; owner, 23 December 2026): plans, morale and the sums of one year's battle.
-// Nothing here changes the game (wars.ts does). Its only import with code is force-terms.ts, so that every file can use it.
+// Nothing here changes the game (wars.ts does). Its only imports with code are force-terms.ts and distances, so that every file can use it.
 // The front is the share of a country that is lost: above 0 the defender's (1 = its capital has fallen), below 0 the attacker's.
 import { manned, totalPower, type Forces } from './force-terms.ts';
 import type { Settings } from './settings.ts';
+import { capitalKm } from '../maps/distance.ts';
 import type { GameState, War } from './state.ts';
 import type { CountryState, ForceKey, ShipKey } from './world-turn1.ts';
 
@@ -108,6 +109,18 @@ export const hasFallen = (state: GameState, id: string): boolean => lostShare(st
 /** The waves of this country that are lost now, to all enemies together. */
 export const ownWavesLost = (state: GameState, id: string): number => Math.min(4, wavesLost(lostShare(state, id)));
 
+/** The oldest war of a country that it declared or in which it was attacked; of two from the same year the one with the nearer capital. Null = none. Its enemy
+ *  gets the whole country when the capital falls, however much land others hold (step 9b; owner, 25 December 2026). A helper never gets anything. */
+export function oldestWar(state: GameState, id: string): War | null {
+  const km = (w: War): number => capitalKm(w.attacker, w.defender);
+  let best: War | null = null;
+  for (const w of Object.values(state.wars)) {
+    if (w.attacker !== id && w.defender !== id) continue;
+    if (best === null || w.sinceTurn < best.sinceTurn || (w.sinceTurn === best.sinceTurn && km(w) < km(best))) best = w;
+  }
+  return best;
+}
+
 /** Whether this country has lost three waves to countries that attacked it, so that only its capital is left: then it may use atomic bombs on them
  *  without any penalty (step 8). `target` = on this one; missing = on any. Never a helper. */
 export function lastStand(state: GameState, id: string, target?: string): boolean {
@@ -129,23 +142,25 @@ export interface MoraleParts {
   victory: number;
   weariness: number;
   supplies: number;
+  /** After a war that it declared and lost (step 9b). */
+  defeat: number;
 }
 
 /** Culture counts nothing until it exists. `supply` = the share of its supplies an army on the attack has; 1 for all others. */
-export function moraleParts(c: Pick<CountryState, 'research' | 'happiness' | 'warYears' | 'system'>, wonLastYear: boolean, s: Settings, supply = 1): MoraleParts {
+export function moraleParts(c: Pick<CountryState, 'research' | 'happiness' | 'warYears' | 'defeatYears' | 'system'>, wonLastYear: boolean, s: Settings, supply = 1): MoraleParts {
   const { perLevel, mostFromLevels, happiness, victory, weary } = s.war.morale;
   const l = c.research.level;
   const levels = (l.land ?? 0) + (l.sea ?? 0) + (l.air ?? 0) + (l.space ?? 0);
   const years = c.warYears;
   const tired = (weary.slowCost * Math.min(years, weary.slowYears) + weary.steepCost * Math.max(0, years - weary.slowYears)) * s.systems[c.system].warWeariness;
-  return { science: Math.min(mostFromLevels, perLevel * levels), happiness: (happiness * c.happiness) / 100, victory: wonLastYear ? victory : 0, weariness: tired === 0 ? 0 : -tired, supplies: supply === 1 ? 0 : -s.war.supplies.moraleCost * (1 - supply) };
+  return { science: Math.min(mostFromLevels, perLevel * levels), happiness: (happiness * c.happiness) / 100, victory: wonLastYear ? victory : 0, weariness: tired === 0 ? 0 : -tired, supplies: supply === 1 ? 0 : -s.war.supplies.moraleCost * (1 - supply), defeat: c.defeatYears > 0 ? -s.war.defeat.morale : 0 };
 }
 
-export const moraleOf = (p: MoraleParts, s: Settings): number => Math.max(s.war.morale.lowest, 1 + p.science + p.happiness + p.victory + p.weariness + p.supplies);
+export const moraleOf = (p: MoraleParts, s: Settings): number => Math.max(s.war.morale.lowest, 1 + p.science + p.happiness + p.victory + p.weariness + p.supplies + p.defeat);
 export const morale = (c: CountryState, wonLastYear: boolean, s: Settings, supply = 1): number => moraleOf(moraleParts(c, wonLastYear, s, supply), s);
 
 /** The will to fight on: morale without science. An army gives up below settings.war.morale.givesUpBelow. */
-export const willOf = (p: MoraleParts): number => 1 + p.happiness + p.victory + p.weariness + p.supplies;
+export const willOf = (p: MoraleParts): number => 1 + p.happiness + p.victory + p.weariness + p.supplies + p.defeat;
 
 /** This turn's order of a country as numbers (the "warPlan" entry of wars.ts), or null. Read by the functions below. */
 export function orderNumbers(state: GameState, id: string): Record<string, number> | null {

@@ -16,6 +16,9 @@
 // - the military ally of an attacked country must join (callAlly). It has no front of its own: its troops stand beside those of the attacked country, by
 //   the plan of that country, with their own science and morale but without the bonus at home. They need no carriers to get there. Without its
 //   order they never cross into the attacker's land;
+// - only settings.war.attackersAtOnce countries can attack the same one at a time (step 9b; owner, 25 December 2026). If two declare war on it in the same year, the
+//   one with the nearer capital is first and the other is refused. All declarations of a year are taken in this order, the shortest way first;
+// - a war that brings its declarer neither the land nor a tribute is a defeat (war-results.ts, step 9b);
 // - no alliance between countries at war; an ally cannot be attacked;
 // - only power with soldiers fights, all forces cut alike; what was built this year does not fight;
 // - only a bombing campaign hits the economy: every bomber that survives the air defence destroys settings.war.economy.perBomber (its own
@@ -47,6 +50,7 @@ import { basePrices } from './prices.ts';
 import { systemRules } from './systems.ts';
 import { areNeighbours, countryOf } from './trade.ts';
 import { roundUp } from './use.ts';
+import { capitalKm } from '../maps/distance.ts';
 import { armySplit, attackers, atWar, bySea, enemiesOf, fight, fleetOf, frontsOf, hasFallen, helperOf, inWar, landHolder, lostIn, lostShare, moraleOf, moraleParts, planAt, planEffects, planNumber, planProblem, ready, strengthsOf, unitsAt, warBetween, warKey, warPlans, whoComes, willOf, type Front, type MoraleParts, type SideResult, type Troops, type WarPlan } from './war-terms.ts';
 
 /** Why a country cannot declare war on another now, or ''. */
@@ -54,7 +58,7 @@ export function declareRefusal(state: GameState, id: string, target: string): st
   if (target === id) return 'a country cannot declare war on itself';
   const [me, other] = [countryOf(state, id) as CountryState, countryOf(state, target)];
   if (other === null) return `unknown country: ${String(target)}`;
-  const { firstTurn, ownWars } = state.settings.war;
+  const { firstTurn, ownWars, attackersAtOnce } = state.settings.war;
   if (state.turn < firstTurn) return `no war can be declared before turn ${firstTurn}`;
   if (!areNeighbours(me, other)) return 'only a neighbour can be attacked';
   if (allianceBetween(state, id, target) !== null) return 'they are allies: the alliance must end first';
@@ -62,6 +66,8 @@ export function declareRefusal(state: GameState, id: string, target: string): st
   if (willOf(moraleParts(me, false, state.settings)) < state.settings.war.morale.givesUpBelow) return 'the army is exhausted by war';
   if (warBetween(state, id, target) !== null) return `it is already at war with ${target}`;
   if (Object.values(state.wars).some((w) => (w.defender === target && helperOf(w) === id) || (w.defender === id && helperOf(w) === target))) return 'they fight side by side in a war'; // also when their alliance is over
+  const others = Object.values(state.wars).filter((w) => w.defender === target).map((w) => w.attacker);
+  if (others.length >= attackersAtOnce) return `${target} is already attacked by ${others.join(' and ')}`;
   if (Object.values(state.wars).filter((w) => w.attacker === id).length >= ownWars) return `a country can lead only ${ownWars} war${ownWars === 1 ? '' : 's'} of its own at a time`;
   const peace = peaceBetween(state, id, target);
   if (peace !== null) return `there is peace between the two: ${peace.left} more turns${peace.tribute === 1 ? ' of tribute' : ''}`;
@@ -94,14 +100,15 @@ function callAlly(state: GameState, war: War): void {
     sets: [{ address: `world.wars.${warKey(war)}.helping`, value: 1 }, ...(peace === null ? [] : [...(peace.missed > 0 ? [{ address: `${old}.missed`, value: 0 }] : []), { address: old, value: 0 }])] });
 }
 
-/** Stage 6, right after the sanctions: new wars, in the order of the countries. One logged "warDeclared" calculation each, and one "warJoined" for
+/** Stage 6, right after the sanctions: new wars, the one with the shortest way between the capitals first (step 9b). One logged "warDeclared" calculation each, and one "warJoined" for
  *  the military ally of the attacked country. */
 export function declareStage(state: GameState, ordersOf: DeclareOrdersOf = () => null): DeclareResult[] {
   const out: DeclareResult[] = [];
-  for (const c of state.countries) {
+  const wanted = state.countries.map((c) => ({ c, target: ordersOf(c.data.id) })).filter((x): x is { c: CountryState; target: string } => x.target !== null)
+    .map((x) => ({ ...x, km: countryOf(state, x.target) === null ? Infinity : capitalKm(x.c.data.id, x.target) }));
+  wanted.sort((x, y) => (x.km === y.km ? 0 : x.km - y.km));
+  for (const { c, target } of wanted) {
     const id = c.data.id;
-    const target = ordersOf(id);
-    if (target === null) continue;
     const refusal = declareRefusal(state, id, target);
     const inputs = { happiness: c.happiness };
     if (refusal !== '') {
@@ -110,7 +117,7 @@ export function declareStage(state: GameState, ordersOf: DeclareOrdersOf = () =>
       continue;
     }
     const key = `${id}|${target}`;
-    const war: War = { attacker: id, defender: target, sinceTurn: state.turn, status: 0, front: 0, winner: 0, offer: 0, helper: allyOf(state, target, 'military') ?? '', helping: 0 }; // 0 until the calculation starts it
+    const war: War = { attacker: id, defender: target, sinceTurn: state.turn, status: 0, front: 0, winner: 0, offer: 0, helper: allyOf(state, target, 'military') ?? '', helping: 0, attacked: 0 }; // 0 until the calculation starts it
     state.wars[key] = war;
     const e = calculate(state, { rule: 'warDeclared', section: '48', subject: id, inputs, result: { firstBattle: state.turn + 1, refused: 0 },
       note: `${id} declared war on ${target}`, sets: [{ address: `world.wars.${key}`, value: 1 }] });
@@ -251,9 +258,9 @@ export type WarOrdersOf = (countryId: string) => WarOrder | null;
 /** Stage 2, last: the plan of every country at war, its missiles, and how its forces are split over its fronts. One logged "warPlan" calculation
  *  each; an order of a country at peace is refused. */
 export function warOrderStage(state: GameState, ordersOf: WarOrdersOf = () => null): WarOrderResult[] {
-  const { helper: { leastShare }, ownWars } = state.settings.war;
+  const { helper: { leastShare }, ownWars, attackersAtOnce } = state.settings.war;
   if (!(leastShare >= 0 && leastShare <= 1)) throw new Error(`war.helper.leastShare must be from 0 to 1: ${leastShare}`);
-  if (!(Number.isSafeInteger(ownWars) && ownWars >= 1)) throw new Error(`war.ownWars must be a whole number, 1 or more: ${ownWars}`);
+  for (const [k, n] of Object.entries({ ownWars, attackersAtOnce })) if (!(Number.isSafeInteger(n) && n >= 1)) throw new Error(`war.${k} must be a whole number, 1 or more: ${n}`);
   const out: WarOrderResult[] = [];
   for (const c of state.countries) {
     const id = c.data.id;
@@ -457,7 +464,7 @@ function battle(state: GameState, war: War, units: ReadonlyMap<string, Forces>, 
     const strength = strengthsOf((k) => levelOf(c, k), common, s);
     // The missiles are shared over the fronts like the bombers.
     const missiles = there.bombers > 0 ? Math.min(1, ((log.missiles.get(c.data.id) ?? 0) * (all.bombers / (units.get(c.data.id) as Forces).bombers)) / there.bombers) : 0;
-    const inputs: Record<string, number> = { attacks: attacks ? 1 : 0, morale: spirit, moraleScience: parts.science, moraleHappiness: parts.happiness, moraleVictory: parts.victory, moraleWeariness: parts.weariness, moraleSupplies: parts.supplies,
+    const inputs: Record<string, number> = { attacks: attacks ? 1 : 0, morale: spirit, moraleScience: parts.science, moraleHappiness: parts.happiness, moraleVictory: parts.victory, moraleWeariness: parts.weariness, moraleSupplies: parts.supplies, moraleDefeat: parts.defeat,
       planEffect: effect[i], homeBonus: home, groundStrength: strength.ground, airStrength: strength.air, seaStrength: strength.sea, soldiers: soldiersOf(c), missiles, ...(boost > 1 ? { satelliteBoost: boost } : {}), ...(front.side === 2 ? { helper: 1 } : {}) };
     for (const k of forceKeys) if (there[k] > 0 && (sea || !(shipKeys as readonly string[]).includes(k))) inputs[k] = there[k]; // ships do nothing in a war on land
     // The home side crosses the border after a victory only with those it ordered to attack.
@@ -477,7 +484,8 @@ function battle(state: GameState, war: War, units: ReadonlyMap<string, Forces>, 
   calculate(state, { rule: 'battle', section: '48', subject: 'world', inputs: { frontBefore: before.front, bySea: sea ? 1 : 0, ...(sea ? { coastKm: km, abroad: abroad + 1 } : {}), attackerPlan: planNumber(plans[0]), defenderPlan: planNumber(plans[1]), attackerPeople: before.people[0], defenderPeople: before.people[1] },
     result: { attackerShare: done.share, winner: done.winner, front: done.front, capitalLost: capital ? 1 : 0 },
     note: `${war.attacker} and ${war.defender}${capital ? `: the capital of ${loser} is lost` : ''}`,
-    sets: [...(done.front !== war.front ? [{ address: `${address}.front`, value: done.front }] : []), ...(done.winner !== war.winner ? [{ address: `${address}.winner`, value: done.winner }] : [])] });
+    sets: [...(done.front !== war.front ? [{ address: `${address}.front`, value: done.front }] : []), ...(done.winner !== war.winner ? [{ address: `${address}.winner`, value: done.winner }] : []),
+      ...(abroad === 0 && war.attacked === 0 ? [{ address: `${address}.attacked`, value: 1 }] : [])] });
   year.attacked.set(war, sides[abroad].filter((x) => x.sent !== null).map((x) => x.c.data.id));
 }
 

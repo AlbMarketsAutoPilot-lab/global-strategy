@@ -23,7 +23,7 @@ import { partnerTroops, reportOn, reportsOf, satelliteView, troopsSaw, type Sate
 import { yearlyReport, type WarReport, type YearlyReport } from './report.ts';
 import { satelliteBoost } from './satellite-terms.ts';
 import { needOf } from './supplies.ts';
-import { bySea, enemiesOf, fight, fleetOf, frontsOf, helperOf, landHolder, lastSplit, lastStand, moraleOf, moraleParts, offerIn, planEffects, planProblem, ready, seaWar, sentUnits, strengthsOf, unitsAt, warKey, warPlans, wavesLost, whoComes, willOf, type Front, type Side, type Troops, type WarPlan } from './war-terms.ts';
+import { bySea, enemiesOf, fight, fleetOf, frontsOf, helperOf, landHolder, lastSplit, lastStand, moraleOf, moraleParts, offerIn, oldestWar, planEffects, planProblem, ready, seaWar, sentUnits, strengthsOf, unitsAt, warKey, warPlans, wavesLost, whoComes, willOf, type Front, type Side, type Troops, type WarPlan } from './war-terms.ts';
 
 export type Source = 'satellites' | 'spies' | 'troops';
 /** How strong a force of the enemy is, who saw it, whether the number is exact, and the turn it is from. */
@@ -76,6 +76,8 @@ export interface DefenceReport {
   outlook: PlanOutlook[];
   /** Null when the war is over. */
   advice: Advice | null;
+  /** Who gets the enemy's country if its capital falls: the enemy of its oldest war (step 9b). '' = the war is over, or we only help. */
+  landGoesTo: string;
 }
 
 export interface Emergency {
@@ -90,6 +92,8 @@ export interface Emergency {
 }
 
 const countryOf = (state: GameState, id: string): CountryState => state.countries.find((c) => c.data.id === id) as CountryState;
+/** The enemy of the oldest war of a country at war. */
+const enemyOfOldest = (state: GameState, id: string): string => { const w = oldestWar(state, id) as War; return w.attacker === id ? w.defender : w.attacker; };
 const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
 
 function sightings(state: GameState, id: string, enemy: string, spies: SpyReport | null): DefenceReport['seen'] {
@@ -165,7 +169,7 @@ function advise(state: GameState, c: CountryState, f: Front, report: Omit<Defenc
     const men = (its?.soldiers ?? 0) * part;
     if (its !== null && men < need) for (const k of forceKeys) units[k] = Math.floor((units[k] * men) / need);
     const level = (k: SubBranchKey): number => its?.levels[k] ?? levelOf(c, k);
-    const spirit = moraleOf(moraleParts({ research: { ...c.research, level: Object.fromEntries((['land', 'sea', 'air', 'space'] as const).map((k) => [k, level(k)])) }, happiness: its?.happiness ?? 0, warYears: 0, system: x.system }, has[side], s), s);
+    const spirit = moraleOf(moraleParts({ research: { ...c.research, level: Object.fromEntries((['land', 'sea', 'air', 'space'] as const).map((k) => [k, level(k)])) }, happiness: its?.happiness ?? 0, warYears: 0, defeatYears: x.defeatYears, system: x.system }, has[side], s), s);
     return { units, level, morale: () => spirit, satellites: satelliteView(state, id, other)?.satellites ?? its?.satellites ?? 0, people: people(x) };
   };
   const enemy = countryOf(state, mine === 0 ? w.defender : w.attacker);
@@ -218,7 +222,8 @@ function advise(state: GameState, c: CountryState, f: Front, report: Omit<Defenc
 
   const own = mine === 0 ? w.front : -w.front; // above 0: we hold land
   const [held, lost] = [own > 0 ? wavesLost(own) : 0, own < 0 ? wavesLost(own) : 0];
-  const winsSoon = best !== undefined && own + best.gain >= 1 - 1e-9;
+  const ours = enemyOfOldest(state, enemy.data.id) === id; // else its land would go to somebody else
+  const winsSoon = ours && best !== undefined && own + best.gain >= 1 - 1e-9;
   const tired = will < g.lowWill;
   const peace: Advice['peace'] = winsSoon ? null : held >= g.heldWaves ? 'askTribute' : lost >= g.lostWaves ? 'payTribute' : tired ? 'noConditions' : null;
   const offer = offerIn(w);
@@ -279,7 +284,7 @@ export function defenceReports(state: GameState, id: string, year?: YearlyReport
     const f = war.end === '' ? at(war) : undefined;
     const tires = f !== undefined && tiresAt(f);
     const will = willOf(moraleParts({ ...c, warYears }, f !== undefined && f.war.winner === (f.side === 0 ? 1 : 2), state.settings, tires ? supply : 1));
-    const report = { turn, war, seen: sightings(state, id, war.enemy, spies), spies, supply, will };
+    const report = { turn, war, seen: sightings(state, id, war.enemy, spies), spies, supply, will, landGoesTo: f === undefined || f.side === 2 ? '' : enemyOfOldest(state, war.enemy) };
     out.push(f === undefined ? { ...report, outlook: [], advice: null, bombs: null } : { ...report, ...advise(state, c, f, report), bombs: bombReport(state, c, war.enemy, report.seen, spies) });
   }
   return out;

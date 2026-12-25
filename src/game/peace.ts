@@ -78,9 +78,9 @@ export function makePeace(state: GameState, war: War, payer: string | null, subj
   const key = `${first}|${second}`;
   state.peaces[key] = { first, second, tribute: payer === null ? 0 : 1, sinceTurn: state.turn, left: 0, missed: 0 }; // 0 until the calculation starts it
   const address = `world.wars.${a}|${d}`;
-  const back = (['front', 'winner', 'offer'] as const).filter((k) => war[k] !== 0).map((k) => ({ address: `${address}.${k}`, value: 0 }));
+  const back = (['front', 'winner', 'offer', 'attacked'] as const).filter((k) => war[k] !== 0).map((k) => ({ address: `${address}.${k}`, value: 0 }));
   const plans = noPlan(state, war, [a, d]);
-  return calculate(state, { rule: 'peace', section: '48', subject, inputs: { sinceTurn: war.sinceTurn, front: war.front, wavesLost: wavesLost(war.front) }, result: { tribute: payer === null ? 0 : 1, turns },
+  return calculate(state, { rule: 'peace', section: '48', subject, inputs: { sinceTurn: war.sinceTurn, front: war.front, wavesLost: wavesLost(war.front), attacked: war.attacked }, result: { tribute: payer === null ? 0 : 1, turns },
     note: `${a} and ${d}: ${why}: ${payer === null ? 'nobody pays' : `${payer} pays tribute`}`, sets: [...back, { address, value: 0 }, ...plans, { address: `world.peaces.${key}`, value: turns }] }).id;
 }
 

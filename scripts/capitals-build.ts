@@ -1,7 +1,8 @@
 // Phase 12, step 5: the capitals of the 140 countries for the test page.
 //   node scripts/capitals-build.ts --from data/raw/ne_10m_populated_places_simple.geojson
 // Natural Earth's class "Admin-0 capital"; a country of several real countries has the capital of the one with most people.
-// Written to src/page/capitals.ts with the place on the same map as shapes.ts.
+// Written to src/page/capitals.ts with the place on the same map as shapes.ts, and to src/maps/capitals140.ts with latitude and longitude for the rules
+// (who attacks first, Phase 12 step 9b).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { countriesRaw } from '../src/data/countries-raw.ts';
 import { map140 } from '../src/maps/map140.ts';
@@ -19,6 +20,7 @@ const places = JSON.parse(readFileSync(process.argv[at + 1], 'utf8')).features.f
 
 const problems: string[] = [];
 const lines: string[] = [];
+const places140: string[] = [];
 for (const c of map140) {
   const members = countriesRaw.filter((r) => c.members.includes(r.name)).sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
   if (members.length !== c.members.length) problems.push(`${c.id}: members ${c.members.join(', ')}`);
@@ -29,6 +31,7 @@ for (const c of map140) {
   });
   if (found.length !== 1) { problems.push(`${c.id} (${member}): ${found.map((f: any) => f.properties.name).join(', ') || 'none'}`); continue; }
   const [lon, lat] = found[0].geometry.coordinates;
+  places140.push(`  ${JSON.stringify(c.id)}: [${Math.round(lat * 1000) / 1000}, ${Math.round(lon * 1000) / 1000}],`);
   const [x, y] = project(lon, lat).map((n) => Math.round(n * 10) / 10);
   lines.push(`  ${JSON.stringify(c.id)}: { name: ${JSON.stringify(found[0].properties.name)}, x: ${x}, y: ${y} },`);
 }
@@ -41,6 +44,15 @@ writeFileSync(new URL('../src/page/capitals.ts', import.meta.url), [
   '',
   'export const capitals: Readonly<Record<string, Capital>> = {',
   ...lines,
+  '};',
+  '',
+].join('\n'));
+writeFileSync(new URL('../src/maps/capitals140.ts', import.meta.url), [
+  '// Made by scripts/capitals-build.ts from Natural Earth populated places v5.1.1 (public domain). Do not edit by hand.',
+  '// Latitude and longitude of the capitals of the 140 countries, in degrees.',
+  '',
+  'export const capitals140: Readonly<Record<string, readonly [lat: number, lon: number]>> = {',
+  ...places140,
   '};',
   '',
 ].join('\n'));

@@ -31,7 +31,7 @@ export interface CountryView {
   system: SystemKey;
   /** What the number of its people does to output per worker, 1 = nothing. */
   qualityOfLife: number;
-  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces' | 'helps' | 'embargo' | 'uraniumBan'>;
+  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces' | 'defeatYears' | 'helps' | 'embargo' | 'uraniumBan'>;
   /** Only of the played country, or of all when nobody plays. */
   own: OwnView | null;
   /** The player's valid spy report on it. */
@@ -81,7 +81,7 @@ export interface PlayerView {
   /** Why a plan or missiles cannot be ordered next turn; '' = they can. */
   plans: Record<WarPlan, string>;
   missiles: string;
-  /** What to know before declaring war on a neighbour (step 9): the military ally that must defend it, and our alliances that end; '' = nothing. */
+  /** What to know before declaring war on a neighbour (step 9): the military ally that must defend it, our alliances that end, and who would get its land instead of us (step 9b); '' = nothing. */
   declareWarning: Record<string, string>;
   /** All fronts, the oldest war first (`key` as in war-terms.ts): the enemy, the ally that we help there ('' = our own war), who helps the attacked
    *  country, the open offer of peace, who stands on foreign land (null = nobody), and the share of our army there by the last split. */
@@ -96,6 +96,10 @@ export interface PlayerView {
   /** After how many missed instalments in a row a lender takes the country. */
   absorbAfter: number;
   borders: { closed: boolean; ask: boolean; freeShare: number; pointsPerPercent: number; highestShare: number };
+  /** Years with less morale after a war that we declared and lost, how much, and how long it lasts (step 9b). */
+  defeat: { years: number; morale: number; lasts: number };
+  /** Neighbours whose land would go to somebody else, because they have an older war: the minister asks before we attack them (step 9b), by country who would get it. */
+  landGoesTo: Record<string, string>;
   /** The own years of war weariness and the happiness points they cost. */
   weariness: { years: number; points: number };
   /** The shares of the forces that attack, by the last order. */
@@ -107,7 +111,7 @@ export interface PlayerView {
   emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'atomicBombs' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'defeat' | 'lessons' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'atomicBombs' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
 }
 
 /** A war, as everyone sees it. */
@@ -142,7 +146,7 @@ export interface ArmyView {
   attacking: Record<ForceKey, number> | null;
   /** For the next battle, 1 = normal, and what it is made of. Of an enemy the weariness and the supplies are not known (null). */
   morale: number | null;
-  parts: { science: number; happiness: number; victory: number; weariness: number | null; supplies: number | null } | null;
+  parts: { science: number; happiness: number; victory: number; weariness: number | null; supplies: number | null; defeat: number } | null;
   levels: Record<'land' | 'air' | 'sea' | 'space', number> | null;
   /** The turn of the spy report; null = own numbers of now, or no report. */
   reportTurn: number | null;

@@ -5,7 +5,7 @@ import type { ForceOrder } from '../game/forces.ts';
 import type { WarPlan } from '../game/war-terms.ts';
 import type { FrontOrder, WarOrder } from '../game/wars.ts';
 import type { ForceKey } from '../game/world-turn1.ts';
-import { askBombs } from './bomb-warning.ts';
+import { askAttack, askBombs } from './bomb-warning.ts';
 import type { PlayerView } from './messages.ts';
 import { ministry } from './ministry.ts';
 import { heading, percent, plain, short, table, words } from './text.ts';
@@ -367,6 +367,9 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (civil.unpaid > 0) rows.push(['Civil satellites lost, upkeep not paid', plain(civil.unpaid)]);
   if (civil.sold > 0) rows.push(['Help of civil satellites sold for', short(civil.sold)]);
   for (const x of civil.ended) rows.push([`Civil satellite ${x.gives ? 'for' : 'of'} ${nameOf(x.with)}`, x.why]);
+  for (const x of y.defeat.against) rows.push(['We lost the war that we declared on', nameOf(x)]);
+  if (y.defeat.years > 0) rows.push(['Less morale after a lost war', `${percent(p.defeat.morale)}, ${plain(y.defeat.years)} more years`]);
+  for (const x of y.lessons) rows.push([`Learned from the attack by ${nameOf(x.from)}`, Object.entries(x.levels).map(([k, n]) => `${words(k)} level ${n}`).join(', ')]);
   if (y.army.upkeepDue > 0) rows.push(['Upkeep paid', `${short(y.army.upkeepPaid)} of ${short(y.army.upkeepDue)}`]);
   const m = y.migration;
   if (m.arrived > 0) rows.push(['People who came', `${short(m.arrived)}, ${percent(m.share)}`]);
@@ -449,6 +452,10 @@ export function drawTarget(p: PlayerView, target: string, names: NameOf): HTMLEl
   const next = spied ? now.filter((k) => k !== target) : [...now, target];
   const order = { counterSpying: next.length > 0 ? 0.5 : 1, ...Object.fromEntries(next.map((k) => [k, 0.5 / next.length])) };
   const same = next.length === p.spiesOn.length && next.every((k) => p.spiesOn.includes(k));
-  return [group(...(war ? peaceButtons(p, war) : button('Declare war', declared, problem, () => toggle('declare', target, declared))), ...(!war && problem === '' && warning !== '' ? [hint(warning, true)] : []), ...military,
+  return [group(...(war ? peaceButtons(p, war) : button('Declare war', declared, problem, () => {
+    const first = p.landGoesTo[target];
+    if (declared || first === undefined) toggle('declare', target, declared);
+    else askAttack(p.defeat, nameOf(target), nameOf(first), () => toggle('declare', target, declared), redraw);
+  })), ...(!war && problem === '' && warning !== '' ? [hint(warning, true)] : []), ...military,
     ...button(spied ? 'Stop spying on this country' : 'Spy on this country', false, '', () => { if (same) delete waiting.spying; else waiting.spying = order; }), ...shareButtons(p, target, 'sharing'), ...shareButtons(p, target, 'civilSharing'))];
 }

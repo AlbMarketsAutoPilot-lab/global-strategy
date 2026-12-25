@@ -43,6 +43,8 @@ export interface PublicData {
   bombings: { on: string; turn: number; sent: number; arrived: number; answer: boolean; survival: boolean }[];
   /** Peace after its wars: who pays tribute, null = nobody, and the turns left. */
   peaces: { with: string; payer: string | null; left: number }[];
+  /** Years to come with less morale, because it lost a war that it had declared (step 9b); 0 = none. */
+  defeatYears: number;
 }
 
 /** What only a spy report shows. */
@@ -205,7 +207,7 @@ export function publicData(state: GameState, id: string): PublicData {
     helps: Object.values(state.wars).filter((w) => helperOf(w) === id).map((w) => ({ country: w.defender, against: w.attacker, sinceTurn: w.sinceTurn })),
     embargo: Math.max(0, c.embargoUntil - state.turn + 1), uraniumBan: c.uraniumBanSince > 0,
     bombings: Object.values(state.bombings).filter((x) => x.by === id).map((x) => ({ on: x.target, turn: x.turn, sent: x.launched, arrived: x.arrived, answer: x.answer, survival: x.survival })),
-    peaces: partners(state.peaces, id).map(([other, p]) => ({ with: other, payer: p.tribute === 1 ? p.first : null, left: p.left })),
+    peaces: partners(state.peaces, id).map(([other, p]) => ({ with: other, payer: p.tribute === 1 ? p.first : null, left: p.left })), defeatYears: c.defeatYears,
   };
 }
 

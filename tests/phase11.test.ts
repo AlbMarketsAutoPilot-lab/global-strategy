@@ -437,7 +437,7 @@ test('without a report only public data is known, and it holds nothing secret', 
   let hidden = 0;
   for (const viewer of g.countries.slice(0, 20)) for (const c of g.countries) {
     const known = knownAbout(g, viewer.data.id, c.data.id);
-    assert.deepEqual(Object.keys(known.public).sort(), ['alliances', 'bombings', 'bordersClosed', 'embargo', 'gdp', 'helps', 'peaces', 'population', 'relations', 'sanctionedBy', 'sanctions', 'system', 'taxRate', 'tradeAgreements', 'uraniumBan', 'wars']);
+    assert.deepEqual(Object.keys(known.public).sort(), ['alliances', 'bombings', 'bordersClosed', 'defeatYears', 'embargo', 'gdp', 'helps', 'peaces', 'population', 'relations', 'sanctionedBy', 'sanctions', 'system', 'taxRate', 'tradeAgreements', 'uraniumBan', 'wars']);
     if (viewer !== c && !reportsOf(g, viewer.data.id).has(c.data.id)) { assert.equal(known.report, null); hidden++; }
   }
   assert.ok(hidden > 1000);

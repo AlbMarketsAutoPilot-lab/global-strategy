@@ -14,6 +14,9 @@
 //   attack already, leads up to war.ownWars wars, and counts the army it will meet: that of the enemy, shared over its fronts, and half of its ally's.
 //   Everybody wants a Military alliance with its strongest neighbour, once a relation allows it, and renews it. The same without alliances:
 //   <name>:alliances.startRelation=100.
+//   Since step 9b only one country can attack another at a time; as before: <name>:war.attackersAtOnce=99.
+// In all games with wars the robots know what a defeat costs (step 9b): while war.defeat.morale is above 0, a country that declared a war never proposes peace without
+// tribute, and nobody attacks a country whose land would go to somebody else.
 // - deter, strike (only when named, as rounds): constant wars with atomic bombs (Phase 12 step 8). Everybody spends 10% on defence, researches Air and
 //   Military space, wants 5 bombs and answers a strike with all it has. In deter a country strikes first only if its enemy has no bombs or holds two
 //   of its waves; in strike always. The same without bombs: <name>:atomicBombs.price=1e15.
@@ -38,7 +41,7 @@ import { soldiersFor, totalPower, type Forces } from '../src/game/force-terms.ts
 import { ranking } from '../src/game/score.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { newGame, type GameState } from '../src/game/state.ts';
-import { frontsOf, helperOf, planProblem, warPlans, type WarPlan } from '../src/game/war-terms.ts';
+import { frontsOf, helperOf, oldestWar, planProblem, warPlans, type WarPlan } from '../src/game/war-terms.ts';
 import { battleStage, declareRefusal, warOrderStage } from '../src/game/wars.ts';
 import { systemKeys, type CountryState, type SubBranchKey } from '../src/game/world-turn1.ts';
 
@@ -126,7 +129,7 @@ function singleWars(state: GameState, ratio: number): number {
     const refill = new Map<string, Forces>();
     for (const [a, d] of now) {
       const money = 0.1 * (byId.get(d) as CountryState).gdp;
-      g.wars[`${a}|${d}`] = { attacker: a, defender: d, sinceTurn: g.turn - 1, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0 };
+      g.wars[`${a}|${d}`] = { attacker: a, defender: d, sinceTurn: g.turn - 1, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, attacked: 0 };
       for (const [id, m] of [[a, money * ratio], [d, money]] as const) {
         arm(here.get(id) as CountryState, army(m));
         refill.set(id, army(m / 10));
@@ -176,6 +179,10 @@ function measure(job: Job): Result {
   };
   if (armed !== null) {
     own.forces = (g) => (_id) => (g.turn === 1 ? mostGround : null);
+    if (s.war.defeat.morale > 0) own.peace = (g) => (id) => {
+      const order = armed.peace?.(g)(id) ?? null;
+      return order?.offer === undefined ? order : { ...order, offer: order.offer.filter((x) => x.tribute || g.wars[`${id}|${x.to}`] === undefined) };
+    };
     if (atomic) {
       const enough = (c: CountryState): boolean => (c.research.level.air ?? 0) >= s.atomicBombs.needsLevel.air && (c.research.level.space ?? 0) >= s.atomicBombs.needsLevel.space;
       own.defence = (g) => () => (g.turn === 1 ? 0.1 : null);
@@ -224,7 +231,7 @@ function measure(job: Job): Result {
             if (leads >= s.war.ownWars || fronts.length > leads) continue; // whoever is attacked or helps has enough to do
             const meets = (x: CountryState): number => x.military / (frontsOf(g, x.data.id).length + 1) + (byId.get(allyOf(g, x.data.id, 'military') ?? '')?.military ?? 0) / 2;
             const [prey] = [...c.landNeighbours, ...c.seaNeighbours].map((n) => byId.get(n.id) as CountryState)
-              .filter((x) => x.gdp * 1.5 <= c.gdp && meets(x) * 1.5 <= c.military / (leads + 1) && declareRefusal(g, c.data.id, x.data.id) === '').sort((a, b) => meets(a) - meets(b) || a.gdp - b.gdp);
+              .filter((x) => ((s.war.defeat.morale as number) === 0 || oldestWar(g, x.data.id) === null) && x.gdp * 1.5 <= c.gdp && meets(x) * 1.5 <= c.military / (leads + 1) && declareRefusal(g, c.data.id, x.data.id) === '').sort((a, b) => meets(a) - meets(b) || a.gdp - b.gdp);
             if (prey === undefined) continue;
             plan.set(c.data.id, prey.data.id);
             rounds++;
@@ -267,6 +274,7 @@ function measure(job: Job): Result {
   // For blocks: years and attacks of small countries with [1] and without [0] a Military alliance, how their wars as the attacked ended, and the size of the wars.
   const lived = [0, 0], attacked = [0, 0], defended = [0, 0], fell = [0, 0];
   const going = new Map<string, { defender: string; with: number }>();
+  Object.assign(n, { defeats: 0, lessons: 0, together: 0, landless: 0, gaveUp: 0, longWars: 0 });
   Object.assign(n, { mostEnemies: 0, atWar: 0, helpers: 0, biggest: 0, longest: 0 });
   const lists = { score: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() }, gdp: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() } };
   const science: number[] = ids.map(() => 0);
@@ -280,6 +288,7 @@ function measure(job: Job): Result {
     if (before !== null) {
       for (const c of g.countries) if (small.has(c.data.id) && t >= s.war.firstTurn) lived[before.has(c.data.id) ? 1 : 0]++;
       for (const [key, w] of Object.entries(g.wars)) if (w.sinceTurn === t) {
+        if (Object.values(g.wars).some((x) => x !== w && x.defender === w.defender)) n.together++;
         const helped = w.helping;
         n.helpers += helped;
         going.set(key, { defender: w.defender, with: helped });
@@ -311,10 +320,15 @@ function measure(job: Job): Result {
         n.highestArrivals = Math.max(n.highestArrivals, e.result.immigrants / e.inputs.population);
       } else if (e.rule === 'emigration') n.turnedAway += e.result.stayHome ?? 0;
       else if (e.rule === 'loanMissed') n.missedInstalments++;
+      else if (e.rule === 'warDefeat') n.defeats += e.result.lost;
+      else if (e.rule === 'warLesson') n.lessons++;
+      else if (e.rule === 'armyGivesUp') n.gaveUp++;
       else if (e.rule === conquestRule && e.inputs.missed !== undefined) n.absorbed++;
       else if (e.rule === 'peace' || e.rule === conquestRule) {
         n.ended++;
         n.warYears += e.turn - e.inputs.sinceTurn;
+        if (e.turn - e.inputs.sinceTurn > 5) n.longWars++;
+        if (e.rule === conquestRule && Math.abs(e.inputs.front ?? 1) < 0.01) n.landless++;
         if (e.rule === conquestRule) n.byCapital++;
         else if (e.result.tribute === 1) n.tribute++;
       }
@@ -446,8 +460,11 @@ if (process.send !== undefined) {
     ['strikes', 'first strikes', whole], ['answers', 'answers', whole], ['bombsFell', 'bombs that arrived', whole], ['bombWars', 'wars with a strike', whole], ['bombWarsWon', 'of them conquered by the first striker', whole],
     ['bombDead', 'killed by bombs, million', (x) => one(x / 1e6)], ['bombDestroyed', 'machines destroyed, billion', (x) => whole(x / 1e9)], ['worstHarvest', 'worst harvest of the world', share], ['worstHunger', 'most food missing in the world', (x) => `${(100 * x).toFixed(2)}%`],
   ];
+  const defeatRows = (kind: 'wars' | 'rounds'): typeof rows => [[kind, 'defeats', `${kind}: lost by the attacker`, whole], [kind, 'lessons', `${kind}: attacked countries that learned`, whole], [kind, 'gaveUp', `${kind}: armies that gave up`, whole], [kind, 'longWars', `${kind}: ended after more than 5 years`, whole]];
+  rows.push(...defeatRows('wars'), ...defeatRows('rounds'));
   const forRounds = rows.filter(([kind]) => kind === 'rounds');
   const blockRows: [string, string, (x: number) => string][] = [
+    ['together', 'attacks on a country that another one attacks', whole], ['landless', 'conquered by one that holds no land', whole],
     ['allies50', 'countries with a Military alliance at half', share], ['allies', 'at the end', share], ['helpers', 'wars that a helper joined', whole], ['lived1', 'years of small countries with an ally', share],
     ['attacked0', 'attacks in 100 years, small, no ally', one], ['attacked1', 'the same, with an ally', one], ['fell0', 'small and attacked alone: conquered', share], ['fell1', 'small and helped: conquered', share], ['lost0', 'conquered in 100 years, small, no ally', (x) => x.toFixed(2)], ['lost1', 'the same, with an ally', (x) => x.toFixed(2)],
     ['smallLeft', 'small countries left (of 70)', whole], ['averageWar', 'years of a war, average', one], ['longest', 'longest war', whole], ['atWar', 'countries at war, average', share], ['biggest', 'most countries in connected wars', whole], ['mostEnemies', 'most wars of one country', whole], ['pair', 'largest country with its ally, share of GDP', share],

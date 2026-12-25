@@ -95,7 +95,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
       }
       return (id) => {
         const i = g.countries.findIndex((c) => c.data.id === id);
-        return g.turn >= 3 && pick(g.turn, i, 7) < 0.3 ? g.countries[i].landNeighbours[0]?.id ?? null : null;
+        return g.turn >= 3 && pick(g.turn, i, 7) < 0.25 ? g.countries[i].landNeighbours[0]?.id ?? null : null;
       };
     },
     spying: (g) => (id) => { const c = find(g, id); return g.turn === 4 && c.landNeighbours[0] !== undefined ? { counterSpying: 1, [c.landNeighbours[0].id]: 5 } : null; },
@@ -195,7 +195,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
   const game = playedGame(testSeed, true, 2, own);
   const g = game.state;
   const s = structuredClone(g.settings) as unknown as Record<string, any>;
-  s.war.firstTurn = 3;
+  s.war.firstTurn = 3; s.war.attackersAtOnce = 9; // so that some countries have several enemies to strike
   Object.assign(s.alliances, { startRelation: 5, endRelation: -100 });
   s.atomicBombs = { ...s.atomicBombs, price: PRICE, materials: { uraniumTu: URANIUM }, needsLevel: { air: 8, space: 8 }, sanctionTurns: 4 }; // short, so that trade starts again in this game
   g.settings = s as unknown as GameState['settings'];

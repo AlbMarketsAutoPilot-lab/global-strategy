@@ -8,7 +8,7 @@ import { mapBox } from '../../src/page/shapes.ts';
 import { wavesOf } from '../../src/page/waves.ts';
 
 const forces = { ground: 1, bombers: 2, drones: 4, airDefence: 8, destroyers: 16, battleships: 32, carriers: 64 };
-const army = (land = 0, air = 0, sea = 0): ArmyView => ({ share: 1, forces, satellites: 0, sight: null, attacking: null, soldiers: 0, morale: 1, parts: { science: 0, happiness: 0, victory: 0, weariness: 0, supplies: 0 }, levels: { land, air, sea, space: 20 }, reportTurn: null });
+const army = (land = 0, air = 0, sea = 0): ArmyView => ({ share: 1, forces, satellites: 0, sight: null, attacking: null, soldiers: 0, morale: 1, parts: { science: 0, happiness: 0, victory: 0, weariness: 0, supplies: 0, defeat: 0 }, levels: { land, air, sea, space: 20 }, reportTurn: null });
 const war = (attacker: string, defender: string, front: number, bySea = false): WarView => ({ attacker, defender, helper: '', sinceTurn: 11, front, bySea, armies: { attacker: army(), defender: null, helper: null }, battle: null });
 
 test('icons hold every force once, short numbers, and stars from the average level', () => {

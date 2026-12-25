@@ -178,13 +178,13 @@ test('next year\'s oil: money set aside, 5% more than is not dug at home, paid b
 });
 
 test('morale: 2 points for each of 4 years of war, 15 for each after, by system; never below 10%', () => {
-  const parts = (warYears: number, system: SystemKey = 'autocracy', happiness = 0) => moraleParts({ warYears, system, happiness, research: { level: {}, points: {}, share: {} } }, false, settings);
+  const parts = (warYears: number, system: SystemKey = 'autocracy', happiness = 0) => moraleParts({ warYears, defeatYears: 0, system, happiness, research: { level: {}, points: {}, share: {} } }, false, settings);
   assert.deepEqual([0, 1, 4, 5, 7, 7.5].map((n) => Math.round(1000 * parts(n).weariness) + 0), [0, -20, -80, -230, -530, -605]);
   for (const [system, years] of [['marketDemocracy', 6], ['socialDemocracy', 6], ['autocracy', 7], ['aiTechnocracy', 7], ['singlePartyState', 8], ['militaryRule', 11]] as const) {
     assert.ok(willOf(parts(years, system)) < 0.5, system); assert.ok(willOf(parts(years - 1, system)) >= 0.5, system);
   }
   assert.equal(moraleOf(parts(15), settings), 0.1);
-  near(willOf(moraleParts({ warYears: 0, system: 'autocracy', happiness: 0, research: { level: { land: 9 }, points: {}, share: {} } }, true, settings, 0.5)), 1.1 - 0.2, 'science does not keep an army in the war');
+  near(willOf(moraleParts({ warYears: 0, defeatYears: 0, system: 'autocracy', happiness: 0, research: { level: { land: 9 }, points: {}, share: {} } }, true, settings, 0.5)), 1.1 - 0.2, 'science does not keep an army in the war');
 });
 
 test('an exhausted army gives up: on foreign land it goes home and nobody pays, else its country pays tribute; it cannot start a new war', () => {

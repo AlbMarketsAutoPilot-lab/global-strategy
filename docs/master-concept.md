@@ -572,7 +572,7 @@ It holds for military allies and for the protector of a vassal. It counts only w
 - The help lasts until this war ends, also if the alliance ends before. There are three exceptions: the helper's own army gives up; the attacked country uses atomic bombs first (not in its last stand and not as an answer); the helper is no country any more.
 - An older peace or tribute between the helper and the attacker ends when the helper joins.
 - The two that fight side by side cannot declare war on each other during that war, also when their alliance is over.
-- The attacker may declare war on the helper too. That is a normal war, and the helper's own military ally then joins it.
+- The attacker may declare war on the helper too, if nobody else attacks it already (section 48). That is a normal war, and the helper's own military ally then joins it.
 
 If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once, whatever its type. You defend the country that was attacked if your alliance with it is a Military alliance.
 
@@ -885,6 +885,7 @@ Science has no crisis, so it never opens a popup. A crisis opens a popup once, w
 
 - **After every year of war** he reports, without a popup; in peace he speaks only in a crisis. The last report comes when the war is over.
 - **Several wars (25 December 2026):** one report for each of them. His popup also says when our military ally is attacked and we must join. Before a player declares war he says which military ally of the target must then fight against us, and which of our own alliances would end.
+- **Winner and loser (25 December 2026; built):** he tells an attacker that a war without the land or a tribute is a defeat. If the enemy has an older war, he says who would get its land, and advises a tribute instead of waiting for the capital. Before a player attacks such a country he explains this in a popup and asks "Are you still sure you want to declare this war?"; without a yes nothing is declared.
 - **He uses only what the country knows:** what the own troops saw (the forces that fought them last year, rounded to the first digit), what spies and satellites found, and what everybody knows. For each force the best source counts: exact satellites, spies, rounded satellites, own troops.
 - **He suggests** a plan for next year, attack or strong defence, the force in which new money helps most, and what to propose or answer about peace. He works out next year's battle with the rules of section 48 for every plan the enemy can choose, all equally likely.
 - An attack is suggested when the front would move by at least 3% of a country on average and 90% of its supplies are there; peace when 2 waves are lost or the will to fight will be below 60%; a tribute when 2 waves are held, unless the enemy's capital would fall next year.
@@ -1140,11 +1141,29 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 **Several enemies (Agreed, 25 December 2026; built):**
 
-- A country can be attacked by several others at once, but it leads only one war that it declared itself (to test).
+- **Only one country can attack another at a time (Agreed, 25 December 2026; built).** Whoever comes later is told: "Austria is already attacked by Germany". Such a refusal costs nothing. When that war is over, the next one may attack.
+- If two countries that are not allies declare war on the same country in the same year, the one whose capital is nearer to the capital of the target gets the war; the other is refused.
+- A country that attacks somebody can be attacked itself, so nobody is safe because of a war of its own. A country leads only one war that it declared itself (to test). So a country has several enemies only when it attacks one and another attacks it, or when it helps an ally.
 - Its forces are split over its fronts in proportion to the armies of the enemies there, seen in round numbers (the first digit), or by its own order. Ships only go to wars across the sea. One plan counts for all fronts, or a different one for each enemy.
 - Every front has its own waves, its own winner of last year and its own peace. The lost shares of all fronts are added: for the lost output (10% per wave) and for the fall of the capital.
 - Supplies come from one stock and are short everywhere alike. War weariness grows by one year at most in a year, the war counts once for happiness, and all enemies together bomb at most 10% of the economy in a year.
-- **Who gets a fallen country:** the enemy that took most of it gets everything; if equal, the one of the older war. If the attacker falls, the attacked country gets it, never a helper. If two countries fall in the same year, the one that lost more falls first, if equal the one that declared the war; what it had taken is saved.
+- **Who gets a fallen country:** the enemy in its oldest war gets everything, however much land others hold, also when that enemy holds none (changed on 25 December 2026). If that war ends before, the next oldest counts. A helper never gets it. If two countries fall in the same year, the one that lost more falls first, if equal the one that declared the war; what it had taken is saved.
+
+**Winner and loser (Agreed, 25 December 2026; built, values to test):**
+
+- A country that declared a war wins only if it gets the other country, or a tribute. In every other case it is the loser: after a peace without tribute, when it pays itself, when its army gives up, or when somebody else gets the country.
+- The army of the loser has 10 points less morale for 10 years, in every battle, and gives up sooner. Several lost wars do not add up; the 10 years start again. Winning another war does not end them. A conqueror does not take them over. The attacked country never gets this penalty.
+- The attacked country learns, if the attacker is the loser and its own army attacked in at least one battle: one level more in Land and in Air, and in Sea after a war across the sea, each only where the attacker is ahead. As with stolen technology it is the next level, and points collected for it are lost. Not Military space, and nothing for helpers.
+- Everybody knows who lost a war and for how long. The new levels stay secret, as all science.
+- When the culture phase comes, the loser also loses a part of its culture for 10 years (the number is open).
+
+**Allies in an attack (Agreed, 25 December 2026; not built, step 9c):**
+
+- A country with a Military alliance can ask its ally, before it declares a war: "Will you attack Austria with me?" So it knows the answer before it decides.
+- Yes: if the war is declared, the ally must fight in it. No, or no answer: the Military alliance ends at once; alliances of other types go on. The country may then attack alone, or not at all.
+- The country that declares the war is the attacker, also when it is the weaker one. Only it gets the land. The ally sends troops, gets nothing and has no war of its own, and this is no second attack. The map shows only the attacker, with both armies together.
+- An ally that has peace with the target is not asked, and the alliance stays.
+- The question is secret, but spies can find it out: a country with successful spies in one of the two learns that they plan a war on it.
 
 **Helpers (Agreed, 25 December 2026; built):**
 

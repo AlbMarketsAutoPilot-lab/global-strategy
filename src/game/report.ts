@@ -63,6 +63,10 @@ export interface YearlyReport {
     soldiers: number; soldiersNeeded: number; used: Record<string, number>; bought: Record<string, number>; missing: Record<string, number>; materialsCost: number; shortOf: string };
   /** The wars of the year (wars.ts, section 48), with those declared in it; plan and missiles are in warOrder. */
   wars: WarReport[];
+  /** Wars that this country had declared and that it lost this year, and the years with less morale still to come (war-results.ts, step 9b). */
+  defeat: { against: string[]; years: number };
+  /** What it learned from attackers that lost: the new levels. */
+  lessons: { from: string; levels: Record<string, number> }[];
   /** The peaces of the year after a war (peace.ts, section 48), with those that ended in it. */
   peaces: PeaceReport[];
   /** The conquests of the year (conquest.ts, section 29): what came with each country. */
@@ -378,7 +382,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     if (public_ !== undefined && own !== undefined) {
       const plans = [planOf(public_.inputs.attackerPlan), planOf(public_.inputs.defenderPlan)] as WarPlan[];
       battle = { ownPlan: plans[attacks ? 0 : 1], enemyPlan: plans[attacks ? 1 : 0], fought: {}, lost: {}, dead: own.result.dead, won: public_.result.winner === 0 ? null : (public_.result.winner === 1) === attacks, attacked: own.inputs.attacks === 1, morale: own.inputs.morale,
-        parts: { science: own.inputs.moraleScience, happiness: own.inputs.moraleHappiness, victory: own.inputs.moraleVictory, weariness: own.inputs.moraleWeariness, supplies: own.inputs.moraleSupplies },
+        parts: { science: own.inputs.moraleScience, happiness: own.inputs.moraleHappiness, victory: own.inputs.moraleVictory, weariness: own.inputs.moraleWeariness, supplies: own.inputs.moraleSupplies, defeat: own.inputs.moraleDefeat },
         crossed: public_.inputs.abroad === (attacks ? 1 : 2) ? { ground: own.result.landed, planes: own.result.planes } : null };
       const troops = (e: typeof own, what: 'fought' | 'lost') => Object.fromEntries(forceKeys.map((k): [string, number] => [k, (what === 'fought' ? e.inputs[k] : e.result[`${k}Lost`]) ?? 0]).filter(([, n]) => n > 0));
       battle.fought = troops(own, 'fought');
@@ -391,6 +395,10 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     wars.push({ enemy, helps: helps ? w.defender : '', helper: over || state.wars[key]?.helping === 1 || help !== undefined ? w.helper : '', partner, quiet, bombed: { own: here?.share ?? 0, ownWorth: here?.destroyed ?? 0, enemy: there?.share ?? 0, enemyWorth: there?.destroyed ?? 0 }, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0,
       offer: offerIn({ attacker: w.attacker, defender: w.defender, offer: end[`world.wars.${key}.offer`] }), end: over ? w.end : '' });
   }
+  const logged = (rule: string) => [...entryById.values()].filter((e) => e.rule === rule && e.subject === countryId);
+  const beaten = logged('warDefeat')[0];
+  const defeat: YearlyReport['defeat'] = { against: (beaten?.result.lost ?? 0) > 0 ? (beaten.note as string).slice('lost the war it had declared on '.length).split(' and ') : [], years: end[`${countryId}.defeatYears`] };
+  const lessons: YearlyReport['lessons'] = logged('warLesson').map((e) => ({ from: (e.note as string).slice('learned from the attack by '.length), levels: { ...e.result } }));
   const peaces: PeaceReport[] = [];
   for (const a of addresses) {
     if (!a.startsWith('world.peaces.') || a.endsWith('.missed')) continue;
@@ -483,7 +491,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   const oil = mine.find((e) => e.rule === 'supplyPurchase');
   const supplies = used === undefined ? null : { soldiers: used.inputs.soldiers, food: used.inputs.food, oil: used.inputs.oil, oilShare: used.result.oilShare, foodShare: used.result.foodShare };
   const oilForAttack = { bought: oil?.result.oilKbdBought ?? 0, missing: oil === undefined ? 0 : oil.inputs.oilKbdAsked - oil.result.oilKbdBought };
-  return { satellites, civilSatellites, atomicBombs, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, peaces, conquests, loans, regions, warOrder };
+  return { satellites, civilSatellites, atomicBombs, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, defeat, lessons, peaces, conquests, loans, regions, warOrder };
 }
 
 function num(n: number): string {
@@ -590,6 +598,9 @@ export function reportText(r: YearlyReport): string[] {
   if (m.noPlace > 0) lines.push(`${num(m.noPlace)} people wanted to leave but found no place`);
   if (m.closed) lines.push('the country takes no immigrants');
   if (m.refused !== '') lines.push(`order for the borders ${m.refused}`);
+  for (const x of r.defeat.against) lines.push(`we lost the war that we had declared on ${x}`);
+  if (r.defeat.years > 0) lines.push(`less morale after a lost war: ${r.defeat.years} more years`);
+  for (const x of r.lessons) lines.push(`learned from the attack by ${x.from}: ${Object.entries(x.levels).map(([k, n]) => `${k} level ${n}`).join(', ')}`);
   if (r.weariness.years > 0) lines.push(`war weariness: ${r.weariness.years} years, ${signed(-r.weariness.points)} happiness`);
   for (const x of r.conquests) lines.push(`${x.byWar ? 'conquered' : 'absorbed after missed instalments:'} ${x.country}: ${num(x.people)} people, GDP ${num(x.gdp)}, money ${num(x.money)}, land ${num(Math.round(x.landKm2))} km²${x.debts > 0 ? `; its debts, now ours: ${num(x.debts)}` : ''}${x.credits > 0 ? `; what others owed it, now owed to us: ${num(x.credits)}` : ''}${x.debtsGone > 0 ? `; debts between us, gone: ${num(x.debtsGone)}` : ''}`);
   for (const x of r.loans) lines.push(`${x.owes ? `loan from ${x.with}` : `loan to ${x.with}`}: ${num(x.owed)} still owed, ${num(x.paid)} paid this year${x.missed > 0 ? `, warning: ${x.missed} instalments missed in a row` : ''}${x.from === '' ? '' : `, taken over from ${x.from}`}`);

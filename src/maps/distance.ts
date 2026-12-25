@@ -2,6 +2,7 @@
 // area centre of the largest piece, members averaged by population). Used for trade transport cost (2% + 0.001%
 // per km). Worked out when needed, not stored as a table.
 import { countries140 } from '../data/countries140.ts';
+import { capitals140 } from './capitals140.ts';
 
 const R = 6371.0088; // mean Earth radius, km
 const rad = Math.PI / 180;
@@ -22,4 +23,12 @@ export function distanceKm(a: string, b: string): number {
   const q = centre.get(b);
   if (!p || !q) throw new Error(`Unknown country: ${!p ? a : b}`);
   return greatCircleKm(p.centreLat, p.centreLon, q.centreLat, q.centreLon);
+}
+
+/** Km between the capitals of two of the 140 countries, by id (Phase 12 step 9b). */
+export function capitalKm(a: string, b: string): number {
+  const p = capitals140[a];
+  const q = capitals140[b];
+  if (!p || !q) throw new Error(`Unknown country: ${!p ? a : b}`);
+  return greatCircleKm(p[0], p[1], q[0], q[1]);
 }

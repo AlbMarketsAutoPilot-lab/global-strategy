@@ -12,7 +12,8 @@ import { calculate } from './calclog.ts';
 import { conquestMoves, conquestRule, conquestSets, dataWith, loansAfter, neighboursOf, regionsOf } from './conquest-terms.ts';
 import { loansOf } from './loan-terms.ts';
 import { endHelp } from './peace.ts';
-import { hasFallen, helperOf, lostIn, lostShare } from './war-terms.ts';
+import { hasFallen, helperOf, lostShare, oldestWar } from './war-terms.ts';
+import { settleWars, warsNow } from './war-results.ts';
 
 /** Makes one country part of another: after the war between them, or because of missed instalments (`absorbed`). One logged "conquest"
  *  calculation; then the loser leaves the list of countries. */
@@ -52,16 +53,14 @@ function dueLoan(state: GameState): Loan | null {
   return due.filter((l) => l.borrower === due[0].borrower).reduce((best, l) => (all(l) > all(best) ? l : best));
 }
 
-/** The next country whose capital has fallen and who conquers it, or null (step 9; owner, 25 December 2026). First the one that has lost most; if equal, the
- *  one that declared the war in which it fell. The enemy that holds most of it gets everything; if equal, the older war counts. A helper never
- *  conquers: the front belongs to the attacked country. */
+/** The next country whose capital has fallen and who conquers it, or null (steps 9 and 9b; owner, 25 December 2026). First the one that has lost most; if equal,
+ *  the one that declared its oldest war. The enemy of its oldest war gets everything, however much others hold (oldestWar in war-terms.ts). */
 function nextFallen(state: GameState): { winner: string; loser: string } | null {
-  const wars = Object.values(state.wars);
   let best: { winner: string; loser: string; lost: number; led: boolean } | null = null;
   for (const c of state.countries) {
     const loser = c.data.id;
     if (!hasFallen(state, loser)) continue;
-    const war = wars.reduce<War | null>((most, w) => (lostIn(w, loser) > (most === null ? 0 : lostIn(most, loser)) ? w : most), null) as War;
+    const war = oldestWar(state, loser) as War;
     const x = { winner: war.attacker === loser ? war.defender : war.attacker, loser, lost: lostShare(state, loser), led: war.attacker === loser };
     if (best === null || x.lost > best.lost + 1e-9 || (x.lost > best.lost - 1e-9 && x.led && !best.led)) best = x;
   }
@@ -69,11 +68,13 @@ function nextFallen(state: GameState): { winner: string; loser: string } | null 
 }
 
 /** First every absorption, then every country whose capital has fallen, one after the other: with a country its wars are gone, so another one that it had
- *  taken the same year is saved. */
+ *  taken the same year is saved. At the very end the results of all wars that ended this year (war-results.ts). */
 export function conquestStage(state: GameState): void {
+  const before = warsNow(state);
   for (let l = dueLoan(state); l !== null; l = dueLoan(state)) {
     const { lender } = l;
     conquer(state, lender, l.borrower, { missed: l.missed, owed: loansOf(state, l.borrower).reduce((n, x) => n + (x.lender === lender ? x.owed : 0), 0) });
   }
   for (let x = nextFallen(state); x !== null; x = nextFallen(state)) conquer(state, x.winner, x.loser);
+  settleWars(state, before);
 }

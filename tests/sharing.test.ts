@@ -133,7 +133,7 @@ test('a sanction or a war between the two ends it, and nothing more is paid', ()
     run(g, { chile: { accept: ['peru'] } });
     const { money } = get(g, 'chile');
     if (how === 'sanction') sanctionStage(g, (id) => (id === 'chile' ? { impose: ['peru'] } : null));
-    else g.wars['chile|peru'] = { attacker: 'chile', defender: 'peru', sinceTurn: g.turn, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0 };
+    else g.wars['chile|peru'] = { attacker: 'chile', defender: 'peru', sinceTurn: g.turn, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, attacked: 0 };
     run(g, { chile: {} });
     assert.deepEqual(g.satelliteShares, {});
     assert.equal(get(g, 'chile').money, money);

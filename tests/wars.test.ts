@@ -45,7 +45,7 @@ function atWarGame(a = 'peru', d = 'chile'): GameState {
   return g;
 }
 
-test('war: only from turn 11, only a neighbour, not an ally, a democracy needs happiness; a country leads one war of its own at a time, but others can attack it too', () => {
+test('war: only from turn 11, only a neighbour, not an ally, a democracy needs happiness; a country leads one war of its own at a time, only one other can attack it at a time, the nearest capital first', () => {
   const g = newGame(1);
   const why = (id: string, target: string): string => declareRefusal(g, id, target);
   g.turn = 10;
@@ -69,10 +69,11 @@ test('war: only from turn 11, only a neighbour, not an ally, a democracy needs h
   const before = calcSnapshot(g);
   g.countries.sort((x, y) => (x.data.id < y.data.id ? -1 : 1)); // the first in the list declares first
   const done = declareStage(g, (id) => ({ chile: 'peru', bolivia: 'peru', peru: 'chile', brazil: 'peru' })[id] ?? null);
-  assert.deepEqual(done.map((r) => [r.countryId, r.refusal]), [['bolivia', ''], ['brazil', ''], ['chile', ''], ['peru', 'it is already at war with chile']]);
-  assert.deepEqual(g.wars, Object.fromEntries(['bolivia', 'brazil', 'chile'].map((attacker) => [`${attacker}|peru`, { attacker, defender: 'peru', sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0 }])));
-  assert.match(why('chile', 'bolivia'), /only 1 war of its own/);
-  assert.equal(why('peru', 'ecuador'), '', 'an attacked country can still declare one war');
+  // The shortest way between the capitals first: Bolivia (Sucre), then Chile, which declares before Peru only because of the list, then Brazil.
+  assert.deepEqual(done.map((r) => [r.countryId, r.refusal]), [['bolivia', ''], ['chile', 'peru is already attacked by bolivia'], ['peru', ''], ['brazil', 'peru is already attacked by bolivia']]);
+  assert.deepEqual(g.wars, Object.fromEntries([['bolivia', 'peru'], ['peru', 'chile']].map(([attacker, defender]) => [`${attacker}|${defender}`, { attacker, defender, sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, attacked: 0 }])));
+  assert.match(why('peru', 'ecuador'), /only 1 war of its own/);
+  assert.equal(why('chile', 'bolivia'), '', 'an attacked country can still declare one war, also on a country that attacks another');
   battleStage(g);
   assert.equal(g.calcLog.entries.filter((e) => e.rule === 'battle').length, 0, 'the first battle is a turn later');
   assert.deepEqual(checkCalcLog(before, g), []);

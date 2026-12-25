@@ -114,6 +114,8 @@ export interface CountryState {
   warPlan: number;
   /** Years of war weariness (war-terms.ts, section 48): grows on foreign land, fades in peace; may end in a half (Phase 12 step 5c). */
   warYears: number;
+  /** Years to come in which its army has less morale, because it lost a war that it had declared (war-results.ts, Phase 12 step 9b); 0 = none. */
+  defeatYears: number;
   /** Military satellites, and how many the country has ordered to have (satellites.ts, Phase 12 step 5e). */
   milSatellites: number;
   milSatelliteGoal: number;
@@ -271,7 +273,7 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
       education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, forceShares: {}, warPlan: 0, warYears: 0, milSatellites: 0, milSatelliteGoal: 0, civilSatellites: 0, civilSatelliteGoal: 0, civilBenefit: 0, atomicBombs: 0, atomicBombGoal: 0, retaliation: 0, embargoUntil: 0, uraniumBanSince: 0, harvest: 1, qualityOfLife: qualityFactor(c.population, s), bordersClosed: 0, culture: 0, diplomaticInfluence: 0,
+      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, forceShares: {}, warPlan: 0, warYears: 0, defeatYears: 0, milSatellites: 0, milSatelliteGoal: 0, civilSatellites: 0, civilSatelliteGoal: 0, civilBenefit: 0, atomicBombs: 0, atomicBombGoal: 0, retaliation: 0, embargoUntil: 0, uraniumBanSince: 0, harvest: 1, qualityOfLife: qualityFactor(c.population, s), bordersClosed: 0, culture: 0, diplomaticInfluence: 0,
       unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
       system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
       departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0, defence: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},

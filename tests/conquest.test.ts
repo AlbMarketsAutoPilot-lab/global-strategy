@@ -29,7 +29,7 @@ const pick = (t: number, i: number, k: number): number => ((t * 7919 + i * 10472
 
 /** Every field of a country is on one of these lists, so that a new field of a later step is not forgotten. */
 const ADDED = ['people', 'workforce', 'workers', 'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'milSatellites', 'civilSatellites', 'unemployed', 'output', 'capital', 'money', 'stocks', 'capacityBuilds', 'education'];
-const OWN = ['science', 'research', 'military', 'forces', 'forceShares', 'warYears', 'milSatelliteGoal', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'embargoUntil', 'uraniumBanSince', 'harvest', 'civilSatelliteGoal', 'civilBenefit', 'qualityOfLife', 'bordersClosed', 'culture', 'diplomaticInfluence', 'budgetEfficiency', 'system',
+const OWN = ['science', 'research', 'military', 'forces', 'forceShares', 'warYears', 'defeatYears', 'milSatelliteGoal', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'embargoUntil', 'uraniumBanSince', 'harvest', 'civilSatelliteGoal', 'civilBenefit', 'qualityOfLife', 'bordersClosed', 'culture', 'diplomaticInfluence', 'budgetEfficiency', 'system',
   'systemChangeOpen', 'unhappyTurns', 'revolt', 'taxRate', 'departmentShares', 'budget'];
 const SPECIAL = ['data', 'landNeighbours', 'seaNeighbours', 'jobs', 'warPlan', 'unemploymentRate', 'servicesPerPerson', 'strike', 'happiness', 'diplomacyShares', 'spyingShares', 'thefts', 'extractionCapacity', 'timberM3', 'debt', 'food'];
 
@@ -59,7 +59,7 @@ function conquer(g: GameState, winner: string, loser: string, o: Owners): void {
   const what = `${winner} takes ${loser} in turn ${g.turn}`;
   const attacks = pick(g.turn, winner.length, 1) < 0.5;
   for (const [k, w] of Object.entries(g.wars)) if ([w.attacker, w.defender].some((x) => x === winner || x === loser)) delete g.wars[k]; // each fights one war at a time
-  g.wars[attacks ? `${winner}|${loser}` : `${loser}|${winner}`] = { attacker: attacks ? winner : loser, defender: attacks ? loser : winner, sinceTurn: Math.max(1, g.turn - 2), status: 1, front: attacks ? 1 : -1, winner: attacks ? 1 : 2, offer: 0, helper: '', helping: 0 };
+  g.wars[attacks ? `${winner}|${loser}` : `${loser}|${winner}`] = { attacker: attacks ? winner : loser, defender: attacks ? loser : winner, sinceTurn: Math.max(1, g.turn - 2), status: 1, front: attacks ? 1 : -1, winner: attacks ? 1 : 2, offer: 0, helper: '', helping: 0, attacked: 0 };
   get(g, winner).warPlan = 1; get(g, loser).warPlan = 3;
   const old = structuredClone({ ...g, ledger: { ...g.ledger, moves: [] }, calcLog: { ...g.calcLog, entries: [] } }) as GameState;
   const [ledger, log] = [snapshot(g), calcSnapshot(g)];
@@ -247,7 +247,7 @@ test('years with a conquest: its last income is taxed once, captured money is no
       const loser = conquerors[n] === '' ? taken : get(g, winner).landNeighbours[0].id;
       pair = [winner, loser];
       for (const [k, w] of Object.entries(g.wars)) if ([w.attacker, w.defender].includes(winner) || [w.attacker, w.defender].includes(loser)) delete g.wars[k];
-      g.wars[`${winner}|${loser}`] = { attacker: winner, defender: loser, sinceTurn: turn - 1, status: 1, front: 1, winner: 1, offer: 0, helper: '', helping: 0 };
+      g.wars[`${winner}|${loser}`] = { attacker: winner, defender: loser, sinceTurn: turn - 1, status: 1, front: 1, winner: 1, offer: 0, helper: '', helping: 0, attacked: 0 };
     }
     // What the captured country and its new owner earned last year, from the state only.
     game.play();
@@ -337,7 +337,7 @@ test('a war across the sea is fought from the nearest coast, and regions lower h
     const km = Math.min(coastBetween(g, 'spain', 'italy'), coastBetween(g, 'spain', 'algeria'));
     g.conquered[region] = { by: owner, conqueror: owner, turn: 1, byWar: 1, share: 0.25 };
     g.turn = 12;
-    g.wars[`spain|${owner}`] = { attacker: 'spain', defender: owner, sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0 };
+    g.wars[`spain|${owner}`] = { attacker: 'spain', defender: owner, sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, attacked: 0 };
     const spain = get(g, 'spain');
     Object.assign(spain.forces, { ground: 500, carriers: 100, destroyers: 200 });
     spain.jobs.unskilled.military = 50_000;
@@ -356,7 +356,7 @@ test('a conquest that leaves something behind, or makes another payment, is foun
   const c = get(g, 'chile');
   c.capital.industry = 100;
   g.turn = 12;
-  g.wars['peru|chile'] = { attacker: 'peru', defender: 'chile', sinceTurn: 11, status: 1, front: 1, winner: 1, offer: 0, helper: '', helping: 0 };
+  g.wars['peru|chile'] = { attacker: 'peru', defender: 'chile', sinceTurn: 11, status: 1, front: 1, winner: 1, offer: 0, helper: '', helping: 0, attacked: 0 };
   const before = calcSnapshot(g);
   conquestStage(g);
   assert.deepEqual(checkCalcLog(before, g), []);
@@ -376,7 +376,7 @@ test('mines that both ran at their limits do not pass the limit of the joined co
     const h = { ...g, countries: structuredClone([c, l]), wars: {}, conquered: {}, calcLog: structuredClone(g.calcLog), ledger: structuredClone(g.ledger) } as GameState;
     const limits = (x: CountryState): number[] => resourceKeys.map((r) => yearlyLimit(x, r, g.settings));
     for (const x of h.countries) resourceKeys.forEach((r) => { x.extractionCapacity[r] = yearlyLimit(x, r, g.settings); });
-    h.wars[`${c.data.id}|${n.id}`] = { attacker: c.data.id, defender: n.id, sinceTurn: 11, status: 1, front: 1, winner: 1, offer: 0, helper: '', helping: 0 };
+    h.wars[`${c.data.id}|${n.id}`] = { attacker: c.data.id, defender: n.id, sinceTurn: 11, status: 1, front: 1, winner: 1, offer: 0, helper: '', helping: 0, attacked: 0 };
     const sums = limits(h.countries[0]).map((x, i) => x + limits(h.countries[1])[i]);
     conquestStage(h);
     const now = limits(h.countries[0]);

@@ -188,7 +188,7 @@ export function conquestSets(state: GameState, winner: string, loser: string): {
   for (const [key, war] of Object.entries(state.wars)) {
     if (war.attacker !== loser && war.defender !== loser) continue;
     const enemy = war.attacker === loser ? war.defender : war.attacker;
-    for (const k of ['front', 'winner', 'offer'] as const) set(`world.wars.${key}.${k}`, 0, war[k]);
+    for (const k of ['front', 'winner', 'offer', 'attacked'] as const) set(`world.wars.${key}.${k}`, 0, war[k]);
     sets.push({ address: `world.wars.${key}`, value: 0 });
     if (frontsOf(state, enemy).every((f) => f.war.attacker === loser || f.war.defender === loser)) set(`${enemy}.warPlan`, 0, countryIn(state, enemy).warPlan);
   }

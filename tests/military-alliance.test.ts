@@ -13,6 +13,7 @@ import { reportText, yearlyReport } from '../src/game/report.ts';
 import { relationsStage } from '../src/game/relations.ts';
 import { blocked } from '../src/game/sanctions.ts';
 import { research } from '../src/game/science.ts';
+import { settings, type Settings } from '../src/game/settings.ts';
 import { newGame, type GameState, type War } from '../src/game/state.ts';
 import { armySplit, firstDigit, frontsOf, lastStand, unitsAt } from '../src/game/war-terms.ts';
 import { needOf, oilNextYear } from '../src/game/supplies.ts';
@@ -40,9 +41,11 @@ function ally(g: GameState, a: string, b: string, type: AllianceType = 'military
 const declare = (g: GameState, from: string, to: string): string => declareStage(g, (id) => (id === from ? to : null))[0].refusal;
 const warOf = (g: GameState, a: string, d: string): War => g.wars[`${a}|${d}`];
 const order = (g: GameState, plans: Record<string, WarOrder>): Record<string, string> => Object.fromEntries(warOrderStage(g, (id) => plans[id] ?? null).map((r) => [r.countryId, r.refusal]));
+/** The game lets only one country attack another at a time (step 9b). These tests let several, so that a country has many fronts. */
+const several = { ...settings, war: { ...settings.war, attackersAtOnce: 9 } } as unknown as Settings;
 /** Peru attacks Chile, whose military ally is Argentina, and it is the start of turn 12. */
 function helped(forces: Record<string, Partial<Record<ForceKey, number>>> = { peru: { ground: 6000 }, chile: { ground: 3000 }, argentina: { ground: 4000 } }): GameState {
-  const g = newGame(1);
+  const g = newGame(1, several);
   g.turn = 11;
   ally(g, 'chile', 'argentina');
   assert.equal(declare(g, 'peru', 'chile'), '');
@@ -153,7 +156,7 @@ test('the split: by the armies of the enemies in round numbers, or by order; shi
   const at = (id: string, key: string) => unitsAt(g, id, { ...get(g, id).forces }, frontsOf(g, id).find((f) => f.key === key) as never);
   assert.deepEqual([at('chile', 'peru').ground, at('chile', 'bolivia').ground], [2700, 300]);
   // Ships go to the war across the sea in full.
-  const [a, b] = (() => { const s = newGame(1); const c = s.countries.find((x) => x.data.coastal && x.landNeighbours.length > 0 && x.seaNeighbours.length > 0) as CountryState; return [c, s]; })();
+  const [a, b] = (() => { const s = newGame(1, several); const c = s.countries.find((x) => x.data.coastal && x.landNeighbours.length > 0 && x.seaNeighbours.length > 0) as CountryState; return [c, s]; })();
   b.turn = 11;
   const [land, sea] = [a.landNeighbours[0].id, a.seaNeighbours[0].id];
   assert.equal(declare(b, land, a.data.id), ''); assert.equal(declare(b, sea, a.data.id), '');
@@ -227,7 +230,7 @@ test('peace: only the two decide, the helper goes home with 10 turns without war
   assert.deepEqual(['peru', 'chile', 'argentina', 'bolivia'].map((id) => get(h, id).warPlan), [0, 2, 2, 2]);
 });
 
-test('conquest: all lost land together makes a country fall; the one that took most gets it, of equal ones the older war; never the helper', () => {
+test('conquest: all lost land together makes a country fall; the enemy of its oldest war gets it, however much others took; never the helper', () => {
   const three = (front: { peru: number; bolivia: number }): GameState => {
     const g = helped({});
     assert.equal(declare(g, 'bolivia', 'chile'), '');
@@ -237,7 +240,7 @@ test('conquest: all lost land together makes a country fall; the one that took m
   };
   assert.equal(three({ peru: 0.3, bolivia: 0.69 }).conquered.chile, undefined, '99% lost');
   const by = (f: { peru: number; bolivia: number }): string => three(f).conquered.chile.by;
-  assert.equal(by({ peru: 0.4, bolivia: 0.6 }), 'bolivia'); assert.equal(by({ peru: 0.6, bolivia: 0.4 }), 'peru'); assert.equal(by({ peru: 0.5, bolivia: 0.5 }), 'peru', 'the older war');
+  assert.equal(by({ peru: 0.4, bolivia: 0.6 }), 'peru'); assert.equal(by({ peru: 0.6, bolivia: 0.4 }), 'peru'); assert.equal(by({ peru: 0, bolivia: 1 }), 'peru', 'even without any land');
   const g = three({ peru: 0.4, bolivia: 0.6 });
   assert.deepEqual(g.wars, {}); assert.equal(frontsOf(g, 'argentina').length, 0);
   assert.ok(Object.values(g.peaces).some((p) => p.second === 'argentina' && p.first === 'peru'));

@@ -28,7 +28,7 @@
 //   world.satelliteShares.<giver>|<receiver>   (Phase 12 step 5e-2; 1 = offered, 2 = in force; missing = 0, set to 0 removes it)
 //   world.civilShares.<giver>|<receiver>   (Phase 12 step 5e-3; the same for civil satellites)
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
-//   <country>.warPlan   <country>.warYears   world.wars.<attacker>|<defender>  .front  .winner  .offer  .helping   (Phase 12 steps 3, 4 and 9; front from −1 to 1; missing = 0, set to 0 removes the war)
+//   <country>.warPlan   <country>.warYears   <country>.defeatYears   world.wars.<attacker>|<defender>  .front  .winner  .offer  .helping  .attacked   (Phase 12 steps 3, 4, 9 and 9b; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
 //   world.conquered.<id>   (Phase 12 step 6; the region's share of the people; missing = 0)
 //   world.bombings.<turn>|<by>|<target>   <country>.atomicBombs  .atomicBombGoal  .retaliation  .embargoUntil  .uraniumBanSince  .harvest   (Phase 12 step 8; the bombs that started)
@@ -47,7 +47,7 @@ import { courseKeys, economicSectorKeys, move, rollbackTo, type CourseKey, type 
 export const plainValueKeys = [
   'gdp', 'resourceSales', 'peopleMoney', 'nationalIncome', 'industry', 'infrastructure', 'science', 'military', 'culture', 'diplomaticInfluence', 'timberM3',
   'unemployed', 'unemploymentRate', 'budgetEfficiency', 'servicesPerPerson', 'taxRate', 'systemChangeOpen', 'happiness',
-  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'milSatellites', 'milSatelliteGoal', 'civilSatellites', 'civilSatelliteGoal', 'civilBenefit', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'embargoUntil', 'uraniumBanSince', 'harvest', 'qualityOfLife', 'bordersClosed',
+  'unhappyTurns', 'revolt', 'strike', 'warPlan', 'warYears', 'defeatYears', 'milSatellites', 'milSatelliteGoal', 'civilSatellites', 'civilSatelliteGoal', 'civilBenefit', 'atomicBombs', 'atomicBombGoal', 'retaliation', 'embargoUntil', 'uraniumBanSince', 'harvest', 'qualityOfLife', 'bordersClosed',
 ] as const;
 export type PlainValueKey = (typeof plainValueKeys)[number];
 
@@ -157,11 +157,11 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       shares[p[2]].status = v;
     } };
   }
-  if (p[0] === 'world' && p[1] === 'wars' && (p.length === 3 || (p.length === 4 && (p[3] === 'front' || p[3] === 'winner' || p[3] === 'offer' || p[3] === 'helping')))) {
+  if (p[0] === 'world' && p[1] === 'wars' && (p.length === 3 || (p.length === 4 && (p[3] === 'front' || p[3] === 'winner' || p[3] === 'offer' || p[3] === 'helping' || p[3] === 'attacked')))) {
     const parties = p[2].split('|');
     if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
     for (const x of parties) findCountry(state, x);
-    const what = (p[3] ?? 'status') as 'status' | 'front' | 'winner' | 'offer' | 'helping';
+    const what = (p[3] ?? 'status') as 'status' | 'front' | 'winner' | 'offer' | 'helping' | 'attacked';
     return { get: () => state.wars[p[2]]?.[what] ?? 0, set: (v) => {
       if (what === 'status' && v === 0) { delete state.wars[p[2]]; return; }
       if (state.wars[p[2]] === undefined) throw new Error(`No war to change: ${address}`);
@@ -549,7 +549,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
   for (const what of ['satelliteShares', 'civilShares'] as const) for (const [k, x] of Object.entries(state[what])) v[`world.${what}.${k}`] = x.status;
   for (const [k, w] of Object.entries(state.wars)) {
     v[`world.wars.${k}`] = w.status;
-    for (const what of ['front', 'winner', 'offer', 'helping'] as const) v[`world.wars.${k}.${what}`] = w[what];
+    for (const what of ['front', 'winner', 'offer', 'helping', 'attacked'] as const) v[`world.wars.${k}.${what}`] = w[what];
   }
   for (const [k, p] of Object.entries(state.peaces)) {
     v[`world.peaces.${k}`] = p.left;

@@ -82,6 +82,8 @@ export function advice(r: DefenceReport, p: PlayerView, nameOf: NameOf): string[
   if (a.peace === 'askTribute') out.push(`Propose withdrawal for a tribute: we hold ${r.war.enemyWaves} of 4 waves.`);
   if (a.peace === 'payTribute') out.push(`Propose peace and pay tribute: we have lost ${r.war.ownWaves} of 4 waves.`);
   if (a.peace === 'noConditions') out.push('Propose peace without conditions: our army is tired.');
+  if (r.landGoesTo !== '' && r.landGoesTo !== p.id) out.push(`${nameOf(r.landGoesTo)} is in the older war with ${enemy} and would get the whole country. We cannot get its land, only a tribute.`);
+  if (helps === '' && r.war.declaredBy === p.id) out.push(`We declared this war. If it ends without ${r.landGoesTo === p.id ? 'their country or ' : ''}a tribute for us, it is a defeat: ${Math.round(100 * p.defeat.morale)}% less morale for ${plain(p.defeat.lasts)} years.`);
   const b = r.bombs;
   if (b?.advice.includes('survival')) out.push('Only our capital is left: this year we can use our atomic bombs to survive, without any penalty.');
   if (b?.advice.includes('retaliation')) out.push(`Order all ${b.own} atomic bombs to answer a strike: that keeps them from using theirs.`);

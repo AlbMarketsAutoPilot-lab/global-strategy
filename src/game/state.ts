@@ -93,6 +93,8 @@ export interface War {
   helper: string;
   /** 1 = it still helps; 0 = nobody does. */
   helping: number;
+  /** 1 = the army of the attacker has been on the attack in a battle (step 9b). */
+  attacked: number;
 }
 
 /** The years after a war in which the two cannot attack each other (peace.ts, section 48). */
