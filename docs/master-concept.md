@@ -556,15 +556,25 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | Research | +10% research points | Phase 9 |
 | Trade | No transport cost between the two; each can buy the other's surplus, food included, after agreed deals and before the world market; +10% output of the trade sector and its demand limit (to test) | Phase 9 |
 | No spying | Neither spies on the other; missions already running stop at once, their money stays in the reserve, and they do not start again when the alliance ends; +10% counter-spying, each on its own money (to test) | Phase 11 |
-| Military | Exchange of military science, and each defends the other when it is attacked | Phase 12 |
+| Military | The ally that is behind in Land, Sea, Air or Space gets +50% on the points it spends there itself, until it has caught up (to test); and each defends the other when it is attacked (section 23) | Phase 12 |
 
-Research: the 10% is added to the research speed of the system and of artificial intelligence; the top speed stays and no more metals are needed. Trade: neighbours pay only 2% transport, so without the sector bonus the alliance would hardly be worth having (23 December 2026).
+Research: the 10% is added to the research speed of the system and of artificial intelligence; the top speed stays and no more metals are needed. Trade: neighbours pay only 2% transport, so without the sector bonus the alliance would hardly be worth having (23 December 2026). Military: each of the four sciences counts by itself; the top speed stays, no level is given away, and the extra points never go to another science (25 December 2026).
 
 ### 23. The duty to defend — Agreed
 
 It holds for military allies and for the protector of a vassal. It counts only when the ally or vassal **is attacked**, never when it attacks. It does not pass on: the allies of the country that helps do not have to join. Joining because of this duty is not a declaration of war, so the limits of a system of government (section 46) do not stop it.
 
-If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once, and you defend the country that was attacked.
+**How it works (Agreed, 25 December 2026; built for Military alliances):**
+
+- The ally joins in the same turn, by itself; it cannot refuse. The Military alliance must be in force at that moment: one that is agreed later does not count for this war.
+- **It sends troops to the front of the attacked country.** It has no front of its own in this war, so it needs no border with the attacker, and its own land is not in danger. How its troops fight: section 48.
+- A country without an army joins too. It sends nobody, but it is at war with the attacker: no trade with it, −50 in the relation target and the war points for happiness.
+- The help lasts until this war ends, also if the alliance ends before. There are three exceptions: the helper's own army gives up; the attacked country uses atomic bombs first (not in its last stand and not as an answer); the helper is no country any more.
+- An older peace or tribute between the helper and the attacker ends when the helper joins.
+- The two that fight side by side cannot declare war on each other during that war, also when their alliance is over.
+- The attacker may declare war on the helper too. That is a normal war, and the helper's own military ally then joins it.
+
+If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once, whatever its type. You defend the country that was attacked if your alliance with it is a Military alliance.
 
 ### 24. Resources — Agreed
 
@@ -874,6 +884,7 @@ Science has no crisis, so it never opens a popup. A crisis opens a popup once, w
 **Minister of Defence — Agreed (24 December 2026, values to test).** The generals report through him, so there is one place for everything about the army: the Ministry of Defence.
 
 - **After every year of war** he reports, without a popup; in peace he speaks only in a crisis. The last report comes when the war is over.
+- **Several wars (25 December 2026):** one report for each of them. His popup also says when our military ally is attacked and we must join. Before a player declares war he says which military ally of the target must then fight against us, and which of our own alliances would end.
 - **He uses only what the country knows:** what the own troops saw (the forces that fought them last year, rounded to the first digit), what spies and satellites found, and what everybody knows. For each force the best source counts: exact satellites, spies, rounded satellites, own troops.
 - **He suggests** a plan for next year, attack or strong defence, the force in which new money helps most, and what to propose or answer about peace. He works out next year's battle with the rules of section 48 for every plan the enemy can choose, all equally likely.
 - An attack is suggested when the front would move by at least 3% of a country on average and 90% of its supplies are there; peace when 2 waves are lost or the will to fight will be below 60%; a tribute when 2 waves are held, unless the enemy's capital would fall next year.
@@ -1096,7 +1107,7 @@ Across the sea (ships do nothing in a war on land):
 5. An army that is pushed back stops at the border for that year. The next year the attacked side can cross it, and then the waves of the attacker's own country fall.
 6. **When the fourth wave falls, the capital is lost and the country is conquered** (section 29).
 7. Each lost wave costs the country 10% of its output while it is red. It works like a strike: every sector stands still by that share from the next year, and those workers are not unemployed.
-8. With several enemies each has its own front, and a country's forces are split in proportion to theirs. A country falls when their waves together reach four; the one that took most gets it.
+8. With several enemies each has its own front (see below).
 9. Between sea neighbours the front starts at the nearest coast.
 
 With twice the strength an attacker wins in about 2 years, with three times in 1 or 2.
@@ -1110,7 +1121,7 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 - **One side proposes, the other must answer yes or no.** No means that the war goes on, and either side can propose again. An offer comes before the year's battle, so an agreed peace stops that battle.
 - One proposal a year in each war; if both sides propose in the same year, the one of the attacked country counts.
-- In an alliance only the country that was attacked proposes and answers. When the war ends, it ends for all its allies (built with the Military alliance).
+- In an alliance only the country that was attacked proposes and answers. When the war ends, it ends for all its allies (built). Tribute is only between the attacker and the attacked country. The attacker and a helper that goes home may not attack each other for 10 turns either.
 - **An army gives up** when its morale without science is below 50% after the battle. On foreign land it goes home and nobody pays; otherwise its country pays tribute. If both would give up, the one with the lower morale does. A country in this state cannot declare a war.
 - After every peace neither may attack the other for 10 turns, or until the tribute is paid if that takes longer.
 
@@ -1125,7 +1136,21 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 **During a war** the two do not trade, and their trade agreement and deals end. Loans go on. The people behind lost forces die. A war and a sanction together lower the relation target by 50, not by 100.
 
-**Who fights:** every country fights with its own forces. Military allies and the protector of a vassal must join when the ally or vassal is attacked (section 23). If a helper loses, only it is conquered.
+**Who fights:** every country fights with its own forces. Military allies and the protector of a vassal must join when the ally or vassal is attacked (section 23).
+
+**Several enemies (Agreed, 25 December 2026; built):**
+
+- A country can be attacked by several others at once, but it leads only one war that it declared itself (to test).
+- Its forces are split over its fronts in proportion to the armies of the enemies there, seen in round numbers (the first digit), or by its own order. Ships only go to wars across the sea. One plan counts for all fronts, or a different one for each enemy.
+- Every front has its own waves, its own winner of last year and its own peace. The lost shares of all fronts are added: for the lost output (10% per wave) and for the fall of the capital.
+- Supplies come from one stock and are short everywhere alike. War weariness grows by one year at most in a year, the war counts once for happiness, and all enemies together bomb at most 10% of the economy in a year.
+- **Who gets a fallen country:** the enemy that took most of it gets everything; if equal, the one of the older war. If the attacker falls, the attacked country gets it, never a helper. If two countries fall in the same year, the one that lost more falls first, if equal the one that declared the war; what it had taken is saved.
+
+**Helpers (Agreed, 25 December 2026; built):**
+
+- A helper sends at least half of its forces (to test); more by order. If it has a war of its own, there is no least part and the normal split counts.
+- Its troops fight beside those of the attacked country, with their own science, morale and losses, but without the 20% bonus of the home army. The plan of the attacked country counts for both. It needs no carriers to reach its ally; its ships fight in a war across the sea.
+- They only defend, unless the helper orders them to cross the border, and then only in a year in which the attacked country attacks. Only then they need supplies and get weary.
 
 **Atomic bombs — Agreed (a rare and expensive deterrent; changed by the owner, 24 December 2026; values to test).** Built, kept and lost like military satellites (single objects, a number wanted that stands until changed).
 
@@ -1149,6 +1174,7 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 - **Who knows it:** spies see the bombs, the new ones a country has started to build, and the number that answers a strike. Military satellites see only the number of bombs (rounded or exact, as with forces), never whether new ones are started. Every use is public.
 - **The Minister of Defence** shows in a war how many of our bombs would arrive and what is known of the enemy's, and suggests retaliation, satellites or air defence. He never suggests to strike first, but he tells the player in the last stand that the bombs have no price this year. Four crises open his popup: the last stand with a bomb that can start; bombs fell on us; the enemy of a war has bombs; our spies found, also in peace, that a country has started to build some.
 - **Before a human player strikes (owner, 25 December 2026):** as soon as the player orders bombs, the minister shows the whole price of a first use in a popup and asks "Are you still sure you want to use atomic bombs?". Without a yes nothing is ordered. In the last stand he says that there is no price this year, and asks the same. Bombs that only answer a strike are not asked about.
+- **With helpers (Agreed, 25 December 2026; built):** each side may bomb any country of the other side, a helper too, always at the full price of a first use. When one of two partners is struck, both may answer without a price, up to the number in their standing order for each country that strikes, as far as their bombs go. The last stand counts the waves of all wars in which the country was attacked, and only against those that attacked it; a helper never has it. If the attacked country uses bombs first, its helper goes home and the popup says so.
 - **The AI (owner, 25 December 2026)** strikes first only in its last stand; it may always answer a strike.
 
 **Conquest and peace — Agreed.** A country is conquered only when its capital falls. A war settled by a peace agreement means no conquest: the loser stays independent.
@@ -1223,6 +1249,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 - Tourism lowers counter-spying (section 6). There is no spying staff and no luck.
 - A successful attempt stays secret. A victim of unrest sees "unrest from foreign agents", but not who sent them.
 - A report is exact. It is valid in the turn it is made and the next one.
+- In a war with several enemies the report also shows the plan and the part of the forces at each front. Who helps whom is public. An attacked country and its helper see each other's troops at their common front, and share nothing else (25 December 2026).
 - "Budget" in a report means this year's national income, the money in the treasury, the debt and the department shares. Science levels include this year's discoveries; happiness is last year's.
 - If both countries catch each other's spies in the same turn, the relation drops by 20.
 - A caught spy and its victim both learn of the attempt and each other's name, but not each other's power.
@@ -1529,7 +1556,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Alliances | Agreements between two independent neighbours: Research, Trade, Military, No spying; no leader, no common budget (23 December 2026) |
 | Decisions | Sanctions, war, spying, diplomacy and trade stay with each single country |
 | Vassals | By agreement: 25% of the budget for protection by a stronger neighbour; a vassal cannot declare war; the relation must be 50 first and never falls below 50 while it lasts |
-| Duty to defend | Only when the ally or vassal is attacked; it does not pass on |
+| Duty to defend | Only when the ally or vassal is attacked; it does not pass on; the helper sends at least half of its forces to the front of its ally (25 December 2026) |
 | War | Seven forces, one secret war plan a year, a front in four waves with the capital last; no fixed end: a war ends when a capital falls, by agreed peace, or when an army worn out by war weariness gives up (24 December 2026); atomic bombs as a rare deterrent (23 December 2026; 5 billion each and much more damage to the economy and the workers, but not to farms, 24 December 2026) |
 | Game screen | Neighbours on the big map, the world map and a view of the capital beside it; the design of the capital is open (section 44) |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |

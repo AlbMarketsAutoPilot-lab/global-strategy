@@ -10,10 +10,12 @@ import { defenceEmergencies, defenceReports, partAt } from '../src/game/generals
 import { partnerTroops, publicData, reportOn, secretNumbers } from '../src/game/knowledge.ts';
 import { makePeace, peaceStage } from '../src/game/peace.ts';
 import { reportText, yearlyReport } from '../src/game/report.ts';
+import { relationsStage } from '../src/game/relations.ts';
 import { blocked } from '../src/game/sanctions.ts';
 import { research } from '../src/game/science.ts';
 import { newGame, type GameState, type War } from '../src/game/state.ts';
 import { armySplit, firstDigit, frontsOf, lastStand, unitsAt } from '../src/game/war-terms.ts';
+import { needOf, oilNextYear } from '../src/game/supplies.ts';
 import { battleStage, declareStage, warOrderStage, type WarOrder } from '../src/game/wars.ts';
 import type { CountryState, ForceKey } from '../src/game/world-turn1.ts';
 import { playerView, warViews } from '../src/page/view.ts';
@@ -87,6 +89,8 @@ test('the duty to defend: the military ally joins at once, only if the alliance 
   assert.equal(g.calcLog.entries.filter((e) => e.rule === 'warJoined').length, 1);
   assert.ok(blocked(g, get(g, 'peru'), get(g, 'argentina')), 'no trade between the attacker and the helper');
   assert.equal(declare(g, 'argentina', 'chile'), 'they are allies: the alliance must end first');
+  relationsStage(g);
+  assert.ok((g.relations['argentina|peru'] ?? 0) < 0, 'the attacker and the helper are enemies too');
   // The help goes on when the alliance is over, and the two still cannot turn on each other.
   delete g.alliances['argentina|chile'];
   assert.equal(declare(g, 'argentina', 'chile'), 'they fight side by side in a war');
@@ -167,6 +171,7 @@ test('orders for single fronts: a plan and a part of the army each; what is impo
   assert.equal(say('chile', { plan, fronts: { brazil: { army: 0.5 } } }), 'there is no front brazil');
   assert.equal(say('chile', { plan, fronts: { peru: { army: 0.7 }, bolivia: { army: 0.4 } } }), 'the shares of the army at all fronts are more than 1 together');
   assert.equal(say('chile', { plan, fronts: { peru: { army: 0 }, bolivia: { army: 0 } } }), 'the army must fight somewhere');
+  assert.equal(say('chile', { plan, fronts: { peru: { army: 0.1 }, bolivia: { army: 0.1 } } }), '', 'a country with a war of its own has no least part');
   assert.equal(say('chile', { plan, spaceAttack: 0, bombs: { peru: 1 } }), 'only 0 atomic bombs are there');
   Object.assign(get(g, 'chile'), { atomicBombs: 2 }); arm(get(g, 'chile'), { ground: 3000, bombers: 5 });
   assert.equal(say('chile', { plan, bombs: 1 }), 'the order must say which enemy');
@@ -214,6 +219,12 @@ test('peace: only the two decide, the helper goes home with 10 turns without war
   const list = Object.values(g.peaces).map((p) => [p.first, p.second, p.tribute, p.left]);
   assert.deepEqual(list, [['peru', 'argentina', 0, 10], ['chile', 'peru', 1, 10]]);
   assert.notEqual(declare(g, 'argentina', 'peru'), '');
+  // Who still has another war keeps its plan.
+  const h = helped();
+  assert.equal(declare(h, 'bolivia', 'chile'), '');
+  for (const id of ['peru', 'chile', 'argentina', 'bolivia']) get(h, id).warPlan = 2;
+  makePeace(h, warOf(h, 'peru', 'chile'), null, 'chile', 'test');
+  assert.deepEqual(['peru', 'chile', 'argentina', 'bolivia'].map((id) => get(h, id).warPlan), [0, 2, 2, 2]);
 });
 
 test('conquest: all lost land together makes a country fall; the one that took most gets it, of equal ones the older war; never the helper', () => {
@@ -236,11 +247,20 @@ test('conquest: all lost land together makes a country fall; the one that took m
   conquestStage(h);
   assert.equal(h.conquered.peru.by, 'chile');
   // Two in one year: the one that lost more falls first and conquers nobody.
-  const two = helped({});
-  assert.equal(declare(two, 'bolivia', 'peru'), '');
-  warOf(two, 'peru', 'chile').front = 1; warOf(two, 'bolivia', 'peru').front = 1;
-  conquestStage(two);
-  assert.deepEqual(Object.keys(two.conquered), ['peru'], 'equal: the one that declared the war falls first, and its war ends');
+  const lost = (id: string, front: number, from: string, wars: Record<string, number> = {}): GameState => {
+    const s = helped({});
+    assert.equal(declare(s, from, id), '');
+    warOf(s, from, id).front = front;
+    for (const [key, x] of Object.entries(wars)) { const [a, d] = key.split('|'); if (s.wars[key] === undefined) assert.equal(declare(s, a, d), ''); s.wars[key].front = x; }
+    conquestStage(s);
+    return s;
+  };
+  const more = lost('peru', 1, 'ecuador', { 'peru|chile': 0.6, 'bolivia|chile': 0.6 });
+  assert.deepEqual(Object.keys(more.conquered).sort(), ['chile', 'peru'], 'Chile lost more and falls first, to the older war');
+  assert.equal(more.conquered.chile.conqueror, 'peru');
+  const equal = lost('chile', 1, 'bolivia', { 'peru|chile': -1 });
+  assert.equal(equal.conquered.peru?.conqueror, 'chile', 'equal: the one that declared the war falls first');
+  assert.equal(equal.conquered.chile.by, 'bolivia');
   // The helper falls in a war of its own: it only stops helping.
   const x = helped({});
   assert.equal(declare(x, 'bolivia', 'argentina'), '');
@@ -260,6 +280,56 @@ test('the last stand: only the attacked country, only with three waves lost in a
   assert.equal(lastStand(g, 'chile'), true);
   assert.deepEqual(['peru', 'bolivia', 'argentina'].map((t) => lastStand(g, 'chile', t)), [true, true, false]);
   assert.equal(lastStand(g, 'argentina'), false); assert.equal(lastStand(g, 'peru'), false);
+  // A helper in its own last stand has it only against its own attacker.
+  assert.equal(declare(g, 'brazil', 'argentina'), '');
+  warOf(g, 'brazil', 'argentina').front = 0.8;
+  assert.deepEqual(['brazil', 'peru'].map((t) => lastStand(g, 'argentina', t)), [true, false]);
+});
+
+test('atomic bombs: when one of two partners is struck both answer without a price; a first strike of the attacked country sends its helper home', () => {
+  const strikes = (bombs: Record<string, Record<string, number>>, answer: Record<string, number>): { g: GameState; list: string[] } => {
+    const g = helped({ peru: { ground: 100, bombers: 100 }, chile: { ground: 100, bombers: 100 }, argentina: { ground: 100, bombers: 100 } });
+    for (const id of ['peru', 'chile', 'argentina']) Object.assign(get(g, id), { atomicBombs: 5, retaliation: answer[id] ?? 0 });
+    for (const x of Object.values(order(g, Object.fromEntries(Object.entries(bombs).map(([id, b]) => [id, { plan: 'strongDefence' as const, bombs: b }]))))) assert.equal(x, '');
+    battleStage(g);
+    return { g, list: Object.values(g.bombings).map((b) => `${b.by} ${b.target} ${b.launched} ${b.answer}`).sort() };
+  };
+  const all = { chile: 2, argentina: 3 };
+  for (const target of ['chile', 'argentina']) {
+    const { g, list } = strikes({ peru: { [target]: 1 } }, all);
+    assert.deepEqual(list, ['argentina peru 3 true', 'chile peru 2 true', `peru ${target} 1 false`], target);
+    assert.deepEqual(['peru', 'chile', 'argentina'].map((id) => get(g, id).embargoUntil > 0), [true, false, false], 'only the first user pays');
+    assert.equal(warOf(g, 'peru', 'chile').helping, 1);
+  }
+  const first = strikes({ chile: { peru: 1 } }, { peru: 4 });
+  assert.deepEqual(first.list, ['chile peru 1 false', 'peru chile 4 true'], 'only the one that struck is answered');
+  assert.equal(warOf(first.g, 'peru', 'chile').helping, 0);
+  assert.deepEqual(first.g.alliances, {});
+  const byHelper = strikes({ argentina: { peru: 1 } }, {});
+  assert.equal(warOf(byHelper.g, 'peru', 'chile').helping, 1, 'the duty to defend stays, also for a helper that struck first');
+});
+
+test('missiles and supplies with several fronts: shared like the bombers; oil for next year by the armies of now', () => {
+  const g = helped({ peru: { ground: 3000, bombers: 100 }, chile: { ground: 3000, bombers: 100 }, bolivia: { ground: 3000 } });
+  assert.equal(declare(g, 'bolivia', 'chile'), '');
+  warOf(g, 'bolivia', 'chile').sinceTurn = 11;
+  get(g, 'chile').research.level.space = 3;
+  const c = get(g, 'chile');
+  c.budgetEfficiency = 1; c.money = 1e12; c.budget.defence = 40 * g.settings.war.missiles.price;
+  order(g, { chile: { plan: 'strongDefence', missiles: true }, peru: { plan: 'fastAttack' }, bolivia: { plan: 'fastAttack' } });
+  battleStage(g);
+  const own = g.calcLog.entries.filter((e) => e.rule === 'battleLosses' && e.subject === 'chile');
+  assert.deepEqual(own.map((e) => e.inputs.bombers), [50, 50]);
+  for (const e of own) near(e.inputs.missiles, 0.4, 'the share of the bombers with missiles is the same at both fronts');
+
+  // Chile, on Peruvian land, is attacked by Bolivia too: a part of its army must stand there next year, and that part needs no oil.
+  const h = helped({ peru: { ground: 3000 }, chile: { ground: 4000 }, bolivia: { ground: 1000 } });
+  warOf(h, 'peru', 'chile').front = -0.3;
+  order(h, {});
+  const before = oilNextYear(h, get(h, 'chile'));
+  assert.equal(declare(h, 'bolivia', 'chile'), '');
+  assert.equal(before, Math.ceil(needOf(h, [{ units: { ...get(h, 'chile').forces }, sea: false }]).oil - 1e-9));
+  assert.equal(oilNextYear(h, get(h, 'chile')), Math.ceil(needOf(h, [{ units: { ...get(h, 'chile').forces, ground: 3000 }, sea: false }]).oil - 1e-9));
 });
 
 test('what is known: the help is public, the split only for spies, and partners see each other only at their front', () => {
@@ -289,6 +359,9 @@ test('the Minister of Defence: "our ally is attacked, we must join", and one rep
   assert.deepEqual(reports('chile'), [['peru', ''], ['bolivia', '']]);
   assert.deepEqual(reports('argentina'), [['peru', 'chile'], ['bolivia', 'chile']]);
   assert.deepEqual(reports('brazil'), []);
+  warOf(g, 'peru', 'chile').front = 0.4; warOf(g, 'bolivia', 'chile').front = 0.36;
+  const seen = yearlyReport(g, 12, 'chile');
+  assert.deepEqual(defenceEmergencies(g, 'chile', { ...seen, wars: seen.wars.map((w, i) => ({ ...w, ownLost: [0.4, 0.36][i], ownWaves: 1 })) }).filter((e) => e.what === 'capital').map((e) => e.about), ['peru'], 'three waves lost in all; the one that took most is named');
   const year = yearlyReport(g, 12, 'chile');
   assert.equal(year.wars[0].helper, 'argentina');
   assert.equal(year.wars[0].partner?.fought.ground, 2000);

@@ -10,6 +10,10 @@
 // - wars: every country has an army and up to 25 wars begin on turn 11. A conquered country is gone; its years no longer count.
 // - rounds (only when named: --only=rounds --turns=100): the worst case for conquest. Every country has an army and, from war.firstTurn on, whenever it
 //   is free it attacks its weakest neighbour if it has 1.5 times its GDP and 1.5 times its army; random loans too (Phase 12 step 7, trial 2).
+// - blocks (only when named, as rounds): constant wars with Military alliances (Phase 12 step 9). As rounds, but a country also attacks one that others
+//   attack already, leads up to war.ownWars wars, and counts the army it will meet: that of the enemy, shared over its fronts, and half of its ally's.
+//   Everybody wants a Military alliance with its strongest neighbour, once a relation allows it, and renews it. The same without alliances:
+//   <name>:alliances.startRelation=101.
 // - deter, strike (only when named, as rounds): constant wars with atomic bombs (Phase 12 step 8). Everybody spends 10% on defence, researches Air and
 //   Military space, wants 5 bombs and answers a strike with all it has. In deter a country strikes first only if its enemy has no bombs or holds two
 //   of its waves; in strike always. The same without bombs: <name>:atomicBombs.price=1e15.
@@ -27,16 +31,18 @@ import { fileURLToPath } from 'node:url';
 import { loanPlan } from '../src/dev/loan-plan.ts';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 import { playerOrders } from '../src/dev/player.ts';
+import { allianceRefusal } from '../src/game/alliances.ts';
+import { allyOf } from '../src/game/alliance-terms.ts';
 import { conquestRule, heirOf, regionsOf } from '../src/game/conquest-terms.ts';
 import { soldiersFor, totalPower, type Forces } from '../src/game/force-terms.ts';
 import { ranking } from '../src/game/score.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { newGame, type GameState } from '../src/game/state.ts';
-import { planProblem, warPlans, type WarPlan } from '../src/game/war-terms.ts';
+import { frontsOf, helperOf, planProblem, warPlans, type WarPlan } from '../src/game/war-terms.ts';
 import { battleStage, declareRefusal, warOrderStage } from '../src/game/wars.ts';
 import { systemKeys, type CountryState, type SubBranchKey } from '../src/game/world-turn1.ts';
 
-const kinds = ['normal', 'good', 'mixed', 'wars', 'rounds', 'deter', 'strike'] as const;
+const kinds = ['normal', 'good', 'mixed', 'wars', 'rounds', 'blocks', 'deter', 'strike'] as const;
 type Kind = (typeof kinds)[number];
 interface Job { version: string; kind: Kind; run: number; turns: number }
 type Numbers = Record<string, number>;
@@ -156,7 +162,8 @@ function measure(job: Job): Result {
   const systems = job.kind === 'mixed' ? Object.fromEntries(ids.map((id, i) => [id, systemKeys[i % 6]])) : Object.fromEntries(good.map((id) => [id, 'marketDemocracy' as const]));
   const base = 0.2 - 0.01 * job.run;
   const atomic = job.kind === 'deter' || job.kind === 'strike';
-  const constant = job.kind === 'rounds' || atomic;
+  const blocks = job.kind === 'blocks';
+  const constant = job.kind === 'rounds' || blocks || atomic;
   const armed = job.kind === 'wars' || constant ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
   let rounds = 0; // wars declared in `rounds`
   const inWar = new Map<string, string>(); // attacker by attacker and enemy by enemy
@@ -184,6 +191,23 @@ function measure(job: Job): Result {
         return job.kind === 'strike' || enemy.atomicBombs === 0 || lost >= 0.5 ? { ...order, bombs: Math.min(c.atomicBombs, c.forces.bombers) } : order;
       };
     }
+    if (blocks) {
+      own.alliances = (g) => {
+        const byId = new Map(g.countries.map((c) => [c.data.id, c]));
+        const free = (id: string): boolean => allyOf(g, id, 'military') === null;
+        const strongest = (list: string[]): string[] => list.sort((x, y) => (byId.get(y) as CountryState).military - (byId.get(x) as CountryState).military || (x < y ? -1 : 1));
+        return (id) => {
+          const c = byId.get(id) as CountryState;
+          const friend = allyOf(g, id, 'military');
+          if (friend !== null) return allianceRefusal(g, id, 'accept', friend, 'military') === '' ? { accept: [friend] } : allianceRefusal(g, id, 'propose', friend, 'military') === '' ? { propose: [{ with: friend, type: 'military' }] } : {};
+          const near = [...c.landNeighbours, ...c.seaNeighbours].map((x) => x.id).filter(free);
+          const [offer] = strongest(near.filter((x) => allianceRefusal(g, id, 'accept', x, 'military') === ''));
+          if (offer !== undefined) return { accept: [offer] };
+          const [wish] = strongest(near.filter((x) => allianceRefusal(g, id, 'propose', x, 'military') === ''));
+          return wish === undefined ? {} : { propose: [{ with: wish, type: 'military' }] };
+        };
+      };
+    }
     if (constant) {
       const loans = loanPlan(testSeed + job.run);
       own.repay = (g) => loans.repay(g);
@@ -194,6 +218,18 @@ function measure(job: Job): Result {
         const roll = dice('rounds', job.run, g.turn);
         const byId = new Map(g.countries.map((c) => [c.data.id, c]));
         for (const c of [...g.countries].map((x) => [roll(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x)) {
+          if (blocks) {
+            const fronts = frontsOf(g, c.data.id);
+            const leads = fronts.filter((f) => f.side === 0).length;
+            if (leads >= s.war.ownWars || fronts.length > leads) continue; // whoever is attacked or helps has enough to do
+            const meets = (x: CountryState): number => x.military / (frontsOf(g, x.data.id).length + 1) + (byId.get(allyOf(g, x.data.id, 'military') ?? '')?.military ?? 0) / 2;
+            const [prey] = [...c.landNeighbours, ...c.seaNeighbours].map((n) => byId.get(n.id) as CountryState)
+              .filter((x) => x.gdp * 1.5 <= c.gdp && meets(x) * 1.5 <= c.military / (leads + 1) && declareRefusal(g, c.data.id, x.data.id) === '').sort((a, b) => meets(a) - meets(b) || a.gdp - b.gdp);
+            if (prey === undefined) continue;
+            plan.set(c.data.id, prey.data.id);
+            rounds++;
+            continue;
+          }
           if (taken.has(c.data.id)) continue;
           const [target] = [...c.landNeighbours, ...c.seaNeighbours].map((n) => byId.get(n.id) as CountryState)
             .filter((x) => !taken.has(x.data.id) && x.gdp * 1.5 <= c.gdp && x.military * 1.5 <= c.military && declareRefusal(g, c.data.id, x.data.id) === '').sort((a, b) => a.military - b.military || a.gdp - b.gdp);
@@ -228,6 +264,10 @@ function measure(job: Job): Result {
   const g = game.state;
   const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0, conquerorRevolts: 0, slowest: 0, absorbed: 0, debts: 0, missedInstalments: 0, firstBomb: 0, owners50: 0, owners75: 0, owners: 0, everOwners: 0, strikes: 0, answers: 0, bombsFell: 0, bombDead: 0, bombDestroyed: 0, worstHarvest: 1, worstHunger: 0, bombWars: 0, bombWarsWon: 0, left25: 0, left50: 0, left75: 0 };
   let years = 0; // of all countries, from year 2
+  // For blocks: years and attacks of small countries with [1] and without [0] a Military alliance, how their wars as the attacked ended, and the size of the wars.
+  const lived = [0, 0], attacked = [0, 0], defended = [0, 0], fell = [0, 0];
+  const going = new Map<string, { defender: string; with: number }>();
+  Object.assign(n, { mostEnemies: 0, atWar: 0, helpers: 0, biggest: 0, longest: 0 });
   const lists = { score: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() }, gdp: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() } };
   const science: number[] = ids.map(() => 0);
   const owners = new Set<string>();
@@ -235,7 +275,32 @@ function measure(job: Job): Result {
   for (let t = 1; t <= job.turns; t++) {
     const revolts = new Map(g.countries.map((c) => [c.data.id, c.revolt]));
     const started = performance.now();
+    const before = blocks ? new Set(g.countries.map((c) => c.data.id).filter((id) => allyOf(g, id, 'military') !== null)) : null;
     game.play();
+    if (before !== null) {
+      for (const c of g.countries) if (small.has(c.data.id) && t >= s.war.firstTurn) lived[before.has(c.data.id) ? 1 : 0]++;
+      for (const [key, w] of Object.entries(g.wars)) if (w.sinceTurn === t) {
+        const helped = w.helping;
+        n.helpers += helped;
+        going.set(key, { defender: w.defender, with: helped });
+        if (small.has(w.defender)) attacked[helped]++;
+      }
+      for (const [key, x] of [...going]) if (g.wars[key] === undefined) {
+        going.delete(key);
+        if (small.has(x.defender)) { defended[x.with]++; if (g.conquered[x.defender]?.turn === t && g.conquered[x.defender].byWar === 1) fell[x.with]++; }
+      }
+      // Countries that fight in one connected war.
+      const groups = new Map<string, Set<string>>();
+      for (const w of Object.values(g.wars)) {
+        const all = new Set([w.attacker, w.defender, helperOf(w)].filter((x) => x !== '').flatMap((x) => [x, ...(groups.get(x) ?? [])]));
+        for (const x of all) groups.set(x, all);
+        n.longest = Math.max(n.longest, t - w.sinceTurn);
+      }
+      n.biggest = Math.max(n.biggest, ...[...groups.values()].map((x) => x.size));
+      n.atWar += groups.size / g.countries.length / job.turns;
+      for (const c of g.countries) n.mostEnemies = Math.max(n.mostEnemies, frontsOf(g, c.data.id).filter((f) => f.side < 2).length);
+      if (t === job.turns >> 1) n.allies50 = g.countries.filter((c) => allyOf(g, c.data.id, 'military') !== null).length / g.countries.length;
+    }
     n.slowest = Math.max(n.slowest, performance.now() - started);
     for (const c of g.countries) if (c.revolt === 1 && revolts.get(c.data.id) === 0) { n.revolts++; if (regionsOf(g, c.data.id).length > 0) n.conquerorRevolts++; }
     if (t > 1) years += g.countries.length;
@@ -298,6 +363,15 @@ function measure(job: Job): Result {
       l.before = now[k];
     }
     for (const c of g.countries) science[ids.indexOf(c.data.id)] = c.science;
+  }
+  if (blocks) {
+    const gdpOf = new Map(g.countries.map((c) => [c.data.id, c.gdp]));
+    const all = g.countries.reduce((a, c) => a + c.gdp, 0);
+    n.pair = Math.max(...g.countries.map((c) => c.gdp + (gdpOf.get(allyOf(g, c.data.id, 'military') ?? '') ?? 0))) / all;
+    n.allies = g.countries.filter((c) => allyOf(g, c.data.id, 'military') !== null).length / g.countries.length;
+    n.smallLeft = g.countries.filter((c) => small.has(c.data.id)).length;
+    n.averageWar = n.warYears / Math.max(1, n.ended);
+    for (const i of [0, 1]) Object.assign(n, { [`lived${i}`]: lived[i] / Math.max(1, lived[0] + lived[1]), [`attacked${i}`]: (100 * attacked[i]) / Math.max(1, lived[i]), [`fell${i}`]: fell[i] / Math.max(1, defended[i]), [`lost${i}`]: (100 * fell[i]) / Math.max(1, lived[i]) });
   }
   n.everOwners = owners.size;
   n.bombWars = struck.size;
@@ -373,6 +447,12 @@ if (process.send !== undefined) {
     ['bombDead', 'killed by bombs, million', (x) => one(x / 1e6)], ['bombDestroyed', 'machines destroyed, billion', (x) => whole(x / 1e9)], ['worstHarvest', 'worst harvest of the world', share], ['worstHunger', 'most food missing in the world', (x) => `${(100 * x).toFixed(2)}%`],
   ];
   const forRounds = rows.filter(([kind]) => kind === 'rounds');
+  const blockRows: [string, string, (x: number) => string][] = [
+    ['allies50', 'countries with a Military alliance at half', share], ['allies', 'at the end', share], ['helpers', 'wars that a helper joined', whole], ['lived1', 'years of small countries with an ally', share],
+    ['attacked0', 'attacks in 100 years, small, no ally', one], ['attacked1', 'the same, with an ally', one], ['fell0', 'small and attacked alone: conquered', share], ['fell1', 'small and helped: conquered', share], ['lost0', 'conquered in 100 years, small, no ally', (x) => x.toFixed(2)], ['lost1', 'the same, with an ally', (x) => x.toFixed(2)],
+    ['smallLeft', 'small countries left (of 70)', whole], ['averageWar', 'years of a war, average', one], ['longest', 'longest war', whole], ['atWar', 'countries at war, average', share], ['biggest', 'most countries in connected wars', whole], ['mostEnemies', 'most wars of one country', whole], ['pair', 'largest country with its ally, share of GDP', share],
+  ];
+  rows.push(...blockRows.map(([key, name, text]): (typeof rows)[number] => ['blocks', key, `blocks: ${name}`, text]), ...forRounds.map(([, key, name, text]): (typeof rows)[number] => ['blocks', key, name.replace('rounds', 'blocks'), text]));
   for (const kind of ['deter', 'strike'] as const) {
     rows.push(...bombRows.map(([key, name, text]): (typeof rows)[number] => [kind, key, `${kind}: ${name}`, text]), ...forRounds.map(([, key, name, text]): (typeof rows)[number] => [kind, key, name.replace('rounds', kind), text]));
   }
