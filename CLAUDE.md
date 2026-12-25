@@ -676,10 +676,32 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Log: `warJoined`, `helpEnds`; `battleLosses` of a helper has `helper` 1; `warPlan` has `plan.<key>`, `attack.<key>.<force>`, `army.<key>`. Yearly report: `wars` with `helps`, `helper`, `partner`; minister: `defenceReports` (one per war), emergency `allyAttacked`. Known to others: `publicData.wars.helper`; `partnerTroops` for the two at their front; a spy report shows the split.
 - Page: every war in the own window, plan and part of the army per front, buttons to propose and end a Military alliance (the test opponents accept from R 50), a warning before a declaration, markers that move apart with the own war on top. The popup before a strike has new text for helpers.
 - One against one is proven unchanged: 3 games of 22 turns, about 1,400 battles, equal to the old code. The four known games are exactly as after step 8 with the three settings taken out; now the fingerprints are 16152420b516a167 with the plan, d34bcc5edc40d038 without orders, 1995470e803e3017 with loans, f113610fae1d40bb with disasters. Compare step 10 with these.
-- Tests: `tests/military-alliance.test.ts` (each rule), `tests/wars-game.test.ts` and `tests/atomic-bombs-game.test.ts` (their separate models now have helpers and several wars per country); 53 rules broken on purpose were all caught, ten of them only after new tests.
+- Tests: `tests/military-alliance.test.ts` (each rule), `tests/wars-game.test.ts` and `tests/atomic-bombs-game.test.ts` (their separate models now have helpers and several wars per country); 53 rules broken on purpose were all caught, ten of them only after new tests. The long trial found one more error that they missed: two countries that face each other in two wars could declare war again right after their peace. ★ Now a peace always holds; only joining to help an ally ends it.
 - **For step 10:** the protector helps by the same code and in the same place (`War.helper`): one helper per war stays enough, because a Military alliance of a country ends when it becomes a vassal; a first user's vassalages end too; `declareRefusal` and `callAlly` must know vassals.
 
-TRIAL9
+**Trial of step 9 (no value changed):**
+- One war of 5 years on land (246 pairs, normal split and random plans; the helper sends half; attacker has won, without / with a helper of half / the same / twice the army of the attacked country): equal money 5 / 0 / 0 / 0%, 1.5 × 61 / 29 / 11 / 0%, 2 × 90 / 71 / 46 / 9%, 3 × 97 / 95 / 89 / 61%. At 25% of its forces a helper of the same size gives 27% (1.5 ×) and 67% (2 ×), at 100% 0% and 18%. Across the sea with half: 2 × 30 / 5 / 0 / 0%. The columns without a helper are the old results, so the results to keep hold.
+- Constant wars with alliances and several attackers (`--only=blocks`, 100 turns, average of 6 games; robots count half of the army of the target's ally):
+
+| | No alliances | Now (from R 50) | Easy (from R 20) | Easy, 25% sent | Easy, 100% sent | 3 own wars |
+|---|---|---|---|---|---|---|
+| Countries with an ally on turn 50 | 0 | 4% | 72% | 72% | 72% | 5% |
+| Attacks on a small country in 100 years, without / with an ally | 38 / – | 38 / 8 | 37 / 13 | 38 / 13 | 37 / 12 | 46 / 6 |
+| Small ones conquered in 100 years, without / with an ally | 16.6 / – | 16.5 / 0.8 | 15.4 / 3.4 | 16.0 / 3.4 | 16.1 / 3.0 | 23.9 / 0.6 |
+| Countries left after 50 / 100 turns | 50 / 35 | 50 / 31 | 65 / 48 | 66 / 47 | 65 / 48 | 47 / 32 |
+| Small countries left (of 70) | 5.5 | 4.8 | 10.8 | 9.8 | 10.8 | 4.2 |
+| Years of a war, average / longest | 1.6 / 6 | 1.7 / 6 | 1.8 / 8 | 1.8 / 7 | 1.8 / 7 | 1.7 / 6 |
+| Most countries in connected wars | 12 | 12 | 14 | 14 | 14 | 57 |
+| Largest country, average / worst game | 26 / 27% | 26 / 29% | 22 / 25% | 25 / 33% | 25 / 32% | 28 / 38% |
+| Largest country with its ally, average | 26% | 26% | 24% | 28% | 28% | 29% |
+| Empty years / lead changes | 4.9% / 84 | 4.9% / 53 | 5.2% / 49 | 5.1% / 38 | 5.0% / 49 | 5.0% / 43 |
+| World GDP, billion | 13,211 | 13,543 | 14,405 | 14,636 | 14,584 | 13,267 |
+
+- An ally protects a small country very well, mostly because it is attacked less often. (Part of this comes from who gets an ally: good relations, few wars.) But in a world of constant war almost nobody reaches a relation of 50, so alliances hardly change the world there. Wars get neither longer nor larger, and no pair wins everything.
+- Three own wars at a time are bad: up to 57 countries in one connected war and a largest country of up to 38%.
+- Several attackers at once make constant war harder: 35 countries left instead of 42 in `rounds`.
+- Recommended: keep all four values (+50% science, half of the forces, 1 own war, 10 turns of rest) and the relation of 50. In Phase 13 look again whether 40 is better, when the AI cares for its relations. The +50% science was not measured, because the robots of the trial research no military science.
+- Measured (`docs/measured.md`): games without war and those with 25 wars are exactly the same. Of the six games of `rounds` four are the same; in two the loan robot chose other partners, because conquests of the same year are now handled in another order.
 
 **Satellite requests (owner, 24 December 2026): not built, look again in Phase 13.** Today only the owner of satellites can offer its view. The idea: any country may ask an owner for it, as a gift or for a price. The owner's two concerns: the AI could flood the market with information, and a human player could get 50 or more requests a turn. Possible limits, not approved and only testable with the AI: one open request per country in the whole world; no popup, only the best three in the satellite window, an automatic no for the rest; the AI asks only at war or with a much stronger neighbour. Also open: the minister's report says "our satellites" even when the view comes from another country.
 
