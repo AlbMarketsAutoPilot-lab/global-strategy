@@ -194,7 +194,7 @@ function mixedGame(check: boolean): Run {
       const type = (allied?.[1].type ?? 'trade') as AllianceType;
       const all: AllianceOrder[] = [
         { propose: [{ with: id, type: 'trade' }] }, { propose: [{ with: 'atlantis', type: 'trade' }] }, { propose: [{ with: strangers[turn], type: 'research' }] },
-        { propose: [{ with: strangers[0], type: 'military' as AllianceType }] }, { cancel: [strangers[1]], refuse: [strangers[1]], accept: [strangers[1]] },
+        { propose: [{ with: strangers[0], type: 'friendship' as AllianceType }] }, { cancel: [strangers[1]], refuse: [strangers[1]], accept: [strangers[1]] },
         ...(cold === undefined ? [] : [{ propose: [{ with: cold, type: 'trade' as const }] }]),
         ...(allied === undefined ? [] : [{ propose: [{ with: otherOf(allied[0], id), type }] }, { propose: [{ with: otherOf(allied[0], id), type: type === 'trade' ? 'research' as const : 'trade' as const }] },
           { propose: friends.map((b) => ({ with: b, type })) }]),

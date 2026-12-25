@@ -23,7 +23,7 @@ test('14 turns with satellites follow a model written here', () => {
   let firstMove = 0;
   let ready = new Map<string, Seen>();
   const goals = new Map<string, number>();
-  let attack = new Map<string, number>();
+  let attack = new Map<string, { at: string; n: number }>(); // one enemy a year, also with several wars
   let built = new Map<string, number>();
   let expected = new Map<string, number>();
   const may = (c: CountryState): boolean => (c.research.level.space ?? 0) > 2 && (c.research.level.semiconductors ?? 0) > 1;
@@ -95,19 +95,23 @@ test('14 turns with satellites follow a model written here', () => {
       attack = new Map();
       return (id) => {
         const i = g.countries.findIndex((c) => c.data.id === id);
-        if (!Object.values(g.wars).some((w) => w.attacker === id || w.defender === id)) return null;
+        const enemies = Object.values(g.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => (w.attacker === id ? w.defender : w.attacker));
+        if (enemies.length === 0) return null;
+        const at = enemies[Math.floor(pick(g.turn, i, 9) * enemies.length)];
+        count('attack with several enemies', enemies.length > 1);
         const n = pick(g.turn, i, 6) < 0.8 ? Math.min(g.countries[i].milSatellites, 1 + Math.floor(pick(g.turn, i, 7) * 4)) : 0;
-        attack.set(id, n);
-        return { plan: pick(g.turn, i, 8) < 0.5 ? 'fastAttack' : 'strongDefence', spaceAttack: n };
+        attack.set(id, { at, n });
+        return { plan: pick(g.turn, i, 8) < 0.5 ? 'fastAttack' : 'strongDefence', spaceAttack: enemies.length > 1 ? { [at]: n } : n };
       };
     },
     spyActions: (g) => {
       // Right before the battles: strike by strike, both sides from what they had.
       expected = new Map(g.countries.map((c) => [c.data.id, c.milSatellites]));
       for (const w of Object.values(g.wars).filter((x) => x.sinceTurn < g.turn)) {
-        const s = [w.attacker, w.defender].map((id) => {
+        const s = [w.attacker, w.defender].map((id, k) => {
+          const given = attack.get(id);
           const c = g.countries.find((x) => x.data.id === id) as CountryState;
-          return { id, n: c.milSatellites - (built.get(id) as number), level: c.research.level.space ?? 0, order: attack.get(id) ?? 0, used: 0, hit: 0 };
+          return { id, n: (expected.get(id) as number) - (built.get(id) as number), level: c.research.level.space ?? 0, order: given?.at === (k === 0 ? w.defender : w.attacker) ? given.n : 0, used: 0, hit: 0 };
         });
         for (const [i, x] of s.entries()) {
           const y = s[1 - i];
@@ -155,5 +159,5 @@ test('14 turns with satellites follow a model written here', () => {
     }
   }
   console.log(JSON.stringify(seen));
-  for (const k of ['built', 'built several', 'waits', 'refused', 'lost, not paid', 'attack in space', 'both attack', 'hit by a different level', 'sees 1', 'sees 2']) assert.ok((seen[k] ?? 0) > 0, `the game must have this: ${k}`);
+  for (const k of ['attack with several enemies', 'built', 'built several', 'waits', 'refused', 'lost, not paid', 'attack in space', 'both attack', 'hit by a different level', 'sees 1', 'sees 2']) assert.ok((seen[k] ?? 0) > 0, `the game must have this: ${k}`);
 });
