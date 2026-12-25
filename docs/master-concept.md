@@ -1268,7 +1268,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 - Tourism lowers counter-spying (section 6). There is no spying staff and no luck.
 - A successful attempt stays secret. A victim of unrest sees "unrest from foreign agents", but not who sent them.
 - A report is exact. It is valid in the turn it is made and the next one.
-- In a war with several enemies the report also shows the plan and the part of the forces at each front. Who helps whom is public. An attacked country and its helper see each other's troops at their common front, and share nothing else (25 December 2026).
+- In a war with several enemies the report also shows the plan and the part of the forces at each front. Who helps whom is public. So is who lost a war that it had declared, and for how long its army has less morale. A secret question to an ally about a common attack (step 9c, section 48) can be found by spies. An attacked country and its helper see each other's troops at their common front, and share nothing else (25 December 2026).
 - "Budget" in a report means this year's national income, the money in the treasury, the debt and the department shares. Science levels include this year's discoveries; happiness is last year's.
 - If both countries catch each other's spies in the same turn, the relation drops by 20.
 - A caught spy and its victim both learn of the attempt and each other's name, but not each other's power.

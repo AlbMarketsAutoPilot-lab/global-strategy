@@ -357,7 +357,8 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 7 | Debts of a conquered country; absorption after 3 missed instalments; trial 2 | 31, 32, 35.2, 35.3 | — | high | Done |
 | 8 | Atomic bombs | 47 to 49 | price, damage, penalties | high | Done |
 | 9 | Military alliance, duty to defend, several enemies | 21 to 23, 48 | research bonus | high | Done |
-| 9b | First attacker gets the country; a failed attacker loses morale, the defender learns (added by the owner, 25 December 2026) | 23, 45, 48 | morale, levels | high | |
+| 9b | One attacker at a time; a failed attacker loses morale, the defender learns (added by the owner, 25 December 2026) | 23, 45, 48 | morale, levels | high | Done |
+| 9c | Allies support an attack (added by the owner, 25 December 2026) | 22, 23, 48, 49 | — | high | |
 | 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | |
 | 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | |
 | 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | |
@@ -704,17 +705,48 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Recommended: keep all four values (+50% science, half of the forces, 1 own war, 10 turns of rest) and the relation of 50. In Phase 13 look again whether 40 is better, when the AI cares for its relations. The +50% science was not measured, because the robots of the trial research no military science.
 - Measured (`docs/measured.md`): games without war and those with 25 wars are exactly the same. Of the six games of `rounds` four are the same; in two the loan robot chose other partners, because conquests of the same year are now handled in another order.
 
-**Step 9b (plan approved by the owner, 25 December 2026; not built yet).** The four values of step 9 stay. Aim: several countries attacking the same one should be rare. Keep the rules simple, so that players understand them; do not explain them with waves.
-1. **The first attacker always gets the whole country**, however much land others took (replaces "the enemy with most of it gets it"). If its war ends, the next oldest is first. If the fallen country itself started its oldest war, the enemy in that war gets it.
-2. **Warning** of the Minister of Defence before a player attacks a country that is already at war: who attacked first gets the whole country, we would get no land, and we would count as the loser.
-3. **An attacker wins only if it gets the country or a tribute. In every other case it is the loser**, also after a peace without tribute that it asked for or accepted, when its army gives up, or when another attacker gets the country. The loser's army has 10% less morale for 10 years (to test). A country that was attacked and lost gets no such penalty: it already pays tribute or is gone.
-4. **A country that was attacked and is not beaten** (the attacker is the loser) gets +1 level in Land and Air, and in Sea after a war across the sea, only where the attacker is ahead and only if the attacker's army really attacked in a battle. Not in Military space, and nothing for helpers.
-5. The robots of `scripts/measure.ts` learn rules 1 and 3. Trial: how often several countries attack the same one, how long wars last (does an attacker fight on to avoid the penalty?), how many small countries survive, and boredom, excitement and fairness.
+**Step 9b (built):** `src/game/war-results.ts` (`settleWars`, the very end of `conquestStage`), `oldestWar` in `war-terms.ts`, `capitalKm` in `src/maps/distance.ts` (coordinates in `src/maps/capitals140.ts`, made by `scripts/capitals-build.ts`); settings `war.attackersAtOnce` 1 and `war.defeat` (`morale` 0.10, `years` 10, `levels` 1). State: `country.defeatYears`, `War.attacked` (1 = the attacker's army was on the attack). Rules in sections 45 and 48. Owner, 25 December 2026; this replaced the first plan, in which many could attack and the first got the land:
+- **Only one country can attack another at a time**; the next one is refused. Same year: the nearest capital first (`declareStage` takes all declarations by this distance; never use the order of the list). ★ Two that declare war on each other in the same year: the list decides who is the attacker.
+- A country that attacks can be attacked. If it falls, the enemy of its **oldest war** gets all of it, even without land. Always ask `oldestWar`.
+- **Loser** = an attacker that gets neither the country nor a tribute (also if peace comes before the first battle, or a lender takes the country first). 10 points less morale for 10 full years from the next year on, everywhere, also in the will to give up; never added up; gone when it is conquered.
+- **The attacked country learns** the next level in Land and Air (Sea across the sea) where the attacker is ahead, once per war, only if the attacker really attacked. Helpers learn nothing.
+- Log: `warDefeat` (every year while it lasts), `warLesson`; input `moraleDefeat` of `battleLosses`, `attacked` of `peace`. Yearly report: `defeat`, `lessons`; public data: `defeatYears`. Page: `landGoesTo` and `defeat` in `PlayerView`, popup `askAttack` in `bomb-warning.ts`.
+- The code still allows more attackers when `attackersAtOnce` is higher; `wars-game.test.ts`, `military-alliance.test.ts` and `atomic-bombs-game.test.ts` use that, so that countries with many fronts stay tested.
+- The four known games are exactly as after step 9 with the two settings and `defeatYears` taken out; now the fingerprints are 70b089f226bd9a16 with the plan, d3aa09e87b2c7b52 without orders, 6afabc651d359e72 with loans, 7b3dc3fd39390bb0 with disasters. Compare step 9c with these.
+- Tests: `tests/war-results.test.ts` (each rule), `tests/wars-game.test.ts` (its separate model has all of this), `tests/bomb-warning.test.ts`; 44 rules broken on purpose, 43 caught, three of them only after the tests were made stricter; the last changes nothing. Full suite: 765 tests, about 9 minutes; all testing of the step, trials included, about 35 minutes.
+
+**Trial of step 9b (no value changed).** Usual games and single wars of one against one: exactly the same numbers. Constant wars, 100 turns, average of 6 games; the robots offer no peace without tribute after a war they declared, as long as a defeat costs morale:
+
+| | `blocks` before | Now (10 points) | 0 points | 20 points | `rounds` before | `rounds` now |
+|---|---|---|---|---|---|---|
+| Most wars of one country at once | 7 | 2 | 2 | 2 | – | – |
+| Most countries in connected wars | 12 | 5 | 7 | 5 | – | – |
+| Wars declared | 834 | 644 | 971 | 640 | 820 | 523 |
+| Lost by the attacker | – | 324 | 591 | 328 | – | 379 |
+| Peace with tribute | 144 | 270 | 116 | 271 | 126 | 336 |
+| Years of a war, average | 1.7 | 2.0 | 1.9 | 2.0 | – | – |
+| Wars longer than 5 years | – | 36 | 34 | 36 | – | 42 |
+| Countries left after 50 / 100 turns | 50 / 31 | 51 / 30 | 59 / 36 | 53 / 31 | 62 / 42 | 59 / 37 |
+| Small countries left (of 70) | 4.8 | 4.3 | 6.0 | 4.2 | – | – |
+| Largest country, average / worst game | 26 / 29% | 26 / 29% | 25 / 28% | 28 / 32% | 23 / 26% | 26 / 31% |
+| Fallen countries that went to one without land | – | 1.3 | 3.3 | 1.0 | – | – |
+| Empty years (boredom) | 4.9% | 5.2% | 4.6% | 5.3% | 4.7% | 4.7% |
+| Lead changes / different leaders (excitement) | 53 / 22 | 56 / 22 | 46 / 20 | 55 / 20 | 55 / 23 | 56 / 22 |
+| Small countries in the top 10 (fairness) | 2.2 | 1.8 | 2.2 | 2.2 | 2.3 | 2.3 |
+| World GDP, billion | 13,543 | 13,222 | 13,868 | 14,165 | 13,870 | 13,431 |
+
+- The ban does what it is for: no more crowds around one country. It does not save small countries in a world of constant war; they are attacked one after the other.
+- The price of a defeat makes attackers fight on for a tribute: fewer wars, twice as many tributes, slightly longer wars, and somewhat fewer countries left than without it. Twenty points change nothing more.
+- 25 wars from turn 11 (the usual `wars` games): 16 and 19 end with a tribute (before 7 and 10); the rest is about the same.
+- Not measured: the +1 level, because the robots research no military science, so nobody was ahead.
+- Recommended: keep 1 attacker, 10 points, 10 years and 1 level. Look again in Phase 13, when the AI decides about peace.
+
+**Step 9c (rules agreed by the owner, 25 December 2026; not built).** Allies support an attack; the rules are in section 48 ("Allies in an attack"). The attacker asks its Military ally BEFORE it declares the war and knows the answer before it decides. A no ends only the Military alliance and never blocks the attacker. Spies can find out the question (owner). Still to propose: in which report the spies' country sees it, when a yes lapses if no war follows, supplies and morale of the supporting ally, bombs, and what happens if the ally is at war itself. Trial: do two strong allies swallow small countries faster?
 
 Notes for later (owner, 25 December 2026):
-- **Culture phase:** the loser of rule 3 also loses a percentage of its culture for 10 years (the number is open).
+- **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
 - **Phase 13, AI:** it never starts a fake war (a war declared only to protect a friend from others), and normally does not attack a country that another one attacked first.
-- **Step 10:** the owner's idea of a leader who alone declares war and gets the land, while the weaker partner cannot declare war and sends units to its attacks, is to be planned as the vassal. Military alliances stay equal, without a leader.
+- **Step 10:** the owner's idea of a leader: in a Military alliance whoever declares the war leads it (step 9c). A partner that may never declare a war itself and only sends units is the vassal (step 10).
 
 **Satellite requests (owner, 24 December 2026): not built, look again in Phase 13.** Today only the owner of satellites can offer its view. The idea: any country may ask an owner for it, as a gift or for a price. The owner's two concerns: the AI could flood the market with information, and a human player could get 50 or more requests a turn. Possible limits, not approved and only testable with the AI: one open request per country in the whole world; no popup, only the best three in the satellite window, an automatic no for the rest; the AI asks only at war or with a much stronger neighbour. Also open: the minister's report says "our satellites" even when the view comes from another country.
 
@@ -804,7 +836,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 9b (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 9c (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
