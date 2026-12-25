@@ -91,7 +91,9 @@ export const settings = {
    *  margin: this × the oil that is not dug at home is bought, because mines and armies change within a year.
    *  conquest (step 6, section 48): a region is regionUnhappiness points less happy than the rest, so its owner loses that × its share of the
    *  people; relationPenalty is taken from the conqueror's relation target with every other country for penaltyTurns turns, for each conquest;
-   *  two within that time stay for ever. Not in the concept: the penalties add up, also with that of a war, and the unhappiness does not fade. */
+   *  two within that time stay for ever. Not in the concept: the penalties add up, also with that of a war, and the unhappiness does not fade.
+   *  Step 9 (owner, 25 December 2026): helper.leastShare = of its forces, what a military ally without a war of its own must at least send to the country
+   *  that was attacked; ownWars = wars that a country can lead at the same time that it declared itself. */
   war: {
     firstTurn: 11, perLevel: 0.10, perSemiconductorsLevel: 0.03, homeBonus: 1.2, frontSpeed: 4, peoplePerGround: 2000,
     morale: { perLevel: 0.03, mostFromLevels: 0.60, happiness: 0.20, victory: 0.10, weary: { slowYears: 4, slowCost: 0.02, steepCost: 0.15 }, lowest: 0.10, givesUpBelow: 0.50 },
@@ -102,6 +104,7 @@ export const settings = {
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
     conquest: { regionUnhappiness: 40, relationPenalty: 5, penaltyTurns: 10 },
+    helper: { leastShare: 0.50 }, ownWars: 1,
   },
   /** OPEN — to test, not in the concept (sections 45 and 48; owner, 24 December 2026, Phase 12 step 5f). The Minister of Defence only informs; no rule
    *  reads this. An attack is suggested from an average gain of attackGain of the country and with suppliesNeeded of its oil and food; peace when the
@@ -170,7 +173,7 @@ export const settings = {
    *  alliance (step 2) leaves tradeTransportShare of the transport cost between the two and raises the output of both sides' trade
    *  sector and its demand limit by tradeBonus. A No spying alliance (Phase 11 step 3) raises the counter-spying of both by
    *  counterSpyingBonus. */
-  alliances: { startRelation: 50, endRelation: 40, turns: 10, renewalTurns: 2, offerTurns: 1, researchBonus: 0.10, tradeTransportShare: 0, tradeBonus: 0.10, counterSpyingBonus: 0.10 },
+  alliances: { startRelation: 50, endRelation: 40, turns: 10, renewalTurns: 2, offerTurns: 1, researchBonus: 0.10, tradeTransportShare: 0, tradeBonus: 0.10, counterSpyingBonus: 0.10, militaryBonus: 0.50 },
   /** OPEN — to test (sections 17 and 49, agreed: the same as war). What a sanction takes from the relation target of every pair it
    *  hits, once whatever the number of sanctions. */
   sanctions: { relationPenalty: 50 },

@@ -5,6 +5,8 @@
 //   + researchBonus with a Research alliance (section 22, alliances.ts); more points, never above a top speed and without more metals.
 // - Level n costs firstCost × costGrowth^(n − 1) points and takes at least baseTurns + ⌈n ÷ levelsPerExtraTurn⌉ turns, because
 //   a sub-branch never takes more than cost ÷ that time in one turn (its top speed), however fast research is.
+// - With a Military alliance the country that is behind in Land, Sea, Air or Space gets militaryBonus more points there, never above the top speed; the
+//   extra points never go to other sub-branches. The levels at the start of the stage count, so the order of the countries changes nothing.
 // Not in the concept: points above a top speed go first to the other sub-branches with a share, in proportion, then equally to
 // the civil ones without a share; only what nobody can take is wasted. A sub-branch rises at most one level per turn and starts
 // the next one at 0 points. An order gives weights, which stand until changed; without one, all civil sub-branches are equal.
@@ -24,7 +26,7 @@
 //   world without mines there are no metals, so no scientists, and the money goes back to the reserve.
 import type { GameState } from './state.ts';
 import { militarySubBranches, subBranchKeys, type CountryState, type SubBranchKey } from './world-turn1.ts';
-import { allianceResearchBonus } from './alliance-terms.ts';
+import { allianceMilitaryBonus, allianceResearchBonus } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { discoveryName } from './discoveries.ts';
 import { gdpPerWorker } from './education.ts';
@@ -107,9 +109,16 @@ export interface Discovery {
   name: string;
 }
 
+/** The levels of the military allies, by country. */
+type MilitaryLevels = ReadonlyMap<string, Readonly<Partial<Record<SubBranchKey, number>>>>;
+function militaryLevels(state: GameState): MilitaryLevels {
+  const allied = new Set(Object.entries(state.alliances).filter(([, a]) => a.status === 2 && a.type === 'military').flatMap(([pair]) => pair.split('|')));
+  return new Map(state.countries.filter((c) => allied.has(c.data.id)).map((c) => [c.data.id, { ...c.research.level }]));
+}
+
 /** Spends a country's points of this turn. One logged "research" calculation with the points of each sub-branch, then one
  *  "discovery" calculation per level reached, with its name. Returns the levels reached. */
-export function research(state: GameState, c: CountryState, points: number): Discovery[] {
+export function research(state: GameState, c: CountryState, points: number, levels: MilitaryLevels = militaryLevels(state)): Discovery[] {
   if (!(Number.isFinite(points) && points >= 0)) throw new Error(`Research points must be 0 or more: ${points}`);
   if (points === 0) return [];
   const s = state.settings;
@@ -121,12 +130,21 @@ export function research(state: GameState, c: CountryState, points: number): Dis
     const next = levelOf(c, k) + 1;
     if (next <= s.research.highestLevel) room.set(k, Math.min(topSpeed(next, s), levelCost(next, s) - (c.research.points[k] ?? 0)));
   }
+  // A military ally that is ahead in a military science adds to the points spent there (Phase 12 step 9). They take room, so fewer own points fit.
+  const extra = new Map<SubBranchKey, number>();
+  for (const k of militarySubBranches) {
+    const n = room.has(k) ? allianceMilitaryBonus(state, id, (ally) => (levels.get(ally)?.[k] ?? 0) > levelOf(c, k)) : 0;
+    if (n > 0) { extra.set(k, n); room.set(k, (room.get(k) as number) / (1 + n)); }
+  }
   const given = new Map<SubBranchKey, number>();
   const above = giveOut(points, shares, room, given);
   const others: Partial<Record<SubBranchKey, number>> = {};
   for (const k of civilSubBranches) if ((shares[k] ?? 0) === 0) others[k] = 1;
   const wasted = giveOut(above, others, room, given);
   const result: Record<string, number> = { used: points - wasted, wasted };
+  let fromAlly = 0;
+  for (const [k, n] of extra) if (given.has(k)) { fromAlly += (given.get(k) as number) * n; given.set(k, (given.get(k) as number) * (1 + n)); }
+  if (fromAlly > 0) result.fromAlly = fromAlly;
   const sets: { address: string; value: number }[] = [];
   const reached: SubBranchKey[] = [];
   for (const k of open) {
@@ -276,6 +294,7 @@ export function placeScientists(state: GameState, c: CountryState, left: Record<
  *  per country with scientists, then the calculations of `research`. Returns the levels reached. */
 export function scienceStage(state: GameState, metalsFor: MetalsFor = suppliedMetals(state)): Discovery[] {
   const out: Discovery[] = [];
+  const levels = militaryLevels(state);
   for (const c of state.countries) {
     const scientists = c.jobs.expert.research;
     if (scientists === 0) continue;
@@ -295,7 +314,7 @@ export function scienceStage(state: GameState, metalsFor: MetalsFor = suppliedMe
     calculate(state, { rule: 'sciencePayment', section: '47', subject: id,
       inputs: { scientists, gdpPerWorker: pay, efficiency: c.budgetEfficiency, scienceBudget: c.budget.science, population: c.people.children + c.people.workingAge + c.people.elderly, speed: researchSpeed(c, state.settings, allianceBonus), ...(allianceBonus > 0 ? { allianceBonus } : {}) },
       result: { effective, lost, funding, supply, points }, moves });
-    out.push(...research(state, c, points));
+    out.push(...research(state, c, points, levels));
   }
   return out;
 }

@@ -45,7 +45,7 @@ export function playScene(layer: SVGGElement, from: readonly WarView[], to: read
       const out: SVGElement[] = [];
       for (const id of w.battle?.bombing ?? []) {
         const enemy = id === w.attacker ? w.defender : w.attacker;
-        const tag = old.flatMap((m) => m.tags).find((x) => x.id === id);
+        const tag = old.find((m) => m.war === `${w.attacker}|${w.defender}`)?.tags.find((x) => x.id === id);
         if (tag) out.push(...group('air', tag.at, [nearest(capitals[enemy].x, enemy, id, tag.at[0]), capitals[enemy].y], t, pixel));
       }
       const id = w.battle?.crossed;

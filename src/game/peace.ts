@@ -12,12 +12,14 @@
 //   once (automaticAnswer: how the computer decides until the AI exists, no rule of peace);
 // - one open offer per war: if both sides offer in the same year, the attacked country's offer counts;
 // - after every peace neither may attack the other for settings.war.peace.turns turns, or until the tribute is paid or broken.
+// - only the two of the war itself offer and answer; the country that helps the attacked one has no say, pays nothing and gets nothing, and goes home with
+//   the peace (endHelp, step 9; owner, 25 December 2026).
 // Countries without their own orders never offer peace. A war that ends with a fallen capital is in wars.ts.
 import type { GameState, Peace, War } from './state.ts';
 import { calculate } from './calclog.ts';
-import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
+import { peaceBetween, tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
 import { countryOf } from './trade.ts';
-import { landHolder, offerIn, offerNumber, offerOf, ownWavesLost, wavesLost, type PeaceOffer } from './war-terms.ts';
+import { atWar, frontsOf, helperOf, landHolder, warBetween, warKey, offerIn, offerNumber, offerOf, ownWavesLost, wavesLost, type PeaceOffer } from './war-terms.ts';
 
 /** One country's orders of a turn; other countries by id. */
 export interface PeaceOrder {
@@ -39,8 +41,6 @@ export interface PeaceResult {
   calcId: number;
 }
 
-const warBetween = (state: GameState, a: string, b: string): War | null => state.wars[`${a}|${b}`] ?? state.wars[`${b}|${a}`] ?? null;
-
 function checkPeaceSettings(state: GameState): void {
   const { tributeFromWaves } = state.settings.war;
   const { turns, tributeShare, breaksAfter } = state.settings.war.peace;
@@ -50,16 +50,36 @@ function checkPeaceSettings(state: GameState): void {
   if (!(tributeShare >= 0 && tributeShare <= 1)) throw new Error(`war.peace.tributeShare must be from 0 to 1: ${tributeShare}`);
 }
 
+/** The changes that take the war plan from countries that have no other war than this one. */
+const noPlan = (state: GameState, war: War, ids: readonly string[]): { address: string; value: number }[] =>
+  ids.filter((id) => countryOf(state, id)?.warPlan !== 0 && frontsOf(state, id).every((f) => f.war === war)).map((id) => ({ address: `${id}.warPlan`, value: 0 }));
+
+/** The country that helps in this war goes home (step 9; owner, 25 December 2026): the war is over, or it goes on without it. Neither the attacker nor
+ *  the helper may attack the other for settings.war.peace.turns turns, unless they have a war of their own or a peace already; `truce` false =
+ *  one of the two is no country any more. One logged "helpEnds" calculation; nothing without a helper. */
+export function endHelp(state: GameState, war: War, why: string, truce = true): void {
+  const { attacker } = war;
+  const helper = helperOf(war);
+  if (helper === '') return;
+  const { turns } = state.settings.war.peace;
+  const key = `${attacker}|${helper}`;
+  const rest = truce && warBetween(state, attacker, helper) === null && peaceBetween(state, attacker, helper) === null;
+  if (rest) state.peaces[key] = { first: attacker, second: helper, tribute: 0, sinceTurn: state.turn, left: 0, missed: 0 }; // 0 until the calculation starts it
+  calculate(state, { rule: 'helpEnds', section: '23', subject: helper, inputs: { sinceTurn: war.sinceTurn, front: war.front }, result: { truce: rest ? turns : 0 }, note: `${helper} no longer helps ${war.defender} against ${attacker}: ${why}`,
+    sets: [{ address: `world.wars.${warKey(war)}.helping`, value: 0 }, ...noPlan(state, war, [helper]), ...(rest ? [{ address: `world.peaces.${key}`, value: turns }] : [])] });
+}
+
 /** Ends a war: all waves go back, and the peace begins. One logged "peace" calculation. `payer` = who pays tribute, or null. */
 export function makePeace(state: GameState, war: War, payer: string | null, subject: string, why: string): number {
   const [a, d] = [war.attacker, war.defender];
+  endHelp(state, war, 'the war is over');
   const [first, second] = payer === d ? [d, a] : [a, d];
   const { turns } = state.settings.war.peace;
   const key = `${first}|${second}`;
   state.peaces[key] = { first, second, tribute: payer === null ? 0 : 1, sinceTurn: state.turn, left: 0, missed: 0 }; // 0 until the calculation starts it
   const address = `world.wars.${a}|${d}`;
   const back = (['front', 'winner', 'offer'] as const).filter((k) => war[k] !== 0).map((k) => ({ address: `${address}.${k}`, value: 0 }));
-  const plans = [a, d].filter((id) => countryOf(state, id)?.warPlan !== 0).map((id) => ({ address: `${id}.warPlan`, value: 0 }));
+  const plans = noPlan(state, war, [a, d]);
   return calculate(state, { rule: 'peace', section: '48', subject, inputs: { sinceTurn: war.sinceTurn, front: war.front, wavesLost: wavesLost(war.front) }, result: { tribute: payer === null ? 0 : 1, turns },
     note: `${a} and ${d}: ${why}: ${payer === null ? 'nobody pays' : `${payer} pays tribute`}`, sets: [...back, { address, value: 0 }, ...plans, { address: `world.peaces.${key}`, value: turns }] }).id;
 }
@@ -68,7 +88,7 @@ export function makePeace(state: GameState, war: War, payer: string | null, subj
 export function peaceRefusal(state: GameState, id: string, what: PeaceResult['what'], other: string): string {
   if (countryOf(state, other) === null) return `unknown country: ${String(other)}`;
   const w = warBetween(state, id, other);
-  if (w === null) return `there is no war with ${other}`;
+  if (w === null) return atWar(state, id, other) ? 'only the attacker and the attacked country decide on peace, not who helps' : `there is no war with ${other}`;
   const offer = offerIn(w);
   if (what === 'offer') return offer === null ? '' : offer.by === id ? 'one offer a year' : `${other} has offered peace this year and needs an answer first`;
   return offer?.to === id ? '' : `${other} has not offered peace`;

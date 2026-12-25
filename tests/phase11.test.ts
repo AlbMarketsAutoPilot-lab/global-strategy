@@ -153,7 +153,7 @@ function mixedGame(check: boolean): Run {
       perWorker: c.gdp / (c.workers.unskilled + c.workers.skilled + c.workers.expert), levels: { ...c.research.level },
       report: { nationalIncome: c.nationalIncome, money: c.money, debt: c.debt, happiness: c.happiness, departmentShares: { ...c.departmentShares },
         levels: Object.fromEntries(subBranchKeys.map((k) => [k, c.research.level[k] ?? 0])) as Record<SubBranchKey, number>,
-        forces: { ...c.forces }, soldiers: c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military, satellites: c.milSatellites, atomicBombs: 0, bombsStarted: 0, retaliation: 0, warPlan: null, attack: {} } }]));
+        forces: { ...c.forces }, soldiers: c.jobs.unskilled.military + c.jobs.skilled.military + c.jobs.expert.military, satellites: c.milSatellites, atomicBombs: 0, bombsStarted: 0, retaliation: 0, warPlan: null, attack: {}, fronts: {} } }]));
   }
 
   /** The attempts and the actions of the whole world, worked out before the actions happen. */
@@ -437,7 +437,7 @@ test('without a report only public data is known, and it holds nothing secret', 
   let hidden = 0;
   for (const viewer of g.countries.slice(0, 20)) for (const c of g.countries) {
     const known = knownAbout(g, viewer.data.id, c.data.id);
-    assert.deepEqual(Object.keys(known.public).sort(), ['alliances', 'bombings', 'bordersClosed', 'embargo', 'gdp', 'peaces', 'population', 'relations', 'sanctionedBy', 'sanctions', 'system', 'taxRate', 'tradeAgreements', 'uraniumBan', 'wars']);
+    assert.deepEqual(Object.keys(known.public).sort(), ['alliances', 'bombings', 'bordersClosed', 'embargo', 'gdp', 'helps', 'peaces', 'population', 'relations', 'sanctionedBy', 'sanctions', 'system', 'taxRate', 'tradeAgreements', 'uraniumBan', 'wars']);
     if (viewer !== c && !reportsOf(g, viewer.data.id).has(c.data.id)) { assert.equal(known.report, null); hidden++; }
   }
   assert.ok(hidden > 1000);

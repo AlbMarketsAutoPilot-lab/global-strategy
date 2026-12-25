@@ -19,6 +19,7 @@ import { goodsSectors } from './demand.ts';
 import { courseKeys, economicSectorKeys, placeKeys, skillKeys } from './ledger.ts';
 import { loanAddress } from './loan-terms.ts';
 import { yearlyLimit } from './resources.ts';
+import { frontsOf } from './war-terms.ts';
 import type { GameState, Loan } from './state.ts';
 import { capitalKeys, goodKeys, resourceKeys, type CountryState, type Neighbour } from './world-turn1.ts';
 
@@ -189,7 +190,7 @@ export function conquestSets(state: GameState, winner: string, loser: string): {
     const enemy = war.attacker === loser ? war.defender : war.attacker;
     for (const k of ['front', 'winner', 'offer'] as const) set(`world.wars.${key}.${k}`, 0, war[k]);
     sets.push({ address: `world.wars.${key}`, value: 0 });
-    set(`${enemy}.warPlan`, 0, countryIn(state, enemy).warPlan);
+    if (frontsOf(state, enemy).every((f) => f.war.attacker === loser || f.war.defender === loser)) set(`${enemy}.warPlan`, 0, countryIn(state, enemy).warPlan);
   }
   const its = (pair: string): boolean => pair.split('|').includes(loser);
   for (const [k, r] of Object.entries(state.relations)) if (its(k)) set(`world.relations.${k}`, 0, r);

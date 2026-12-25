@@ -14,14 +14,54 @@ export const planOf = (n: number): WarPlan | null => warPlans[n - 1] ?? null;
 export const planNumber = (p: WarPlan): number => warPlans.indexOf(p) + 1;
 export const beats = (a: WarPlan, b: WarPlan): boolean => warPlans[(warPlans.indexOf(a) + 1) % 3] === b;
 
-/** The war a country is in, or null; one at a time until step 9. */
-export function warOf(state: GameState, id: string): War | null {
-  for (const w of Object.values(state.wars)) if (w.attacker === id || w.defender === id) return w;
-  return null;
+/** The key of a war in state.wars. */
+export const warKey = (w: Pick<War, 'attacker' | 'defender'>): string => `${w.attacker}|${w.defender}`;
+
+/** The country that helps the attacked one in this war now, or '' (step 9: its military ally). */
+export const helperOf = (w: Pick<War, 'helper' | 'helping'>): string => (w.helping === 1 ? w.helper : '');
+
+/** One war as a country fights in it (step 9): it declared the war (0), was attacked (1), or helps the attacked country (2). In orders and in the
+ *  log a front is named by `key`: the enemy, or for a helper the key of the war ("<attacker>|<defender>"). */
+export interface Front {
+  key: string;
+  war: War;
+  side: 0 | 1 | 2;
 }
 
-/** Whether these two are at war with each other. */
-export const atWar = (state: GameState, a: string, b: string): boolean => state.wars[`${a}|${b}`] !== undefined || state.wars[`${b}|${a}`] !== undefined;
+/** All fronts of a country, the oldest war first. */
+export function frontsOf(state: GameState, id: string): Front[] {
+  const out: Front[] = [];
+  for (const war of Object.values(state.wars)) {
+    if (war.attacker === id) out.push({ key: war.defender, war, side: 0 });
+    else if (war.defender === id) out.push({ key: war.attacker, war, side: 1 });
+    else if (war.helping === 1 && war.helper === id) out.push({ key: warKey(war), war, side: 2 });
+  }
+  return out;
+}
+
+/** Whether a country is in any war, also only as a helper. */
+export const inWar = (state: GameState, id: string): boolean => Object.values(state.wars).some((w) => w.attacker === id || w.defender === id || helperOf(w) === id);
+
+/** The war that one of the two declared on the other, or null. */
+export const warBetween = (state: GameState, a: string, b: string): War | null => state.wars[`${a}|${b}`] ?? state.wars[`${b}|${a}`] ?? null;
+
+/** Whether these two are enemies now: in a war between them, or one helps the country that the other attacked. */
+export function atWar(state: GameState, a: string, b: string): boolean {
+  if (warBetween(state, a, b) !== null) return true;
+  for (const w of Object.values(state.wars)) if (w.helping === 1 && ((w.helper === a && w.attacker === b) || (w.helper === b && w.attacker === a))) return true;
+  return false;
+}
+
+/** The enemies of a country: those of its own wars, and the others (helpers of its enemies, or whom it helps against). The oldest war first. */
+export function enemiesOf(state: GameState, id: string): { own: string[]; others: string[] } {
+  const [own, others] = [new Set<string>(), new Set<string>()];
+  for (const f of frontsOf(state, id)) {
+    if (f.side < 2) own.add(f.key);
+    if (f.side === 2) others.add(f.war.attacker);
+    if (f.side === 0 && helperOf(f.war) !== '') others.add(helperOf(f.war));
+  }
+  return { own: [...own], others: [...others].filter((x) => !own.has(x)) };
+}
 
 /** Who stands on the other's land, or null when the front is at the border. */
 export const landHolder = (w: Pick<War, 'attacker' | 'defender' | 'front'>): string | null => (w.front > 0 ? w.attacker : w.front < 0 ? w.defender : null);
@@ -56,16 +96,24 @@ export function wearyPoints(c: Pick<CountryState, 'warYears' | 'system'>, s: Set
 /** How many of the four waves are lost at this front: the defender's, or the attacker's when it is below 0. */
 export const wavesLost = (front: number): number => Math.floor(4 * Math.abs(front) + 1e-9);
 
-/** The waves of this country that are lost now. */
-export function ownWavesLost(state: GameState, id: string): number {
-  const w = warOf(state, id);
-  if (w === null) return 0;
-  const front = w.attacker === id ? -w.front : w.front;
-  return front > 0 ? wavesLost(front) : 0;
-}
+/** The share of this country that its enemies hold in this war. */
+export const lostIn = (w: War, id: string): number => (w.attacker === id ? Math.max(0, -w.front) : w.defender === id ? Math.max(0, w.front) : 0);
 
-/** Whether this country was attacked and has only the wave of its capital left: then it may use atomic bombs without any penalty (step 8). */
-export const lastStand = (state: GameState, id: string): boolean => warOf(state, id)?.defender === id && ownWavesLost(state, id) === 3;
+/** The share of this country that all its enemies hold together; from 1 on its capital has fallen. */
+export const lostShare = (state: GameState, id: string): number => Object.values(state.wars).reduce((n, w) => n + lostIn(w, id), 0);
+
+/** Whether the capital of this country has fallen. */
+export const hasFallen = (state: GameState, id: string): boolean => lostShare(state, id) >= 1 - 1e-9;
+
+/** The waves of this country that are lost now, to all enemies together. */
+export const ownWavesLost = (state: GameState, id: string): number => Math.min(4, wavesLost(lostShare(state, id)));
+
+/** Whether this country has lost three waves to countries that attacked it, so that only its capital is left: then it may use atomic bombs on them
+ *  without any penalty (step 8). `target` = on this one; missing = on any. Never a helper. */
+export function lastStand(state: GameState, id: string, target?: string): boolean {
+  const attacks = Object.values(state.wars).filter((w) => w.defender === id);
+  return wavesLost(attacks.reduce((n, w) => n + lostIn(w, id), 0)) === 3 && attacks.some((w) => target === undefined || w.attacker === target);
+}
 
 /** Whether a country may choose this plan: a bombing campaign needs enough bombers and drones. Returns why not, or ''. */
 export function planProblem(p: WarPlan, f: Forces, s: Settings): string {
@@ -99,16 +147,83 @@ export const morale = (c: CountryState, wonLastYear: boolean, s: Settings, suppl
 /** The will to fight on: morale without science. An army gives up below settings.war.morale.givesUpBelow. */
 export const willOf = (p: MoraleParts): number => 1 + p.happiness + p.victory + p.weariness + p.supplies;
 
-/** The share of each force that goes on the attack, by this turn's order (the "warPlan" entry of wars.ts); 1 if the order does not say. */
-export function attackShares(state: GameState, id: string): Forces {
-  const out: Forces = { ground: 1, bombers: 1, drones: 1, airDefence: 1, destroyers: 1, battleships: 1, carriers: 1 };
+/** This turn's order of a country as numbers (the "warPlan" entry of wars.ts), or null. Read by the functions below. */
+export function orderNumbers(state: GameState, id: string): Record<string, number> | null {
   const { entries } = state.calcLog;
-  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) {
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn === state.turn; i--) if (entries[i].rule === 'warPlan' && entries[i].subject === id) return entries[i].result;
+  return null;
+}
+
+/** The share of each force that goes on the attack at a front, by this turn's order; what the order does not say is 1, for a helper 0. */
+export function attackShares(state: GameState, id: string, front?: Pick<Front, 'key' | 'side'>): Forces {
+  const out: Forces = { ground: 1, bombers: 1, drones: 1, airDefence: 1, destroyers: 1, battleships: 1, carriers: 1 };
+  const o = orderNumbers(state, id) ?? {};
+  for (const k of Object.keys(out) as ForceKey[]) out[k] = (front === undefined ? undefined : o[`attack.${front.key}.${k}`]) ?? (front?.side === 2 ? 0 : o[`attack.${k}`] ?? 1);
+  return out;
+}
+
+/** The plan of this year at a front; a helper fights by the plan of the attacked country. Null = none yet. */
+export function planAt(state: GameState, f: Front): WarPlan | null {
+  const id = f.side === 0 ? f.war.attacker : f.war.defender;
+  const key = f.side === 0 ? f.war.defender : f.war.attacker;
+  return planOf(orderNumbers(state, id)?.[`plan.${key}`] ?? state.countries.find((c) => c.data.id === id)?.warPlan ?? 0);
+}
+
+/** Rounded to its first digit: 6,240 → 6,000. */
+export const firstDigit = (n: number): number => { if (n < 10) return n; const step = Number(`1e${String(Math.floor(n)).length - 1}`); return Math.round(n / step) * step; };
+
+const isShip = (k: ForceKey): boolean => k === 'destroyers' || k === 'battleships' || k === 'carriers';
+const countryIn = (state: GameState, id: string): CountryState => state.countries.find((c) => c.data.id === id) as CountryState;
+
+/** Whether a war is fought across the sea. */
+export const seaWar = (state: GameState, w: War): boolean => bySea(countryIn(state, w.attacker), w.defender);
+
+/** How a country splits its forces over its fronts (step 9), as shares by the key of the front; empty = all at its only front. In proportion to the
+ *  armies of the enemies there, each side's numbers rounded to the first digit, so that the split tells no secret. `named` = shares that the
+ *  order gives. Whoever has a war of its own uses all its forces; a mere helper sends settings.war.helper.leastShare, or more by order. */
+export function armySplit(state: GameState, id: string, named: Readonly<Record<string, number>> = {}): Record<string, number> {
+  const fronts = frontsOf(state, id);
+  const own = fronts.some((f) => f.side < 2);
+  if (fronts.length === 0 || (own && fronts.length === 1)) return {};
+  const army = (x: string): number => (x === '' ? 0 : firstDigit(totalPower(manned(countryIn(state, x), countryIn(state, x).forces, state.settings))));
+  const size = fronts.map((f) => (f.side === 0 ? army(f.war.defender) + army(helperOf(f.war)) : army(f.war.attacker)));
+  const rest = fronts.map((f, i) => (named[f.key] === undefined ? size[i] : 0));
+  const sum = (list: readonly number[]): number => list.reduce((n, x) => n + x, 0);
+  const free = fronts.filter((f) => named[f.key] === undefined).length;
+  const said = sum(fronts.map((f) => named[f.key] ?? 0));
+  const all: number = own ? 1 : state.settings.war.helper.leastShare;
+  return Object.fromEntries(fronts.map((f, i): [string, number] => {
+    const n = named[f.key];
+    if (n !== undefined) return [f.key, own && free === 0 ? n / said : n];
+    return [f.key, Math.max(0, all - said) * (sum(rest) > 0 ? rest[i] / sum(rest) : 1 / free)];
+  }));
+}
+
+/** How the forces of a country stand now, at the start of a turn: as last year ordered, or by the armies of now when its fronts have changed since. */
+export function lastSplit(state: GameState, id: string): Record<string, number> {
+  const fronts = frontsOf(state, id).map((f) => f.key);
+  const { entries } = state.calcLog;
+  for (let i = entries.length - 1; i >= 0 && entries[i].turn >= state.turn - 1; i--) {
     const e = entries[i];
     if (e.rule !== 'warPlan' || e.subject !== id) continue;
-    for (const k of Object.keys(out) as ForceKey[]) out[k] = e.result[`attack.${k}`] ?? 1;
+    const old = Object.fromEntries(Object.entries(e.result).filter(([k]) => k.startsWith('army.')).map(([k, n]) => [k.slice(5), n]));
+    if (Object.keys(old).length === fronts.length && fronts.every((k) => old[k] !== undefined)) return old;
     break;
   }
+  return armySplit(state, id);
+}
+
+/** Of these units of a country, those at one front: whole units, by the shares of this turn's order, or by `shares`. Ships only go to wars across
+ *  the sea, all of them if the other fronts are on land. */
+export function unitsAt(state: GameState, id: string, units: Forces, front: Front, shares?: Readonly<Record<string, number>>): Forces {
+  const o = shares ?? Object.fromEntries(Object.entries(orderNumbers(state, id) ?? {}).filter(([k]) => k.startsWith('army.')).map(([k, v]) => [k.slice(5), v]));
+  if (Object.keys(o).length === 0) return { ...units };
+  const fronts = frontsOf(state, id);
+  const at = (f: Front): number => o[f.key] ?? 0;
+  const all = fronts.reduce((n, f) => n + at(f), 0);
+  const sea = fronts.reduce((n, f) => n + (seaWar(state, f.war) ? at(f) : 0), 0);
+  const out = { ...units };
+  for (const k of Object.keys(out) as ForceKey[]) out[k] = Math.floor(units[k] * (!isShip(k) ? at(front) : sea > 0 && seaWar(state, front.war) ? (at(front) / sea) * all : 0) + 1e-9);
   return out;
 }
 
@@ -118,20 +233,26 @@ export const bySea = (c: CountryState, enemy: string): boolean => !c.landNeighbo
 /** The units that go on the attack: whole units of those that can fight. Ships stay home in a war on land. */
 export function sentUnits(units: Forces, shares: Forces, sea: boolean): Forces {
   const out = { ...units };
-  for (const k of Object.keys(out) as ForceKey[]) out[k] = !sea && (k === 'destroyers' || k === 'battleships' || k === 'carriers') ? 0 : Math.floor(units[k] * shares[k]);
+  for (const k of Object.keys(out) as ForceKey[]) out[k] = !sea && isShip(k) ? 0 : Math.floor(units[k] * shares[k]);
   return out;
 }
 
-/** What a country orders on the attack this year: always what stands on foreign land, at the border or the coast only with another plan than
+/** What a country orders on the attack at a front this year: always what stands on foreign land, at the border or the coast only with another plan than
  *  a strong defence. Null = everybody is at home: at peace, on own land that is partly lost, or because the order says so. `units` = its
- *  forces that can fight this year. */
-export function attackers(state: GameState, c: CountryState, units: Forces): Forces | null {
-  const id = c.data.id;
-  const w = warOf(state, id);
-  if (w === null) return null;
+ *  forces at this front that can fight this year. A helper goes only by its own order, and only where the attacked country attacks too. */
+export function attackers(state: GameState, id: string, units: Forces, f: Front): Forces | null {
+  const w = f.war;
   const holder = landHolder(w);
-  if (holder === null ? planOf(c.warPlan) === null || planOf(c.warPlan) === 'strongDefence' : holder !== id) return null;
-  const sent = sentUnits(units, attackShares(state, id), bySea(c, w.attacker === id ? w.defender : w.attacker));
+  const sea = seaWar(state, w);
+  if (f.side === 2) {
+    const other: Front = { key: w.attacker, war: w, side: 1 };
+    if (attackers(state, w.defender, unitsAt(state, w.defender, ready(state, countryIn(state, w.defender)), other), other) === null) return null;
+    const sent = sentUnits(units, attackShares(state, id, f), sea);
+    return totalPower(sent) === 0 ? null : sent;
+  }
+  const plan = planAt(state, f);
+  if (holder === null ? plan === null || plan === 'strongDefence' : holder !== id) return null;
+  const sent = sentUnits(units, attackShares(state, id, f), sea);
   return holder === null && totalPower(sent) === 0 ? null : sent;
 }
 
@@ -163,16 +284,21 @@ export function ready(state: GameState, c: CountryState, built?: Partial<Forces>
   return manned(c, out, state.settings);
 }
 
-/** One side of a battle: the units that fight, what one unit is worth, its plan, and the share of its bombers with missiles. */
-export interface Side {
+/** The troops of one country in a battle: the units that fight, what one unit is worth, and the share of its bombers with missiles. */
+export interface Troops {
   units: Forces;
   strength: { ground: number; air: number; sea: number };
-  plan: WarPlan;
   missiles: number;
   /** Of the ground forces, those that may stand on foreign land after the battle; missing = all. */
   mayCross?: number;
   /** Ground forces that stayed at home and do not fight this year; missing = none. */
   atHome?: number;
+}
+
+/** One side of a battle: a country, its plan, and the troops of the one that helps it (step 9). */
+export interface Side extends Troops {
+  plan: WarPlan;
+  helper?: Troops;
 }
 
 /** What a year's battle did to one side: `landed` and `planes` = ground forces, and bombers and drones, that took part; `guns` =
@@ -189,6 +315,8 @@ export interface SideResult {
 export interface BattleResult {
   attacker: SideResult;
   defender: SideResult;
+  /** The troops that helped the defender; null = nobody. */
+  helper: SideResult | null;
   /** The attacker's part of the strength of the ground forces that met, 0 to 1; 0.5 if nobody had any. */
   share: number;
   /** 1 = the attacker, 2 = the defender, 0 = nobody. */
@@ -216,73 +344,89 @@ export interface Crossing {
 const part = (own: number, other: number): number => (own > 0 ? own / (own + other) : 0);
 const loss = (units: number, share: number): number => Math.min(units, Math.round(units * share));
 
+const add = (list: readonly number[]): number => list.reduce((n, x) => n + x, 0);
+
 /** One year of war: ships (only across the sea), air defence, bombers and drones, ground forces, front. Losses are whole units.
- *  `sea`: null on land. `needed`: ground forces that hold the whole defender and the whole attacker. */
+ *  `sea`: null on land. `needed`: ground forces that hold the whole defender and the whole attacker.
+ *  A helper's troops stand beside the defender's: their strengths are added, each with its own science and morale, and every loss is the same share
+ *  of both. */
 export function fight(a: Side, d: Side, front: number, sea: Crossing | null, needed: { attacker: number; defender: number }, s: Settings): BattleResult {
   const w = s.war;
-  const left = [{ ...a.units }, { ...d.units }];
   const sides = [a, d];
+  const troops: Troops[][] = sides.map((x) => (x.helper === undefined ? [x] : [x, x.helper]));
+  const left = troops.map((side) => side.map((x) => ({ ...x.units })));
+  /** The sum over the troops of one side. */
+  const sum = (i: number, of: (x: Troops, t: number) => number): number => add(troops[i].map(of));
   const foreign = sea === null ? -1 : sea.abroad === 'attacker' ? 0 : 1; // on land everybody can fight
   // Ground forces that can be abroad, those that take part this year, bombers and drones that fly, and battleships that bombard.
-  const landing = sides.map((x) => x.mayCross ?? Infinity);
-  const ground = left.map((x) => x.ground);
-  const fly = left.map((x) => ({ bombers: x.bombers, drones: x.drones }));
-  const guns = [0, 0];
+  const landing = troops.map((side) => side.map((x) => x.mayCross ?? Infinity));
+  const ground = left.map((side) => side.map((x) => x.ground));
+  const fly = left.map((side) => side.map((x) => ({ bombers: x.bombers, drones: x.drones })));
+  const guns = troops.map((side) => side.map(() => 0));
   if (sea !== null) {
     // The fleets fight; a carrier without a destroyer beside it loses more.
-    const power = sides.map((x, i) => fleetOf(left[i], s) * x.strength.sea);
+    const fleet = (i: number): number => sum(i, (x, t) => fleetOf(left[i][t], s) * x.strength.sea);
+    const power = [fleet(0), fleet(1)];
     for (const i of [0, 1]) {
       const sunk = w.navalLoss * part(power[1 - i], power[i]);
-      const alone = left[i].carriers > 0 ? Math.max(0, left[i].carriers - left[i].destroyers) / left[i].carriers : 0;
-      left[i].carriers -= loss(left[i].carriers, Math.min(1, sunk * (1 + (w.ships.loneCarrier - 1) * alone)));
-      for (const k of ['destroyers', 'battleships'] as const) left[i][k] -= loss(left[i][k], sunk);
+      const [carriers, destroyers] = [sum(i, (_, t) => left[i][t].carriers), sum(i, (_, t) => left[i][t].destroyers)];
+      const alone = carriers > 0 ? Math.max(0, carriers - destroyers) / carriers : 0;
+      for (const x of left[i]) {
+        x.carriers -= loss(x.carriers, Math.min(1, sunk * (1 + (w.ships.loneCarrier - 1) * alone)));
+        for (const k of ['destroyers', 'battleships'] as const) x[k] -= loss(x[k], sunk);
+      }
     }
     // Only the stronger fleet crosses: the greater its lead, the more of its carriers and battleships get through.
-    const now = sides.map((x, i) => fleetOf(left[i], s) * x.strength.sea);
+    const now = [fleet(0), fleet(1)];
     const lead = now[foreign] > now[1 - foreign] ? (now[foreign] - now[1 - foreign]) / now[foreign] : 0;
-    const places = Math.floor(w.ships.perCarrier * left[foreign].carriers * lead);
-    const planes = fly[foreign].bombers + fly[foreign].drones;
-    landing[foreign] = Math.min(landing[foreign], places);
-    if (sea.km > w.ships.planeRangeKm && planes > 0) {
-      // Too far for planes from land: they share the places with the ground forces.
-      const share = Math.min(1, places / (ground[foreign] + planes));
-      landing[foreign] = Math.min(landing[foreign], Math.floor(ground[foreign] * share));
-      fly[foreign] = { bombers: Math.floor(fly[foreign].bombers * share), drones: Math.floor(fly[foreign].drones * share) };
+    const places = Math.floor(w.ships.perCarrier * sum(foreign, (_, t) => left[foreign][t].carriers) * lead);
+    const planes = add(fly[foreign].map((x) => x.bombers + x.drones));
+    const men = add(ground[foreign]);
+    // Too far for planes from land: they share the places with the ground forces.
+    const share = sea.km > w.ships.planeRangeKm && planes > 0 ? Math.min(1, places / (men + planes)) : null;
+    for (const [t] of troops[foreign].entries()) {
+      landing[foreign][t] = Math.min(landing[foreign][t], men > 0 ? Math.floor((places * ground[foreign][t]) / men) : places);
+      if (share !== null) {
+        landing[foreign][t] = Math.min(landing[foreign][t], Math.floor(ground[foreign][t] * share));
+        fly[foreign][t] = { bombers: Math.floor(fly[foreign][t].bombers * share), drones: Math.floor(fly[foreign][t].drones * share) };
+      }
+      ground[foreign][t] = Math.min(ground[foreign][t], landing[foreign][t]);
+      if (wavesLost(front) === 0) guns[foreign][t] = left[foreign][t].battleships * lead;
     }
-    ground[foreign] = Math.min(ground[foreign], landing[foreign]);
-    if (wavesLost(front) === 0) guns[foreign] = left[foreign].battleships * lead;
   }
-  const took = [0, 1].map((i) => ({ landed: ground[i], planes: fly[i].bombers + fly[i].drones, guns: guns[i] }));
-  const down = (i: number, k: 'bombers' | 'drones', n: number): void => { left[i][k] -= n; fly[i][k] -= n; };
+  const took = troops.map((side, i) => side.map((_, t) => ({ landed: ground[i][t], planes: fly[i][t].bombers + fly[i][t].drones, guns: guns[i][t] })));
+  const down = (i: number, t: number, k: 'bombers' | 'drones', n: number): void => { left[i][t][k] -= n; fly[i][t][k] -= n; };
   // Air defence shoots down drones much more easily than bombers, and bombers with missiles least of all.
   for (const i of [0, 1]) {
-    const e = sides[1 - i];
-    const planes = (fly[i].bombers + fly[i].drones) * sides[i].strength.air;
+    const planes = sum(i, (x, t) => (fly[i][t].bombers + fly[i][t].drones) * x.strength.air);
     if (planes === 0) continue;
-    const met = part(left[1 - i].airDefence * e.strength.air, planes);
+    const met = part(sum(1 - i, (x, t) => left[1 - i][t].airDefence * x.strength.air), planes);
     const { drones, bombers, missiles } = w.airDefenceLoss;
-    const { missiles: carried } = sides[i];
-    down(i, 'bombers', loss(fly[i].bombers, met * (bombers * (1 - carried) + missiles * carried)));
-    down(i, 'drones', loss(fly[i].drones, met * drones));
+    for (const [t, { missiles: carried }] of troops[i].entries()) {
+      down(i, t, 'bombers', loss(fly[i][t].bombers, met * (bombers * (1 - carried) + missiles * carried)));
+      down(i, t, 'drones', loss(fly[i][t].drones, met * drones));
+    }
   }
   // The survivors and the battleships hit the ground forces that take part.
   const ownLoss = sides.map((x) => (x.plan === 'fastAttack' ? w.plans.fastLoss : x.plan === 'strongDefence' ? w.plans.defenceLoss : 1));
+  const force = (i: number): number => sum(i, (x, t) => ground[i][t] * x.strength.ground);
   const hits = [0, 1].map((i) => {
-    const [o, e] = [fly[1 - i], sides[1 - i]];
-    const shells = guns[1 - i] * w.ships.guns * e.strength.sea;
-    const power = (o.bombers + o.drones) * e.strength.air + shells;
-    if (power === 0 || ground[i] === 0) return 0;
-    const bombs = (o.bombers * (1 + w.missiles.damage * e.missiles) + o.drones) * e.strength.air * (e.plan === 'bombing' ? w.plans.bombingDamage : 1);
-    return loss(ground[i], Math.min(1, w.bombingLoss * part(power, ground[i] * sides[i].strength.ground) * ((bombs + shells) / power) * ownLoss[i]));
+    const e = 1 - i;
+    const shells = sum(e, (x, t) => guns[e][t] * w.ships.guns * x.strength.sea);
+    const power = sum(e, (x, t) => (fly[e][t].bombers + fly[e][t].drones) * x.strength.air) + shells;
+    if (power === 0 || add(ground[i]) === 0) return ground[i].map(() => 0);
+    const bombs = sum(e, (x, t) => (fly[e][t].bombers * (1 + w.missiles.damage * x.missiles) + fly[e][t].drones) * x.strength.air * (sides[e].plan === 'bombing' ? w.plans.bombingDamage : 1));
+    const share = Math.min(1, w.bombingLoss * part(power, force(i)) * ((bombs + shells) / power) * ownLoss[i]);
+    return ground[i].map((n) => loss(n, share));
   });
-  const raiders = sides.map((x, i) => (x.plan === 'bombing' ? fly[i].bombers * (1 + w.missiles.damage * x.missiles) * x.strength.air : 0));
-  for (const i of [0, 1]) if (ground[1 - i] > 0) down(i, 'drones', loss(fly[i].drones, w.dronesUsed));
-  for (const i of [0, 1]) { ground[i] -= hits[i]; left[i].ground -= hits[i]; }
+  const raiders = sides.map((x, i) => troops[i].map((y, t) => (x.plan === 'bombing' ? fly[i][t].bombers * (1 + w.missiles.damage * y.missiles) * y.strength.air : 0)));
+  for (const i of [0, 1]) if (add(ground[1 - i]) > 0) for (const [t] of troops[i].entries()) down(i, t, 'drones', loss(fly[i][t].drones, w.dronesUsed));
+  for (const i of [0, 1]) for (const [t, n] of hits[i].entries()) { ground[i][t] -= n; left[i][t].ground -= n; }
   // The ground forces push the front.
-  const power = sides.map((x, i) => ground[i] * x.strength.ground);
+  const power = [force(0), force(1)];
   const share = power[0] + power[1] > 0 ? power[0] / (power[0] + power[1]) : 0.5;
   const winner = share > 0.5 ? 1 : share < 0.5 ? 2 : 0;
-  for (const i of [0, 1]) left[i].ground -= loss(ground[i], Math.min(1, w.groundLoss * part(power[1 - i], power[i]) * ownLoss[i]));
+  for (const i of [0, 1]) for (const [t, x] of left[i].entries()) x.ground -= loss(ground[i][t], Math.min(1, w.groundLoss * part(power[1 - i], power[i]) * ownLoss[i]));
   let to = front;
   if (winner !== 0) {
     const plan = sides[winner - 1].plan;
@@ -292,15 +436,19 @@ export function fight(a: Side, d: Side, front: number, sea: Crossing | null, nee
   }
   // An army that is pushed back stops at the border for this year: those who stayed at home have not fought yet. The same when they stayed
   // there while the others attacked from the border. Across the sea the front always stops at the coast.
-  if (front > 0 || (front === 0 && (sides[0].atHome ?? 0) > 0)) to = Math.max(to, 0);
-  if (front < 0 || (front === 0 && (sides[1].atHome ?? 0) > 0)) to = Math.min(to, 0);
+  const atHome = [0, 1].map((i) => sum(i, (x) => x.atHome ?? 0));
+  if (front > 0 || (front === 0 && atHome[0] > 0)) to = Math.max(to, 0);
+  if (front < 0 || (front === 0 && atHome[1] > 0)) to = Math.min(to, 0);
   if (foreign === 0) to = Math.max(to, 0);
   if (foreign === 1) to = Math.min(to, 0);
   // Never further than the ground forces abroad can hold.
-  const holds = (i: number, need: number): number => Math.min(1, need > 0 ? Math.min(left[i].ground, landing[i]) / need : 1);
+  const holds = (i: number, need: number): number => Math.min(1, need > 0 ? sum(i, (_, t) => Math.min(left[i][t].ground, landing[i][t])) / need : 1);
   if (to > 0) to = Math.min(to, holds(0, needed.defender));
   if (to < 0) to = -Math.min(-to, holds(1, needed.attacker));
-  const lost = (i: number): Forces => ({ ground: sides[i].units.ground - left[i].ground, bombers: sides[i].units.bombers - left[i].bombers, drones: sides[i].units.drones - left[i].drones,
-    airDefence: 0, destroyers: sides[i].units.destroyers - left[i].destroyers, battleships: sides[i].units.battleships - left[i].battleships, carriers: sides[i].units.carriers - left[i].carriers });
-  return { attacker: { lost: lost(0), ...took[0], raiders: raiders[0] }, defender: { lost: lost(1), ...took[1], raiders: raiders[1] }, share, winner, front: to === 0 ? 0 : to };
+  const done = (i: number, t: number): SideResult => {
+    const [before, after] = [troops[i][t].units, left[i][t]];
+    return { lost: { ground: before.ground - after.ground, bombers: before.bombers - after.bombers, drones: before.drones - after.drones, airDefence: 0, destroyers: before.destroyers - after.destroyers,
+      battleships: before.battleships - after.battleships, carriers: before.carriers - after.carriers }, ...took[i][t], raiders: raiders[i][t] };
+  };
+  return { attacker: done(0, 0), defender: done(1, 0), helper: d.helper === undefined ? null : done(1, 1), share, winner, front: to === 0 ? 0 : to };
 }

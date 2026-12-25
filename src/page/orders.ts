@@ -3,7 +3,7 @@
 import type { PlayerOrders } from '../dev/player.ts';
 import type { ForceOrder } from '../game/forces.ts';
 import type { WarPlan } from '../game/war-terms.ts';
-import type { WarOrder } from '../game/wars.ts';
+import type { FrontOrder, WarOrder } from '../game/wars.ts';
 import type { ForceKey } from '../game/world-turn1.ts';
 import { askBombs } from './bomb-warning.ts';
 import type { PlayerView } from './messages.ts';
@@ -82,13 +82,21 @@ function toggle<K extends keyof PlayerOrders>(what: K, order: PlayerOrders[K], c
 let shown: PlayerView | null = null;
 let nameOf: NameOf = (id) => id;
 
+type Front = PlayerView['wars'][number];
+/** The own wars, without those in which we only help: only their two countries make peace. */
+const ownWars = (p: PlayerView | null): Front[] => (p?.wars ?? []).filter((w) => w.helps === '');
+/** The numbers of an order by enemy; it is always written with names. */
+const byEnemy = (what: WarOrder['bombs']): Record<string, number> => (typeof what === 'object' ? { ...what } : {});
+
 /** What the played country offers, by where the front is. */
-const offerText = (p: PlayerView, tribute: boolean): string => (p.war?.abroad === p.id
+const offerText = (p: PlayerView, w: Front | undefined, tribute: boolean): string => (w?.abroad === p.id
   ? `Propose withdrawal: ${tribute ? 'they pay tribute' : 'without conditions'}` : `Propose to end the war: ${tribute ? 'I pay tribute' : 'without conditions'}`);
 const planText = (): string => {
   const w = waiting.war;
   if (!w) return '';
-  return `${words(w.plan)}${w.missiles ? ', with missiles' : ''}${w.spaceAttack ? `, ${w.spaceAttack} satellites attack` : ''}${w.bombs ? `, ${w.bombs} atomic bombs` : ''}`;
+  const list = (what: WarOrder['bombs'], text: string): string => Object.entries(byEnemy(what)).filter(([, n]) => n > 0).map(([id, n]) => `, ${n} ${text} ${nameOf(id)}`).join('');
+  const other = Object.entries(w.fronts ?? {}).flatMap(([key, o]) => (o.plan === undefined ? [] : [`, against ${nameOf(key)}: ${words(o.plan).toLowerCase()}`])).join('');
+  return `${words(w.plan)}${other}${w.missiles ? ', with missiles' : ''}${list(w.spaceAttack, 'satellites attack those of')}${list(w.bombs, 'atomic bombs on')}`;
 };
 function drawList(): void {
   const box = document.getElementById('orders') as HTMLElement;
@@ -97,9 +105,11 @@ function drawList(): void {
   const lines: [keyof PlayerOrders, string][] = [];
   if (waiting.declare) lines.push(['declare', `Declare war on ${nameOf(waiting.declare)}`]);
   if (waiting.war) lines.push(['war', `War plan: ${planText()}`]);
-  if (waiting.peace?.offer) lines.push(['peace', offerText(shown, waiting.peace.offer[0].tribute)]);
-  if (waiting.peace?.accept) lines.push(['peace', 'Yes to the peace']);
-  if (waiting.peace?.refuse) lines.push(['peace', 'No to the peace']);
+  const { offer = [], accept = [], refuse = [] } = waiting.peace ?? {};
+  const [p, several] = [shown, ownWars(shown).length > 1];
+  const peace = [...offer.map((x) => `${offerText(p, ownWars(p).find((w) => w.enemy === x.to), x.tribute)}${several ? ` (${nameOf(x.to)})` : ''}`), ...accept.map((id) => `Yes to the peace${several ? ` with ${nameOf(id)}` : ''}`), ...refuse.map((id) => `No to the peace${several ? ` with ${nameOf(id)}` : ''}`)];
+  if (peace.length > 0) lines.push(['peace', peace.join('; ')]);
+  if (waiting.alliances) lines.push(['alliances', waiting.alliances.propose ? `Propose a Military alliance to ${nameOf(waiting.alliances.propose[0].with)}` : `End the Military alliance with ${nameOf(waiting.alliances.cancel?.[0] ?? '')}`]);
   if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
   if (waiting.satellites !== undefined) lines.push(['satellites', `Military satellites: ${waiting.satellites}`]);
   if (waiting.civilSatellites !== undefined) lines.push(['civilSatellites', `Civil satellites: ${waiting.civilSatellites}`]);
@@ -139,86 +149,116 @@ export function drawOrders(p: PlayerView | null, names: NameOf, again?: () => vo
 
 // ---- The played country ----
 
-/** The proposal that waits for the played country's yes or no; null = none. */
-export const question = (p: PlayerView | null): NonNullable<PlayerView['war']>['offer'] => (p?.war?.offer?.to === p?.id ? p?.war?.offer ?? null : null);
-/** Whether the turn can end: a proposal of peace must be answered first. */
-export const answered = (p: PlayerView | null): boolean => question(p) === null || !!waiting.peace?.accept || !!waiting.peace?.refuse;
+/** The proposals that wait for the played country's yes or no. */
+const questions = (p: PlayerView | null): Front[] => ownWars(p).filter((w) => w.offer !== null && w.offer.to === p?.id);
+const said = (w: Front): 'accept' | 'refuse' | null => (waiting.peace?.accept?.includes(w.enemy) ? 'accept' : waiting.peace?.refuse?.includes(w.enemy) ? 'refuse' : null);
+/** Whether the turn can end: every proposal of peace must be answered first. */
+export const answered = (p: PlayerView | null): boolean => questions(p).every((w) => said(w) !== null);
 
-function answerButtons(p: PlayerView): HTMLElement[] {
-  const offer = question(p);
-  if (offer === null) return [];
-  const { by, payer } = offer;
-  const { peace } = waiting;
-  const box = group(...button('Yes', !!peace?.accept, '', () => { waiting.peace = { accept: [by] }; }), ...button('No', !!peace?.refuse, '', () => { waiting.peace = { refuse: [by] }; }));
-  box.classList.add('answer');
-  return [hint(`${nameOf(by)} proposes peace: ${payer === null ? 'without conditions' : payer === p.id ? 'you pay tribute' : 'it pays you tribute'}. Do you agree?`), box];
+/** Takes what was said about peace with this enemy out of the order, and adds something new. */
+function sayPeace(enemy: string, add: { offer?: boolean; accept?: true; refuse?: true }): void {
+  const { offer = [], accept = [], refuse = [] } = waiting.peace ?? {};
+  const next = {
+    offer: [...offer.filter((x) => x.to !== enemy), ...(add.offer === undefined ? [] : [{ to: enemy, tribute: add.offer }])],
+    accept: [...accept.filter((x) => x !== enemy), ...(add.accept ? [enemy] : [])], refuse: [...refuse.filter((x) => x !== enemy), ...(add.refuse ? [enemy] : [])],
+  };
+  const used = Object.fromEntries(Object.entries(next).filter(([, list]) => list.length > 0));
+  if (Object.keys(used).length > 0) waiting.peace = used; else delete waiting.peace;
 }
 
-function peaceButtons(p: PlayerView): HTMLElement[] {
-  if (p.war === null) return [];
-  const { enemy, offer } = p.war;
-  const { peace } = waiting;
-  const refuse = peace?.refuse ? { refuse: peace.refuse } : {};
+function answerButtons(p: PlayerView): HTMLElement[] {
+  return questions(p).flatMap((w) => {
+    const { by, payer } = w.offer as NonNullable<Front['offer']>;
+    const box = group(...button('Yes', said(w) === 'accept', '', () => sayPeace(by, { accept: true })), ...button('No', said(w) === 'refuse', '', () => sayPeace(by, { refuse: true })));
+    box.classList.add('answer');
+    return [hint(`${nameOf(by)} proposes peace: ${payer === null ? 'without conditions' : payer === p.id ? 'you pay tribute' : 'it pays you tribute'}. Do you agree?`), box];
+  });
+}
+
+function peaceButtons(p: PlayerView, w: Front): HTMLElement[] {
+  const { enemy, offer } = w;
   // After a no the own proposal can go with it; before the answer there is nothing to propose.
-  if (question(p) !== null && !peace?.refuse) return [];
+  const asked = questions(p).includes(w);
+  if (asked && said(w) !== 'refuse') return [];
   const out = offer?.by === p.id ? [hint(`${nameOf(enemy)} answers your proposal next turn.`)] : [];
   for (const tribute of [false, true]) {
-    const chosen = peace?.offer?.[0].tribute === tribute;
-    out.push(...button(offerText(p, tribute), chosen, '', () => {
-      const next = { ...refuse, ...(chosen ? {} : { offer: [{ to: enemy, tribute }] }) };
-      if (Object.keys(next).length > 0) waiting.peace = next; else delete waiting.peace;
-    }));
+    const chosen = waiting.peace?.offer?.find((x) => x.to === enemy)?.tribute === tribute;
+    out.push(...button(offerText(p, w, tribute), chosen, '', () => sayPeace(enemy, { ...(asked ? { refuse: true as const } : {}), ...(chosen ? {} : { offer: tribute }) })));
   }
   return out;
 }
 
 /** How many bombs fall: the first bombs of an order wait for the yes of the person (bomb-warning.ts), and only when the whole number is typed. */
 function bombInput(p: PlayerView, enemy: string, order: (bombs: number) => void): HTMLInputElement {
-  const i = numberInput(waiting.war?.bombs ?? 0, p.atomic.now, () => {});
+  const now = byEnemy(waiting.war?.bombs)[enemy] ?? 0;
+  const i = numberInput(now, p.atomic.now, () => {});
   i.onchange = () => {
     const n = Math.round(Math.min(p.atomic.now, Math.max(0, Number(i.value) || 0)));
-    if (n > 0 && !waiting.war?.bombs) askBombs(p.atomic, nameOf(enemy), () => order(n), redraw);
+    const partners = p.wars.filter((w) => w.declared && w.helper !== '').flatMap((w) => (w.enemy === enemy ? [w.helper] : w.helper === enemy ? [w.enemy] : []));
+    const helpers = p.wars.filter((w) => !w.declared && w.helper !== '').map((w) => w.helper);
+    if (n > 0 && now === 0) askBombs({ ...p.atomic, survival: p.atomic.survivalOn.includes(enemy) }, nameOf(enemy), () => order(n), redraw, { partners: partners.map(nameOf), helpers: helpers.map(nameOf) });
     else { order(n); redraw(); }
   };
   return i;
 }
 
+const arms: [string, ForceKey[]][] = [['Land', ['ground', 'airDefence']], ['Air', ['bombers', 'drones']], ['Sea', ['destroyers', 'battleships', 'carriers']]];
+/** A choice of a share in quarters. */
+function shareChoice(value: number, texts: [string, string], on: boolean, press: (share: number) => void): HTMLSelectElement {
+  const s = document.createElement('select');
+  for (const n of [100, 75, 50, 25, 0]) s.append(new Option(n === 0 ? texts[0] : n === 100 ? `all ${texts[1]}` : `${n}% ${texts[1]}`, String(n)));
+  s.value = String(Math.round(value * 100));
+  s.disabled = !on;
+  s.onchange = () => { press(Number(s.value) / 100); redraw(); };
+  return s;
+}
+
 function warPlan(p: PlayerView): HTMLElement[] {
-  if (p.war === null) return [];
+  if (p.wars.length === 0) return [];
+  const own = ownWars(p);
   const attack = { ...p.attackShares, ...waiting.war?.attack };
   // Last year's choice of who attacks stays until it is changed; without a plan there is no order, and then everything can attack.
   const set = (part: Partial<WarOrder>): void => { waiting.war = { plan: 'strongDefence', attack, ...waiting.war, ...part }; };
-  const arms = ([['Land', ['ground', 'airDefence']], ['Air', ['bombers', 'drones']], ['Sea', ['destroyers', 'battleships', 'carriers']]] as [string, ForceKey[]][]).filter(([arm]) => arm !== 'Sea' || p.war?.bySea);
-  const shares = arms.map(([arm, kinds]) => {
-    const s = document.createElement('select');
-    for (const n of [100, 75, 50, 25, 0]) s.append(new Option(n === 0 ? 'all stay home' : n === 100 ? 'all attack' : `${n}% attack`, String(n)));
-    s.value = String(waiting.war ? Math.round(attack[kinds[0]] * 100) : 100);
-    s.disabled = waiting.war === undefined;
-    s.onchange = () => { set({ attack: { ...attack, ...Object.fromEntries(kinds.map((k) => [k, Number(s.value) / 100])) } }); redraw(); };
-    return field(`${arm} forces`, s);
-  });
+  const at = (key: string, part: FrontOrder): void => set({ fronts: { ...waiting.war?.fronts, [key]: { ...waiting.war?.fronts?.[key], ...part } } });
+  const against = (what: 'bombs' | 'spaceAttack', enemy: string, n: number): void => set({ [what]: { ...byEnemy(waiting.war?.[what]), [enemy]: n } });
+  const shares = own.length === 0 ? [] : arms.filter(([arm]) => arm !== 'Sea' || own.some((w) => w.bySea)).map(([arm, kinds]) => field(`${arm} forces`,
+    shareChoice(waiting.war ? attack[kinds[0]] : 1, ['all stay home', 'attack'], waiting.war !== undefined, (n) => set({ attack: { ...attack, ...Object.fromEntries(kinds.map((k) => [k, n])) } }))));
   const needs = p.attackNeeds;
-  const choice = document.createElement('select');
-  choice.append(new Option('no order (strong defence)', ''));
-  for (const [plan, problem] of Object.entries(p.plans)) {
-    const o = new Option(words(plan), plan);
-    o.disabled = problem !== '';
-    choice.append(o);
-  }
-  choice.value = waiting.war?.plan ?? '';
-  choice.onchange = () => {
-    if (choice.value === '') delete waiting.war;
-    else set({ plan: choice.value as WarPlan });
-    redraw();
+  const plans = (value: string, none: string, press: (plan: string) => void): HTMLSelectElement => {
+    const choice = document.createElement('select');
+    choice.append(new Option(none, ''));
+    for (const [plan, problem] of Object.entries(p.plans)) {
+      const o = new Option(words(plan), plan);
+      o.disabled = problem !== '';
+      choice.append(o);
+    }
+    choice.value = value;
+    choice.onchange = () => { press(choice.value); redraw(); };
+    return choice;
   };
+  const choice = plans(waiting.war?.plan ?? '', own.length === 0 ? 'no order (our troops only defend)' : 'no order (strong defence)', (plan) => { if (plan === '') delete waiting.war; else set({ plan: plan as WarPlan }); });
+  const where = (w: Front): string => (w.abroad === p.id ? 'We stand on foreign land: only those who attack fight there. If all stay home, the army goes back to the border.' : w.abroad === null ? 'With a strong defence nobody attacks. Attackers fight alone; on our own land everybody fights.' : 'The enemy stands on our land: everybody fights, and pushes it back to the border at most.');
+  // With several fronts, or as a helper, every front has its own lines.
+  const several = p.wars.length > 1;
+  const fronts = !several && own.length === 1 ? [hint(where(own[0]))] : p.wars.flatMap((w): HTMLElement[] => {
+    const o = waiting.war?.fronts?.[w.key];
+    const army = numberInput((o?.army ?? w.army) * 100, 100, (n) => at(w.key, { army: n / 100 }));
+    const here = field(`Share of our army there, %${o?.army === undefined ? ' (the game splits it by their armies)' : ''}`, army);
+    if (w.helps === '') return [heading(`Front against ${nameOf(w.enemy)}`), here, field('Another plan there', plans(o?.plan ?? '', 'the same plan', (plan) => at(w.key, { plan: plan === '' ? undefined : plan as WarPlan }))), hint(where(w))];
+    return [heading(`We help ${nameOf(w.helps)} against ${nameOf(w.enemy)}`), here,
+      field('Cross the border with them', shareChoice(o?.attack?.ground ?? 0, ['nobody', 'cross'], true, (n) => at(w.key, { attack: Object.fromEntries(arms.flatMap(([, kinds]) => kinds).map((k) => [k, n])) }))),
+      hint(`${nameOf(w.helps)} chooses the plan and makes the peace. Our land is not in danger in this war.${own.length === 0 ? ` We must send at least ${percent(p.leastHelp)} of our forces.` : ''}`)];
+  });
   const problems = [p.plans.bombing, p.missiles].filter((x) => x !== '').map((x) => hint(x[0].toUpperCase() + x.slice(1)));
-  return [heading(`War plan against ${nameOf(p.war.enemy)}`), field('Plan for next year', choice), ...shares,
-    hint(p.war.abroad === p.id ? 'We stand on foreign land: only those who attack fight there. If all stay home, the army goes back to the border.' : p.war.abroad === null ? 'With a strong defence nobody attacks. Attackers fight alone; on our own land everybody fights.' : 'The enemy stands on our land: everybody fights, and pushes it back to the border at most.'),
+  const a = p.atomic;
+  const names = p.wars.map((w) => nameOf(w.enemy)).filter((x, i, all) => all.indexOf(x) === i).join(' and ');
+  const price = `Using them first costs ${a.penalty.relation} points in the relation target with everybody for ${a.penalty.relationTurns} years, ${a.penalty.happiness} happiness for ${a.penalty.happinessTurns} years, all trade for ${a.penalty.sanctionTurns} years, foreign uranium for ever, all our alliances and the Diplomacy and Culture victories. An answer to a strike costs nothing.`;
+  return [heading(`War plan against ${names}`), field('Plan for next year', choice), ...shares, ...fronts,
     ...(needs ? [hint(`If all attack, next year needs ${short(needs.food)} more food and ${short(needs.oil)} oil; ${short(needs.oilInStock)} oil is in stock. The defence department buys oil a year ahead.`)] : []),
     field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems,
-    ...(p.satellites.now > 0 ? [field(`Satellites that attack enemy satellites, of ${p.satellites.now} (each is used up)`, numberInput(waiting.war?.spaceAttack ?? 0, p.satellites.now, (n) => set({ spaceAttack: Math.round(n) })))] : []),
-    ...(p.atomic.now > 0 ? [field(`Atomic bombs on the enemy, of ${p.atomic.now} (each needs a bomber)`, bombInput(p, p.war.enemy, (bombs) => set({ bombs }))),
-      hint(p.atomic.survival ? 'Only our capital is left: this year we can use them without any penalty.' : `Using them first costs ${p.atomic.penalty.relation} points in the relation target with everybody for ${p.atomic.penalty.relationTurns} years, ${p.atomic.penalty.happiness} happiness for ${p.atomic.penalty.happinessTurns} years, all trade for ${p.atomic.penalty.sanctionTurns} years, foreign uranium for ever, all our alliances and the Diplomacy and Culture victories. An answer to a strike costs nothing.`)] : [])];
+    ...(p.satellites.now > 0 ? p.enemies.map((x) => field(`Satellites that attack those of ${nameOf(x)}, of ${p.satellites.now} (each is used up)`, numberInput(byEnemy(waiting.war?.spaceAttack)[x] ?? 0, p.satellites.now, (n) => against('spaceAttack', x, Math.round(n))))) : []),
+    ...(a.now > 0 ? [...p.enemies.map((x) => field(`Atomic bombs on ${nameOf(x)}, of ${a.now} (each needs a bomber)`, bombInput(p, x, (n) => against('bombs', x, n)))),
+      hint(a.survival ? `Only our capital is left: this year we can use them on ${a.survivalOn.map(nameOf).join(' and ')} without any penalty.` : price)] : [])];
 }
 
 function atomicBombs(p: PlayerView): HTMLElement[] {
@@ -272,7 +312,7 @@ const prices = { sharing: 100, civilSharing: 100 };
 function shareButtons(p: PlayerView, target: string, kind: 'sharing' | 'civilSharing'): HTMLElement[] {
   const { now, shares, highestPrice } = kind === 'sharing' ? p.satellites : p.civil;
   const there = shares.find((x) => x.with === target);
-  if (p.war?.enemy === target || (now === 0 && !there)) return [];
+  if (p.enemies.includes(target) || (now === 0 && !there)) return [];
   const { cancel = [], offer = [] } = waiting[kind] ?? {};
   const set = (next: { cancel: readonly string[]; offer: readonly { to: string; price: number }[] }): void => { if (next.cancel.length + next.offer.length > 0) waiting[kind] = next; else delete waiting[kind]; };
   const others = offer.filter((x) => x.to !== target);
@@ -382,18 +422,26 @@ export function drawOwn(p: PlayerView, names: NameOf, turnsPlayed: number): HTML
   const { years, points } = p.weariness;
   const one = (n: number): string => plain(n, n % 1 === 0 ? 0 : 1);
   const weary = years > 0 ? [hint(`War weariness: ${one(years)} ${years === 1 ? 'year' : 'years'}, −${one(points)} happiness. It also lowers morale: below 50% the army gives up. It grows while we stand on foreign land, or at the border in a war that we declared.`)] : [];
-  return [...(p.defence ? ministry(p, p.defence, names) : []), ...lastYear(p), ...loans(p), ...regions(p), ...warPlan(p), ...weary, ...(p.war ? [group(...peaceButtons(p))] : []),
+  return [...p.defence.flatMap((x, i) => ministry(p, x, names, i === 0)), ...lastYear(p), ...loans(p), ...regions(p), ...warPlan(p), ...weary, ...ownWars(p).map((w) => group(...(ownWars(p).length > 1 ? [hint(`Peace with ${nameOf(w.enemy)}:`)] : []), ...peaceButtons(p, w))),
     heading('Defence'), field('Share of the money, %', numberInput((waiting.defence ?? p.defenceShare) * 100, highestDefence, (n) => { waiting.defence = n / 100; })),
     hint(`Soldiers: ${short(p.soldiers)} of ${short(p.soldiersNeeded)} needed.`),
     heading('Split of the defence money, % (forces now)'), ...rows, ...atomicBombs(p), ...satellites(p), ...shared(p), ...civilSatellites(p), ...borders(p),
-    ...(p.war === null && turnsPlayed < 10 ? [hint('The first war can be declared on turn 11. Click a neighbour to declare it.')] : [])];
+    ...(p.wars.length === 0 && turnsPlayed < 10 ? [hint('The first war can be declared on turn 11. Click a neighbour to declare it.')] : [])];
 }
 
 /** What the played country can order against another. */
 export function drawTarget(p: PlayerView, target: string, names: NameOf): HTMLElement[] {
   nameOf = names;
   const problem = p.declare[target] ?? 'only a neighbour can be attacked';
-  const atWar = p.war?.enemy === target;
+  const war = ownWars(p).find((w) => w.enemy === target);
+  const warning = p.declareWarning[target] ?? '';
+  // Our Military alliance: with this country, or the wish for one.
+  const m = p.military;
+  const ends = waiting.alliances?.cancel?.[0] === target;
+  const wishes = waiting.alliances?.propose?.[0].with === target;
+  const military = m.ally === target ? [hint(`Military alliance: ${m.left} more years. If one of us is attacked, the other must fight.`), ...button('End the Military alliance', ends, '', () => toggle('alliances', { cancel: [target] }, ends))]
+    : m.problems[target] === undefined ? [] : m.proposed === target ? [hint('Our proposal for a Military alliance waits for an answer.')]
+      : button('Propose a Military alliance', wishes, m.problems[target], () => toggle('alliances', { propose: [{ with: target, type: 'military' }] }, wishes));
   const declared = waiting.declare === target;
   const now = waiting.spying ? Object.keys(waiting.spying).filter((k) => k !== 'counterSpying') : p.spiesOn;
   const spied = now.includes(target);
@@ -401,6 +449,6 @@ export function drawTarget(p: PlayerView, target: string, names: NameOf): HTMLEl
   const next = spied ? now.filter((k) => k !== target) : [...now, target];
   const order = { counterSpying: next.length > 0 ? 0.5 : 1, ...Object.fromEntries(next.map((k) => [k, 0.5 / next.length])) };
   const same = next.length === p.spiesOn.length && next.every((k) => p.spiesOn.includes(k));
-  return [group(...(atWar ? peaceButtons(p) : button('Declare war', declared, problem, () => toggle('declare', target, declared))),
+  return [group(...(war ? peaceButtons(p, war) : button('Declare war', declared, problem, () => toggle('declare', target, declared))), ...(!war && problem === '' && warning !== '' ? [hint(warning, true)] : []), ...military,
     ...button(spied ? 'Stop spying on this country' : 'Spy on this country', false, '', () => { if (same) delete waiting.spying; else waiting.spying = order; }), ...shareButtons(p, target, 'sharing'), ...shareButtons(p, target, 'civilSharing'))];
 }

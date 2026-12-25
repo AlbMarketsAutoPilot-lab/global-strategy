@@ -89,6 +89,10 @@ export interface War {
   /** The open offer of peace (peace.ts): 0 = none; 1 = the attacker, 2 = the defender, who pays tribute itself; 3 and 4 = the same two,
    *  nobody pays; 5 and 6 = the same two, the other side pays. */
   offer: number;
+  /** The military ally that had to join when the defender was attacked (step 9), a country id, or ''; never changes. */
+  helper: string;
+  /** 1 = it still helps; 0 = nobody does. */
+  helping: number;
 }
 
 /** The years after a war in which the two cannot attack each other (peace.ts, section 48). */
@@ -180,7 +184,7 @@ export interface GameState extends WorldState {
    *  Value addresses world.sanctions.<key> = the status. */
   sanctions: Record<string, Sanction>;
   /** Wars by "<attacker>|<defender>", country ids (wars.ts). Empty at the start. Value addresses world.wars.<key> = the status, and
-   *  .front, .winner and .offer. */
+   *  .front, .winner, .offer and .helping. */
   wars: Record<string, War>;
   /** Peace after a war by "<first>|<second>", the oldest first (peace.ts). Empty at the start. Value addresses world.peaces.<key> = the turns
    *  left, and .missed. */

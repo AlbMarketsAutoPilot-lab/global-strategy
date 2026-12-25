@@ -171,7 +171,7 @@ window.addEventListener('pointermove', (e) => {
   fingers.set(e.pointerId, is);
 });
 for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, (e) => { fingers.delete(e.pointerId); });
-/** The country whose army window is open. */
+/** The army whose window is open: "<attacker>|<defender>#<country>". */
 let army: string | null = null;
 const drawArmy = (): void => { if (!drawArmyWindow(el('army'), army, now, nameOf, () => { army = null; drawArmy(); })) army = null; };
 const armyAt = (e: Event): string | null => (e.target as Element).closest<SVGGElement>('[data-army]')?.dataset.army ?? null;
@@ -308,10 +308,12 @@ function drawKnown(c: CountryView): HTMLElement[] {
     out.push(heading(`War with ${nameOf(w.with)}`), table([
       ['Declared by', `${nameOf(w.declaredBy)}, turn ${w.sinceTurn}`],
       ['Lost by this country', `${percent(w.ownLost)}, ${Math.floor(4 * w.ownLost + 1e-9)} of 4 waves`],
+      ...(w.helper === '' ? [] : [['Helped by its ally', `${nameOf(w.declaredBy === w.with ? c.id : w.with)}: ${nameOf(w.helper)}`] as [string, string]]),
       [`Lost by ${nameOf(w.with)}`, `${percent(w.enemyLost)}, ${Math.floor(4 * w.enemyLost + 1e-9)} of 4 waves`],
     ]), show);
   }
   const ties: [string, string][] = [
+    ...c.known.helps.map((x): [string, string] => [`Helps ${nameOf(x.country)}`, `against ${nameOf(x.against)}, since turn ${x.sinceTurn}`]),
     ...peaces.map((x): [string, string] => [`Peace with ${nameOf(x.with)}`, `${x.left} turns left, ${x.payer === null ? 'no tribute' : `${nameOf(x.payer)} pays tribute`}`]),
     ...alliances.map((x): [string, string] => [`${words(x.type)} alliance`, nameOf(x.with)]),
   ];

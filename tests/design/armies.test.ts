@@ -8,8 +8,8 @@ import { mapBox } from '../../src/page/shapes.ts';
 import { wavesOf } from '../../src/page/waves.ts';
 
 const forces = { ground: 1, bombers: 2, drones: 4, airDefence: 8, destroyers: 16, battleships: 32, carriers: 64 };
-const army = (land = 0, air = 0, sea = 0): ArmyView => ({ forces, satellites: 0, sight: null, attacking: null, soldiers: 0, morale: 1, parts: { science: 0, happiness: 0, victory: 0, weariness: 0, supplies: 0 }, levels: { land, air, sea, space: 20 }, reportTurn: null });
-const war = (attacker: string, defender: string, front: number, bySea = false): WarView => ({ attacker, defender, sinceTurn: 11, front, bySea, armies: { attacker: army(), defender: null }, battle: null });
+const army = (land = 0, air = 0, sea = 0): ArmyView => ({ share: 1, forces, satellites: 0, sight: null, attacking: null, soldiers: 0, morale: 1, parts: { science: 0, happiness: 0, victory: 0, weariness: 0, supplies: 0 }, levels: { land, air, sea, space: 20 }, reportTurn: null });
+const war = (attacker: string, defender: string, front: number, bySea = false): WarView => ({ attacker, defender, helper: '', sinceTurn: 11, front, bySea, armies: { attacker: army(), defender: null, helper: null }, battle: null });
 
 test('icons hold every force once, short numbers, and stars from the average level', () => {
   assert.deepEqual(armsOf(army(), true), [['land', 9], ['air', 6], ['sea', 112]]);
@@ -56,7 +56,7 @@ test('markers never cover each other, stay in the picture, and are small on phon
       for (const b of [x, y]) assert.ok(b[0] >= shown.x && b[1] >= shown.y && b[2] <= shown.x + w + 1e-6 && b[3] <= shown.y + h + 1e-6, `${what}: outside`);
     }
     if (screen < 600) assert.ok(m.small, what);
-    assert.deepEqual(m.tags.map((t) => [t.id, t.army === null]), [[a, false], [d, true]]);
+    assert.deepEqual(m.tags.map((t) => [t.id, t.armies[0] === null]), [[a, false], [d, true]]);
   }
   const small = (w: number): boolean => markerOf(war('germany', 'poland', 0), null, (id) => id, { x: 0, y: 0, w, h: w / 2, screen: 984 }).small;
   assert.deepEqual([small(220), small(1600)], [false, true]);

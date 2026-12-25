@@ -27,7 +27,7 @@ import { calculate } from './calclog.ts';
 import { arrivalPoints, arrivalsNow } from './population.ts';
 import { tributesOf } from './peace-terms.ts';
 import { systemRules } from './systems.ts';
-import { warOf, wearyPoints } from './war-terms.ts';
+import { inWar, wearyPoints } from './war-terms.ts';
 
 export const happinessKeys = ['food', 'income', 'jobs', 'taxes', 'services', 'infrastructure', 'security', 'culture', 'freedom'] as const;
 export type HappinessKey = (typeof happinessKeys)[number];
@@ -68,7 +68,7 @@ export function worldAverages(state: GameState): WorldAverages {
 /** The security score now: at peace or at war, less while the country pays tribute, once whatever the number of tributes. */
 export function securityScore(state: GameState, id: string): number {
   const h = state.settings.happiness;
-  return limited((warOf(state, id) === null ? h.peace : h.war) - (tributesOf(state, id).length > 0 ? h.tribute : 0));
+  return limited((!inWar(state, id) ? h.peace : h.war) - (tributesOf(state, id).length > 0 ? h.tribute : 0));
 }
 
 /** The nine scores of a country. */

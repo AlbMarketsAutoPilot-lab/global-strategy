@@ -31,7 +31,7 @@ export interface CountryView {
   system: SystemKey;
   /** What the number of its people does to output per worker, 1 = nothing. */
   qualityOfLife: number;
-  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces' | 'embargo' | 'uraniumBan'>;
+  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces' | 'helps' | 'embargo' | 'uraniumBan'>;
   /** Only of the played country, or of all when nobody plays. */
   own: OwnView | null;
   /** The player's valid spy report on it. */
@@ -67,7 +67,7 @@ export interface PlayerView {
   soldiers: number;
   soldiersNeeded: number;
   /** Atomic bombs: as for satellites, bombs that answer a strike, and what the use of bombs costs. */
-  atomic: { /** Using them has no penalty this year: only the capital is left. */ survival: boolean; now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean; retaliation: number; penalty: { relation: number; relationTurns: number; happiness: number; happinessTurns: number; sanctionTurns: number } };
+  atomic: { /** Using them has no penalty this year: only the capital is left; only on these attackers. */ survival: boolean; survivalOn: string[]; now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean; retaliation: number; penalty: { relation: number; relationTurns: number; happiness: number; happinessTurns: number; sanctionTurns: number } };
   /** Military satellites: now, ordered, why none can be ordered ('' = they can), and whether research goes towards them. */
   satellites: { now: number; goal: number; problem: string; price: number; upkeep: number; researching: boolean;
     /** Who gets what they see, the price a year (0 = free), and whether it is only offered; the highest price. */
@@ -81,8 +81,17 @@ export interface PlayerView {
   /** Why a plan or missiles cannot be ordered next turn; '' = they can. */
   plans: Record<WarPlan, string>;
   missiles: string;
-  /** The enemy, the open offer of peace, and who stands on foreign land (null = nobody). */
-  war: { enemy: string; bySea: boolean; offer: PeaceOffer | null; abroad: string | null } | null;
+  /** What to know before declaring war on a neighbour (step 9): the military ally that must defend it, and our alliances that end; '' = nothing. */
+  declareWarning: Record<string, string>;
+  /** All fronts, the oldest war first (`key` as in war-terms.ts): the enemy, the ally that we help there ('' = our own war), who helps the attacked
+   *  country, the open offer of peace, who stands on foreign land (null = nobody), and the share of our army there by the last split. */
+  wars: { key: string; enemy: string; /** By us. */ declared: boolean; helps: string; helper: string; bySea: boolean; offer: PeaceOffer | null; abroad: string | null; army: number }[];
+  /** Every country that our satellites and atomic bombs can be used on. */
+  enemies: string[];
+  /** The least share of the army that a helper without a war of its own must send. */
+  leastHelp: number;
+  /** Our military ally with the turns left, our open proposal ('' = none), and why one cannot be proposed to each neighbour, '' = it can. */
+  military: { ally: string; left: number; proposed: string; problems: Record<string, string> };
   /** Closed = no immigrants. ask = the minister asks now; freeShare and pointsPerPercent: what fast immigration costs. */
   /** After how many missed instalments in a row a lender takes the country. */
   absorbAfter: number;
@@ -93,8 +102,8 @@ export interface PlayerView {
   attackShares: Record<ForceKey, number>;
   /** Food and oil that all forces with soldiers would need on the attack next year, and the oil in stock now; null at peace. */
   attackNeeds: { food: number; oil: number; oilInStock: number } | null;
-  /** The report of the Minister of Defence after a year of war, else null, and the emergencies to show now (step 5f). */
-  defence: DefenceReport | null;
+  /** The reports of the Minister of Defence after a year of war, one for each war, and the emergencies to show now (step 5f). */
+  defence: DefenceReport[];
   emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
@@ -111,13 +120,17 @@ export interface WarView {
   /** Across the sea: only then ships fight. */
   bySea: boolean;
   /** Both armies as the played country knows them; null = no valid spy report and no satellites that see it. */
-  armies: { attacker: ArmyView | null; defender: ArmyView | null };
+  armies: { attacker: ArmyView | null; defender: ArmyView | null; helper: ArmyView | null };
+  /** The military ally that helps the defender now; '' = nobody (step 9). */
+  helper: string;
   /** What everyone saw of last turn's battle: who flew a bombing campaign, and who held land across the sea; null = no battle. */
   battle: { bombing: string[]; crossed: string | null } | null;
 }
 
 /** An army at the front (Phase 12 step 5b). */
 export interface ArmyView {
+  /** The part of the country's army that is at this front, 1 = all; `forces` and `attacking` are only that part. Of others it is a guess. */
+  share: number;
   forces: Record<ForceKey, number>;
   /** Military satellites. */
   satellites: number;

@@ -2,9 +2,12 @@
 // satellites (satellites.ts, kind 'atomic'); the sums are in bomb-terms.ts.
 // - Stage 1: what the bombs of the last years leave of the harvests of the whole world (harvestStage).
 // - Stage 2: the standing order for retaliation (retaliationStage), and the bombs to use this year with the war order (wars.ts).
-// - Stage 6, in every war with a battle this year, after the battle in space and before the normal one: the bombs of both sides fall at the
+// - Stage 6, in all wars with a battle this year, after the battles in space and before the normal ones: the bombs of all sides fall at the
 //   same time (bombsFall). Then the armies fight with what is left; if a capital falls, the winner inherits the ruins.
 // Not in the concept:
+// - a military ally that helps the attacked country is an enemy too (step 9; owner, 25 December 2026): either side may hit it, and it may use bombs, both at
+//   the full price. It answers for the attacked country and the attacked country for it, by the same standing order; the last stand is only for the
+//   attacked country, on those that attacked it. When the attacked country itself strikes first, its helper is free to go (endHelp in peace.ts);
 // - bombs only fall on the enemy of a war, from its first year of battle on, also when both armies stay at home, and at any distance;
 // - bombs built this year cannot start yet; each one needs a bomber that can fight, and is used up;
 // - retaliation: "send up to N bombs". It starts when the enemy sends bombs this year, even if none arrives. A country that also strikes by
@@ -22,6 +25,7 @@ import { levelOf } from './effects.ts';
 import { capacityUnitCost, minedKeys } from './extraction.ts';
 import { soldiersFor, totalPower, type Forces } from './force-terms.ts';
 import { placeKeys, skillKeys, splitAmount } from './ledger.ts';
+import { endHelp } from './peace.ts';
 import { basePrices } from './prices.ts';
 import { lastStand, strengthsOf } from './war-terms.ts';
 import { capitalKeys, forceKeys } from './world-turn1.ts';
@@ -61,8 +65,8 @@ export interface BombSide {
   c: CountryState;
   /** Forces that can fight this year. */
   units: Forces;
-  /** Bombs ordered to start, those built this year, and satellites that work. */
-  order: number;
+  /** Bombs ordered to start, by target; those built this year, and satellites that work. */
+  orders: Readonly<Record<string, number>>;
   built: number;
   satellites: number;
 }
@@ -73,35 +77,58 @@ export function onTheWay(from: BombSide, to: BombSide, bombs: number, s: Setting
   return strike(bombs, from.units.bombers * air(from, 1), to.units.airDefence * air(to, s.war.homeBonus), to.satellites, s);
 }
 
-/** Both sides' bombs of this year. Per side that sends any: one "atomicStrike" calculation, and one "atomicDamage" for the victim if one arrives. */
-export function bombsFall(state: GameState, sides: BombSide[]): void {
+/** All bombs of this year. `enemies` = the pairs that may hit each other; `helps` = [attacked country, its helper, the attacker]: both answer a
+ *  strike of that attacker on the other. Per country and target: one "atomicStrike" calculation, and one "atomicDamage" for the victim if one arrives. */
+export function bombsFall(state: GameState, sides: ReadonlyMap<string, BombSide>, enemies: readonly (readonly [string, string])[], helps: readonly (readonly [string, string, string])[] = []): void {
   const s = state.settings;
-  const can = sides.map((x) => usableBombs(x.c, x.built, x.units.bombers));
-  const ordered = sides.map((x, i) => Math.min(x.order, can[i]));
-  const sent = sides.map((x, i) => (ordered[1 - i] > 0 ? Math.max(ordered[i], Math.min(x.c.retaliation, can[i])) : ordered[i]));
-  if (sent[0] + sent[1] === 0) return;
-  const way = sides.map((x, i) => onTheWay(x, sides[1 - i], sent[i], s));
-  for (const i of [0, 1]) {
-    if (sent[i] === 0) continue;
-    const { c } = sides[i];
-    const [by, target] = [c.data.id, sides[1 - i].c.data.id];
-    const { shot, stopped, arrived } = way[i];
-    const bombersLost = Math.min(c.forces.bombers, Math.round(sent[i] * shot));
+  const foes = new Map<string, string[]>();
+  for (const [x, y] of enemies) for (const [me, other] of [[x, y], [y, x]]) if (!(foes.get(me) ?? []).includes(other)) foes.set(me, [...(foes.get(me) ?? []), other]);
+  const free = new Map<string, number>(); // bombs that can still start
+  const ordered = new Map<string, number>(); // by "<by>|<target>"
+  for (const [id, x] of sides) {
+    let left = usableBombs(x.c, x.built, x.units.bombers);
+    for (const target of foes.get(id) ?? []) {
+      const n = Math.min(x.orders[target] ?? 0, left);
+      left -= n;
+      ordered.set(`${id}|${target}`, n);
+    }
+    free.set(id, left);
+  }
+  if ([...ordered.values()].every((n) => n === 0)) return;
+  const struck = (by: string, target: string): boolean => (ordered.get(`${by}|${target}`) ?? 0) > 0;
+  const strikes: { by: string; target: string; sent: number; ordered: number; usable: number }[] = [];
+  for (const [id, x] of sides) {
+    const usable = usableBombs(x.c, x.built, x.units.bombers);
+    for (const target of foes.get(id) ?? []) {
+      const own = ordered.get(`${id}|${target}`) as number;
+      const answers = struck(target, id) || helps.some(([d, h, a]) => a === target && ((d === id && struck(a, h)) || (h === id && struck(a, d))));
+      const more = answers ? Math.min(free.get(id) as number, Math.max(0, Math.min(x.c.retaliation, usable) - own)) : 0;
+      free.set(id, (free.get(id) as number) - more);
+      if (own + more > 0) strikes.push({ by: id, target, sent: own + more, ordered: own, usable });
+    }
+  }
+  const done = strikes.map((x) => ({ ...x, ...onTheWay(sides.get(x.by) as BombSide, sides.get(x.target) as BombSide, x.sent, s), survival: x.ordered > 0 && lastStand(state, x.by, x.target) }));
+  for (const { by, target, sent, ordered: own, usable, shot, stopped, arrived, survival } of done) {
+    const { c, orders } = sides.get(by) as BombSide;
+    const bombersLost = Math.min(c.forces.bombers, Math.round(sent * shot));
     const key = `${state.turn}|${by}|${target}`;
-    const answer = ordered[i] === 0;
-    const survival = !answer && lastStand(state, by);
+    const answer = own === 0;
     const free = answer || survival;
+    const until = state.turn + s.atomicBombs.sanctionTurns - 1;
     const bombing: Bombing = { by, target, turn: state.turn, launched: 0, arrived, answer, survival }; // launched: 0 until the calculation sets it
     state.bombings[key] = bombing;
-    calculate(state, { rule: 'atomicStrike', section: '48', subject: by, inputs: { atomicBombs: c.atomicBombs, ordered: sides[i].order, retaliation: c.retaliation, usable: can[i] },
-      result: { sent: sent[i], arrived, shotDown: shot, stoppedBySatellites: stopped, bombersLost, answer: answer ? 1 : 0, survival: survival ? 1 : 0 }, note: `on ${target}`,
-      sets: [{ address: `world.bombings.${key}`, value: sent[i] }, { address: `${by}.atomicBombs`, value: c.atomicBombs - sent[i] },
-        ...(free ? [] : [{ address: `${by}.embargoUntil`, value: state.turn + s.atomicBombs.sanctionTurns - 1 }]),
+    calculate(state, { rule: 'atomicStrike', section: '48', subject: by, inputs: { atomicBombs: c.atomicBombs, ordered: orders[target] ?? 0, retaliation: c.retaliation, usable },
+      result: { sent, arrived, shotDown: shot, stoppedBySatellites: stopped, bombersLost, answer: answer ? 1 : 0, survival: survival ? 1 : 0 }, note: `on ${target}`,
+      sets: [{ address: `world.bombings.${key}`, value: sent }, { address: `${by}.atomicBombs`, value: c.atomicBombs - sent },
+        ...(free || c.embargoUntil === until ? [] : [{ address: `${by}.embargoUntil`, value: until }]),
         ...(free || c.uraniumBanSince > 0 ? [] : [{ address: `${by}.uraniumBanSince`, value: state.turn }]),
         ...(bombersLost > 0 ? [{ address: `${by}.forces.bombers`, value: c.forces.bombers - bombersLost }, { address: `${by}.military`, value: c.military - bombersLost }] : [])] });
   }
-  for (const i of [0, 1]) if (way[i].arrived > 0) damage(state, sides[1 - i].c, sides[i].c.data.id, way[i].arrived);
-  for (const i of [0, 1]) if (ordered[i] > 0 && !lastStand(state, sides[i].c.data.id)) endAlliancesOf(state, sides[i].c.data.id, `${sides[i].c.data.id} has used atomic bombs`);
+  for (const x of done) if (x.arrived > 0) damage(state, (sides.get(x.target) as BombSide).c, x.by, x.arrived);
+  for (const by of new Set(done.filter((x) => x.ordered > 0 && !x.survival).map((x) => x.by))) {
+    endAlliancesOf(state, by, `${by} has used atomic bombs`);
+    for (const w of Object.values(state.wars)) if (w.defender === by) endHelp(state, w, `${by} has used atomic bombs first`);
+  }
 }
 
 /** What the bombs that arrive destroy: the same share of every force, with its soldiers; of all workers outside farms and the army; of the

@@ -20,7 +20,7 @@ import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { countryOf } from './trade.ts';
-import { atWar } from './war-terms.ts';
+import { atWar, helperOf } from './war-terms.ts';
 
 /** One country's orders of a turn; other countries by id. */
 export interface SanctionOrder {
@@ -62,8 +62,8 @@ export function blocked(state: GameState, a: CountryState, b: CountryState): boo
 /** The pairs of countries that a sanction hits now, by pairKey. */
 export const sanctionedPairs = (state: GameState): Set<string> => new Set(Object.values(state.sanctions).map((x: Sanction) => pairKey(x.by, x.target)));
 
-/** The pairs at war with each other now, by pairKey. */
-export const warPairs = (state: GameState): Set<string> => new Set(Object.values(state.wars).map((w) => pairKey(w.attacker, w.defender)));
+/** The pairs at war with each other now, a helper and the attacker too, by pairKey. */
+export const warPairs = (state: GameState): Set<string> => new Set(Object.values(state.wars).flatMap((w) => [pairKey(w.attacker, w.defender), ...(helperOf(w) === '' ? [] : [pairKey(w.attacker, helperOf(w))])]));
 
 /** The pairs that cannot trade now, by pairKey. */
 export const blockedPairs = (state: GameState): Set<string> => {

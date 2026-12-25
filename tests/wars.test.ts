@@ -45,7 +45,7 @@ function atWarGame(a = 'peru', d = 'chile'): GameState {
   return g;
 }
 
-test('war: only from turn 11, only a neighbour, not an ally, a democracy needs happiness, one war at a time', () => {
+test('war: only from turn 11, only a neighbour, not an ally, a democracy needs happiness; a country leads one war of its own at a time, but others can attack it too', () => {
   const g = newGame(1);
   const why = (id: string, target: string): string => declareRefusal(g, id, target);
   g.turn = 10;
@@ -68,9 +68,11 @@ test('war: only from turn 11, only a neighbour, not an ally, a democracy needs h
   for (const system of ['singlePartyState', 'militaryRule', 'autocracy', 'aiTechnocracy'] as const) { peru.system = system; assert.equal(why('peru', 'chile'), '', system); }
   const before = calcSnapshot(g);
   g.countries.sort((x, y) => (x.data.id < y.data.id ? -1 : 1)); // the first in the list declares first
-  const done = declareStage(g, (id) => ({ chile: 'peru', bolivia: 'peru', peru: 'chile' })[id] ?? null);
-  assert.deepEqual(done.map((r) => [r.countryId, r.refusal]), [['bolivia', ''], ['chile', 'peru is already at war'], ['peru', 'peru is already at war']]);
-  assert.deepEqual(g.wars, { 'bolivia|peru': { attacker: 'bolivia', defender: 'peru', sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0 } });
+  const done = declareStage(g, (id) => ({ chile: 'peru', bolivia: 'peru', peru: 'chile', brazil: 'peru' })[id] ?? null);
+  assert.deepEqual(done.map((r) => [r.countryId, r.refusal]), [['bolivia', ''], ['brazil', ''], ['chile', ''], ['peru', 'it is already at war with chile']]);
+  assert.deepEqual(g.wars, Object.fromEntries(['bolivia', 'brazil', 'chile'].map((attacker) => [`${attacker}|peru`, { attacker, defender: 'peru', sinceTurn: 11, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0 }])));
+  assert.match(why('chile', 'bolivia'), /only 1 war of its own/);
+  assert.equal(why('peru', 'ecuador'), '', 'an attacked country can still declare one war');
   battleStage(g);
   assert.equal(g.calcLog.entries.filter((e) => e.rule === 'battle').length, 0, 'the first battle is a turn later');
   assert.deepEqual(checkCalcLog(before, g), []);
@@ -416,6 +418,6 @@ test('the report shows own numbers, the enemy\'s plan and the front, never the e
   assert.deepEqual([mine.wars[0].battle?.fought, mine.wars[0].declaredBy, mine.wars[0].sinceTurn], [{ ground: 9000, airDefence: 5 }, 'peru', 11]);
   const hidden = [4321, d.forces.ground, 4321 - d.forces.ground].flatMap((n) => [String(n), n.toLocaleString('en-US')]);
   for (const line of reportText(mine)) for (const n of hidden) assert.ok(!line.split(/[^\d,.]+/).includes(n), `${n} in: ${line}`);
-  assert.deepEqual(publicData(g, 'chile').wars, [{ with: 'peru', declaredBy: 'peru', sinceTurn: 11, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front) }]);
+  assert.deepEqual(publicData(g, 'chile').wars, [{ with: 'peru', declaredBy: 'peru', sinceTurn: 11, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), helper: '' }]);
   assert.deepEqual(publicData(g, 'france').wars, []);
 });

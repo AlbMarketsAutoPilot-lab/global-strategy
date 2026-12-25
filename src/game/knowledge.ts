@@ -12,8 +12,8 @@
 import type { AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
 import { soldiersOf } from './force-terms.ts';
-import type { GameState } from './state.ts';
-import { attackShares, planOf, type WarPlan } from './war-terms.ts';
+import type { GameState, War } from './state.ts';
+import { attackShares, firstDigit, frontsOf, helperOf, lastSplit, orderNumbers, planOf, ready, unitsAt, type WarPlan } from './war-terms.ts';
 import { departmentKeys, forceKeys, subBranchKeys, type CountryState, type DepartmentKey, type ForceKey, type SubBranchKey, type SystemKey } from './world-turn1.ts';
 
 export interface PublicData {
@@ -30,8 +30,10 @@ export interface PublicData {
   sanctions: string[];
   sanctionedBy: string[];
   tradeAgreements: string[];
-  /** Its wars: the share of itself and of the enemy that is lost now (1 = the capital). */
-  wars: { with: string; declaredBy: string; sinceTurn: number; ownLost: number; enemyLost: number }[];
+  /** Its wars: the share of itself and of the enemy that is lost now (1 = the capital), and who helps the attacked country ('' = nobody). */
+  wars: { with: string; declaredBy: string; sinceTurn: number; ownLost: number; enemyLost: number; helper: string }[];
+  /** The attacked allies that it helps, and against whom (step 9). */
+  helps: { country: string; against: string; sinceTurn: number }[];
   /** Every use of atomic bombs, for ever: on whom, when, how many started and arrived, and whether it only answered a strike of the same year or
    *  was the last stand of an attacked country with only its capital left. */
   /** Turns left, this one included, of the world's sanctions after atomic bombs. */
@@ -65,6 +67,8 @@ export interface SecretData {
   warPlan: WarPlan | null;
   /** The share of each force ordered to attack, only those below 1. */
   attack: Partial<Record<ForceKey, number>>;
+  /** With several fronts, or as a helper (step 9): by the key of the front (war-terms.ts) the share of the army there, and what the order says otherwise there. */
+  fronts: Record<string, { army?: number; plan?: WarPlan; attack?: Partial<Record<ForceKey, number>> }>;
 }
 
 export interface SpyReport extends SecretData {
@@ -95,6 +99,7 @@ export function secretNumbers(state: GameState, c: CountryState): Record<string,
     out.warPlan = c.warPlan;
     const shares = attackShares(state, c.data.id);
     for (const k of forceKeys) if (shares[k] < 1) out[`attack.${k}`] = shares[k];
+    for (const [k, n] of Object.entries(orderNumbers(state, c.data.id) ?? {})) if (k.startsWith('army.') || k.startsWith('plan.') || /^attack\..+\./.test(k)) out[`front.${k}`] = n;
   }
   return out;
 }
@@ -108,7 +113,16 @@ function secretData(n: Record<string, number>): SecretData {
   for (const k of forceKeys) forces[k] = n[`force.${k}`] ?? 0;
   const attack: SecretData['attack'] = {};
   for (const k of forceKeys) if (n[`attack.${k}`] !== undefined) attack[k] = n[`attack.${k}`];
-  return { nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, satellites: n.satellites ?? 0, atomicBombs: n.atomicBombs ?? 0, bombsStarted: n.bombsStarted ?? 0, retaliation: n.retaliation ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
+  const fronts: SecretData['fronts'] = {};
+  for (const [k, v] of Object.entries(n)) {
+    const [, what, key, force] = /^front\.(army|plan|attack)\.([^.]+)(?:\.(.+))?$/.exec(k) ?? [];
+    if (what === undefined) continue;
+    const f = (fronts[key] ??= {});
+    if (what === 'army') f.army = v;
+    else if (what === 'plan') f.plan = planOf(v) as WarPlan;
+    else (f.attack ??= {})[force as ForceKey] = v;
+  }
+  return { fronts, nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, satellites: n.satellites ?? 0, atomicBombs: n.atomicBombs ?? 0, bombsStarted: n.bombsStarted ?? 0, retaliation: n.retaliation ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
 }
 
 /** One attempt to spy, from its log entry; null for any other entry. */
@@ -187,7 +201,8 @@ export function publicData(state: GameState, id: string): PublicData {
     sanctionedBy: sanctions.filter((x) => x.target === id).map((x) => x.by),
     tradeAgreements: partners(state.agreements, id).filter(([, a]) => a.status === 2).map(([other]) => other),
     wars: Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => ({ with: w.attacker === id ? w.defender : w.attacker, declaredBy: w.attacker, sinceTurn: w.sinceTurn,
-      ownLost: Math.max(0, w.attacker === id ? -w.front : w.front), enemyLost: Math.max(0, w.attacker === id ? w.front : -w.front) })),
+      ownLost: Math.max(0, w.attacker === id ? -w.front : w.front), enemyLost: Math.max(0, w.attacker === id ? w.front : -w.front), helper: helperOf(w) })),
+    helps: Object.values(state.wars).filter((w) => helperOf(w) === id).map((w) => ({ country: w.defender, against: w.attacker, sinceTurn: w.sinceTurn })),
     embargo: Math.max(0, c.embargoUntil - state.turn + 1), uraniumBan: c.uraniumBanSince > 0,
     bombings: Object.values(state.bombings).filter((x) => x.by === id).map((x) => ({ on: x.target, turn: x.turn, sent: x.launched, arrived: x.arrived, answer: x.answer, survival: x.survival })),
     peaces: partners(state.peaces, id).map(([other, p]) => ({ with: other, payer: p.tribute === 1 ? p.first : null, left: p.left })),
@@ -196,9 +211,6 @@ export function publicData(state: GameState, id: string): PublicData {
 
 /** What a country sees of another one by satellite, now: its forces, satellites and atomic bombs, exact or rounded, and whose satellites see it. */
 export interface SatelliteView { by: string; exact: boolean; forces: Record<ForceKey, number>; satellites: number; atomicBombs: number }
-
-/** Rounded to its first digit: 6,240 → 6,000. */
-const firstDigit = (n: number): number => { if (n < 10) return n; const step = Number(`1e${String(Math.floor(n)).length - 1}`); return Math.round(n / step) * step; };
 
 /** What this many satellites see of a country: null = nothing. */
 export function sightOf(n: number, neighbour: boolean, s: GameState['settings']): 'rounded' | 'exact' | null {
@@ -228,15 +240,29 @@ export function satelliteView(state: GameState, viewer: string, target: string):
  *  that defended itself fought with everything, so what is missing was not there; of an attacker nobody knows what stayed at home (missing).
  *  Null = no battle last year. Nothing else of the enemy's own numbers is in it. */
 export function troopsSaw(state: GameState, viewer: string, enemy: string): Partial<Record<ForceKey, number>> | null {
+  const out: Partial<Record<ForceKey, number>> = {};
+  let met = false;
   const { entries } = state.calcLog;
   for (let i = entries.length - 1; i >= 0 && entries[i].turn >= state.turn - 1; i--) {
     const e = entries[i];
-    if (e.turn !== state.turn - 1 || e.rule !== 'battleLosses' || e.subject !== enemy || e.note !== `against ${viewer}`) continue;
-    const out: Partial<Record<ForceKey, number>> = {};
-    for (const k of forceKeys) if (e.inputs[k] !== undefined || e.inputs.attacks === 0) out[k] = firstDigit(e.inputs[k] ?? 0);
-    return out;
+    // Usually one battle; two when the enemy fights us in its own war and as a helper, or the other way round.
+    if (e.turn !== state.turn - 1 || e.rule !== 'battleLosses' || e.subject !== enemy || !(e.note as string).replace('against ', '').split(' and ').includes(viewer)) continue;
+    met = true;
+    for (const k of forceKeys) if (e.inputs[k] !== undefined || e.inputs.attacks === 0) out[k] = (out[k] ?? 0) + (e.inputs[k] ?? 0);
   }
-  return null;
+  for (const k of forceKeys) if (out[k] !== undefined) out[k] = firstDigit(out[k]);
+  return met ? out : null;
+}
+
+/** An attacked country and the one that helps it see each other's troops at their common front (step 9; owner, 25 December 2026), exactly and now;
+ *  nothing else is shared. Null = `viewer` has no partner in this war. */
+export function partnerTroops(state: GameState, viewer: string, war: War): { id: string; forces: Record<ForceKey, number> } | null {
+  const helper = helperOf(war);
+  if (helper === '' || (viewer !== helper && viewer !== war.defender)) return null;
+  const id = viewer === helper ? war.defender : helper;
+  const front = frontsOf(state, id).find((f) => f.war === war);
+  if (front === undefined) return null;
+  return { id, forces: unitsAt(state, id, ready(state, countryWith(state, id)), front, lastSplit(state, id)) };
 }
 
 /** All that `viewer` knows about `target` now: the public data, its valid report and what its satellites see, or null. A country knows itself in full. */

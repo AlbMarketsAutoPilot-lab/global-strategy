@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { askBombs, bombWarning } from '../src/page/bomb-warning.ts';
 import type { PlayerView } from '../src/page/messages.ts';
 
-const atomic = (survival: boolean): PlayerView['atomic'] => ({ survival, now: 3, goal: 3, problem: '', price: 1, upkeep: 1, researching: false, retaliation: 0,
+const atomic = (survival: boolean): PlayerView['atomic'] => ({ survival, survivalOn: [], now: 3, goal: 3, problem: '', price: 1, upkeep: 1, researching: false, retaliation: 0,
   penalty: { relation: 91, relationTurns: 32, happiness: 63, happinessTurns: 14, sanctionTurns: 12 } });
 
 test('a first use shows its whole price with the numbers of the settings', () => {
@@ -13,7 +13,8 @@ test('a first use shows its whole price with the numbers of the settings', () =>
   for (const part of ['trades with us for 12 years', 'foreign uranium', 'alliances end', '91 points, for 32 years', '63 points for 14 years', 'by diplomacy or by culture', 'strike back']) assert.ok(all.includes(part), part);
   assert.match(w.title, /France/);
   assert.match(w.question, /still sure/);
-  assert.match(w.after, /also strikes us first/);
+  assert.match(w.after, /Only an answer costs nothing/);
+  assert.ok(!all.includes('beside'));
 });
 
 test('the last stand has no price, but the question stays', () => {
@@ -22,6 +23,16 @@ test('the last stand has no price, but the question stays', () => {
   assert.equal(w.price.length, 1);
   assert.match(w.price[0], /strike back/);
   assert.match(w.question, /still sure/);
+});
+
+test('step 9: the partner of the target can strike back too, and our own helpers leave after a first use, not in the last stand', () => {
+  const others = { partners: ['Spain'], helpers: ['Italy'] };
+  const first = bombWarning(atomic(false), 'France', others).price.join('\n');
+  assert.match(first, /Spain fights beside France and can strike back too/);
+  assert.match(first, /alliances end\. Italy no longer helps us/);
+  const last = bombWarning(atomic(true), 'France', others).price;
+  assert.equal(last.length, 2);
+  assert.ok(!last.join().includes('Italy'));
 });
 
 test('only a yes orders the bombs', () => {

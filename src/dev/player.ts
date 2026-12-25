@@ -9,6 +9,7 @@
 //   It buys the help of a civil satellite if that adds more to its GDP than the price (step 5e-3).
 import type { BorderPolicy } from '../game/borders.ts';
 import type { ForceOrder } from '../game/forces.ts';
+import type { AllianceOrder } from '../game/alliances.ts';
 import { civilSubBranches, type ScienceOrder } from '../game/science.ts';
 import type { PeaceOrder } from '../game/peace.ts';
 import type { CountryState } from '../game/world-turn1.ts';
@@ -16,7 +17,7 @@ import type { SharingOrder } from '../game/sharing.ts';
 import type { SpyingOrder } from '../game/spying.ts';
 import { defenceEmergencies, type Emergency } from '../game/generals.ts';
 import type { GameState } from '../game/state.ts';
-import { landHolder, offerIn, ownWavesLost, planProblem, warOf, warPlans } from '../game/war-terms.ts';
+import { frontsOf, landHolder, offerIn, ownWavesLost, planProblem, warPlans } from '../game/war-terms.ts';
 import type { WarOrder } from '../game/wars.ts';
 import type { LoanPlan } from './loan-plan.ts';
 import type { TestOrders } from './planned-turn.ts';
@@ -24,6 +25,8 @@ import type { TestOrders } from './planned-turn.ts';
 /** What the person orders for the next turn; a missing part = no order. */
 export interface PlayerOrders {
   declare?: string;
+  /** Proposes a Military alliance to a country, or ends it (step 9). */
+  alliances?: AllianceOrder;
   war?: WarOrder;
   /** Share of the money for defence, 0 to 0.5. */
   defence?: number;
@@ -80,7 +83,7 @@ export function newEmergencies(state: GameState, player: Player): Emergency[] {
   const now: typeof before = {};
   const turn = state.turn - 1;
   const show = player.id === null ? [] : defenceEmergencies(state, player.id).filter((x) => {
-    const key = x.what === 'bombsStarted' || x.what === 'atomicBombs' ? `${x.what} ${x.about}` : x.what; // each country on its own
+    const key = x.what === 'bombsStarted' || x.what === 'atomicBombs' || x.what === 'declared' || x.what === 'allyAttacked' ? `${x.what} ${x.about}` : x.what; // each country on its own
     const last = before[key];
     const again = last === undefined || x.size >= 2 * last.size || turn - last.turn >= yearsBetweenQuestions;
     now[key] = again ? { turn, size: x.size } : last;
@@ -162,21 +165,25 @@ export function playerOrders(player: Player, armed: boolean, loans: LoanPlan | n
       note(results);
       for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${(s.countries.find((c) => c.data.id === r.countryId) as GameState['countries'][number]).data.name} does not buy what our satellites see`);
     },
-    war: (s) => (id) => (id === player.id ? player.orders.war ?? null : armed && warOf(s, id) !== null ? opponentPlan(s, id) : null),
+    war: (s) => (id) => (id === player.id ? player.orders.war ?? null : armed && frontsOf(s, id).some((f) => f.side < 2) ? opponentPlan(s, id) : null),
     afterWarOrders: (_s, results) => note(results),
     peace: (s) => (id) => {
-      const war = warOf(s, id);
-      if (id === player.id) return player.orders.peace ?? (war === null ? null : {});
-      if (!armed || war === null || offerIn(war) !== null) return null;
-      const to = war.attacker === id ? war.defender : war.attacker;
+      const wars = frontsOf(s, id).filter((f) => f.side < 2);
+      if (id === player.id) return player.orders.peace ?? (wars.length === 0 ? null : {});
+      if (!armed) return null;
       const weary = (s.countries.find((c) => c.data.id === id) as GameState['countries'][number]).warYears >= s.settings.war.weariness.slowYears;
-      const tribute = ownWavesLost(s, landHolder(war) === id && !weary ? to : id) >= wavesForTribute;
-      return tribute || weary ? { offer: [{ to, tribute }] } : null;
+      const offer = wars.filter((f) => offerIn(f.war) === null).flatMap(({ war, key: to }) => {
+        const tribute = ownWavesLost(s, landHolder(war) === id && !weary ? to : id) >= wavesForTribute;
+        return tribute || weary ? [{ to, tribute }] : [];
+      });
+      return offer.length > 0 ? { offer } : null;
     },
     afterPeace: (_s, results) => {
       note(results);
       for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${r.countryId} said no to peace`);
     },
+    // The other countries answer as without orders: they accept from a relation of 50.
+    ...(player.id === null ? {} : { alliances: () => (id: string) => mine(id, player.orders.alliances) }),
     declare: () => (id) => mine(id, player.orders.declare),
     afterDeclare: (_s, results) => note(results),
   };

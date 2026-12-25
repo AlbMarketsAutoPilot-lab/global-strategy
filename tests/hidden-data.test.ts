@@ -34,14 +34,14 @@ test('the page gets the enemy army only with a valid spy report, and nothing hid
   }
   assert.equal(w?.battle?.crossed, w?.front ? 'japan' : null);
   // Another viewer without reports knows neither army; nobody playing sees both.
-  assert.deepEqual(warViews(state, 'france')[0].armies, { attacker: null, defender: null });
+  assert.deepEqual(warViews(state, 'france')[0].armies, { attacker: null, defender: null, helper: null });
   assert.deepEqual(warViews(state)[0].armies.defender?.forces, hidden.forces);
 
   w = turn({ war: { plan: 'fastAttack', attack: { ground: 0.5, carriers: 0 } }, peace: {}, spying: { counterSpying: 0.1, 'korea': 0.9 } });
   if (w && w.front >= 0) assert.deepEqual([w.armies.attacker?.attacking?.ground, w.armies.attacker?.attacking?.carriers, w.armies.attacker?.attacking?.bombers], [Math.floor(seen.forces.ground / 2), 0, seen.forces.bombers]);
   const page = playerView(state, player);
   assert.deepEqual([page?.attackShares.ground, page?.attackShares.carriers, page?.attackShares.drones], [0.5, 0, 1]);
-  assert.ok(page?.attackNeeds && page.attackNeeds.oil === 5 * page.attackNeeds.food && page.war?.bySea);
+  assert.ok(page?.attackNeeds && page.attackNeeds.oil === 5 * page.attackNeeds.food && page.wars[0].bySea);
   assert.deepEqual([w?.armies.defender?.parts?.weariness, w?.armies.defender?.parts?.supplies], [null, null], 'a report says nothing about them');
   const report = countryViews(state, 'japan').find((c) => c.id === 'korea')?.report;
   assert.ok(w && report, 'the spies succeeded');

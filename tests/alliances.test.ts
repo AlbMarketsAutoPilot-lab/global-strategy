@@ -181,7 +181,7 @@ test('impossible orders are refused with a logged reason and change nothing', ()
   const cases: [string, AllianceOrder, RegExp][] = [
     ['spain', offer('spain'), /with itself/], ['spain', offer('atlantis'), /unknown country/], ['spain', offer('chile'), /only neighbours/],
     ['france', offer('germany', 'trade'), /the relation is 0, below 50/], ['spain', offer('portugal', 'trade'), /still open/], ['spain', offer('portugal'), /trade alliance is still open/],
-    ['spain', offer('france', 'military' as AllianceType), /unknown type/], ['spain', { accept: ['portugal'] }, /no open proposal/], ['france', { refuse: ['spain'] }, /no open proposal/],
+    ['spain', offer('france', 'cultural' as AllianceType), /unknown type/], ['spain', { accept: ['portugal'] }, /no open proposal/], ['france', { refuse: ['spain'] }, /no open proposal/],
     ['spain', { cancel: ['chile'] }, /no alliance or own proposal/], ['portugal', { cancel: ['spain'] }, /refused, not cancelled/],
   ];
   for (const [id, order, why] of cases) {

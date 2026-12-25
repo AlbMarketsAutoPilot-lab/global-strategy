@@ -2,7 +2,9 @@
 // gives only its bonus: Research adds settings.alliances.researchBonus to the research speed of both (science.ts); Trade (step 2) means
 // no transport cost between the two and first right to the other's surplus (trade.ts, foodmarket.ts), and settings.alliances.tradeBonus
 // more output of the trade sector and its demand limit (effects.ts, demand.ts); No spying (Phase 11 step 3) means that neither spies
-// on the other, and settings.alliances.counterSpyingBonus more counter-spying for both (spying.ts).
+// on the other, and settings.alliances.counterSpyingBonus more counter-spying for both (spying.ts); Military (Phase 12 step 9) means that each
+// must defend the other when it is attacked (declareStage in wars.ts), and settings.alliances.militaryBonus more points in a military science
+// for the one that is behind (science.ts).
 // Both must agree; only land or sea neighbours with a relation of startRelation or more; one alliance per pair and one of each type
 // per country; `turns` turns, renewable; either side can end it earlier; allies cannot sanction each other (sanctions.ts).
 // Here, in stage 6 after the sanctions and diplomacy, so after cancelling a country can sanction its ally from the next turn on.
@@ -108,7 +110,7 @@ const rules = { cancel: 'allianceCancel', refuse: 'allianceAnswer', accept: 'all
 const words = { cancel: 'cancelled', refuse: 'not accepted', accept: 'accepted', propose: 'proposed' } as const;
 
 /** Ends an alliance, a proposal or, with `onlyRenewal`, just the proposal to renew. One logged "allianceEnd" calculation. */
-function end(state: GameState, pair: string, why: string, onlyRenewal = false): void {
+export function end(state: GameState, pair: string, why: string, onlyRenewal = false): void {
   const [x, y] = pair.split('|');
   const a = state.alliances[pair];
   const what = onlyRenewal ? `renewal of the ${a.type} alliance` : a.status === 1 ? `proposal for a ${a.type} alliance` : `${a.type} alliance`;

@@ -167,7 +167,7 @@ test('war weariness: a year for the side on foreign land, at the border for the 
     const other = tired === 'peru' ? 'chile' : 'peru';
     Object.assign(get(g, tired), { warYears: 4.5 }); Object.assign(get(g, other), { warYears: 3 });
     get(g, 'brazil').warYears = 3; get(g, 'bolivia').warYears = 0.5;
-    g.wars['france|spain'] = { attacker: 'france', defender: 'spain', sinceTurn: 13, status: 1, front: 0, winner: 0, offer: 0 }; // declared this year
+    g.wars['france|spain'] = { attacker: 'france', defender: 'spain', sinceTurn: 13, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0 }; // declared this year
     get(g, 'france').warYears = 2;
     const before = calcSnapshot(g);
     battleStage(g);
@@ -407,7 +407,7 @@ test('every lost wave closes 10% of every sector; nobody is unemployed for it; i
   const base = game.state;
   const run = (front: number, id: string): CountryState => {
     const g = structuredClone(base);
-    g.wars['peru|chile'] = { attacker: 'peru', defender: 'chile', sinceTurn: 5, status: 1, front, winner: 0, offer: 0 };
+    g.wars['peru|chile'] = { attacker: 'peru', defender: 'chile', sinceTurn: 5, status: 1, front, winner: 0, offer: 0, helper: '', helping: 0 };
     const c = get(g, id);
     for (const r of resourceKeys) if (r !== 'farmlandHa' && r !== 'waterKm3') c.stocks[r] += 1e8; // short of nothing, so that every sector loses exactly the share
     economyStage(g);

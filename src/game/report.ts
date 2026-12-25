@@ -102,6 +102,12 @@ export interface YearlyReport {
 /** One war in a country's yearly report. The enemy's forces and losses are not in it: only spies see them. */
 export interface WarReport {
   enemy: string;
+  /** The attacked country that we help (step 9), or ''. Then the front is that of its land, and only it makes peace. */
+  helps: string;
+  /** Who helps the attacked country, or did when the help ended this year; ''. */
+  helper: string;
+  /** The troops of our partner beside ours in this year's battle; null = no partner or no battle. */
+  partner: { fought: Record<string, number>; lost: Record<string, number>; dead: number } | null;
   declaredBy: string;
   sinceTurn: number;
   /** Both armies stayed at home this year. */
@@ -190,20 +196,31 @@ function loanAddresses(state: GameState, id: string): string[] {
   return [...keys].filter((k) => k.split('|').some((x) => x === id || heirOf(state, x) === id)).sort().flatMap((k) => [`world.loans.${k}`, ...['owed', 'interest', 'missed'].map((what) => `world.loans.${k}.${what}`)]);
 }
 
-interface PastWar { attacker: string; defender: string; sinceTurn: number; endTurn: number; front: number; end: string }
+interface PastWar { attacker: string; defender: string; helper: string; sinceTurn: number; endTurn: number; front: number; end: string }
 
-/** This country's wars, those of the log that are over too: endTurn 0 = it goes on; front = the last one before the peace; end = the peace. */
+/** This country's wars, those of the log that are over too, and those in which it helps: endTurn 0 = it goes on; front = the last one before the peace; end
+ *  = the peace, or why the help ended. */
 function warsOf(state: GameState, id: string): PastWar[] {
   const out: PastWar[] = [];
+  const helped = new Map<string, { helper: string; turn: number }>(); // by war, the last help that ended
   for (const e of state.calcLog.entries) {
+    if (e.rule === 'helpEnds') {
+      const key = (e.changes.find((x) => x.address.endsWith('.helping')) as { address: string }).address.split('.')[2];
+      const [attacker, defender] = key.split('|');
+      helped.set(key, { helper: e.subject, turn: e.turn });
+      if (e.subject === id) out.push({ attacker, defender, helper: id, sinceTurn: e.inputs.sinceTurn, endTurn: e.turn, front: e.inputs.front, end: (e.note as string).split(': ').slice(1).join(': ') });
+    }
     if (e.rule !== 'peace' && e.rule !== conquestRule) continue;
-    const war = e.changes.find((x) => /^world\.wars\.[^.]+$/.test(x.address));
-    if (war === undefined) continue; // absorbed in peace
-    const [attacker, defender] = war.address.slice('world.wars.'.length).split('|');
-    out.push({ attacker, defender, sinceTurn: e.inputs.sinceTurn, endTurn: e.turn, front: e.inputs.front, end: (e.note as string).split(': ').slice(1).join(': ') });
+    for (const { address } of e.changes) { // a conquest ends all wars of the loser; none if it was absorbed in peace
+      if (!/^world\.wars\.[^.]+$/.test(address)) continue;
+      const key = address.slice('world.wars.'.length);
+      const [attacker, defender] = key.split('|');
+      const help = helped.get(key);
+      out.push({ attacker, defender, helper: help?.turn === e.turn ? help.helper : '', sinceTurn: e.inputs[`sinceTurn.${key}`] ?? e.inputs.sinceTurn, endTurn: e.turn, front: e.inputs[`front.${key}`] ?? e.inputs.front, end: (e.note as string).split(': ').slice(1).join(': ') });
+    }
   }
-  for (const w of Object.values(state.wars)) out.push({ attacker: w.attacker, defender: w.defender, sinceTurn: w.sinceTurn, endTurn: 0, front: w.front, end: '' });
-  return out.filter((w) => w.attacker === id || w.defender === id);
+  for (const w of Object.values(state.wars)) out.push({ attacker: w.attacker, defender: w.defender, helper: w.helper, sinceTurn: w.sinceTurn, endTurn: 0, front: w.front, end: '' });
+  return out.filter((w) => w.attacker === id || w.defender === id || (w.helper === id && (w.endTurn > 0 || state.wars[`${w.attacker}|${w.defender}`]?.helping === 1)));
 }
 
 /** The values of every war of this country, and of every peace, those that are over too. */
@@ -347,26 +364,31 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     const over = w.endTurn === turn;
     const last = over ? w.front : end[`world.wars.${key}.front`];
     const attacks = w.attacker === countryId;
+    const helps = w.helper === countryId;
     const enemy = attacks ? w.defender : w.attacker;
     const front = attacks ? -last : last; // above 0: own land lost
     const all = [...entryById.values()];
     const public_ = all.find((e) => e.rule === 'battle' && (e.note ?? '').split(':')[0] === `${w.attacker} and ${w.defender}`);
-    const own = all.find((e) => e.rule === 'battleLosses' && e.subject === countryId && e.note === `against ${enemy}`);
+    // Of the two of a side: an attacker's note can name the helper too, and a helper can have a war of its own with the same enemy.
+    const losses = (id: string, by: string, helping: boolean) => all.find((e) => e.rule === 'battleLosses' && e.subject === id && `${e.note} and `.startsWith(`against ${by} and `) && (e.inputs.helper === 1) === helping);
+    const own = losses(countryId, enemy, helps);
+    const help = attacks || w.helper === '' ? undefined : helps ? losses(w.defender, enemy, false) : losses(w.helper, enemy, true);
     let battle: WarReport['battle'] = null;
+    let partner: WarReport['partner'] = null;
     if (public_ !== undefined && own !== undefined) {
       const plans = [planOf(public_.inputs.attackerPlan), planOf(public_.inputs.defenderPlan)] as WarPlan[];
       battle = { ownPlan: plans[attacks ? 0 : 1], enemyPlan: plans[attacks ? 1 : 0], fought: {}, lost: {}, dead: own.result.dead, won: public_.result.winner === 0 ? null : (public_.result.winner === 1) === attacks, attacked: own.inputs.attacks === 1, morale: own.inputs.morale,
         parts: { science: own.inputs.moraleScience, happiness: own.inputs.moraleHappiness, victory: own.inputs.moraleVictory, weariness: own.inputs.moraleWeariness, supplies: own.inputs.moraleSupplies },
         crossed: public_.inputs.abroad === (attacks ? 1 : 2) ? { ground: own.result.landed, planes: own.result.planes } : null };
-      for (const k of forceKeys) {
-        if (own.inputs[k] > 0) battle.fought[k] = own.inputs[k];
-        if (own.result[`${k}Lost`] > 0) battle.lost[k] = own.result[`${k}Lost`];
-      }
+      const troops = (e: typeof own, what: 'fought' | 'lost') => Object.fromEntries(forceKeys.map((k): [string, number] => [k, (what === 'fought' ? e.inputs[k] : e.result[`${k}Lost`]) ?? 0]).filter(([, n]) => n > 0));
+      battle.fought = troops(own, 'fought');
+      battle.lost = troops(own, 'lost');
+      if (help !== undefined) partner = { fought: troops(help, 'fought'), lost: troops(help, 'lost'), dead: help.result.dead };
     }
     const raid = (on: string, by: string) => all.find((e) => e.rule === 'bombingDamage' && e.subject === on && e.note === `by ${by}`)?.result;
-    const [here, there] = [raid(countryId, enemy), raid(enemy, countryId)];
+    const [here, there] = [raid(countryId, enemy), raid(enemy, helps ? w.defender : countryId)];
     const quiet = all.some((e) => e.rule === 'quietYear' && (e.note ?? '').split(':')[0] === `${w.attacker} and ${w.defender}`);
-    wars.push({ enemy, quiet, bombed: { own: here?.share ?? 0, ownWorth: here?.destroyed ?? 0, enemy: there?.share ?? 0, enemyWorth: there?.destroyed ?? 0 }, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0,
+    wars.push({ enemy, helps: helps ? w.defender : '', helper: over || state.wars[key]?.helping === 1 || help !== undefined ? w.helper : '', partner, quiet, bombed: { own: here?.share ?? 0, ownWorth: here?.destroyed ?? 0, enemy: there?.share ?? 0, enemyWorth: there?.destroyed ?? 0 }, declaredBy: w.attacker, sinceTurn: w.sinceTurn, battle, ownLost: Math.max(0, front), enemyLost: Math.max(0, -front), ownWaves: front > 0 ? wavesLost(front) : 0, enemyWaves: front < 0 ? wavesLost(front) : 0,
       offer: offerIn({ attacker: w.attacker, defender: w.defender, offer: end[`world.wars.${key}.offer`] }), end: over ? w.end : '' });
   }
   const peaces: PeaceReport[] = [];
@@ -547,15 +569,18 @@ export function reportText(r: YearlyReport): string[] {
   if (r.oilForAttack.bought + r.oilForAttack.missing > 0) lines.push(`oil bought for next year's attack: ${num(r.oilForAttack.bought)}; not found or not paid: ${num(r.oilForAttack.missing)}`);
   for (const w of r.wars) {
     if (w.quiet) lines.push(`war with ${w.enemy}: both armies stayed at home, no battle`);
-    lines.push(`war with ${w.enemy}, declared by ${w.declaredBy} in year ${w.sinceTurn}: ${w.ownWaves} of our waves and ${w.enemyWaves} of theirs are lost (${Math.round(w.ownLost * 100)}% and ${Math.round(w.enemyLost * 100)}% of the country)`);
+    if (w.helps !== '') lines.push(`we help ${w.helps} against ${w.enemy}, who attacked it in year ${w.sinceTurn}: ${Math.round(w.ownLost * 100)}% of its country and ${Math.round(w.enemyLost * 100)}% of the attacker's is lost`);
+    else lines.push(`war with ${w.enemy}${w.helper === '' ? '' : w.declaredBy === w.enemy ? `, ${w.helper} helps us` : `, whom ${w.helper} helps`}, declared by ${w.declaredBy} in year ${w.sinceTurn}: ${w.ownWaves} of our waves and ${w.enemyWaves} of theirs are lost (${Math.round(w.ownLost * 100)}% and ${Math.round(w.enemyLost * 100)}% of the country)`);
     const b = w.battle;
     if (b !== null) lines.push(`  battle ${b.won === null ? 'without a winner' : b.won ? 'won' : 'lost'}: our plan ${b.ownPlan}, theirs ${b.enemyPlan}; fought with ${namedNumbers(b.fought)}${b.crossed === null ? '' : `; across the sea came ${num(b.crossed.ground)} ground forces and ${num(b.crossed.planes)} bombers and drones`}; lost ${namedNumbers(b.lost)} and ${num(b.dead)} soldiers`);
     if (b !== null) lines.push(`  we ${b.attacked ? 'attacked' : 'defended'}; morale ${whole(b.morale)}: ${Object.entries(b.parts).filter(([, n]) => n !== 0).map(([k, n]) => `${k} ${percent(n)}`).join(', ') || 'nothing changes it'}`);
+    if (w.partner !== null) lines.push(`  beside us fought ${w.helps === '' ? w.helper : w.helps} with ${namedNumbers(w.partner.fought)}; it lost ${namedNumbers(w.partner.lost)} and ${num(w.partner.dead)} soldiers`);
     if (w.bombed.own > 0) lines.push(`  enemy bombers destroyed ${(w.bombed.own * 100).toFixed(1)}% of our machines, mines and infrastructure, worth ${num(w.bombed.ownWorth)}`);
     if (w.bombed.enemy > 0) lines.push(`  our bombers destroyed ${(w.bombed.enemy * 100).toFixed(1)}% of theirs, worth ${num(w.bombed.enemyWorth)}`);
     if (w.offer !== null) lines.push(`  ${w.offer.by} offers peace: ${w.offer.payer === null ? 'nobody pays' : `${w.offer.payer} pays tribute`}`);
-    if (w.end !== '') lines.push(w.ownLost === 1 || w.enemyLost === 1 ? `  the war is over: ${w.end}` : `  peace: ${w.end}; all waves go back`);
-    if (w.ownLost === 1) lines.push('  our capital is lost');
+    if (w.end !== '' && w.helps !== '') lines.push(`  our help is over: ${w.end}`);
+    else if (w.end !== '') lines.push(w.ownLost === 1 || w.enemyLost === 1 ? `  the war is over: ${w.end}` : `  peace: ${w.end}; all waves go back`);
+    if (w.ownLost === 1) lines.push(w.helps === '' ? '  our capital is lost' : `  the capital of ${w.helps} is lost`);
     if (w.enemyLost === 1) lines.push('  the enemy\'s capital is lost');
   }
   if (r.quality.factor !== 1) lines.push(`quality of life: output per worker ${signed(Math.round((r.quality.factor - 1) * 10_000) / 100)}% outside farms, mines and power plants, ${signed(Math.round(r.quality.points * 100) / 100)} happiness`);

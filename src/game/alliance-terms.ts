@@ -2,8 +2,7 @@
 // trade and sanctions need it too. It imports only types.
 import type { Alliance, GameState } from './state.ts';
 
-/** Types built so far. Military comes in Phase 12. */
-export const allianceTypes = ['research', 'trade', 'noSpying'] as const;
+export const allianceTypes = ['research', 'trade', 'noSpying', 'military'] as const;
 export type AllianceType = (typeof allianceTypes)[number];
 
 /** The alliance in force between two countries, or null; an open proposal is none. */
@@ -28,6 +27,16 @@ export function allianceResearchBonus(state: GameState, id: string): number {
   if (allyOf(state, id, 'research') === null) return 0;
   const bonus: number = state.settings.alliances.researchBonus;
   if (!(Number.isFinite(bonus) && bonus >= 0)) throw new Error(`alliances.researchBonus must be 0 or more: ${bonus}`);
+  return bonus;
+}
+
+/** What a Military alliance adds to the points that a country spends on a military science in which its ally is `ahead` (step 9; section 22): 0
+ *  without an ally or when it is not. */
+export function allianceMilitaryBonus(state: GameState, id: string, ahead: (ally: string) => boolean): number {
+  const ally = allyOf(state, id, 'military');
+  if (ally === null || !ahead(ally)) return 0;
+  const bonus: number = state.settings.alliances.militaryBonus;
+  if (!(Number.isFinite(bonus) && bonus >= 0)) throw new Error(`alliances.militaryBonus must be 0 or more: ${bonus}`);
   return bonus;
 }
 

@@ -393,7 +393,7 @@ test('the report and the Minister of Defence: what fell, what we could send, wha
 
 test('without bombers or bombs on either side nothing is written', () => {
   const g = atWar(0, 0);
-  bombsFall(g, ['peru', 'chile'].map((id) => ({ c: get(g, id), units: get(g, id).forces, order: 2, built: 0, satellites: 0 })));
+  bombsFall(g, new Map(['peru', 'chile'].map((id, i, all) => [id, { c: get(g, id), units: get(g, id).forces, orders: { [all[1 - i]]: 2 }, built: 0, satellites: 0 }])), [['peru', 'chile']]);
   assert.deepEqual([g.bombings, entries(g, 'atomicStrike')], [{}, []]);
 });
 

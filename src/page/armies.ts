@@ -65,8 +65,10 @@ function text(t: string, x: number, y: number, more: Record<string, string | num
 
 // ---- Markers ----
 
-interface Tag { id: string; name: string; colour: string; army: ArmyView | null; at: Point }
-export interface Marker { bySea: boolean; small: boolean; front: Point; tags: Tag[] }
+/** `armies` = its own, and that of the country that helps it (step 9); null = not known. */
+interface Tag { id: string; name: string; colour: string; armies: (ArmyView | null)[]; at: Point }
+/** `war` = "<attacker>|<defender>". */
+export interface Marker { war: string; bySea: boolean; small: boolean; front: Point; tags: Tag[] }
 const sizeOf = (m: Pick<Marker, 'bySea' | 'small'>): [number, number] => (m.small ? [64, 36] : [122, 68]);
 
 const extents = new Map<string, number>();
@@ -85,12 +87,16 @@ function extentOf(id: string): number {
 export const nearest = (x: number, id: string, enemy: string, to: number): number =>
   shifts(id, enemy).map((dx) => x + dx).reduce((best, n) => (Math.abs(n - to) < Math.abs(best - to) ? n : best));
 
+/** Whether this side of a war has the colour of the own one: that of the played country and its partner; in a war of others the attacked one. */
+export const onOwnSide = (w: Pick<WarView, 'attacker' | 'defender' | 'helper'>, id: string, me: string | null): boolean =>
+  (me !== null && w.attacker === me ? id === me : id === w.defender);
+
 /** Where the markers of a war stand: on both sides of the front, never over each other. */
 export function markerOf(w: WarView, me: string | null, nameOf: (id: string) => string, shown: Shown): Marker {
   const pixel = shown.w / Math.max(1, shown.screen);
   const [invaded, other] = w.front >= 0 ? [w.defender, w.attacker] : [w.attacker, w.defender];
   const front = wavesOf(invaded, other).front(Math.abs(w.front));
-  const m = { bySea: w.bySea, small: shown.screen < narrowMap || extentOf(invaded) / pixel < smallCountry };
+  const m = { war: `${w.attacker}|${w.defender}`, bySea: w.bySea, small: shown.screen < narrowMap || extentOf(invaded) / pixel < smallCountry };
   const [width, height] = sizeOf(m).map((n) => n * pixel);
   const [dx, dy] = [nearest(capitals[invaded].x, invaded, other, front[0]) - nearest(capitals[other].x, other, invaded, front[0]), capitals[invaded].y - capitals[other].y];
   const long = Math.hypot(dx, dy) || 1;
@@ -103,10 +109,26 @@ export function markerOf(w: WarView, me: string | null, nameOf: (id: string) => 
   const [mx, my] = [into(front[0], Math.abs(ux) * away + width / 2 + 3 * pixel, box.x, box.w), into(front[1], Math.abs(uy) * away + height / 2 + 3 * pixel, box.y, box.h)];
   const tags = ([['attacker', w.attacker], ['defender', w.defender]] as const).map(([side, id]): Tag => {
     const way = id === invaded ? away : -away;
-    const own = me === w.attacker || me === w.defender ? id === me : side === 'defender';
-    return { id, name: nameOf(id), colour: own ? armyColours.own : armyColours.enemy, army: w.armies[side], at: [front[0] + ux * way + mx, front[1] + uy * way + my] };
+    const helped = side === 'defender' && w.helper !== '';
+    return { id, name: helped ? `${nameOf(id)} + ${nameOf(w.helper)}` : nameOf(id), colour: onOwnSide(w, id, me) ? armyColours.own : armyColours.enemy, armies: [w.armies[side], ...(helped ? [w.armies.helper] : [])], at: [front[0] + ux * way + mx, front[1] + uy * way + my] };
   });
   return { ...m, front, tags };
+}
+
+/** Markers of different wars that would cover each other: a later one gives way, both its armies together, by the shortest of a few steps to the side.
+ *  The front stays where it is, so the lines to it get longer. The first ones do not move. */
+export function apart(markers: readonly Marker[], pixel: number): Marker[] {
+  const out: Marker[] = [];
+  const free = (m: Marker): boolean => out.every((o) => boxesOf(o, pixel).every((a) => boxesOf(m, pixel).every((b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3])));
+  for (const m of markers) {
+    let place = m;
+    for (let far = 1; !free(place) && far <= 40; far++) for (let i = 0; i < 16 && !free(place); i++) {
+      const [dx, dy] = [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)].map((x) => x * far * 12 * pixel);
+      place = { ...m, tags: m.tags.map((t) => ({ ...t, at: [t.at[0] + dx, t.at[1] + dy] as const })) };
+    }
+    out.push(place);
+  }
+  return out;
 }
 
 /** What a marker covers of the map: left, top, right, bottom. */
@@ -118,14 +140,21 @@ export function boxesOf(m: Marker, pixel: number): [number, number, number, numb
 function drawTag(t: Tag, m: Marker): SVGGElement {
   const [w, h] = sizeOf(m);
   const [left, top] = [-w / 2, -h / 2];
-  const { army, colour } = t;
-  const stars = army === null ? 0 : starsOf(army, m.bySea);
-  const about = army?.sight === 'rounded' ? '~' : '';
-  const amount = (n: number): string => `${n > 0 ? about : ''}${brief(n)}`;
-  const g = make('g', { 'data-army': t.id, role: 'button', tabindex: 0, 'aria-label': `Army of ${t.name}` }, make('rect', { x: left, y: top, width: w, height: h, rx: 7, fill: '#fff', stroke: colour, 'stroke-width': 2.5 }));
+  const { colour } = t;
+  const known = t.armies.filter((a) => a !== null);
+  const stars = t.armies[0] === null ? 0 : starsOf(t.armies[0], m.bySea);
+  const about = known.some((a) => a.sight === 'rounded') ? '~' : '';
+  // Both partners together; "+?" = nobody has seen the army of one of them.
+  const amount = (of: (a: ArmyView) => number): string => {
+    if (known.length === 0) return '?';
+    const n = known.reduce((sum, a) => sum + of(a), 0);
+    return `${n > 0 ? about : ''}${brief(n)}${known.length < t.armies.length ? '+?' : ''}`;
+  };
+  const armOf = (a: ArmyView, arm: Arm): number => new Map(armsOf(a, true)).get(arm) as number;
+  const g = make('g', { 'data-army': `${m.war}#${t.id}`, role: 'button', tabindex: 0, 'aria-label': `Army of ${t.name}` }, make('rect', { x: left, y: top, width: w, height: h, rx: 7, fill: '#fff', stroke: colour, 'stroke-width': 2.5 }));
   if (m.small) {
     const down = stars > 0 ? 18 : 22;
-    g.append(make('g', { transform: `translate(${left + 4} ${top + down - 15}) scale(0.88)` }, icons.all()), text(army === null ? '?' : amount(armsOf(army, m.bySea).reduce((n, [, x]) => n + x, 0)), left + 28, top + down));
+    g.append(make('g', { transform: `translate(${left + 4} ${top + down - 15}) scale(0.88)` }, icons.all()), text(amount((a) => armsOf(a, m.bySea).reduce((n, [, x]) => n + x, 0)), left + 28, top + down));
     for (let i = 0; i < stars; i++) g.append(star((i - (stars - 1) / 2) * 9, h / 2 - 7, 4.4));
     return g;
   }
@@ -134,9 +163,8 @@ function drawTag(t: Tag, m: Marker): SVGGElement {
   const room = w - 16 - 10 * stars;
   g.append(text(t.name, left + 7, top + 12.5, { 'font-size': 11, fill: '#fff', ...(t.name.length * 6.6 > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {}) }));
   for (let i = 0; i < stars; i++) g.append(star(w / 2 - 10 - 10 * i, top + 8.8, 5));
-  const counts = army === null ? null : new Map(armsOf(army, true));
-  const fields: [Field, string][] = (['land', 'air', 'sea'] as const).map((arm) => [arm, arm === 'sea' && !m.bySea ? '–' : counts === null ? '?' : amount(counts.get(arm) as number)]);
-  fields.push(['space', army === null ? '?' : amount(army.satellites)]);
+  const fields: [Field, string][] = (['land', 'air', 'sea'] as const).map((arm) => [arm, arm === 'sea' && !m.bySea ? '–' : amount((a) => armOf(a, arm))]);
+  fields.push(['space', amount((a) => a.satellites)]);
   fields.forEach(([field, shown], i) => {
     const [x, y] = [left + 5 + (i % 2) * 59, top + 20 + Math.floor(i / 2) * 23];
     const grey = field === 'sea' && !m.bySea;
