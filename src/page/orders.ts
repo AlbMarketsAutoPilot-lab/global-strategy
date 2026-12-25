@@ -5,6 +5,7 @@ import type { ForceOrder } from '../game/forces.ts';
 import type { WarPlan } from '../game/war-terms.ts';
 import type { WarOrder } from '../game/wars.ts';
 import type { ForceKey } from '../game/world-turn1.ts';
+import { askBombs } from './bomb-warning.ts';
 import type { PlayerView } from './messages.ts';
 import { ministry } from './ministry.ts';
 import { heading, percent, plain, short, table, words } from './text.ts';
@@ -171,6 +172,17 @@ function peaceButtons(p: PlayerView): HTMLElement[] {
   return out;
 }
 
+/** How many bombs fall: the first bombs of an order wait for the yes of the person (bomb-warning.ts), and only when the whole number is typed. */
+function bombInput(p: PlayerView, enemy: string, order: (bombs: number) => void): HTMLInputElement {
+  const i = numberInput(waiting.war?.bombs ?? 0, p.atomic.now, () => {});
+  i.onchange = () => {
+    const n = Math.round(Math.min(p.atomic.now, Math.max(0, Number(i.value) || 0)));
+    if (n > 0 && !waiting.war?.bombs) askBombs(p.atomic, nameOf(enemy), () => order(n), redraw);
+    else { order(n); redraw(); }
+  };
+  return i;
+}
+
 function warPlan(p: PlayerView): HTMLElement[] {
   if (p.war === null) return [];
   const attack = { ...p.attackShares, ...waiting.war?.attack };
@@ -205,8 +217,8 @@ function warPlan(p: PlayerView): HTMLElement[] {
     ...(needs ? [hint(`If all attack, next year needs ${short(needs.food)} more food and ${short(needs.oil)} oil; ${short(needs.oilInStock)} oil is in stock. The defence department buys oil a year ahead.`)] : []),
     field('Missiles for the bombers', tick(waiting.war?.missiles === true, p.missiles, (missiles) => set({ missiles }))), ...problems,
     ...(p.satellites.now > 0 ? [field(`Satellites that attack enemy satellites, of ${p.satellites.now} (each is used up)`, numberInput(waiting.war?.spaceAttack ?? 0, p.satellites.now, (n) => set({ spaceAttack: Math.round(n) })))] : []),
-    ...(p.atomic.now > 0 ? [field(`Atomic bombs on the enemy, of ${p.atomic.now} (each needs a bomber)`, numberInput(waiting.war?.bombs ?? 0, p.atomic.now, (n) => set({ bombs: Math.round(n) }))),
-      hint(p.atomic.survival ? 'Only our capital is left: this year we can use them without any penalty.' : `Using them first costs ${p.atomic.penalty.relation} points in the relation target with everybody for ${p.atomic.penalty.relationTurns} years, ${p.atomic.penalty.happiness} happiness for ${p.atomic.penalty.happinessTurns} years, all trade for ${p.atomic.penalty.sanctionTurns} years, foreign uranium for ever, all our alliances and the Diplomacy victory. An answer to a strike costs nothing.`)] : [])];
+    ...(p.atomic.now > 0 ? [field(`Atomic bombs on the enemy, of ${p.atomic.now} (each needs a bomber)`, bombInput(p, p.war.enemy, (bombs) => set({ bombs }))),
+      hint(p.atomic.survival ? 'Only our capital is left: this year we can use them without any penalty.' : `Using them first costs ${p.atomic.penalty.relation} points in the relation target with everybody for ${p.atomic.penalty.relationTurns} years, ${p.atomic.penalty.happiness} happiness for ${p.atomic.penalty.happinessTurns} years, all trade for ${p.atomic.penalty.sanctionTurns} years, foreign uranium for ever, all our alliances and the Diplomacy and Culture victories. An answer to a strike costs nothing.`)] : [])];
 }
 
 function atomicBombs(p: PlayerView): HTMLElement[] {
