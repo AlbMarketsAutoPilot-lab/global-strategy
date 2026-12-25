@@ -358,7 +358,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 8 | Atomic bombs | 47 to 49 | price, damage, penalties | high | Done |
 | 9 | Military alliance, duty to defend, several enemies | 21 to 23, 48 | research bonus | high | Done |
 | 9b | One attacker at a time; a failed attacker loses morale, the defender learns (added by the owner, 25 December 2026) | 23, 45, 48 | morale, levels | high | Done |
-| 9c | Allies support an attack (added by the owner, 25 December 2026) | 22, 23, 48, 49 | — | high | |
+| 9c | Allies support an attack (added by the owner, 25 December 2026) | 22, 23, 48, 49 | — | high | Done |
 | 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | |
 | 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | |
 | 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | |
@@ -741,7 +741,38 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Not measured: the +1 level, because the robots research no military science, so nobody was ahead.
 - Recommended: keep 1 attacker, 10 points, 10 years and 1 level. Look again in Phase 13, when the AI decides about peace.
 
-**Step 9c (rules agreed by the owner, 25 December 2026; not built).** Allies support an attack; the rules are in section 48 ("Allies in an attack"). The attacker asks its Military ally BEFORE it declares the war and knows the answer before it decides. A no ends only the Military alliance and never blocks the attacker. Spies can find out the question (owner). Still to propose: in which report the spies' country sees it, when a yes lapses if no war follows, supplies and morale of the supporting ally, bombs, and what happens if the ally is at war itself. Trial: do two strong allies swallow small countries faster?
+**Step 9c (built):** `src/game/war-questions.ts` (`questionStage`, stage 6 after the peace offers and before the declarations) and `question-terms.ts` (`allyToAsk`, `hasYes`, `friends`, `waitsForAlly`; only reads); no new setting. State: `state.warQuestions` by `<asker>|<ally>` (1 = asked, 2 = yes, 3 = no, kept one year) and `War.supporter` (never changes) and `supporting` (1 = it fights now); always ask `supporterOf(w)`. Rules in section 48 ("Allies in an attack"). Owner, 25 December 2026:
+- **No war before the answer is known.** A country with a Military ally asks in one year and can declare from the next year on. A country without own orders answers at once: yes if its relation with the asker is better than with the target (behaviour, no rule; the AI replaces it).
+- **A yes lasts for the whole war; both win or lose together.** So both get the 10 points less morale (`war-results.ts`), but the attacked country learns only from the one that declared.
+- ★ One question at a time; a new one replaces an older yes. A yes ends when it can no longer count (alliance over, war or peace with the target, ally and target became friends).
+- `Front.side` 3 = fights beside the attacker, key `<attacker>|<defender>`; `sidesOf(w)` gives both sides, `pairsOf(w)` all pairs that are enemies. Everything of a helper holds for it: at least half of the army, own supplies, science and morale; it goes home only if its own army gives up. The attacker's plan is its plan, and it attacks whenever the attacker does.
+- ★ A last stand allows strikes on both attackers. ★ A first strike by the attacker does not send its ally home.
+- Changed with it: an attack on a friend of the own military ally no longer ends the Military alliance (the ally is just not asked); alliances of other types still end (section 23).
+- Spies: `reportOn(...).questions` only for the country that would be attacked, only after a successful attempt; emergency `attackPlanned`. Log: `warQuestion`, `warAnswer`, `warQuestionEnds`, `warSupported`, `supportEnds`; never public. Orders of a test game: `questions` in `TestOrders` (`{ ask, answer }`). Page: "Ask X to attack with us" in the window of another country, yes or no to a question of the ally.
+- The four known games are exactly as after step 9b with `state.warQuestions` taken out; now the fingerprints are c7ef7670f391a4c0 with the plan, 92f8ba99404626d8 without orders, 8205420809ad5976 with loans, be3261fa14fee56d with disasters. Compare step 10 with these.
+- Tests: `tests/war-questions.test.ts` (each rule; the minister's outlook against real battles), `tests/wars-game.test.ts` and `tests/atomic-bombs-game.test.ts` (their separate models have it too); 67 rules broken on purpose, 65 caught, some only after new tests; the other two only change words in the log. Full suite: 784 tests, about 7 minutes; all testing of the step, trials included, about 40 minutes.
+
+**Trial of step 9c (no value changed): do two strong allies swallow small countries faster? No.** Usual games, 25 wars and single wars of one against one: exactly the same numbers. Single wars on land, 5 years (won by the attacker without an ally / with an ally of half / the same / twice its army, which sends half): equal money 8 / 44 / 70 / 89%, 1.5 × 67 / 89 / 96 / 98%, 2 × 91 / 98 / 98 / 98%. So one war is much easier with an ally. Constant wars (`blocks`, 100 turns, average of 6 games; "easy" = alliances from a relation of 20 on, ended below 10):
+
+| | Before | Now | Easy, before | Easy, now |
+|---|---|---|---|---|
+| Countries with a military ally on turn 50 | 12% | 15% | 77% | 70% |
+| Wars declared | 644 | 603 | 604 | 412 |
+| Attacks of two allies / of them conquered the country | – | 60 / 19 | – | 170 / 36 |
+| The same against small countries | – | 23 / 8 | – | 100 / 22 |
+| Small countries left (of 70) | 4.3 | 6.0 | 10.0 | 11.0 |
+| Countries left after 50 / 100 turns | 51 / 30 | 61 / 36 | 69 / 47 | 78 / 57 |
+| Largest country / with its ally | 26 / 26% | 23 / 23% | 23 / 24% | 17 / 31% |
+| Years of a war, average | 2.0 | 2.1 | 2.2 | 2.6 |
+| Empty years (boredom) | 5.2% | 5.2% | 4.4% | 5.6% |
+| Lead changes / different leaders (excitement) | 56 / 22 | 44 / 17 | 65 / 19 | 27 / 8 |
+| Small countries in the top 10 (fairness) | 1.8 | 3.0 | 1.7 | 1.7 |
+| World GDP, billion | 13,222 | 13,782 | 14,391 | 14,985 |
+
+- Why: the question costs a year, and about half of the allies say no, which ends the alliance. So there are fewer wars.
+- "Now" against "before" is partly luck: lead changes go from 28 to 69 between single games.
+- With easy alliances the lead changes far less often (every game now has fewer than the average before). So when Phase 13 looks at a relation of 40 instead of 50, measure excitement with it.
+- Recommended: change nothing.
 
 Notes for later (owner, 25 December 2026):
 - **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
@@ -836,7 +867,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 9c (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 10 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

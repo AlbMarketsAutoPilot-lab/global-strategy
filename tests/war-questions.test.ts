@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { allyOf, type AllianceType } from '../src/game/alliance-terms.ts';
+import { calcSnapshot, calculate } from '../src/game/calclog.ts';
 import { conquestStage } from '../src/game/conquest.ts';
 import { defenceEmergencies, defenceReports } from '../src/game/generals.ts';
 import { partnerTroops, publicData, reportOn, secretNumbers } from '../src/game/knowledge.ts';
@@ -13,8 +14,10 @@ import { reportText, yearlyReport } from '../src/game/report.ts';
 import { blocked } from '../src/game/sanctions.ts';
 import { spyingStage } from '../src/game/spying.ts';
 import { newGame, type GameState, type War } from '../src/game/state.ts';
-import { atWar, frontsOf, lastStand } from '../src/game/war-terms.ts';
+import { atWar, enemiesOf, frontsOf, lastStand } from '../src/game/war-terms.ts';
+import { nextTurn } from '../src/game/turn.ts';
 import { questionStage, type QuestionOrder } from '../src/game/war-questions.ts';
+import { oilNextYear } from '../src/game/supplies.ts';
 import { battleStage, declareStage, warOrderStage, type WarOrder } from '../src/game/wars.ts';
 import type { CountryState, ForceKey } from '../src/game/world-turn1.ts';
 import { playerView, warViews } from '../src/page/view.ts';
@@ -339,4 +342,105 @@ test('the test page: the own question with its answer, and the one that waits fo
   const h = together();
   assert.deepEqual(view(h, 'italy').wars.map((w) => [w.enemy, w.declared, w.helps, w.offer]), [['austria', true, 'germany', null]]);
   assert.deepEqual(view(h, 'germany').wars.map((w) => [w.enemy, w.declared, w.helps, w.supporter]), [['austria', true, '', 'italy']]);
+});
+
+test('the Minister of Defence: his outlook with an ally on either side is what the real battle would do', () => {
+  const plans = ['fastAttack', 'bombing', 'strongDefence'] as const;
+  for (const front of [0, 0.3, -0.3]) for (const id of ['germany', 'italy', 'austria']) {
+    // It is the year after the first battle. Everybody has the same science and mood, because partners know only each other's troops.
+    const make = (): GameState => {
+      const g = together({ germany: { ground: 3000 }, italy: { ground: 3000 }, austria: { ground: 3000 } });
+      warOrderStage(g, (x) => (x === 'germany' ? { plan: 'fastAttack' } : null));
+      battleStage(g);
+      g.turn++;
+      arm(g, 'germany', { ground: 3000, bombers: 500 }); arm(g, 'italy', { ground: 2000, bombers: 600, airDefence: 200 }); arm(g, 'austria', { ground: 4500, bombers: 900, airDefence: 100 });
+      Object.assign(war(g), { front, winner: 0 });
+      for (const c of g.countries) c.warYears = 0;
+      return g;
+    };
+    const g = make();
+    for (const target of id === 'austria' ? ['germany', 'italy'] : ['austria']) calculate(g, { rule: 'spyingAttempt', section: 'test', subject: id, inputs: {}, result: { [`success.${target}`]: 1, ...secretNumbers(g, get(g, target)) } });
+    const [r] = defenceReports(g, id);
+    assert.equal(r.outlook.length, 3, `${id} ${front}`);
+    for (const x of r.outlook) {
+      const gains = plans.map((theirs) => {
+        const h = make();
+        const [a, d] = id === 'austria' ? [theirs, x.plan] : [x.plan, theirs];
+        warOrderStage(h, (c) => (c === 'germany' ? { plan: a } : c === 'austria' ? { plan: d } : null));
+        battleStage(h);
+        const to = (h.calcLog.entries.find((y) => y.turn === h.turn && y.rule === 'battle')?.result.front as number | undefined) ?? front;
+        return id === 'austria' ? front - to : to - front;
+      });
+      assert.ok(Math.abs(x.gain - gains.reduce((n, y) => n + y, 0) / 3) < 1e-9, `${id} ${front} ${x.plan}: ${x.gain}, real ${gains.join()}`);
+    }
+  }
+});
+
+test('the Minister of Defence: supplies and tiredness of an attacking ally, and a warning only until the war has begun', () => {
+  const g = together({ germany: { ground: 3000 }, italy: { ground: 3000 }, austria: { ground: 3000 } });
+  warOrderStage(g, (id) => (id === 'germany' ? { plan: 'fastAttack' } : null));
+  battleStage(g);
+  assert.deepEqual(defenceEmergencies(g, 'italy').map((e) => e.what).filter((x) => x === 'allyAttacked'), [], 'it chose this war itself');
+  g.turn++;
+  get(g, 'italy').warYears = 9;
+  get(g, 'italy').stocks.oilKbd = 0;
+  const [r] = defenceReports(g, 'italy');
+  assert.ok(r.supply < 1, 'its attack needs oil too');
+  const later = r.will;
+  war(g).front = -0.1;
+  assert.ok(defenceReports(g, 'italy')[0].will > later, 'at home it neither tires nor needs supplies');
+  // The question that spies have seen is no news any more once the war is there.
+  const h = world();
+  say(h, { germany: { ask: 'austria' } });
+  calculate(h, { rule: 'spyingAttempt', section: 'test', subject: 'austria', inputs: {}, result: { 'success.germany': 1, ...secretNumbers(h, get(h, 'germany'), 'austria') } });
+  h.turn++;
+  const news = (): string[] => defenceEmergencies(h, 'austria').map((e) => e.what);
+  assert.deepEqual(news(), ['attackPlanned']);
+  assert.equal(calcSnapshot(h).values['world.warQuestions.germany|italy'], 2);
+  assert.equal(declare(h), '');
+  assert.ok(!news().includes('attackPlanned'));
+  assert.deepEqual(status(h), []);
+});
+
+test('who is an enemy of whom, the oil for next year, and what a conquest ends', () => {
+  const g = together({ germany: { ground: 3000 }, italy: { ground: 3000 }, austria: { ground: 3000 } });
+  assert.ok(atWar(g, 'italy', 'austria') && atWar(g, 'austria', 'italy'), 'also when nobody helps Austria');
+  assert.deepEqual([enemiesOf(g, 'italy'), enemiesOf(g, 'germany'), enemiesOf(g, 'austria')], [{ own: [], others: ['austria'] }, { own: ['austria'], others: [] }, { own: ['germany'], others: ['italy'] }]);
+  // In the year of the declaration only the attackers buy oil; later the ally does while the attacker can attack.
+  const oil = (id: string): boolean => oilNextYear(g, get(g, id)) > 0;
+  war(g).sinceTurn = g.turn;
+  assert.deepEqual(['germany', 'italy', 'austria'].map(oil), [true, true, false]);
+  war(g).sinceTurn = g.turn - 1;
+  war(g).front = -0.2;
+  assert.deepEqual(['germany', 'italy', 'austria'].map(oil), [false, false, true]);
+  war(g).front = 0.2;
+  assert.deepEqual(['germany', 'italy', 'austria'].map(oil), [true, true, false]);
+  // The ally carries the attack alone when the attacker has no army: the minister counts its troops too.
+  const alone = together({ italy: { ground: 3000 }, austria: { ground: 500 } });
+  warOrderStage(alone, (id) => (id === 'germany' ? { plan: 'fastAttack' } : null));
+  battleStage(alone);
+  alone.turn++;
+  war(alone).front = 0;
+  for (const x of ['germany', 'italy']) calculate(alone, { rule: 'spyingAttempt', section: 'test', subject: 'austria', inputs: {}, result: { [`success.${x}`]: 1, ...secretNumbers(alone, get(alone, x)) } });
+  assert.ok((defenceReports(alone, 'austria')[0].outlook.find((x) => x.plan === 'strongDefence')?.worst ?? 0) < 0);
+  // A conquest ends every question about or of the conquered country, and leaves no peace with it.
+  for (const lost of ['germany', 'italy', 'austria']) {
+    const h = together({}, true);
+    h.wars['france|spain'] = { ...war(h), attacker: 'france', defender: 'spain', helper: '', helping: 0, supporter: '', supporting: 0 };
+    h.warQuestions = { 'poland|czechia': { asker: 'poland', ally: 'czechia', target: lost, askedTurn: 20, answeredTurn: 21, status: 2 }, [`${lost}|czechia`]: { asker: lost, ally: 'czechia', target: 'poland', askedTurn: 20, answeredTurn: 21, status: 2 }, 'belgium|spain': { asker: 'belgium', ally: 'spain', target: 'france', askedTurn: 20, answeredTurn: 21, status: 2 } };
+    if (lost === 'italy') h.wars['france|italy'] = { ...war(h), attacker: 'france', defender: 'italy', helper: '', helping: 0, supporter: '', supporting: 0, front: 1 };
+    else war(h).front = lost === 'austria' ? 1 : -1;
+    conquestStage(h);
+    assert.ok(h.conquered[lost] !== undefined);
+    assert.deepEqual(Object.keys(h.warQuestions), ['belgium|spain']);
+    assert.ok(Object.values(h.peaces).every((p) => p.first !== lost && p.second !== lost), lost);
+  }
+});
+
+test('a normal turn asks and answers too', () => {
+  const g = world();
+  g.warQuestions = { 'germany|italy': { asker: 'germany', ally: 'italy', target: 'austria', askedTurn: g.turn, answeredTurn: 0, status: 1 } };
+  nextTurn(g);
+  assert.deepEqual(status(g), [3]); // no answer is a no, and with it the alliance is over
+  assert.equal(allyOf(g, 'italy', 'military'), null);
 });

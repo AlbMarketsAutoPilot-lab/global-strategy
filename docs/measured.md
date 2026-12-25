@@ -3,7 +3,7 @@
 The "before" numbers for the next rule change (section 4b of `CLAUDE.md`). Replace them after every change of a game rule.
 The first lines of `scripts/measure.ts` explain every number.
 
-State: after Phase 12 step 9b (25 December 2026).
+State: after Phase 12 step 9c (25 December 2026).
 
 ## Usual games: `node scripts/measure.ts now`
 
@@ -96,56 +96,63 @@ State: after Phase 12 step 9b (25 December 2026).
 | rounds: armies that gave up | 313 / 385 / 315 / 405 / 379 / 396 |
 | rounds: ended after more than 5 years | 32 / 44 / 45 / 44 / 47 / 38 |
 
-## Constant wars with Military alliances: `node scripts/measure.ts now none:war.defeat.morale=0 double:war.defeat.morale=0.2 --only=blocks --turns=100 --runs=6`
+## Constant wars with Military alliances: `node scripts/measure.ts now easy:alliances.startRelation=20,alliances.endRelation=10 --only=blocks --turns=100 --runs=6`
 
-none = no less morale after a lost war (the robots then also offer peace without tribute); double = 20 points.
+easy = alliances from a relation of 20 on, ended below 10. The numbers before step 9c are in `CLAUDE.md`, section 6l.
 
-| 100 turns, every run | now | none | double |
-|---|---|---|---|
-| blocks: attacks on a country that another one attacks | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
-| blocks: conquered by one that holds no land | 2 / 1 / 1 / 2 / 1 / 1 | 4 / 2 / 2 / 5 / 3 / 4 | 2 / 0 / 1 / 0 / 1 / 2 |
-| blocks: countries with a Military alliance at half | 17.4% / 4.1% / 12.2% / 19.7% / 7.4% / 12.8% | 14.0% / 9.8% / 20.7% / 13.8% / 17.5% / 9.7% | 11.5% / 18.9% / 16.0% / 14.3% / 7.1% / 12.5% |
-| blocks: at the end | 7.4% / 0.0% / 0.0% / 6.3% / 0.0% / 0.0% | 0.0% / 0.0% / 12.5% / 0.0% / 0.0% / 0.0% | 0.0% / 0.0% / 0.0% / 12.9% / 6.1% / 6.9% |
-| blocks: wars that a helper joined | 21 / 5 / 15 / 18 / 6 / 10 | 21 / 22 / 26 / 22 / 30 / 22 | 8 / 11 / 17 / 14 / 8 / 14 |
-| blocks: years of small countries with an ally | 8.5% / 6.6% / 8.8% / 6.3% / 5.1% / 7.2% | 8.3% / 9.7% / 8.3% / 8.1% / 7.4% / 7.7% | 6.4% / 6.4% / 8.3% / 5.9% / 6.0% / 7.1% |
-| blocks: attacks in 100 years, small, no ally | 21.4 / 21.0 / 22.8 / 20.2 / 20.0 / 20.8 | 26.9 / 27.3 / 29.1 / 28.0 / 24.9 / 27.6 | 20.1 / 21.2 / 22.7 / 19.7 / 21.7 / 20.4 |
-| blocks: the same, with an ally | 5.3 / 2.1 / 3.0 / 5.0 / 3.9 / 5.7 | 6.0 / 5.4 / 6.3 / 10.5 / 6.0 / 6.3 | 1.1 / 3.4 / 3.2 / 8.2 / 3.5 / 4.7 |
-| blocks: small and attacked alone: conquered | 30.1% / 23.8% / 28.5% / 19.8% / 23.5% / 28.1% | 15.9% / 15.1% / 13.7% / 19.2% / 20.9% / 17.6% | 24.3% / 23.7% / 29.6% / 23.9% / 22.8% / 28.9% |
-| blocks: small and helped: conquered | 0.0% / 0.0% / 0.0% / 20.0% / 0.0% / 20.0% | 0.0% / 0.0% / 11.1% / 0.0% / 16.7% / 0.0% | 0.0% / 0.0% / 0.0% / 14.3% / 0.0% / 25.0% |
-| blocks: conquered in 100 years, small, no ally | 6.38 / 4.97 / 6.51 / 3.97 / 4.66 / 5.83 | 4.21 / 4.09 / 3.96 / 5.34 / 5.18 / 4.81 | 4.84 / 5.00 / 6.73 / 4.69 / 4.90 / 5.85 |
-| blocks: the same, with an ally | 0.00 / 0.00 / 0.00 / 0.99 / 0.00 / 1.14 | 0.00 / 0.00 / 0.69 / 0.00 / 1.00 / 0.00 | 0.00 / 0.00 / 0.00 / 1.18 / 0.00 / 1.18 |
-| blocks: small countries left (of 70) | 4 / 3 / 3 / 9 / 4 / 3 | 7 / 7 / 6 / 6 / 4 / 6 | 6 / 6 / 1 / 4 / 4 / 4 |
-| blocks: years of a war, average | 2.1 / 2.0 / 1.9 / 2.0 / 2.0 / 2.1 | 1.8 / 1.9 / 1.8 / 1.9 / 2.0 / 2.0 | 2.0 / 2.0 / 2.0 / 2.0 / 2.0 / 2.1 |
-| blocks: longest war | 7 / 6 / 7 / 7 / 6 / 7 | 8 / 8 / 8 / 7 / 6 / 6 | 6 / 6 / 7 / 8 / 6 / 8 |
-| blocks: countries at war, average | 32.1% / 30.3% / 29.9% / 30.9% / 28.8% / 28.2% | 38.1% / 40.6% / 41.4% / 38.6% / 37.3% / 40.8% | 30.6% / 29.5% / 29.5% / 30.6% / 30.6% / 29.4% |
-| blocks: most countries in connected wars | 4 / 4 / 5 / 6 / 5 / 6 | 7 / 7 / 7 / 7 / 7 / 7 | 5 / 4 / 5 / 6 / 4 / 6 |
-| blocks: most wars of one country | 2 / 2 / 2 / 2 / 2 / 2 | 2 / 2 / 2 / 2 / 2 / 2 | 2 / 2 / 2 / 2 / 2 / 2 |
-| blocks: largest country with its ally, share of GDP | 28.7% / 26.8% / 27.1% / 20.6% / 24.6% / 27.0% | 18.7% / 26.1% / 28.3% / 23.9% / 24.0% / 26.9% | 25.5% / 27.7% / 27.7% / 26.8% / 27.4% / 32.1% |
-| blocks: wars declared | 626 / 678 / 634 / 666 / 672 / 585 | 924 / 1024 / 1133 / 930 / 841 / 972 | 662 / 656 / 603 / 650 / 691 / 578 |
-| blocks: conquered | 113 / 113 / 113 / 108 / 105 / 110 | 105 / 101 / 108 / 102 / 106 / 103 | 108 / 105 / 112 / 109 / 107 / 111 |
-| blocks: peace with tribute | 259 / 258 / 240 / 318 / 314 / 230 | 114 / 117 / 138 / 107 / 115 / 102 | 281 / 274 / 249 / 294 / 290 / 238 |
-| blocks: missed instalments | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
-| blocks: absorbed | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
-| blocks: debts taken over, billion | 66.1 / 67.9 / 64.5 / 30.4 / 49.9 / 215.9 | 65.9 / 57.9 / 65.9 / 95.8 / 92.5 / 117.0 | 32.5 / 66.8 / 44.5 / 154.8 / 47.7 / 27.4 |
-| blocks: countries left after a quarter | 76 / 81 / 69 / 77 / 81 / 75 | 83 / 86 / 90 / 80 / 80 / 80 | 75 / 79 / 74 / 81 / 81 / 73 |
-| blocks: after half | 46 / 49 / 49 / 61 / 54 / 47 | 57 / 61 / 58 / 58 / 57 / 62 | 52 / 53 / 50 / 56 / 56 / 48 |
-| blocks: after three quarters | 34 / 39 / 35 / 42 / 43 / 34 | 43 / 44 / 44 / 47 / 42 / 45 | 40 / 40 / 37 / 41 / 44 / 35 |
-| blocks: at the end | 27 / 27 / 27 / 32 / 35 / 30 | 35 / 39 / 32 / 38 / 34 / 37 | 32 / 35 / 28 / 31 / 33 / 29 |
-| blocks: largest country, share of GDP | 28.6% / 26.8% / 27.1% / 20.6% / 24.6% / 27.0% | 18.7% / 26.1% / 28.1% / 23.9% / 24.0% / 26.9% | 25.5% / 27.7% / 27.7% / 26.8% / 27.4% / 32.1% |
-| blocks: largest country, share of people | 30.6% / 29.4% / 28.4% / 21.3% / 27.2% / 27.6% | 21.4% / 30.5% / 29.3% / 20.9% / 22.0% / 27.3% | 32.4% / 24.2% / 27.4% / 25.4% / 28.4% / 28.8% |
-| blocks: most regions of one country | 18 / 21 / 18 / 12 / 14 / 19 | 16 / 20 / 17 / 13 / 19 / 21 | 23 / 15 / 20 / 21 / 20 / 29 |
-| blocks: conquerors at the end | 19 / 16 / 18 / 19 / 22 / 19 | 22 / 24 / 17 / 22 / 19 / 20 | 21 / 23 / 19 / 18 / 23 / 19 |
-| blocks: happiness of conquerors at the end | -11.4 / -15.7 / -6.1 / -17.8 / -9.2 / -12.2 | -9.7 / -9.5 / -17.6 / -9.4 / -4.6 / -9.1 | -7.6 / -7.8 / -6.6 / -9.6 / -4.8 / -9.1 |
-| blocks: revolts | 64 / 61 / 67 / 61 / 62 / 53 | 77 / 78 / 68 / 63 / 58 / 68 | 76 / 55 / 53 / 58 / 64 / 42 |
-| blocks: revolts of conquerors | 60 / 51 / 56 / 51 / 50 / 41 | 65 / 66 / 57 / 54 / 51 / 54 | 69 / 46 / 43 / 49 / 54 / 35 |
-| blocks: empty years | 5.6% / 5.0% / 5.0% / 4.8% / 5.2% / 5.3% | 4.2% / 4.2% / 4.1% / 4.9% / 5.1% / 4.8% | 5.2% / 5.4% / 6.0% / 4.5% / 5.1% / 5.5% |
-| blocks: lead changes | 64 / 50 / 43 / 58 / 63 / 58 | 70 / 49 / 36 / 27 / 30 / 61 | 78 / 52 / 51 / 54 / 40 / 53 |
-| blocks: different leaders | 25 / 24 / 18 / 22 / 24 / 20 | 28 / 19 / 18 / 14 / 18 / 21 | 27 / 21 / 16 / 19 / 18 / 17 |
-| blocks: small countries in the top 10 | 2 / 2 / 1 / 5 / 1 / 0 | 3 / 2 / 2 / 2 / 1 / 3 | 4 / 3 / 1 / 0 / 2 / 3 |
-| blocks: link population and place | -0.11 / -0.24 / 0.04 / -0.10 / -0.10 / -0.07 | -0.14 / -0.02 / -0.21 / 0.05 / 0.12 / -0.04 | -0.05 / -0.15 / -0.04 / 0.10 / -0.14 / -0.21 |
-| blocks: world GDP, billion | 12228 / 13324 / 12815 / 14323 / 13314 / 13326 | 12464 / 13580 / 13867 / 14522 / 14675 / 14097 | 13344 / 13293 / 15222 / 14769 / 14451 / 13910 |
-| blocks: population, million | 9528 / 10548 / 10638 / 10989 / 10435 / 10550 | 10150 / 10924 / 11112 / 11067 / 11332 / 10828 | 10405 / 10803 / 11147 / 11244 / 11106 / 10928 |
-| blocks: lost by the attacker | 305 / 333 / 313 / 363 / 354 / 276 | 581 / 633 / 664 / 567 / 509 / 590 | 339 / 339 / 300 / 347 / 363 / 281 |
-| blocks: attacked countries that learned | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
-| blocks: armies that gave up | 278 / 282 / 265 / 344 / 333 / 248 | 96 / 104 / 124 / 101 / 92 / 84 | 302 / 289 / 261 / 301 / 299 / 247 |
-| blocks: ended after more than 5 years | 34 / 37 / 28 / 41 / 41 / 35 | 30 / 36 / 33 / 36 / 31 / 35 | 34 / 32 / 32 / 39 / 42 / 36 |
+| 100 turns, every run | now | easy |
+|---|---|---|
+| blocks: attacks on a country that another one attacks | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
+| blocks: conquered by one that holds no land | 1 / 2 / 0 / 0 / 1 / 0 | 1 / 1 / 1 / 2 / 1 / 1 |
+| blocks: countries with a Military alliance at half | 16.1% / 13.6% / 12.7% / 16.9% / 13.3% / 16.4% | 69.4% / 77.3% / 67.5% / 66.7% / 65.1% / 75.0% |
+| blocks: at the end | 11.4% / 0.0% / 5.6% / 0.0% / 5.4% / 0.0% | 72.0% / 62.7% / 66.7% / 69.8% / 70.8% / 67.9% |
+| blocks: wars that a helper joined | 17 / 8 / 9 / 7 / 6 / 15 | 117 / 136 / 106 / 147 / 111 / 125 |
+| blocks: years of small countries with an ally | 7.4% / 9.9% / 6.5% / 6.1% / 5.7% / 7.3% | 50.6% / 51.8% / 50.4% / 48.8% / 44.3% / 52.8% |
+| blocks: attacks in 100 years, small, no ally | 18.1 / 19.9 / 18.8 / 17.9 / 17.3 / 17.6 | 16.3 / 16.2 / 15.8 / 13.8 / 15.1 / 15.7 |
+| blocks: the same, with an ally | 3.0 / 2.6 / 6.3 / 2.9 / 1.9 / 4.0 | 5.8 / 6.4 / 5.8 / 7.5 / 4.8 / 7.6 |
+| blocks: small and attacked alone: conquered | 20.5% / 23.3% / 23.8% / 22.7% / 19.4% / 22.1% | 33.1% / 28.7% / 25.4% / 25.7% / 21.7% / 40.9% |
+| blocks: small and helped: conquered | 25.0% / 0.0% / 66.7% / 33.3% / 50.0% / 40.0% | 25.5% / 18.3% / 17.9% / 13.2% / 19.6% / 11.3% |
+| blocks: conquered in 100 years, small, no ally | 3.68 / 4.59 / 4.44 / 4.05 / 3.35 / 3.84 | 5.38 / 4.62 / 4.01 / 3.48 / 3.28 / 6.42 |
+| blocks: the same, with an ally | 0.74 / 0.00 / 4.17 / 0.97 / 0.93 / 1.59 | 1.42 / 1.16 / 1.03 / 0.99 / 0.91 / 0.85 |
+| blocks: questions to an ally answered | 171 / 163 / 164 / 166 / 158 / 163 | 491 / 518 / 492 / 552 / 562 / 518 |
+| blocks: of them with no | 82 / 83 / 68 / 81 / 68 / 62 | 248 / 254 / 301 / 298 / 324 / 300 |
+| blocks: attacks of two allies | 62 / 54 / 67 / 58 / 56 / 63 | 170 / 195 / 138 / 184 / 181 / 152 |
+| blocks: of them conquered the country | 14 / 20 / 19 / 15 / 23 / 22 | 37 / 37 / 29 / 40 / 36 / 36 |
+| blocks: attacks of two allies on a small country | 29 / 22 / 23 / 20 / 23 / 22 | 80 / 119 / 87 / 122 / 109 / 85 |
+| blocks: of them conquered it | 8 / 8 / 8 / 7 / 9 / 9 | 21 / 24 / 15 / 28 / 22 / 21 |
+| blocks: small countries left at half | 19 / 13 / 15 / 15 / 19 / 16 | 15 / 20 / 26 / 23 / 26 / 15 |
+| blocks: small countries left (of 70) | 7 / 5 / 4 / 5 / 8 / 7 | 9 / 9 / 12 / 14 / 14 / 8 |
+| blocks: years of a war, average | 2.1 / 2.1 / 2.1 / 2.0 / 2.1 / 2.2 | 2.6 / 2.4 / 2.7 / 2.6 / 2.6 / 2.8 |
+| blocks: longest war | 8 / 6 / 7 / 9 / 6 / 6 | 7 / 7 / 9 / 9 / 7 / 9 |
+| blocks: countries at war, average | 30.9% / 30.4% / 30.4% / 29.0% / 28.6% / 29.9% | 28.6% / 28.4% / 25.9% / 27.8% / 25.9% / 27.2% |
+| blocks: most countries in connected wars | 6 / 6 / 6 / 6 / 6 / 6 | 7 / 8 / 7 / 8 / 8 / 8 |
+| blocks: most wars of one country | 2 / 2 / 2 / 2 / 2 / 2 | 2 / 2 / 2 / 2 / 2 / 2 |
+| blocks: largest country with its ally, share of GDP | 19.7% / 27.1% / 21.1% / 21.2% / 29.8% / 20.1% | 25.6% / 31.7% / 32.0% / 31.8% / 31.4% / 32.0% |
+| blocks: wars declared | 644 / 588 / 620 / 602 / 582 / 580 | 399 / 424 / 422 / 444 / 422 / 358 |
+| blocks: conquered | 105 / 107 / 104 / 104 / 103 / 100 | 90 / 89 / 86 / 77 / 75 / 84 |
+| blocks: peace with tribute | 297 / 279 / 266 / 278 / 287 / 277 | 182 / 206 / 186 / 248 / 217 / 174 |
+| blocks: missed instalments | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
+| blocks: absorbed | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
+| blocks: debts taken over, billion | 67.3 / 30.1 / 37.8 / 93.9 / 30.5 / 78.2 | 70.1 / 55.9 / 49.7 / 34.4 / 26.0 / 19.0 |
+| blocks: countries left after a quarter | 84 / 89 / 82 / 87 / 86 / 87 | 96 / 96 / 94 / 105 / 103 / 96 |
+| blocks: after half | 62 / 59 / 63 / 59 / 60 / 61 | 72 / 75 / 80 / 81 / 86 / 72 |
+| blocks: after three quarters | 48 / 45 / 47 / 45 / 46 / 51 | 59 / 63 / 66 / 73 / 73 / 66 |
+| blocks: at the end | 35 / 33 / 36 / 36 / 37 / 40 | 50 / 51 / 54 / 63 / 65 / 56 |
+| blocks: largest country, share of GDP | 19.7% / 27.1% / 21.1% / 21.2% / 29.8% / 20.1% | 18.7% / 16.7% / 17.4% / 15.9% / 16.4% / 16.9% |
+| blocks: largest country, share of people | 21.7% / 29.8% / 24.9% / 25.2% / 32.0% / 25.0% | 20.7% / 19.5% / 19.2% / 19.1% / 18.9% / 18.9% |
+| blocks: most regions of one country | 14 / 12 / 15 / 14 / 22 / 14 | 27 / 15 / 11 / 12 / 8 / 10 |
+| blocks: conquerors at the end | 23 / 22 / 24 / 24 / 23 / 23 | 20 / 22 / 23 / 20 / 28 / 25 |
+| blocks: happiness of conquerors at the end | -11.5 / -11.2 / -8.7 / -7.0 / -5.7 / -7.5 | -3.2 / -3.0 / -1.1 / -2.3 / 3.5 / 2.7 |
+| blocks: revolts | 61 / 72 / 84 / 61 / 75 / 56 | 73 / 64 / 59 / 69 / 51 / 50 |
+| blocks: revolts of conquerors | 43 / 55 / 65 / 45 / 61 / 47 | 56 / 49 / 48 / 56 / 44 / 43 |
+| blocks: empty years | 5.0% / 5.2% / 5.3% / 4.8% / 5.2% / 5.5% | 5.6% / 5.1% / 5.1% / 5.1% / 6.3% / 6.3% |
+| blocks: lead changes | 69 / 28 / 28 / 47 / 41 / 49 | 14 / 38 / 38 / 24 / 25 / 22 |
+| blocks: different leaders | 28 / 11 / 14 / 18 / 14 / 17 | 6 / 11 / 9 / 8 / 5 / 8 |
+| blocks: small countries in the top 10 | 4 / 3 / 1 / 2 / 4 / 4 | 0 / 1 / 2 / 4 / 2 / 1 |
+| blocks: link population and place | -0.16 / -0.15 / -0.01 / 0.06 / -0.16 / -0.20 | 0.47 / 0.09 / 0.03 / 0.16 / 0.14 / 0.19 |
+| blocks: world GDP, billion | 13097 / 13998 / 13873 / 14074 / 13671 / 13979 | 13656 / 14635 / 15424 / 15461 / 15382 / 15352 |
+| blocks: population, million | 10525 / 11172 / 11310 / 11094 / 11157 / 11142 | 11076 / 11675 / 11806 / 11869 / 11942 / 11765 |
+| blocks: lost by the attacker | 391 / 362 / 388 / 361 / 368 / 354 | 335 / 385 / 326 / 384 / 391 / 299 |
+| blocks: attacked countries that learned | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
+| blocks: armies that gave up | 298 / 286 / 280 / 289 / 304 / 287 | 183 / 213 / 183 / 258 / 216 / 176 |
+| blocks: ended after more than 5 years | 34 / 36 / 38 / 36 / 35 / 39 | 38 / 39 / 45 / 48 / 44 / 43 |

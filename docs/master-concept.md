@@ -556,7 +556,7 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | Research | +10% research points | Phase 9 |
 | Trade | No transport cost between the two; each can buy the other's surplus, food included, after agreed deals and before the world market; +10% output of the trade sector and its demand limit (to test) | Phase 9 |
 | No spying | Neither spies on the other; missions already running stop at once, their money stays in the reserve, and they do not start again when the alliance ends; +10% counter-spying, each on its own money (to test) | Phase 11 |
-| Military | The ally that is behind in Land, Sea, Air or Space gets +50% on the points it spends there itself, until it has caught up (to test); and each defends the other when it is attacked (section 23) | Phase 12 |
+| Military | The ally that is behind in Land, Sea, Air or Space gets +50% on the points it spends there itself, until it has caught up (to test); and each defends the other when it is attacked (section 23); before one attacks somebody, it asks the other to join (section 48) | Phase 12 |
 
 Research: the 10% is added to the research speed of the system and of artificial intelligence; the top speed stays and no more metals are needed. Trade: neighbours pay only 2% transport, so without the sector bonus the alliance would hardly be worth having (23 December 2026). Military: each of the four sciences counts by itself; the top speed stays, no level is given away, and the extra points never go to another science (25 December 2026).
 
@@ -574,7 +574,7 @@ It holds for military allies and for the protector of a vassal. It counts only w
 - The two that fight side by side cannot declare war on each other during that war, also when their alliance is over.
 - The attacker may declare war on the helper too, if nobody else attacks it already (section 48). That is a normal war, and the helper's own military ally then joins it.
 
-If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once, whatever its type. You defend the country that was attacked if your alliance with it is a Military alliance.
+If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once. A Military alliance is the exception (25 December 2026): it stays, and you are not asked to join the attack. You defend the country that was attacked if your alliance with it is a Military alliance.
 
 ### 24. Resources — Agreed
 
@@ -1151,19 +1151,21 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 **Winner and loser (Agreed, 25 December 2026; built, values to test):**
 
-- A country that declared a war wins only if it gets the other country, or a tribute. In every other case it is the loser: after a peace without tribute, when it pays itself, when its army gives up, or when somebody else gets the country.
+- A country that declared a war wins only if it gets the other country, or a tribute. In every other case it is the loser: after a peace without tribute, when it pays itself, when its army gives up, or when somebody else gets the country. An ally that attacked with it loses too.
 - The army of the loser has 10 points less morale for 10 years, in every battle, and gives up sooner. Several lost wars do not add up; the 10 years start again. Winning another war does not end them. A conqueror does not take them over. The attacked country never gets this penalty.
 - The attacked country learns, if the attacker is the loser and its own army attacked in at least one battle: one level more in Land and in Air, and in Sea after a war across the sea, each only where the attacker is ahead. As with stolen technology it is the next level, and points collected for it are lost. Not Military space, and nothing for helpers.
 - Everybody knows who lost a war and for how long. The new levels stay secret, as all science.
 - When the culture phase comes, the loser also loses a part of its culture for 10 years (the number is open).
 
-**Allies in an attack (Agreed, 25 December 2026; not built, step 9c):**
+**Allies in an attack (Agreed, 25 December 2026; built).** Example: Germany wants to attack Austria, and Italy is its military ally.
 
-- A country with a Military alliance can ask its ally, before it declares a war: "Will you attack Austria with me?" So it knows the answer before it decides.
-- Yes: if the war is declared, the ally must fight in it. No, or no answer: the Military alliance ends at once; alliances of other types go on. The country may then attack alone, or not at all.
-- The country that declares the war is the attacker, also when it is the weaker one. Only it gets the land. The ally sends troops, gets nothing and has no war of its own, and this is no second attack. The map shows only the attacker, with both armies together.
-- An ally that has peace with the target is not asked, and the alliance stays.
-- The question is secret, but spies can find it out: a country with successful spies in one of the two learns that they plan a war on it.
+- **Ask first.** Germany must ask Italy and wait for the answer. Until then it cannot declare the war, so it always knows who fights before it decides.
+- **Yes:** if Germany starts the war, Italy fights in it to the end. Neither can leave early; they win or lose together. If they lose, both armies get the 10 points less morale. Only Germany gets the land.
+- **No, or no answer:** the Military alliance ends; alliances of other types go on. Germany then decides: attack alone, or not at all.
+- **Italy cannot attack a friend.** If it has a peace or an alliance with Austria, it is not asked, and the alliance with Germany stays. Germany can still attack alone.
+- **Germany leads.** Its war plan counts for both armies. Italy sends at least half of its army and pays for its own food and oil. It has no war of its own and needs no border with Austria. The map shows only Germany, with both armies together.
+- **The question is secret.** Austria learns of it only if its spies in Germany or Italy are stronger than the counter-spying there. Then its Minister of Defence warns it. Otherwise the war is a surprise.
+- Everything else is as for allies who defend. In its last stand Austria may also strike Italy with atomic bombs without a price.
 
 **Helpers (Agreed, 25 December 2026; built):**
 
@@ -1268,6 +1270,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 - Tourism lowers counter-spying (section 6). There is no spying staff and no luck.
 - A successful attempt stays secret. A victim of unrest sees "unrest from foreign agents", but not who sent them.
 - A report is exact. It is valid in the turn it is made and the next one.
+- A report on a country also shows a question about a common attack, asked or answered, but only to the country that would be attacked (section 48).
 - In a war with several enemies the report also shows the plan and the part of the forces at each front. Who helps whom is public. So is who lost a war that it had declared, and for how long its army has less morale. A secret question to an ally about a common attack (step 9c, section 48) can be found by spies. An attacked country and its helper see each other's troops at their common front, and share nothing else (25 December 2026).
 - "Budget" in a report means this year's national income, the money in the treasury, the debt and the department shares. Science levels include this year's discoveries; happiness is last year's.
 - If both countries catch each other's spies in the same turn, the relation drops by 20.
