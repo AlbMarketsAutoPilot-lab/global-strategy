@@ -5,6 +5,7 @@
 // Two countries may attack the same one here (in the game one, step 9b), so that there are three fronts too; the war results of step 9b are in the model.
 // Military allies are asked before an attack and fight beside the attacker (step 9c).
 // Wars may start on turn 3 here and a peace lasts 4 turns, less morale after a lost war 3 years, so that a short game has many of both.
+import { noUprisings } from './calm.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState } from '../src/game/state.ts';
@@ -764,7 +765,7 @@ test('17 turns of random wars follow a model written here', () => {
     }
   }
 
-  const game = playedGame(testSeed, true, 2, own);
+  const game = playedGame(testSeed, true, 2, own, { settings: noUprisings });
   const g = game.state;
   g.settings = { ...g.settings, war: { ...g.settings.war, firstTurn: FIRST as 11, attackersAtOnce: AT_ONCE as 1, defeat: { ...g.settings.war.defeat, years: YEARS_OF_DEFEAT as 10 }, peace: { ...g.settings.war.peace, turns: YEARS_OF_PEACE as 10 } }, alliances: { ...g.settings.alliances, endRelation: -100 as 40 } };
   g.countries.forEach((c, i) => {

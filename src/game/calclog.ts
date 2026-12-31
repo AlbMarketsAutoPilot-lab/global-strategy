@@ -20,6 +20,7 @@
 //   <country>.extractionCapacity.<resource>
 //   <country>.capacityBuilds.<resource>.<turn ready>   (capacity being built, Phase 4 step 2; missing = 0, set to 0 removes it)
 //   <country>.education.<skilled|expert>.<turn enrolled>   (a year group, Phase 3 step 5; missing = 0, set to 0 removes it)
+//   world.uprisings.<conquered country>.<angry|fighters|front|years|rest|army>   (Phase 12 step 12; missing = 0; removed when all are 0)
 //   world.prices.<resource or food>   (Phase 4 step 5; only goods with a price)
 //   world.relations.<country>|<country>   (Phase 8 step 2; −100 to 100; in alphabetical order; missing = 0, set to 0 removes it)
 //   world.deals.<number>   (Phase 8 step 3; 1 = open offer, 2 = agreed; set to 0 removes the deal)
@@ -36,6 +37,7 @@
 //   world.bombings.<turn>|<by>|<target>   <country>.atomicBombs  .atomicBombGoal  .retaliation  .embargoUntil  .uraniumBanSince  .harvest   (Phase 12 step 8; the bombs that started)
 //   world.loans.<lender>|<borrower>  .owed  .interest  .missed   (Phase 10; 1 = offer or request, 2 = agreed, 3 = running; missing = 0, set to 0 removes it)
 // Money, debt, stocks and workers are never set here: they change only through ledger moves.
+import { uprisingFields, type UprisingField } from './uprising-terms.ts';
 import type { GameState } from './state.ts';
 import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, ForceKey, GoodKey, ResearchKey, ResourceKey, SubBranchKey } from './world-turn1.ts';
 import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
@@ -208,6 +210,15 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       state.conquered[p[2]].share = v;
     } };
   }
+  if (p[0] === 'world' && p[1] === 'uprisings' && p.length === 4 && (uprisingFields as readonly string[]).includes(p[3])) {
+    const what = p[3] as UprisingField;
+    return { get: () => state.uprisings[p[2]]?.[what] ?? 0, set: (v) => {
+      if (state.conquered[p[2]] === undefined) throw new Error(`No conquered country to rise: ${address}`);
+      const u = (state.uprisings[p[2]] ??= { angry: 0, fighters: 0, front: 0, years: 0, rest: 0, army: 0 });
+      u[what] = v;
+      if (uprisingFields.every((k) => u[k] === 0)) delete state.uprisings[p[2]];
+    } };
+  }
   if (p[0] === 'world' && p[1] === 'bombings' && p.length === 3) {
     return { get: () => state.bombings[p[2]]?.launched ?? 0, set: (v) => {
       if (state.bombings[p[2]] === undefined) throw new Error(`No strike to change: ${address}`);
@@ -215,9 +226,9 @@ function resolveValue(state: GameState, address: string): ValueSlot {
     } };
   }
   if (p[0] === 'world' && p[1] === 'loans' && (p.length === 3 || (p.length === 4 && (p[3] === 'owed' || p[3] === 'interest' || p[3] === 'missed')))) {
-    const parties = p[2].split('|');
-    if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
-    for (const x of parties) findCountry(state, heirOf(state, x)); // the key names the two that made the loan, also after a conquest
+    const [lender, borrower, freed] = p[2].split('|'); // the key names the two that made the loan, also after a conquest; `freed` = the turn in which one of them was freed
+    if (borrower === undefined || lender === borrower || (freed !== undefined && !/^[1-9][0-9]*(\|[1-9][0-9]*)*$/.test(freed))) throw new Error(`Unknown value address: ${address}`);
+    for (const x of [lender, borrower]) findCountry(state, heirOf(state, x));
     const what = p.length === 4 ? p[3] as 'owed' | 'interest' | 'missed' : 'status';
     return { get: () => state.loans[p[2]]?.[what] ?? 0, set: (v) => {
       if (state.loans[p[2]] === undefined) throw new Error(`No loan or offer to change: ${address}`);
@@ -309,7 +320,7 @@ function resolveValue(state: GameState, address: string): ValueSlot {
 
 /** Current value at a value address; 0 if it names a conquered country, which has none any more. */
 export function valueAt(state: GameState, address: string): number {
-  if (!address.startsWith('world.conquered.') && !address.startsWith('world.bombings.') && address.split(/[.|]/).some((x) => Object.hasOwn(state.conquered, x))) return 0;
+  if (!address.startsWith('world.conquered.') && !address.startsWith('world.uprisings.') && !address.startsWith('world.loans.') && !address.startsWith('world.bombings.') && address.split(/[.|]/).some((x) => Object.hasOwn(state.conquered, x))) return 0;
   return resolveValue(state, address).get();
 }
 
@@ -591,6 +602,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     v[`world.peaces.${k}.missed`] = p.missed;
   }
   for (const [k, x] of Object.entries(state.conquered)) v[`world.conquered.${k}`] = x.share;
+  for (const [k, x] of Object.entries(state.uprisings)) for (const what of uprisingFields) v[`world.uprisings.${k}.${what}`] = x[what];
   for (const [k, x] of Object.entries(state.bombings)) v[`world.bombings.${k}`] = x.launched;
   for (const [k, l] of Object.entries(state.loans)) {
     v[`world.loans.${k}`] = l.status;
@@ -650,10 +662,10 @@ export function checkCalcLog(before: CalcSnapshot, state: GameState): string[] {
       expected[ch.address] = ch.after;
     }
     if (e.rule === conquestRule) {
-      for (const [loser, x] of Object.entries(state.conquered)) {
-        if (x.turn !== e.turn) continue;
+      // The new record names the loser; it may be a free country again by now.
+      for (const loser of e.changes.filter((ch) => ch.address.startsWith('world.conquered.') && ch.before === 0).map((ch) => ch.address.split('.')[2])) {
         for (const addr of Object.keys(expected)) {
-          if (!addr.startsWith(`${loser}.`) || !e.changes.some((ch) => ch.address === `world.conquered.${loser}`)) continue;
+          if (!addr.startsWith(`${loser}.`)) continue;
           if (isAdded(addr) && expected[addr] !== 0) problems.push(`The conquest of ${loser} left ${expected[addr]} at ${addr}`);
           delete expected[addr];
         }

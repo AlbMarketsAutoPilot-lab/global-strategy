@@ -20,6 +20,7 @@ import { goodsSectors } from './demand.ts';
 import { courseKeys, economicSectorKeys, placeKeys, skillKeys } from './ledger.ts';
 import { loanAddress } from './loan-terms.ts';
 import { yearlyLimit } from './resources.ts';
+import { uprisingFields } from './uprising-terms.ts';
 import { frontsOf } from './war-terms.ts';
 import type { GameState, Loan } from './state.ts';
 import { capitalKeys, goodKeys, resourceKeys, type CountryState, type Neighbour } from './world-turn1.ts';
@@ -174,7 +175,10 @@ export function conquestSets(state: GameState, winner: string, loser: string): {
   let all = 0;
   for (const [id, x] of Object.entries(state.conquered)) {
     if (x.by !== winner && x.by !== loser) continue;
-    if (x.by === loser) own += x.share;
+    if (x.by === loser) {
+      own += x.share;
+      for (const k of uprisingFields) set(`world.uprisings.${id}.${k}`, 0, state.uprisings[id]?.[k] ?? 0); // its uprisings end, and the years of unhappiness begin again
+    }
     const share = x.share * (x.by === loser ? part : 1 - part);
     set(`world.conquered.${id}`, share, x.share);
     all += share;

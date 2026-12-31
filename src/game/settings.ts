@@ -92,6 +92,9 @@ export const settings = {
    *  conquest (step 6, section 48): a region is regionUnhappiness points less happy than the rest, so its owner loses that × its share of the
    *  people; relationPenalty is taken from the conqueror's relation target with every other country for penaltyTurns turns, for each conquest;
    *  two within that time stay for ever. Not in the concept: the penalties add up, also with that of a war, and the unhappiness does not fade.
+   *  uprising (step 12, owner, 31 December 2026): a region less happy than startBelow for startTurns turns in a row rises; fighterShare × its happiness
+   *  below 0 (in hundredths) of its workforce fights, fightersPerUnit of them are worth one unit of ground forces × morale. They start with startFront of the old country, win
+   *  at all of it, and lose at 0 or after longestYears; then the region rests for restTurns turns. relation = between a freed country and its old conqueror.
    *  Step 9 (owner, 25 December 2026): helper.leastShare = of its forces, what a military ally without a war of its own must at least send to the country
    *  that was attacked; ownWars = wars that a country can lead at the same time that it declared itself.
    *  Step 9b (owner, 25 December 2026): attackersAtOnce = how many others can be at war with a country that they attacked; defeat = what a war costs a country
@@ -107,6 +110,7 @@ export const settings = {
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
     conquest: { regionUnhappiness: 40, relationPenalty: 5, penaltyTurns: 10 },
+    uprising: { startBelow: -30, startTurns: 2, fighterShare: 0.5, fightersPerUnit: 100, morale: 2, startFront: 0.5, longestYears: 5, restTurns: 10, relation: -50 },
     helper: { leastShare: 0.50 }, ownWars: 1, attackersAtOnce: 1, defeat: { morale: 0.10, years: 10, levels: 1 },
   },
   /** OPEN — to test, not in the concept (sections 45 and 48; owner, 24 December 2026, Phase 12 step 5f). The Minister of Defence only informs; no rule

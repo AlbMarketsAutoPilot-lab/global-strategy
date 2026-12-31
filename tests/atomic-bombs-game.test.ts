@@ -2,6 +2,7 @@
 // countries before and after each part of the turn, not from the log. Bombs cost a fiftieth here and wars may start on turn 3. In two of three wars both
 // armies stay at home, so that only the bombs change people, forces and machines and every number can be checked. Many countries have a Military alliance and
 // fight in several wars at once (step 9): bombs on helpers and by them, and answers for the partner.
+import { noUprisings } from './calm.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkCalcLog, calcSnapshot } from '../src/game/calclog.ts';
@@ -198,7 +199,7 @@ test('14 turns with atomic bombs follow a model written here', () => {
       return () => null;
     },
   };
-  const game = playedGame(testSeed, true, 2, own);
+  const game = playedGame(testSeed, true, 2, own, { settings: noUprisings });
   const g = game.state;
   const s = structuredClone(g.settings) as unknown as Record<string, any>;
   s.war.firstTurn = 3; s.war.attackersAtOnce = 9; // so that some countries have several enemies to strike

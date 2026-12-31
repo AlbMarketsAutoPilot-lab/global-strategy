@@ -416,11 +416,14 @@ function loans(p: PlayerView): HTMLElement[] {
 /** What it conquered last year, its regions and what they cost. */
 function regions(p: PlayerView): HTMLElement[] {
   const y = p.year;
-  if (y === null || y.regions.list.length === 0) return [];
+  if (y === null) return [];
+  const uprisings = y.uprisings.length === 0 ? [] : [heading('Uprisings'), table(y.uprisings.map((x): [string, string] => [nameOf(x.region), x.state === 'starts' ? `${short(x.fighters)} people begin to fight and hold ${percent(x.held)} of it`
+    : `${short(x.units)} of our ground forces against ${short(x.fighters + x.fightersLost)} fighters, who hold ${percent(x.held)}; fallen: ${short(x.fightersLost)} fighters, ${short(x.dead)} soldiers${x.state === 'free' ? '. It is free again' : x.state === 'over' ? '. It is over, we keep the region' : ''}`]))];
+  if (y.regions.list.length === 0) return uprisings;
   const { list, points, penalty } = y.regions;
   return [...y.conquests.flatMap((x) => [heading(`${x.byWar ? 'Conquered' : 'Taken after missed loan payments'}: ${nameOf(x.country)}`), table([['People', short(x.people)], ['GDP of its last year', short(x.gdp)], ['Money', short(x.money)], ['Land', `${short(x.landKm2)} km²`],
     ...([['Its debts, now ours', x.debts], ['Owed to it, now to us', x.credits], ['Debts between us, gone', x.debtsGone]] as [string, number][]).filter(([, n]) => n > 0).map(([k, n]): [string, string] => [k, short(n)])])]),
-    heading('Our regions'), table(list.map((x): [string, string] => [`${nameOf(x.id)}, since turn ${x.turn}`, `${percent(x.share)} of our people`])),
+    ...uprisings, heading('Our regions'), table(list.map((x): [string, string] => [`${nameOf(x.id)}, since turn ${x.turn}`, `${percent(x.share)} of our people`])),
     hint(`Conquered people are unhappy: −${plain(points, 1)} happiness.${penalty.points > 0 ? ` Every country likes us less: −${plain(penalty.points)} in relations${penalty.permanent > 0 ? `, ${plain(penalty.permanent)} of it for ever` : ''}${penalty.left > 0 ? `; ${penalty.permanent > 0 ? 'the rest' : 'it'} ends in ${penalty.left} turns` : ''}.` : ''}`)];
 }
 

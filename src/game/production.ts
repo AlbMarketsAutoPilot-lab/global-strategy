@@ -30,6 +30,7 @@ import { buildForces } from './forces.ts';
 import { buildSatellites } from './satellites.ts';
 import { researchClaim, useMetals } from './metals.ts';
 import { basePrices, type Prices } from './prices.ts';
+import { fightingShare } from './uprising-terms.ts';
 import { atWork, occupiedShare, strikeShare } from './revolts.ts';
 import { productivity } from './systems.ts';
 import { boostsOf, foodPerHectare, lithiumPerFuel, materialsPerOutput, roboticsIn } from './effects.ts';
@@ -64,6 +65,7 @@ export function produce(state: GameState, c: CountryState, base: Prices, limits:
   const inputs: Record<string, number> = { constantA: s.productionConstantA, productivity: productivity(c, s) };
   if (strikeShare(c, s) > 0) inputs.strike = strikeShare(c, s);
   if (occupiedShare(state, c) > 0) inputs.occupied = occupiedShare(state, c);
+  if (fightingShare(state, c) > 0) inputs.uprising = fightingShare(state, c);
   if (c.harvest !== 1) inputs.harvest = c.harvest;
   if (c.qualityOfLife !== 1) inputs.qualityOfLife = c.qualityOfLife;
   // Science, in the log only where it counts.

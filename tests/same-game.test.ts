@@ -1,6 +1,6 @@
 // The same seed and the same orders give the same game, checked once for the whole game (owner, 24 December 2026; before, each phase had its
 // own second game). Two games of 20 turns are played side by side, one with the whole log and one with two turns of it, with random orders for every tool: systems, taxes, borders, defence, forces,
-// satellites of both kinds, atomic bombs, sharing, wars, peace, sanctions, science, diplomacy, spying, alliances, vassals, agreements, deals and loans. After every
+// satellites of both kinds, atomic bombs, sharing, wars, peace, sanctions, science, diplomacy, spying, alliances, vassals, agreements, deals, loans and uprisings. After every
 // turn the whole state and both logs must be equal. The second test makes sure that nothing is left out: every rule in src/game that writes to
 // the log must have run in this game, so a new rule needs orders here.
 import { test } from 'node:test';
@@ -12,6 +12,7 @@ import { calcSnapshot, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import type { GameState } from '../src/game/state.ts';
+import { risingIn } from '../src/game/uprising-terms.ts';
 import { vassalsOf } from '../src/game/vassal-terms.ts';
 import { enemiesOf, frontsOf } from '../src/game/war-terms.ts';
 import { systemKeys } from '../src/game/world-turn1.ts';
@@ -80,6 +81,7 @@ function randomOrders(): TestOrders {
       const single = Object.fromEntries(fronts.map((f) => [f.key, { ...(when(g, id, `army${f.key}`, 0.5) ? { army: 0.6 / fronts.length } : {}), ...(f.side === 3 ? {} : f.side === 2 ? { attack: { ground: 0.5 } } : when(g, id, `other${f.key}`, 0.5) ? { plan: plan(f.key) } : {}) }]));
       return { plan: plan('plan'), missiles: when(g, id, 'missiles', 0.5), attack: { ground: pick(g.turn, id, 'ground') }, ...(when(g, id, 'fronts', 0.6) ? { fronts: single } : {}), ...(when(g, id, 'space', 0.5) ? { spaceAttack: { [target]: 1 } } : {}), ...(when(g, id, 'bomb', 0.4) ? { bombs: { [target]: 1 } } : {}) };
     },
+    uprisings: (g) => (id) => { const [first] = risingIn(g, id); return first !== undefined && when(g, id, 'garrison', 0.5) ? { [first.region]: pick(g.turn, id, 'garrison') } : null; },
     peace: (g) => (id) => { const w = Object.values(g.wars).find((x) => x.attacker === id || x.defender === id); return w === undefined || !when(g, id, 'peace', 0.15) ? null : { offer: [{ to: w.attacker === id ? w.defender : w.attacker, tribute: when(g, id, 'tribute', 0.5) }] }; },
     questions: (g) => (id) => ({ ...(when(g, id, 'ask', 0.8) ? { ask: some(g, id, 'ask'), ...(vassalsOf(g, id).length > 0 && when(g, id, 'my vassal', 0.5) ? { vassal: vassalsOf(g, id)[0] } : {}) } : {}), ...(when(g, id, 'no answer', 0.1) ? {} : { answer: when(g, id, 'yes', 0.9) }) }),
     declare: (g) => (id) => { const q = Object.values(g.warQuestions).find((x) => x.asker === id && x.status === 2); return q !== undefined ? q.target : when(g, id, 'declare', 0.1) ? some(g, id, 'declare') : null; },

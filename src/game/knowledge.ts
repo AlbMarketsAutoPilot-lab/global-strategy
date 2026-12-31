@@ -12,6 +12,7 @@
 //   themselves, also one on itself; not on a country with which it has a No spying alliance. The vassal gets nothing back, what its satellites see is not passed
 //   on, and all of it ends with the vassalage. Nothing is stored or logged for it.
 // A report is kept only in the log, in the "spyingAttempt" calculation that made it (spying.ts): the log always keeps two turns.
+import { risingIn } from './uprising-terms.ts';
 import { protectorOf, vassalsOf } from './vassal-terms.ts';
 import { allianceBetween, type AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
@@ -50,6 +51,8 @@ export interface PublicData {
   bombings: { on: string; turn: number; sent: number; arrived: number; answer: boolean; survival: boolean }[];
   /** Peace after its wars: who pays tribute, null = nobody, and the turns left. */
   peaces: { with: string; payer: string | null; left: number }[];
+  /** Its regions in which people fight for their freedom now (step 12); the numbers are only in its own report. */
+  uprisings: string[];
   /** Years to come with less morale, because it lost a war that it had declared (step 9b); 0 = none. */
   defeatYears: number;
 }
@@ -237,6 +240,7 @@ export function publicData(state: GameState, id: string): PublicData {
     embargo: Math.max(0, c.embargoUntil - state.turn + 1), uraniumBan: c.uraniumBanSince > 0,
     bombings: Object.values(state.bombings).filter((x) => x.by === id).map((x) => ({ on: x.target, turn: x.turn, sent: x.launched, arrived: x.arrived, answer: x.answer, survival: x.survival })),
     peaces: partners(state.peaces, id).map(([other, p]) => ({ with: other, payer: p.tribute === 1 ? p.first : null, left: p.left })), defeatYears: c.defeatYears,
+    uprisings: risingIn(state, id).map((x) => x.region),
   };
 }
 

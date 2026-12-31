@@ -278,14 +278,14 @@ export function checkLoans(state: GameState): string[] {
   const owed = new Map<string, number>();
   const borrowed = new Set<string>();
   for (const [key, l] of Object.entries(state.loans)) {
-    const [lender, borrower] = key.split('|'); // the two that made it; a conqueror takes the place of either
-    if (heirOf(state, lender) !== l.lender || heirOf(state, borrower) !== l.borrower) problems.push(`The loan ${key} is between ${l.lender} and ${l.borrower}`);
+    const [lender, borrower, freed] = key.split('|'); // the two that made it; a conqueror takes the place of either, and keeps it when that country is free again
+    if (freed !== undefined ? countryOf(state, l.lender) === null || countryOf(state, l.borrower) === null || l.lender === l.borrower : heirOf(state, lender) !== l.lender || heirOf(state, borrower) !== l.borrower) problems.push(`The loan ${key} is between ${l.lender} and ${l.borrower}`);
     const right = l.status === 3 ? l.owed > 0 && l.interest >= 0 && l.interest <= l.owed && l.owed - l.interest <= l.amount && l.missed >= 0
       : (l.status === 1 || l.status === 2) && l.owed === 0 && l.interest === 0 && l.missed === 0;
     if (!right) problems.push(`The loan ${key} has the status ${l.status}, ${l.owed} of ${l.amount} is owed, ${l.interest} of it interest, and ${l.missed} instalments are missed`);
     if (l.status < 2) continue;
-    if (borrowed.has(borrower)) problems.push(`${borrower} has more than one loan`);
-    borrowed.add(borrower);
+    if (freed === undefined && borrowed.has(borrower)) problems.push(`${borrower} has more than one loan`);
+    if (freed === undefined) borrowed.add(borrower);
     owed.set(l.borrower, (owed.get(l.borrower) ?? 0) + l.owed);
   }
   for (const c of state.countries) {

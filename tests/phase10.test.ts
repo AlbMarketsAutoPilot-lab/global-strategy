@@ -6,6 +6,7 @@
 // - borrowers that take no taxes for some turns, so that they miss instalments by the rules of the game alone;
 // - so countries are absorbed after 3 missed instalments (Phase 12 step 7), and their debts go on;
 // - impossible orders every turn. A model written here says what must happen to every order, and why it is refused.
+import { noUprisings } from './calm.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loanPlan } from '../src/dev/loan-plan.ts';
@@ -193,7 +194,7 @@ function mixedGame(): Run {
       for (const r of results) if (r.refusal === '' && r.what === 'refuse' && silent(r.countryId, g.turn)) count('refusedByRule');
     },
   };
-  const played = playedGame(testSeed, true, null, own);
+  const played = playedGame(testSeed, true, null, own, { settings: noUprisings });
   ids.push(...played.state.countries.map((c) => c.data.id));
   return { game: played.state, stats, reasons, refusals, play: played.play };
 }

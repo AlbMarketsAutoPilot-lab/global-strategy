@@ -170,6 +170,22 @@ export interface Conquered {
   share: number;
 }
 
+/** The mood and the uprising of a conquered country (uprisings.ts, section 48). Removed when every field is 0. */
+export interface Uprising {
+  /** Turns in a row in which it was unhappy enough to rise, at most settings.war.uprising.startTurns. */
+  angry: number;
+  /** People who fight now; 0 = no uprising. */
+  fighters: number;
+  /** The share of the old country that they hold, 0 to 1. */
+  front: number;
+  /** Battles so far. */
+  years: number;
+  /** Turns after a defeat before it can rise again. */
+  rest: number;
+  /** The share of the conqueror's ground forces that fights here this year. */
+  army: number;
+}
+
 /** A loan, or the offer of one (loans.ts, sections 30 and 35.4). */
 export interface Loan {
   /** Country ids. */
@@ -231,9 +247,11 @@ export interface GameState extends WorldState {
   /** The conquered countries by id, the first one first (conquest.ts). Empty at the start; they are no longer in `countries`. Value addresses
    *  world.conquered.<id> = the share of the people. */
   conquered: Record<string, Conquered>;
+  /** Unhappy years and uprisings of conquered countries, by id (uprisings.ts). Empty at the start. Value addresses world.uprisings.<id>.<field>. */
+  uprisings: Record<string, Uprising>;
   /** Every strike with atomic bombs by "<turn>|<by>|<target>" (bombs.ts). Empty at the start. Value addresses world.bombings.<key> = the bombs that started. */
   bombings: Record<string, Bombing>;
-  /** Loans and open offers of loans by "<lender>|<borrower>" (loans.ts). Empty at the start. Value addresses world.loans.<key> = the
+  /** Loans and open offers of loans by "<lender>|<borrower>", for an old loan of a freed country "<lender>|<borrower>|<turn>" (loans.ts). Empty at the start. Value addresses world.loans.<key> = the
    *  status and world.loans.<key>.owed, .interest and .missed. */
   loans: Record<string, Loan>;
   /** This turn's world prices, money units per game unit (prices.ts, section 53). Set at the end of the turn before. */
@@ -250,5 +268,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, warQuestions: {}, vassals: {}, peaces: {}, conquered: {}, bombings: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, warQuestions: {}, vassals: {}, peaces: {}, conquered: {}, uprisings: {}, bombings: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

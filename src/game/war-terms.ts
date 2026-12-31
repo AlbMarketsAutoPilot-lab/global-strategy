@@ -3,6 +3,7 @@
 // The front is the share of a country that is lost: above 0 the defender's (1 = its capital has fallen), below 0 the attacker's.
 import { manned, totalPower, type Forces } from './force-terms.ts';
 import type { Settings } from './settings.ts';
+import { awayShare } from './uprising-terms.ts';
 import { capitalKm } from '../maps/distance.ts';
 import type { GameState, War } from './state.ts';
 import type { CountryState, ForceKey, ShipKey } from './world-turn1.ts';
@@ -206,6 +207,10 @@ const countryIn = (state: GameState, id: string): CountryState => state.countrie
 /** Whether a war is fought across the sea. */
 export const seaWar = (state: GameState, w: War): boolean => bySea(countryIn(state, w.attacker), w.defender);
 
+/** The armies of all enemies of a country at its fronts, each rounded to the first digit: 0 at peace. */
+export const enemyArmies = (state: GameState, id: string): number => frontsOf(state, id).reduce((n, f) => n + sidesOf(f.war)[f.side === 0 || f.side === 3 ? 1 : 0]
+  .reduce((m, x) => m + firstDigit(totalPower(manned(countryIn(state, x), countryIn(state, x).forces, state.settings))), 0), 0);
+
 /** How a country splits its forces over its fronts (step 9), as shares by the key of the front; empty = all at its only front. In proportion to the
  *  armies of the enemies there, each side's numbers rounded to the first digit, so that the split tells no secret. `named` = shares that the
  *  order gives. Whoever has a war of its own uses all its forces; whoever only fights beside an ally sends settings.war.helper.leastShare, or more by order. */
@@ -242,16 +247,18 @@ export function lastSplit(state: GameState, id: string): Record<string, number> 
 }
 
 /** Of these units of a country, those at one front: whole units, by the shares of this turn's order, or by `shares`. Ships only go to wars across
- *  the sea, all of them if the other fronts are on land. */
-export function unitsAt(state: GameState, id: string, units: Forces, front: Front, shares?: Readonly<Record<string, number>>): Forces {
+ *  the sea, all of them if the other fronts are on land. Ground forces that fight an uprising (step 12) are at no front. */
+export function unitsAt(state: GameState, id: string, all: Forces, front: Front, shares?: Readonly<Record<string, number>>): Forces {
+  const away = awayShare(state, id);
+  const units = away > 0 ? { ...all, ground: Math.floor(all.ground * (1 - away) + 1e-9) } : all;
   const o = shares ?? Object.fromEntries(Object.entries(orderNumbers(state, id) ?? {}).filter(([k]) => k.startsWith('army.')).map(([k, v]) => [k.slice(5), v]));
   if (Object.keys(o).length === 0) return { ...units };
   const fronts = frontsOf(state, id);
   const at = (f: Front): number => o[f.key] ?? 0;
-  const all = fronts.reduce((n, f) => n + at(f), 0);
+  const whole = fronts.reduce((n, f) => n + at(f), 0);
   const sea = fronts.reduce((n, f) => n + (seaWar(state, f.war) ? at(f) : 0), 0);
   const out = { ...units };
-  for (const k of Object.keys(out) as ForceKey[]) out[k] = Math.floor(units[k] * (!isShip(k) ? at(front) : sea > 0 && seaWar(state, front.war) ? (at(front) / sea) * all : 0) + 1e-9);
+  for (const k of Object.keys(out) as ForceKey[]) out[k] = Math.floor(units[k] * (!isShip(k) ? at(front) : sea > 0 && seaWar(state, front.war) ? (at(front) / sea) * whole : 0) + 1e-9);
   return out;
 }
 

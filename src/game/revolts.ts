@@ -9,12 +9,13 @@
 //   and nobody takes their place. Government, health and teaching staff and students do not strike.
 // - When a revolt is over, the country may change its system of government for settings.revolt.systemChangeTurns turns
 //   (country.systemChangeOpen counts them down); one change closes it (systems.ts).
-// Uprisings in conquered countries (section 48) and dark ages (section 52) wait for later phases.
+// Uprisings in conquered countries are in uprisings.ts. Dark ages (section 52) wait for a later phase.
 import type { GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { calculate } from './calclog.ts';
 import { systemRules } from './systems.ts';
+import { fightingShare } from './uprising-terms.ts';
 import { ownWavesLost } from './war-terms.ts';
 
 /** country.revolt: none, in revolt, or in the extra turn after happiness came back. */
@@ -36,8 +37,8 @@ export function occupiedShare(state: GameState, c: CountryState): number {
   return outputPerWave * ownWavesLost(state, c.data.id);
 }
 
-/** The share that works: neither on strike nor in the hands of the enemy. */
-export const atWork = (state: GameState, c: CountryState): number => (1 - strikeShare(c, state.settings)) * (1 - occupiedShare(state, c));
+/** The share that works: neither on strike, nor in the hands of the enemy, nor fighting in an uprising. */
+export const atWork = (state: GameState, c: CountryState): number => (1 - strikeShare(c, state.settings)) * (1 - occupiedShare(state, c)) * (1 - fightingShare(state, c));
 
 /** End of stage 9, after happinessStage: starts and ends revolts and counts down the turns in which a system may be changed.
  *  One logged "revolt" calculation per country for which something changes. */

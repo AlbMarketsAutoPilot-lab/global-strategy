@@ -11,6 +11,7 @@
 // Phase 12 step 8 (bombs.ts): stage 1 works out what atomic bombs leave of the harvests, stage 2 takes the number of bombs wanted and the order for retaliation, stage 6 drops the bombs between the battle in space and the normal one; none without orders.
 // Phase 12 step 5e-4: stage 1 works out the quality of life of the year (quality.ts), stage 2 takes orders for the borders after the systems (borders.ts); none until players and the AI exist.
 // Phase 12 steps 6 and 7 (conquest.ts): stage 9 ends with the countries absorbed after missed instalments, then the conquests by war of the year; none without loans and wars.
+// Phase 12 step 12 (uprisings.ts): stage 2 ends with the split of the ground forces over the uprisings, stage 6 fights them right after the wars, stage 9 frees or calms regions and starts new uprisings before the conquests; none without conquered countries.
 import type { GameState } from './state.ts';
 import { checkLedger, snapshot } from './ledger.ts';
 import { calcSnapshot, checkCalcLog } from './calclog.ts';
@@ -52,6 +53,7 @@ import { tradeStage } from './trade.ts';
 import { questionStage } from './war-questions.ts';
 import { battleStage, declareStage, warOrderStage } from './wars.ts';
 import { conquestStage } from './conquest.ts';
+import { garrisons, uprisingBattleStage, uprisingOrderStage, uprisingStage } from './uprisings.ts';
 import { workforceStage } from './workforce.ts';
 
 /** The 9 stages of section 41, in the order the section lists them. */
@@ -74,14 +76,14 @@ export type Stage = (state: GameState) => void;
 /** The stages as they stand now. Stage 1 counts the people for the quality of life (section 8). Stage 2 takes inflation off the reserve, changes systems and tax rates, takes the taxes and sets the department budgets (sections 9, 11, 12), stage 3 runs workforce allocation, stage 4 runs extraction and production (sections 6, 7, 53), then population and workforce (section 8), stage 6 sanctions (section 17), diplomacy (section 49), alliances (section 21), spying money (section 49), trade agreements and offers of deals (section 17) and of loans (section 30), stage 8 trade and food (sections 6, 17, 53), stage 9 the stocks left over (section 17), GDP, tourist money, services and private investment (sections 6, 11), then next turn's prices (section 53) happiness and revolts (section 13) and relations (section 49); the others are empty until later phases. */
 export const stages: Record<StageName, Stage> = {
   nationalReport: (state) => { qualityStage(state); harvestStage(state); },
-  taxesAndBudget: (state) => { inflationStage(state); systemStage(state); borderStage(state); taxStage(state); loanPaymentStage(state); tributeStage(state); feeStage(state); upkeepStage(state); satelliteUpkeepStage(state); departmentStage(state); civilSatelliteStage(state); scienceShareStage(state); diplomacyShareStage(state); spyingShareStage(state); forceShareStage(state); satelliteStage(state); satelliteStage(state, undefined, 'civil'); satelliteStage(state, undefined, 'atomic'); retaliationStage(state); warOrderStage(state); },
+  taxesAndBudget: (state) => { inflationStage(state); systemStage(state); borderStage(state); taxStage(state); loanPaymentStage(state); tributeStage(state); feeStage(state); upkeepStage(state); satelliteUpkeepStage(state); departmentStage(state); civilSatelliteStage(state); scienceShareStage(state); diplomacyShareStage(state); spyingShareStage(state); forceShareStage(state); satelliteStage(state); satelliteStage(state, undefined, 'civil'); satelliteStage(state, undefined, 'atomic'); retaliationStage(state); warOrderStage(state); uprisingOrderStage(state); },
   workforce: (state) => { workforceStage(state); },
   nationalDevelopment: (state) => { economyStage(state); scienceStage(state); publicInvestmentStage(state); populationStage(state, lastTurnInputs(state)); },
   loanPayments: () => {},
-  internationalActions: (state) => { sanctionStage(state); peaceStage(state); questionStage(state); declareStage(state); diplomacyStage(state); vassalStage(state); allianceStage(state); sharingStage(state); sharingStage(state, undefined, 'civil'); spyingStage(state); spyActionStage(state); battleStage(state); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
+  internationalActions: (state) => { sanctionStage(state); peaceStage(state); questionStage(state); declareStage(state); diplomacyStage(state); vassalStage(state); allianceStage(state); sharingStage(state); sharingStage(state, undefined, 'civil'); spyingStage(state); spyActionStage(state); const troops = garrisons(state); battleStage(state); uprisingBattleStage(state, troops); sharesLeft(state); agreementStage(state); dealStage(state); loanStage(state); },
   aiDecisions: () => {},
   worldSimulation: (state) => { tradeStage(state); countShortage(state, tradeFood(state)); },
-  annualResults: (state) => { carryOverStage(state); gdpStage(state); tourismStage(state); servicesStage(state); privateInvestmentStage(state); priceStage(state); happinessStage(state); revoltStage(state); relationsStage(state); conquestStage(state); },
+  annualResults: (state) => { carryOverStage(state); gdpStage(state); tourismStage(state); servicesStage(state); privateInvestmentStage(state); priceStage(state); happinessStage(state); revoltStage(state); relationsStage(state); uprisingStage(state); conquestStage(state); },
 };
 
 /** Checks a stage order: every stage of section 41 exactly once, nothing else. Returns the problems found. */

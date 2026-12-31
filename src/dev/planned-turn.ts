@@ -31,6 +31,7 @@ import { systemStage, type RuleOrders } from '../game/systems.ts';
 import { tradeStage, type TradeOrder } from '../game/trade.ts';
 import { nextTurn, stages, type Stage, type StageName } from '../game/turn.ts';
 import { battleStage, declareStage, warOrderStage, type DeclareOrdersOf, type DeclareResult, type WarOrderResult, type WarOrdersOf } from '../game/wars.ts';
+import { garrisons, uprisingBattleStage, uprisingOrderStage, type UprisingOrdersOf, type UprisingResult } from '../game/uprisings.ts';
 import { questionStage, type QuestionOrdersOf, type QuestionResult } from '../game/war-questions.ts';
 import { workforceStage } from '../game/workforce.ts';
 import type { CountryState, DepartmentKey, StartSystems } from '../game/world-turn1.ts';
@@ -77,6 +78,9 @@ export interface TestOrders {
   afterRetaliation?(state: GameState, results: RetaliationResult[]): void;
   war?(state: GameState): WarOrdersOf;
   afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
+  /** Phase 12 step 12: the share of the ground forces that goes to each uprising. */
+  uprisings?(state: GameState): UprisingOrdersOf;
+  afterUprisings?(state: GameState, results: UprisingResult[]): void;
   peace?(state: GameState): PeaceOrdersOf;
   afterPeace?(state: GameState, results: PeaceResult[]): void;
   vassals?(state: GameState): VassalOrdersOf;
@@ -118,8 +122,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
   const random = withLoans === true || withLoans === 'disasters' ? loanPlan(state.seed) : null;
   const loans = own ?? random;
   const plan = developmentPlan();
-  const byId = new Map(state.countries.map((c) => [c.data.id, c]));
-  const country = (id: string): CountryState => byId.get(id) as CountryState;
+  const country = (id: string): CountryState => state.countries.find((c) => c.data.id === id) as CountryState; // a freed country is a new one
   const invest = new Map<string, InvestmentOrder[]>();
   return {
     ...stages,
@@ -152,6 +155,8 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       own?.afterRetaliation?.(s, answers);
       const plans = warOrderStage(s, own?.war?.(s));
       own?.afterWarOrders?.(s, plans);
+      const calm = uprisingOrderStage(s, own?.uprisings?.(s));
+      own?.afterUprisings?.(s, calm);
     },
     workforce: (s) => { plan.startTurn(s); workforceStage(s, (id) => plan.workforce(s, country(id))); },
     nationalDevelopment: (s) => {
@@ -180,7 +185,9 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       spyingStage(s);
       const acted = spyActionStage(s, own?.spyActions?.(s));
       own?.afterSpyActions?.(s, acted);
+      const troops = garrisons(s);
       battleStage(s);
+      uprisingBattleStage(s, troops);
       sharesLeft(s);
       agreementStage(s, own?.agreements?.(s)); dealStage(s, own?.deals?.(s));
       const done = loanStage(s, loans?.orders(s));

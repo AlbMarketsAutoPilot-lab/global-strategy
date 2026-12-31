@@ -185,6 +185,6 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     attackNeeds: fronts.every((f) => f.side >= 2) ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, fronts.filter((f) => f.side < 2).map((f) => { const sea = seaWar(g, f.war); return { units: sentUnits(unitsAt(g, id, ready(g, c), f, split), lastShares(g, ''), sea), sea }; }))),
     defence: last === null ? [] : defenceReports(g, id, last), emergencies,
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, defeat: last.defeat, lessons: last.lessons, peaces: last.peaces, vassalage: last.vassalage, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, atomicBombs: last.atomicBombs, migration: last.migration, conquests: last.conquests, loans: last.loans, regions: last.regions },
+    year: last === null ? null : { army: last.army, wars: last.wars, defeat: last.defeat, lessons: last.lessons, peaces: last.peaces, vassalage: last.vassalage, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, atomicBombs: last.atomicBombs, migration: last.migration, conquests: last.conquests, loans: last.loans, regions: last.regions, uprisings: last.uprisings },
   };
 }

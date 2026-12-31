@@ -117,7 +117,7 @@ export interface PlayerView {
   emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'defeat' | 'lessons' | 'peaces' | 'vassalage' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'atomicBombs' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'defeat' | 'lessons' | 'peaces' | 'vassalage' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'atomicBombs' | 'migration' | 'conquests' | 'loans' | 'regions' | 'uprisings'> | null;
 }
 
 /** A war, as everyone sees it. */

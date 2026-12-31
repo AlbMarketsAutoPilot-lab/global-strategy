@@ -1,5 +1,6 @@
 // Conquest (Phase 12 step 6, sections 27 to 29 and 48) against a model written here: what the winner gets, what ends, what it costs, and a game
 // in which a country is conquered every year while loans, deals, alliances, spies and satellites go on. The wars themselves: wars-game.test.ts.
+import { noUprisings } from './calm.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { countries140, type Country140 } from '../src/data/countries140.ts';
@@ -182,7 +183,7 @@ function busyGame(): ReturnType<typeof playedGame> {
     deals: (g) => (id) => (near_(g, id).length === 0 ? {} : { offers: [{ side: dice(g, id, 13) < 0.5 ? 'sell' : 'buy', with: one(g, id, 14), resource: resourceKeys[Math.floor(13 * dice(g, id, 15))], amount: 1, standing: true }],
       accept: Object.entries(g.deals).filter(([, d]) => d.status === 1 && d.offeredBy !== id && (d.seller === id || d.buyer === id)).map(([k]) => Number(k)) }),
   };
-  const game = playedGame(testSeed, true, 2, own);
+  const game = playedGame(testSeed, true, 2, own, { settings: noUprisings });
   for (const m of map140) for (const n of m.landNeighbours) if (m.id < n) game.state.relations[`${m.id}|${n}`] = 80; // friends from the start, so that alliances are possible
   return game;
 }

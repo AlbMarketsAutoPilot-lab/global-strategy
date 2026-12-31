@@ -234,6 +234,32 @@ function unassigned(n: number): Places {
   };
 }
 
+/** A country without anything: its data and neighbours, and every value 0 (a system of government of no name). The start of a game and a freed country
+ *  (uprisings.ts) fill it in. */
+export function newCountry(c: Country140, neighbours: readonly [Neighbour[], Neighbour[]] | []): CountryState {
+  const zeros = () => Object.fromEntries(resourceKeys.map((k) => [k, 0])) as Record<ResourceKey, number>;
+  return {
+    data: c,
+    landNeighbours: neighbours[0] ?? [],
+    seaNeighbours: neighbours[1] ?? [],
+    people: { children: 0, workingAge: 0, elderly: 0 },
+    workforce: 0,
+    workers: { unskilled: 0, skilled: 0, expert: 0 },
+    jobs: { unskilled: unassigned(0), skilled: unassigned(0), expert: unassigned(0) },
+    education: { skilled: {}, expert: {} },
+    gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, forceShares: {}, warPlan: 0, warYears: 0, defeatYears: 0, milSatellites: 0, milSatelliteGoal: 0, civilSatellites: 0, civilSatelliteGoal: 0, civilBenefit: 0, atomicBombs: 0, atomicBombGoal: 0, retaliation: 0, embargoUntil: 0, uraniumBanSince: 0, harvest: 0, qualityOfLife: 0, bordersClosed: 0, culture: 0, diplomaticInfluence: 0,
+    unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
+    system: '' as SystemKey, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: 0, happiness: 0,
+    departmentShares: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0, defence: 0 }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0, defence: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},
+    output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
+    capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
+    extractionCapacity: zeros(),
+    capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
+    timberM3: 0,
+    money: 0, debt: 0, stocks: { ...zeros(), food: 0 }, food: { needed: 0, fish: 0, farmed: 0, imported: 0, shortage: 0 },
+  };
+}
+
 /** Puts a new country's workers in their turn-1 places (settings.startAllocation, Phase 5 step 1). */
 function placeAtStart(c: CountryState, farmers: number, s: Settings): void {
   for (const [place, n] of Object.entries(newStaff(c, c.jobs.skilled.unassigned, s))) {
@@ -262,29 +288,15 @@ export function buildTurn1World(s: Settings = defaultSettings, systems: StartSys
   const countries = countries140.map((c): CountryState => {
     const [children, workingAge, elderly] = splitWhole(c.population, [s.ageSplit.children, s.ageSplit.workingAge, s.ageSplit.elderly]);
     const workforce = Math.round(workingAge * s.workforceShare); // nearest whole person (owner, 17 December 2026)
-    const zeros = () => Object.fromEntries(resourceKeys.map((k) => [k, 0])) as Record<ResourceKey, number>;
     const workers = splitWorkers(workforce, s);
-    const country: CountryState = {
-      data: c,
-      landNeighbours: withKm(c.id, land.get(c.id) ?? []),
-      seaNeighbours: withKm(c.id, sea.get(c.id) ?? []),
+    const country = newCountry(c, [withKm(c.id, land.get(c.id) ?? []), withKm(c.id, sea.get(c.id) ?? [])]);
+    return Object.assign(country, {
       people: { children, workingAge, elderly },
       workforce,
       workers,
       jobs: { unskilled: unassigned(workers.unskilled), skilled: unassigned(workers.skilled), expert: unassigned(workers.expert) },
-      education: { skilled: {}, expert: {} },
-      gdp: 0, resourceSales: 0, peopleMoney: 0, nationalIncome: 0, industry: 0, infrastructure: 0, science: 0, research: { level: {}, points: {}, share: {} }, military: 0, forces: { ground: 0, bombers: 0, drones: 0, airDefence: 0, destroyers: 0, battleships: 0, carriers: 0 }, forceShares: {}, warPlan: 0, warYears: 0, defeatYears: 0, milSatellites: 0, milSatelliteGoal: 0, civilSatellites: 0, civilSatelliteGoal: 0, civilBenefit: 0, atomicBombs: 0, atomicBombGoal: 0, retaliation: 0, embargoUntil: 0, uraniumBanSince: 0, harvest: 1, qualityOfLife: qualityFactor(c.population, s), bordersClosed: 0, culture: 0, diplomaticInfluence: 0,
-      unemployed: 0, unemploymentRate: 0, budgetEfficiency: 0, servicesPerPerson: 0,
-      system: systems[c.id] ?? s.startSystem, systemChangeOpen: 0, unhappyTurns: 0, revolt: 0, strike: 0, taxRate: s.taxRate, happiness: 0,
-      departmentShares: { ...s.departmentShares }, budget: { economy: 0, health: 0, infrastructure: 0, education: 0, science: 0, diplomacy: 0, spying: 0, defence: 0 }, diplomacyShares: {}, spyingShares: {}, thefts: {},
-      output: { agriculture: 0, industry: 0, manufacturing: 0, energy: 0, mining: 0, services: 0, tourism: 0, trade: 0, finance: 0 },
-      capital: Object.fromEntries(capitalKeys.map((k) => [k, 0])) as Record<CapitalKey, number>,
-      extractionCapacity: zeros(),
-      capacityBuilds: Object.fromEntries(resourceKeys.map((k) => [k, {}])) as Record<ResourceKey, Record<string, number>>,
-      timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
-      money: 0, debt: 0, stocks: { ...zeros(), food: 0 }, food: { needed: 0, fish: 0, farmed: 0, imported: 0, shortage: 0 },
-    };
-    return country;
+      harvest: 1, qualityOfLife: qualityFactor(c.population, s), system: systems[c.id] ?? s.startSystem, taxRate: s.taxRate, departmentShares: { ...s.departmentShares }, timberM3: Math.round(c.forestKm2 * s.timberM3PerKm2),
+    });
   });
   for (const c of countries) {
     const wrong = systemProblem(c.system, s) || rateRefusal(c, c.taxRate, s);

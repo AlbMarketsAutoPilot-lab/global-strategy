@@ -20,6 +20,7 @@
 //   <name>:vassals.startRelation=100.
 //   Since step 11 a protector's normal purchases go to its vassals first, at half price.
 //   Since step 9b only one country can attack another at a time; as before: <name>:war.attackersAtOnce=99.
+//   Since step 12 conquered countries can rise. Without uprisings: <name>:war.uprising.startBelow=-200.
 // - resale (only when named, as rounds): as blocks, but a protector also orders all the surplus of its vassals that its money allows, to sell it next year.
 // In all games with wars the robots know what a defeat costs (step 9b): while war.defeat.morale is above 0, a country that declared a war never proposes peace without
 // tribute, and nobody attacks a country whose land would go to somebody else.
@@ -42,6 +43,7 @@ import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.t
 import { playerOrders } from '../src/dev/player.ts';
 import { allianceRefusal } from '../src/game/alliances.ts';
 import { protectorOf, vassalages, vassalsOf } from '../src/game/vassal-terms.ts';
+import { risingIn } from '../src/game/uprising-terms.ts';
 import { startRefusal } from '../src/game/vassals.ts';
 import { allyOf } from '../src/game/alliance-terms.ts';
 import { conquestRule, heirOf, regionsOf } from '../src/game/conquest-terms.ts';
@@ -336,6 +338,7 @@ function measure(job: Job): Result {
   Object.assign(n, { vassalsBegun: 0, vassalsUnpaid: 0, vassalsMost: 0, vassalYears: 0, fees: 0, vassalAttacks: 0, surplusWorth: 0, surplusPaid: 0, foodWorth: 0, foodPaid: 0, vassalIncome: 0, vassalGdp: 0, bossIncome: 0 });
   const going = new Map<string, { defender: string; with: number; beside: number }>();
   Object.assign(n, { defeats: 0, lessons: 0, together: 0, landless: 0, gaveUp: 0, longWars: 0 });
+  Object.assign(n, { uprisings: 0, fightersMost: 0, uprisingsLost: 0, uprisingYears: 0, uprisingDead: 0, unitsLostAtHome: 0, freed: 0, mostRising: 0, risingShare: 0 });
   Object.assign(n, { mostEnemies: 0, atWar: 0, helpers: 0, biggest: 0, longest: 0, asked: 0, saidNo: 0, supported: 0, supportedWon: 0, smallWith: 0, smallWithWon: 0 });
   const lists = { score: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() }, gdp: { before: [] as number[], kept: 0, empty: 0, changes: 0, leaders: new Set<number>() } };
   const science: number[] = ids.map(() => 0);
@@ -401,6 +404,8 @@ function measure(job: Job): Result {
       else if (e.rule === 'warAnswer' && e.result.yes !== undefined) { n.asked++; if (e.result.yes === 0) n.saidNo++; } else if (e.rule === 'warDefeat') n.defeats += e.result.lost;
       else if (e.rule === 'warLesson') n.lessons++;
       else if (e.rule === 'armyGivesUp') n.gaveUp++;
+      else if (e.rule === 'uprising') { if (e.inputs.fightersBefore === 0 && e.result.fighters > 0) { n.uprisings++; n.fightersMost = Math.max(n.fightersMost, e.result.fighters); } else if (e.result.rest === s.war.uprising.restTurns && e.inputs.yearsBefore > 0) n.uprisingsLost++; }
+      else if (e.rule === 'uprisingBattle') { n.uprisingYears++; n.uprisingDead += e.result.fightersLost + e.result.dead; n.unitsLostAtHome += e.result.unitsLost; } else if (e.rule === 'freedom') n.freed++;
       else if (e.rule === conquestRule && e.inputs.missed !== undefined) n.absorbed++;
       else if (e.rule === 'peace' || e.rule === conquestRule) {
         n.ended++;
@@ -431,6 +436,9 @@ function measure(job: Job): Result {
       } else if (e.rule === 'atomicDamage') { n.bombDead += e.result.dead; n.bombDestroyed += e.result.destroyed; }
     }
     for (const [loser, x] of Object.entries(g.conquered)) if (x.turn === g.turn - 1 && struck.get([loser, x.conqueror].sort().join('|')) === x.conqueror) n.bombWarsWon++;
+    const rising = g.countries.map((c) => risingIn(g, c.data.id).length);
+    n.mostRising = Math.max(n.mostRising, ...rising);
+    n.risingShare += rising.reduce((a, x) => a + x, 0) / Math.max(1, Object.keys(g.conquered).length) / job.turns;
     if (t === job.turns >> 2) n.left25 = g.countries.length;
     if (t === job.turns >> 1) n.left50 = g.countries.length;
     if (t === (3 * job.turns) >> 2) n.left75 = g.countries.length;
@@ -545,7 +553,9 @@ if (process.send !== undefined) {
     ['bombDead', 'killed by bombs, million', (x) => one(x / 1e6)], ['bombDestroyed', 'machines destroyed, billion', (x) => whole(x / 1e9)], ['worstHarvest', 'worst harvest of the world', share], ['worstHunger', 'most food missing in the world', (x) => `${(100 * x).toFixed(2)}%`],
   ];
   const defeatRows = (kind: 'wars' | 'rounds'): typeof rows => [[kind, 'defeats', `${kind}: lost by the attacker`, whole], [kind, 'lessons', `${kind}: attacked countries that learned`, whole], [kind, 'gaveUp', `${kind}: armies that gave up`, whole], [kind, 'longWars', `${kind}: ended after more than 5 years`, whole]];
-  rows.push(...defeatRows('wars'), ...defeatRows('rounds'));
+  const uprisingRows = (kind: 'wars' | 'rounds'): typeof rows => [[kind, 'uprisings', `${kind}: uprisings`, whole], [kind, 'freed', `${kind}: of them won (a free country again)`, whole], [kind, 'uprisingsLost', `${kind}: of them lost`, whole], [kind, 'uprisingYears', `${kind}: years of all uprisings`, whole],
+    [kind, 'risingShare', `${kind}: share of the regions that fight, average`, share], [kind, 'mostRising', `${kind}: most uprisings in one country at once`, whole], [kind, 'uprisingDead', `${kind}: killed in uprisings, million`, (x) => one(x / 1e6)]];
+  rows.push(...defeatRows('wars'), ...defeatRows('rounds'), ...uprisingRows('wars'), ...uprisingRows('rounds'));
   const forRounds = rows.filter(([kind]) => kind === 'rounds');
   const blockRows: [string, string, (x: number) => string][] = [
     ['together', 'attacks on a country that another one attacks', whole], ['landless', 'conquered by one that holds no land', whole],

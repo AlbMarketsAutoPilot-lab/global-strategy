@@ -636,7 +636,7 @@ There is no forced membership and no independence by better indicators. A conque
 ### 29. What conquest means — Agreed (built on 24 December 2026)
 
 - The conquered country **no longer exists as a country**. Its people, territory, resources, taxes, output and everything else become part of the winner.
-- Only its memory stays: its culture, its territory and its share of the people. It is a possible country, nothing more. Under certain conditions an uprising brings it back; this is only for countries run by the computer.
+- Only its memory stays: its culture, its territory and its share of the people. It is a possible country, nothing more. An uprising can bring it back (section 48), then always run by the computer.
 - **For a human player the game is lost.**
 - The winner takes over its debt (section 35.3).
 - Every conquest makes the winner stronger, so one country could swallow the world. Poor and unhappy new regions and uprisings must slow this down; the values are set in the military phase.
@@ -1224,17 +1224,23 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 **Conquest penalty.** A country that conquers another through war gets −5 points in the relation target with every other country for 10 turns. Two or more conquests within 10 turns make the penalty permanent. Each conquest adds its own −5, also on top of the −50 for a war or a sanction (24 December 2026, to test). Absorption after missed loan instalments is not war and carries no penalty.
 
-**Uprising in a conquered country — Agreed (values to test; built in the military phase).** A conquered country exists only as a memory (section 29), but its people can rise and fight the conqueror. This is the only way back to independence, and only for countries run by the computer.
+**Uprising in a conquered country — Agreed (built on 31 December 2026, values to test).** A conquered country exists only as a memory (section 29), but its people can rise and fight the conqueror. This is the only way back to independence. Every conquered country can rise, after a war or a debt. If a person played it, the computer runs the freed country and the person has still lost.
 
 - **Region:** the conquered country is merged into the winner; the game remembers only its territory and its share of the people, so an uprising can free them again. The region is 40 points less happy than the rest, and this lowers the happiness of the whole country: by 40 × the region's share of all people, at once and without fading (until culture is built). A region with a tenth of the people costs 4 points, one with half of them 20.
-- **Start:** happiness of the region below −30 for 2 turns in a row, whatever the system of government.
-- **Fighters:** half of the happiness value is the share of the region's workforce that fights (−40 gives 20%). 100 fighters make one unit of ground forces.
-- **War:** ground forces only, without bombers and drones, on a front inside the old country. The uprising starts with two of the four waves. **Morale:** the fighters' strength is multiplied by 2 from the start.
+- **Start:** happiness of the region below −30 for 2 turns in a row, whatever the system of government. The first battle is one year later. Several regions of one conqueror can fight at the same time. When the conqueror is conquered itself, its uprisings end and the 2 years start again under the new owner.
+- **Fighters:** half of the happiness value is the share of the region's workforce that fights (−40 gives 20%). They are counted once, at the start; none come later. 100 fighters make one unit of ground forces.
+- **War:** ground forces only, without bombers and drones, on a front inside the old country. The uprising starts with two of the four waves. **Morale:** the fighters' strength is multiplied by 2 from the start; they have no science. The conqueror has its normal morale and its Land science. Nobody has a bonus at home, a plan, supplies or war weariness.
+- **Troops of the conqueror:** if it also has wars or other uprisings, its ground forces are split by the strength of its enemies, or as the player orders. Example: an enemy army of 40,000 and fighters worth 10,000 units: a fifth of the ground forces goes to the uprising.
+- **An inner affair:** no ally or protector helps, atomic bombs cannot be used, and trade and security do not change. Others see that people fight, but not the numbers.
 - **Finances:** only the fighters' own output is lost; there is no other damage.
 - **Losses:** fallen fighters are lost from the population.
-- **Victory** (the fighters hold all four waves): the country exists again, with its people, territory and resources, and chooses its system of government. The survivors go back to work.
-- **Defeat** (the fighters have no wave left, or 5 years have passed): nothing changes, and no new uprising can start for 10 turns.
-- Old debts stay with the conqueror. The freed country has the science levels of the conqueror.
+- **Victory** (the fighters hold all four waves): the country exists again. The survivors go back to work.
+  - It gets its share of the people, workers, students, machines and infrastructure, all of its own land, and its part of the mines. It gets no money, stocks, satellites, army or loans. Its first tax comes the next year.
+  - Countries that it had once conquered itself stay with the old conqueror.
+  - It starts with Autocracy and 20% tax, like every country on turn 1, and may change its system freely for 3 turns.
+  - Its relation is −50 with the old conqueror and 0 with all others, and there is no war between the two for 10 turns. The conquest penalty for this country ends.
+- **Defeat** (the fighters have no wave left, or 5 years have passed): nothing changes, and no new uprising can start in this region for 10 turns.
+- Old debts and credits stay with the conqueror. The freed country has the science levels of the conqueror.
 
 ### 49. Diplomacy and spying
 
@@ -1604,7 +1610,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | War | Seven forces, one secret war plan a year, a front in four waves with the capital last; no fixed end: a war ends when a capital falls, by agreed peace, or when an army worn out by war weariness gives up (24 December 2026); atomic bombs as a rare deterrent (23 December 2026; 5 billion each and much more damage to the economy and the workers, but not to farms, 24 December 2026) |
 | Game screen | Neighbours on the big map, the world map and a view of the capital beside it; the design of the capital is open (section 44) |
 | Conquest | By war or after 3 missed loan instalments in a row: the country becomes part of the winner; a human player has lost |
-| Independence | Only by an uprising, only for countries run by the computer |
+| Independence | Only by an uprising; the freed country is always run by the computer |
 | Loans | Only between neighbouring countries; fixed rate; one open loan per country, except debts taken over by a conquest; paid before everything else |
 | Missed instalment | The country pays all it has; the rest stays owed with interest; warnings 1 and 2, absorbed at 3 in a row |
 | AI | Randomized models plus dynamic decisions; makes alliances on calculated advantage |

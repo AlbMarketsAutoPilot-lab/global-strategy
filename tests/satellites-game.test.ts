@@ -1,6 +1,7 @@
 // 14 turns in which most countries may have satellites (Phase 12 step 5e), with random goals, wars, attacks in space and empty treasuries,
 // against a model written here. It takes its numbers from the countries before and after each part of the turn, not from the log.
 // Satellites cost a fiftieth here, so that many countries have some, and wars may start on turn 3.
+import { noUprisings } from './calm.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { CountryState } from '../src/game/world-turn1.ts';
@@ -133,7 +134,7 @@ test('14 turns with satellites follow a model written here', () => {
       return () => null;
     },
   };
-  const game = playedGame(testSeed, true, 2, own);
+  const game = playedGame(testSeed, true, 2, own, { settings: noUprisings });
   const g: GameState = game.state;
   g.settings = { ...g.settings, war: { ...g.settings.war, firstTurn: 3 as 11 }, satellites: { ...g.settings.satellites, price: PRICE as 2_000_000_000, materials: MATERIALS as unknown as typeof g.settings.satellites.materials } };
   for (const [i, c] of g.countries.entries()) if (i % 5 > 0) Object.assign(c.research.level, { space: 3 + (i % 3) * (i % 2 === 0 ? 1 : 2), semiconductors: 2 });
