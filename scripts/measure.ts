@@ -2,7 +2,7 @@
 // for every step that changes a rule. It changes nothing in the game. Four games at a time, about 5 minutes for two versions.
 //   node scripts/measure.ts                                   the game as it is
 //   node scripts/measure.ts now before:qualityOfLife.power=0  two versions side by side; <name>:<setting>=<number>,<setting>=<number>
-//   options: --turns=40 --runs=2 --only=normal,good,mixed,wars
+//   options: --turns=40 --runs=2 --only=normal,good,mixed,wars --mean (one average with the lowest and highest run instead of every run)
 // Games of each version, `runs` of each with start taxes 1% apart, all with the test plan of dev-plan.ts:
 // - normal: every country plays the same way;
 // - good: 14 countries of all sizes (every tenth by population) play well: market democracy and research on five sub-branches;
@@ -22,6 +22,10 @@
 //   Since step 9b only one country can attack another at a time; as before: <name>:war.attackersAtOnce=99.
 //   Since step 12 conquered countries can rise. Without uprisings: <name>:war.uprising.startBelow=-200.
 // - resale (only when named, as rounds): as blocks, but a protector also orders all the surplus of its vassals that its money allows, to sell it next year.
+// - all (only when named, as rounds): trial 4 (Phase 12 step 13), everything together. As blocks, and: the six systems, taxes from 15 to 25%, Research and Trade alliances, spies
+//   that steal, civil satellites; every second country also researches Land, Air, Military space and Sea, and wants 2 military satellites and 3 atomic bombs, which it uses only as a
+//   last stand or as an answer. Its rows also say who conquers whom, how the systems do, and what happens to the 10 largest countries and the 24 of the European Union. Without
+//   war: <name>:war.firstTurn=1000. Without the ties and uprisings that protect: <name>:alliances.startRelation=100,vassals.startRelation=100,war.uprising.startBelow=-200.
 // In all games with wars the robots know what a defeat costs (step 9b): while war.defeat.morale is above 0, a country that declared a war never proposes peace without
 // tribute, and nobody attacks a country whose land would go to somebody else.
 // - deter, strike (only when named, as rounds): constant wars with atomic bombs (Phase 12 step 8). Everybody spends 10% on defence, researches Air and
@@ -45,6 +49,9 @@ import { allianceRefusal } from '../src/game/alliances.ts';
 import { protectorOf, vassalages, vassalsOf } from '../src/game/vassal-terms.ts';
 import { risingIn } from '../src/game/uprising-terms.ts';
 import { startRefusal } from '../src/game/vassals.ts';
+import { satelliteKinds, satelliteProblem, type SatelliteKind } from '../src/game/satellite-terms.ts';
+import { civilSubBranches } from '../src/game/science.ts';
+import { relation } from '../src/game/relations.ts';
 import { allyOf } from '../src/game/alliance-terms.ts';
 import { conquestRule, heirOf, regionsOf } from '../src/game/conquest-terms.ts';
 import { soldiersFor, totalPower, type Forces } from '../src/game/force-terms.ts';
@@ -52,12 +59,12 @@ import { allyToAsk, hasYes } from '../src/game/question-terms.ts';
 import { ranking } from '../src/game/score.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { newGame, type GameState } from '../src/game/state.ts';
-import { frontsOf, helperOf, oldestWar, planProblem, supporterOf, warPlans, type WarPlan } from '../src/game/war-terms.ts';
+import { frontsOf, helperOf, lastStand, oldestWar, planProblem, supporterOf, warPlans, type WarPlan } from '../src/game/war-terms.ts';
 import { askRefusal, type QuestionOrder } from '../src/game/war-questions.ts';
 import { battleStage, declareRefusal, warOrderStage, warRefusal } from '../src/game/wars.ts';
-import { resourceKeys, systemKeys, type CountryState, type ResourceKey, type SubBranchKey } from '../src/game/world-turn1.ts';
+import { resourceKeys, subBranchKeys, systemKeys, type CountryState, type ResourceKey, type SubBranchKey } from '../src/game/world-turn1.ts';
 
-const kinds = ['normal', 'good', 'mixed', 'wars', 'rounds', 'blocks', 'resale', 'deter', 'strike'] as const;
+const kinds = ['normal', 'good', 'mixed', 'wars', 'rounds', 'blocks', 'resale', 'deter', 'strike', 'all'] as const;
 type Kind = (typeof kinds)[number];
 interface Job { version: string; kind: Kind; run: number; turns: number }
 type Numbers = Record<string, number>;
@@ -65,6 +72,7 @@ interface Result { numbers: Numbers; /** Places at the end by the fair score, by
 
 const goodResearch: readonly SubBranchKey[] = ['services', 'computing', 'manufacturing', 'industry', 'wellbeing'];
 const warsWanted = 25;
+const europe = ['austria', 'belgium-luxembourg', 'bulgaria', 'croatia', 'czechia', 'denmark', 'estonia', 'finland', 'france', 'germany', 'greece', 'hungary', 'ireland', 'italy', 'latvia', 'lithuania', 'netherlands', 'poland', 'portugal', 'romania', 'slovakia', 'slovenia', 'spain', 'sweden'];
 const people = (c: CountryState): number => c.people.children + c.people.workingAge + c.people.elderly;
 
 /** The settings with "a.b=1,c=2" changed. */
@@ -174,10 +182,11 @@ function measure(job: Job): Result {
   const bySize = [...start].sort((a, b) => people(b) - people(a)).map((c) => c.data.id);
   const small = new Set(bySize.slice(70));
   const good = job.kind === 'good' ? bySize.filter((_, i) => i % 10 === 5) : [];
-  const systems = job.kind === 'mixed' ? Object.fromEntries(ids.map((id, i) => [id, systemKeys[i % 6]])) : Object.fromEntries(good.map((id) => [id, 'marketDemocracy' as const]));
+  const all = job.kind === 'all';
+  const systems = job.kind === 'mixed' || all ? Object.fromEntries(ids.map((id, i) => [id, systemKeys[i % 6]])) : Object.fromEntries(good.map((id) => [id, 'marketDemocracy' as const]));
   const base = 0.2 - 0.01 * job.run;
   const atomic = job.kind === 'deter' || job.kind === 'strike';
-  const blocks = job.kind === 'blocks' || job.kind === 'resale';
+  const blocks = job.kind === 'blocks' || job.kind === 'resale' || all;
   const constant = job.kind === 'rounds' || blocks || atomic;
   const armed = job.kind === 'wars' || constant ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
   let rounds = 0; // wars declared in `rounds`
@@ -186,7 +195,7 @@ function measure(job: Job): Result {
     ...armed,
     repay: () => () => null,
     orders: () => () => null,
-    rules: (g) => (id) => (g.turn > 1 ? {} : { taxRate: job.kind !== 'mixed' ? base : Math.floor(ids.indexOf(id) / 6) % 2 === 0 ? s.systems[systemKeys[ids.indexOf(id) % 6]].highestTaxRate - 0.01 * job.run : 0.05 + 0.01 * job.run }),
+    rules: (g) => (id) => (g.turn > 1 ? {} : { taxRate: all ? base + 0.05 * ((Math.floor(ids.indexOf(id) / 6) % 3) - 1) : job.kind !== 'mixed' ? base : Math.floor(ids.indexOf(id) / 6) % 2 === 0 ? s.systems[systemKeys[ids.indexOf(id) % 6]].highestTaxRate - 0.01 * job.run : 0.05 + 0.01 * job.run }),
     science: (g) => (id) => (g.turn === 1 && good.includes(id) ? Object.fromEntries(goodResearch.map((k) => [k, 1])) : null),
   };
   if (armed !== null) {
@@ -257,6 +266,57 @@ function measure(job: Job): Result {
           if (offer !== undefined) return { accept: [offer] };
           const [wish] = strongest(near.filter((x) => allianceRefusal(g, id, 'propose', x, 'military') === ''));
           return wish === undefined ? {} : { propose: [{ with: wish, type: 'military' }] };
+        };
+      };
+    }
+    if (all) {
+      const soldierly = (id: string): boolean => ids.indexOf(id) % 2 === 0;
+      own.science = (g) => (id) => (g.turn !== 1 || !soldierly(id) ? null : { ...Object.fromEntries(civilSubBranches.map((k) => [k, 1])), semiconductors: 3, land: 3, air: 3, space: 3, sea: (g.countries.find((c) => c.data.id === id) as CountryState).data.coastal ? 1 : 0 });
+      const wants = (kind: SatelliteKind, n: number) => (g: GameState) => (id: string): number | null => {
+        const c = g.countries.find((x) => x.data.id === id) as CountryState;
+        return (kind === 'civil' || soldierly(id)) && c[satelliteKinds[kind].goal] === 0 && satelliteProblem(c, s, kind) === '' ? n : null;
+      };
+      Object.assign(own, { satellites: wants('military', 2), civilSatellites: wants('civil', 2), atomicBombs: wants('atomic', 3), retaliation: (g: GameState) => () => (g.turn === 1 ? 3 : null) });
+      own.war = (g) => (id) => {
+        const order = armed.war?.(g)(id) ?? null;
+        const c = g.countries.find((x) => x.data.id === id) as CountryState;
+        const target = Object.values(g.wars).find((w) => w.defender === id)?.attacker;
+        return order !== null && target !== undefined && lastStand(g, id, target) && c.atomicBombs > 0 && c.forces.bombers > 0 ? { ...order, bombs: { [target]: Math.min(c.atomicBombs, c.forces.bombers) } } : order;
+      };
+      own.spying = (g) => (id) => {
+        if (g.turn % 10 !== 1) return null;
+        const c = g.countries.find((x) => x.data.id === id) as CountryState;
+        const near = [...c.landNeighbours, ...c.seaNeighbours].map((n) => g.countries.find((x) => x.data.id === n.id) as CountryState).filter((x) => allyOf(g, id, 'noSpying') !== x.data.id);
+        const [best] = near.sort((a, b) => b.science - a.science || (a.data.id < b.data.id ? -1 : 1));
+        return best === undefined ? null : { counterSpying: 2, actions: 1, [best.data.id]: 1 };
+      };
+      own.spyActions = (g) => (id) => {
+        const c = g.countries.find((x) => x.data.id === id) as CountryState;
+        const steal = Object.keys(c.spyingShares).flatMap((from) => {
+          const d = g.countries.find((x) => x.data.id === from);
+          const ahead = d === undefined ? [] : subBranchKeys.filter((k) => (d.research.level[k] ?? 0) > (c.research.level[k] ?? 0));
+          return ahead.length === 0 ? [] : [{ from, subBranch: ahead[(g.turn + ids.indexOf(id)) % ahead.length] }];
+        });
+        return steal.length === 0 ? null : { steal };
+      };
+      // Research and Trade alliances beside the Military ones, with the best friend; one alliance per pair.
+      const militaryOnly = own.alliances;
+      own.alliances = (g) => {
+        const base = militaryOnly?.(g);
+        const byId = new Map(g.countries.map((c) => [c.data.id, c]));
+        return (id) => {
+          const c = byId.get(id) as CountryState;
+          const first = base?.(id) ?? {};
+          const [accept, propose] = [[...(first.accept ?? [])], [...(first.propose ?? [])]];
+          const used = new Set([...accept, ...propose.map((x) => x.with)]);
+          const near = [...c.landNeighbours, ...c.seaNeighbours].map((x) => x.id).sort((x, y) => relation(g, id, y) - relation(g, id, x) || (x < y ? -1 : 1));
+          for (const type of ['research', 'trade'] as const) {
+            const friend = allyOf(g, id, type);
+            const offer = near.find((x) => !used.has(x) && allianceRefusal(g, id, 'accept', x, type) === '' && (friend === null || friend === x));
+            const wish = offer === undefined ? near.find((x) => !used.has(x) && allianceRefusal(g, id, 'propose', x, type) === '' && (friend === null || friend === x)) : undefined;
+            if (offer !== undefined) { accept.push(offer); used.add(offer); } else if (wish !== undefined) { propose.push({ with: wish, type }); used.add(wish); }
+          }
+          return { ...first, accept, propose };
         };
       };
     }
@@ -344,7 +404,16 @@ function measure(job: Job): Result {
   const science: number[] = ids.map(() => 0);
   const owners = new Set<string>();
   const struck = new Map<string, string>(); // wars in which a bomb was used first, and by whom
+  // For all: conquests by war by the size of the two (GDP of the year before), years and conquests of small and large countries, spies.
+  const lastGdp = new Map<string, number>();
+  const age = [0, 0], taken = [0, 0];
+  Object.assign(n, { byWar: 0, byTwice: 0, byFive: 0, bySmaller: 0, bigGotSmall: 0, thefts: 0, civilOwners: 0, militaryOwners: 0, otherAllies: 0, survivalStrikes: 0 });
+  const large10 = bySize.slice(0, 10);
+  const union = europe.filter((id) => ids.includes(id));
+  if (union.length !== 24) throw new Error('unknown countries of the European Union');
+  const shareOf = (list: readonly string[]): number => g.countries.filter((c) => list.includes(c.data.id)).reduce((a, c) => a + c.gdp, 0) / g.countries.reduce((a, c) => a + c.gdp, 0);
   for (let t = 1; t <= job.turns; t++) {
+    if (all) for (const c of g.countries) { lastGdp.set(c.data.id, c.gdp); if (t >= s.war.firstTurn) age[small.has(c.data.id) ? 1 : 0]++; }
     const revolts = new Map(g.countries.map((c) => [c.data.id, c.revolt]));
     const started = performance.now();
     const before = blocks ? new Map(g.countries.map((c) => [c.data.id, protectorOf(g, c.data.id) !== null ? 2 : allyOf(g, c.data.id, 'military') !== null ? 1 : 0])) : null;
@@ -417,6 +486,16 @@ function measure(job: Job): Result {
       }
     }
     for (const e of g.calcLog.entries) if (e.turn === g.turn - 1 && e.rule === conquestRule) n.debts += e.result.debts ?? 0;
+    if (all) {
+      for (const [id, x] of Object.entries(g.conquered)) if (x.turn === t && x.byWar === 1 && lastGdp.has(id)) {
+        const times = (lastGdp.get(x.conqueror) ?? 0) / Math.max(1, lastGdp.get(id) ?? 0);
+        n.byWar++; if (times >= 2) n.byTwice++; if (times >= 5) n.byFive++; if (times < 1) n.bySmaller++;
+        taken[small.has(id) ? 1 : 0]++;
+        if (small.has(id) && large10.includes(x.conqueror)) n.bigGotSmall++;
+      }
+      for (const e of g.calcLog.entries) if (e.turn === t) { if (e.rule === 'spyTheft' && e.result.refused !== 1) n.thefts++; else if (e.rule === 'atomicStrike' && e.result.survival === 1) n.survivalStrikes++; }
+      if (t === 10) { n.small10 = shareOf([...small]); n.union10 = shareOf(union); n.large10 = shareOf(large10); }
+    }
     let hungry = 0;
     for (const c of g.countries) {
       if (c.atomicBombs > 0) { owners.add(c.data.id); if (n.firstBomb === 0) n.firstBomb = t; }
@@ -478,6 +557,19 @@ function measure(job: Job): Result {
     n.lostFood = (n.foodWorth - n.foodPaid) / Math.max(1, n.vassalGdp);
     n.savedSales = (n.surplusWorth - n.surplusPaid) / Math.max(1, n.bossIncome);
     for (const i of [0, 1, 2]) Object.assign(n, { [`lived${i}`]: lived[i] / Math.max(1, lived[0] + lived[1] + lived[2]), [`attacked${i}`]: (100 * attacked[i]) / Math.max(1, lived[i]), [`fell${i}`]: fell[i] / Math.max(1, defended[i]), [`lost${i}`]: (100 * fell[i]) / Math.max(1, lived[i]) });
+  }
+  if (all) {
+    const at = new Map(ranking(g).map((x) => [x.id, x.place]));
+    const here = (list: readonly string[]): number => list.filter((id) => at.has(id)).length;
+    Object.assign(n, { lost100large: (100 * taken[0]) / Math.max(1, age[0]), lost100small: (100 * taken[1]) / Math.max(1, age[1]), smallHere: here([...small]), smallShare: shareOf([...small]), largeHere: here(large10), largeShare: shareOf(large10),
+      unionHere: here(union), unionShare: shareOf(union), unionByOthers: union.filter((id) => g.conquered[id] !== undefined && !union.includes(g.conquered[id].by)).length,
+      civilOwners: g.countries.filter((c) => c.civilSatellites > 0).length, militaryOwners: g.countries.filter((c) => c.milSatellites > 0).length, otherAllies: g.countries.filter((c) => allyOf(g, c.data.id, 'research') !== null || allyOf(g, c.data.id, 'trade') !== null).length / g.countries.length });
+    systemKeys.forEach((k, i) => {
+      const mine = ids.filter((_, j) => j % 6 === i);
+      const left = mine.filter((id) => at.has(id));
+      n[`left${k}`] = left.length / mine.length;
+      n[`place${k}`] = left.reduce((a, id) => a + (at.get(id) as number), 0) / Math.max(1, left.length) / g.countries.length;
+    });
   }
   n.everOwners = owners.size;
   n.bombWars = struck.size;
@@ -567,10 +659,20 @@ if (process.send !== undefined) {
     ['asked', 'questions to an ally answered', whole], ['saidNo', 'of them with no', whole], ['supported', 'attacks of two allies', whole], ['supportedWon', 'of them conquered the country', whole], ['smallWith', 'attacks of two allies on a small country', whole], ['smallWithWon', 'of them conquered it', whole],
     ['small50', 'small countries left at half', whole], ['smallLeft', 'small countries left (of 70)', whole], ['averageWar', 'years of a war, average', one], ['longest', 'longest war', whole], ['atWar', 'countries at war, average', share], ['biggest', 'most countries in connected wars', whole], ['mostEnemies', 'most wars of one country', whole], ['pair', 'largest country with its ally, share of GDP', share],
   ];
-  for (const kind of ['blocks', 'resale'] as const) rows.push(...blockRows.map(([key, name, text]): (typeof rows)[number] => [kind, key, `${kind}: ${name}`, text]), ...forRounds.map(([, key, name, text]): (typeof rows)[number] => [kind, key, name.replace('rounds', kind), text]));
+  for (const kind of ['blocks', 'resale', 'all'] as const) rows.push(...blockRows.map(([key, name, text]): (typeof rows)[number] => [kind, key, `${kind}: ${name}`, text]), ...forRounds.map(([, key, name, text]): (typeof rows)[number] => [kind, key, name.replace('rounds', kind), text]));
   for (const kind of ['deter', 'strike'] as const) {
     rows.push(...bombRows.map(([key, name, text]): (typeof rows)[number] => [kind, key, `${kind}: ${name}`, text]), ...forRounds.map(([, key, name, text]): (typeof rows)[number] => [kind, key, name.replace('rounds', kind), text]));
   }
+  const allRows: [string, string, (x: number) => string][] = [
+    ['byWar', 'conquests by war', whole], ['byTwice', 'of them by a country with at least twice the GDP', whole], ['byFive', 'at least five times', whole], ['bySmaller', 'by a country with less GDP', whole], ['bigGotSmall', 'small countries conquered by one of the 10 largest', whole],
+    ['lost100large', 'conquered by war in 100 years, larger half', (x) => x.toFixed(2)], ['lost100small', 'the same, smaller half', (x) => x.toFixed(2)], ['smallHere', 'small countries left (of 70)', whole], ['small10', 'smaller half, share of GDP on turn 10', share], ['smallShare', 'the same at the end', share],
+    ['largeHere', 'the 10 largest: left', whole], ['large10', 'their share of GDP on turn 10', share], ['largeShare', 'the same at the end', share],
+    ['unionHere', 'European Union: left (of 24)', whole], ['unionByOthers', 'part of a country outside it', whole], ['union10', 'its share of GDP on turn 10', share], ['unionShare', 'the same at the end', share],
+    ['thefts', 'levels stolen by spies', whole], ['otherAllies', 'countries with a Research or Trade alliance at the end', share], ['militaryOwners', 'countries with military satellites', whole], ['civilOwners', 'with civil satellites', whole], ['survivalStrikes', 'strikes as a last stand', whole],
+    ...systemKeys.flatMap((k): [string, string, (x: number) => string][] => [[`left${k}`, `${k}: countries left`, share], [`place${k}`, `${k}: average place, 0% = first`, share]]),
+  ];
+  rows.push(...allRows.map(([key, name, text]): (typeof rows)[number] => ['all', key, `all: ${name}`, text]), ...bombRows.map(([key, name, text]): (typeof rows)[number] => ['all', key, `all: ${name}`, text]));
+  const mean = words.includes('--mean');
   const wellPlaced = Object.keys(jobs.length > 0 ? results.get(jobs[0])?.places ?? {} : {});
   const bySize = newGame(testSeed).countries.slice().sort((a, b) => people(b) - people(a)).map((c) => c.data.id).filter((_, i) => i % 10 === 5);
   if (only.includes('good') && only.includes('normal') && wellPlaced.length > 0) {
@@ -581,11 +683,11 @@ if (process.send !== undefined) {
       well.numbers.gains = bySize.reduce((n, id) => n + plain.places[id] - well.places[id], 0) / bySize.length;
     }
   }
-  console.log(`| ${turns} turns, every run | ${versions.map((v) => v.split(':')[0]).join(' | ')} |`);
+  console.log(`| ${turns} turns, ${mean ? `average of ${runs} runs (lowest to highest)` : 'every run'} | ${versions.map((v) => v.split(':')[0]).join(' | ')} |`);
   console.log(`|---|${versions.map(() => '---|').join('')}`);
   for (const [kind, key, name, text] of rows) {
     if (!only.includes(kind) || (key === 'gains' && !only.includes('normal'))) continue;
-    const cells = versions.map((v) => jobs.filter((j) => j.version === v && j.kind === kind).map((j) => text((results.get(j) as Result).numbers[key])).join(' / '));
+    const cells = versions.map((v) => jobs.filter((j) => j.version === v && j.kind === kind).map((j) => (results.get(j) as Result).numbers[key])).map((list) => (mean && list.length > 1 ? `${text(list.reduce((a, b) => a + b, 0) / list.length)} (${text(Math.min(...list))} to ${text(Math.max(...list))})` : list.map(text).join(' / ')));
     console.log(`| ${name} | ${cells.join(' | ')} |`);
   }
 }
