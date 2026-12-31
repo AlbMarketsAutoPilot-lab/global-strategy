@@ -97,7 +97,7 @@ other members. Its share of world GDP goes from 6.5 to 5.7%, without war to 5.9%
 
 **Recommendation: no trial with a united European Union now.** It would stop the wars between its members, but not help the small countries elsewhere, and
 it would be one more large country (about 6% of world GDP) beside its small neighbours. The cause is how often the robots attack, and that is decided in Phase 13.
-Look at it again in the fun check (13b), only if small countries still fall too often with the AI. The owner decides.
+Look at it again in the fun check (13b), only if small countries still fall too often with the AI. The owner agreed (31 December 2026).
 
 ## What later phases must decide
 

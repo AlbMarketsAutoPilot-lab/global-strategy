@@ -881,7 +881,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Empty years 4.0%, lead changes 12 (29 without the three), small countries in the top 10 5 (after 100 turns 1 or 2).
 - Uprisings win only 27% in 100 turns: a conqueror's Land science counts, the fighters have none. Look again in Phase 13.
 - Bombs from turn 63 on, never used. Diplomacy victory: 94 countries are too many when only 50 to 58 are left (Phase 14).
-- European Union: 14 of 24 left, only 3 of the 10 lost ones to outsiders. Recommended: no trial with a united one now; look again in Phase 13b if small countries still fall too often. The owner decides.
+- European Union: 14 of 24 left, only 3 of the 10 lost ones to outsiders. Owner, 31 December 2026: no trial with a united one now; look again in Phase 13b if small countries still fall too often.
 
 Notes for later (owner, 25 December 2026):
 - **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
