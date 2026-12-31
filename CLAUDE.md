@@ -359,7 +359,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 9 | Military alliance, duty to defend, several enemies | 21 to 23, 48 | research bonus | high | Done |
 | 9b | One attacker at a time; a failed attacker loses morale, the defender learns (added by the owner, 25 December 2026) | 23, 45, 48 | morale, levels | high | Done |
 | 9c | Allies support an attack (added by the owner, 25 December 2026) | 22, 23, 48, 49 | — | high | Done |
-| 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | |
+| 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | Done |
 | 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | |
 | 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | |
 | 13 | Acceptance check, trial 4, `docs/phase12-summary.md` | Part XIII | — | medium | |
@@ -750,7 +750,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Changed with it: an attack on a friend of the own military ally no longer ends the Military alliance (the ally is just not asked); alliances of other types still end (section 23).
 - Spies: `reportOn(...).questions` only for the country that would be attacked, only after a successful attempt; emergency `attackPlanned`. Log: `warQuestion`, `warAnswer`, `warQuestionEnds`, `warSupported`, `supportEnds`; never public. Orders of a test game: `questions` in `TestOrders` (`{ ask, answer }`). Page: "Ask X to attack with us" in the window of another country, yes or no to a question of the ally.
 - The four known games are exactly as after step 9b with `state.warQuestions` taken out; now the fingerprints are c7ef7670f391a4c0 with the plan, 92f8ba99404626d8 without orders, 8205420809ad5976 with loans, be3261fa14fee56d with disasters. Compare step 10 with these.
-- Tests: `tests/war-questions.test.ts` (each rule; the minister's outlook against real battles), `tests/wars-game.test.ts` and `tests/atomic-bombs-game.test.ts` (their separate models have it too); 67 rules broken on purpose, 65 caught, some only after new tests; the other two only change words in the log. Full suite: 784 tests, about 7 minutes; all testing of the step, trials included, about 40 minutes.
+- Tests: `tests/war-questions.test.ts` (each rule; the minister's outlook against real battles), `tests/wars-game.test.ts` and `tests/atomic-bombs-game.test.ts` (their separate models have it too); 67 rules broken on purpose, 65 caught, some only after new tests; the other two only change words in the log. Full suite: 784 tests, about 7 minutes; all testing of the step, trials included, about 35 minutes.
 
 **Trial of step 9c (no value changed): do two strong allies swallow small countries faster? No.** Usual games, 25 wars and single wars of one against one: exactly the same numbers. Single wars on land, 5 years (won by the attacker without an ally / with an ally of half / the same / twice its army, which sends half): equal money 8 / 44 / 70 / 89%, 1.5 × 67 / 89 / 96 / 98%, 2 × 91 / 98 / 98 / 98%. So one war is much easier with an ally. Constant wars (`blocks`, 100 turns, average of 6 games; "easy" = alliances from a relation of 20 on, ended below 10):
 
@@ -773,6 +773,42 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - **Lead changes, checked with 12 games each (25 December 2026):** real rules 54 → 46 (single games 39 to 73 → 28 to 69): small and perhaps luck. Easy alliances 66 → 24 (54 to 73 → 11 to 38): real. There India and China become allies and stay together: in the second half of the 6 new games India led with China as its ally in 82% of the years, and the two have about 32% of world GDP. Why it starts with step 9c is not known for certain.
 - **Warning for Phase 13:** keep the relation of 50 for alliances; much easier alliances make the game more boring. An AI that cares for its relations could bring India and China to 50 anyway, so measure lead changes and this pair again then, also before trying 40.
 - Recommended: change nothing.
+
+**Step 10 (built):** `src/game/vassals.ts` (`feeStage`, `vassalStage`, `startRefusal`, `endVassalagesOf`) and `vassal-terms.ts` (`protectorOf`, `vassalsOf`, `vassalageBetween`, `restsAfter`, `feePlan`; only reads); setting `vassals` (`startRelation` 50, `lowestRelation` 50, `fee` 0.25, `offerTurns` 1, `restTurns` 1, `threatGdp` 2). State: `state.vassals` by `<protector>|<vassal>` (1 = proposed, 2 = in force, 3 = just over: no war between the two yet) with `endedTurn`; value address `world.vassals.<key>`. Rules in sections 25 and 26. Owner, 25 December 2026:
+- Order in a turn: `feeStage` in stage 2 after the tributes and before the upkeep; `vassalStage` in stage 6 after new wars and diplomacy, right before `allianceStage`. So the attack of a year comes first: nobody finds a protector after it, and an ending in that year frees nobody from that war.
+- **Stronger** = more units with their soldiers, only at the start. A protector cannot be a vassal. No limit on the number of vassals. No end date; after the end one full turn without war between the two.
+- Without the full fee nothing is paid and the protection ends at once. The fee counts in the protector's next national income (`feesReceived`); `calculate` checks its move, as for a tribute.
+- The protector is `War.helper` (before a military ally); any alliance of it with the attacker ends, also a Military one. A vassal need not help its protector.
+- ★ Questions to a vassal use the code of step 9c (`QuestionOrder.vassal`): only when no military ally must be asked; a no costs nothing; the protector may attack without asking, but must wait once it has asked.
+- The relation of the two is held at `lowestRelation` in `relationsStage` (result `vassalage` of the `relation` entry). No sanction and no war between them. Public: `publicData.protector` and `vassals`.
+- Log: `vassalOffer`, `vassalAnswer`, `vassalCancel`, `vassalEnd`, `vassalRest`, `vassalFee`. Yearly report: `vassalage`. Orders of a test game: `vassals` in `TestOrders` (`{ propose: [{ with, as }], accept, refuse, cancel }`). Page: buttons in the window of another country, a warning before a war on a vassal.
+- The four known games are exactly as after step 9c with `settings.vassals` and `state.vassals` taken out; now the fingerprints are b06f2e2967bd7c7c with the plan, 2160fab78d63b632 without orders, 0e1b6ba7fb13c088 with loans, 63272366c5b0908d with disasters. Compare step 11 with these.
+- Tests: `tests/vassals.test.ts` (each rule), `tests/vassals-game.test.ts` (16 turns against a separate model), `tests/same-game.test.ts` (random orders); 66 rules broken on purpose, 65 caught, the last changes nothing. Full suite: 802 tests, about 8 minutes; the usual games of `docs/measured.md` are exactly the same; all testing of the step, trials included, about 35 minutes.
+- **For step 11:** the protector buys before a trade ally (`planMarket` in `trade.ts`); its sanctions also block its vassals (`blocked` in `sanctions.ts`), but take no −50 from the vassal; one-way reports are read in `knowledge.ts`.
+
+**Trial of step 10 (no value changed): vassals protect small countries well, but at a relation of 50 few get a protector; and nobody collects too many.** `node scripts/measure.ts` with `blocks` (constant wars, 100 turns, average of 6 games). Robots: a weak country asks its strongest possible neighbour, everybody says yes, nobody ends it. "Easy" = vassals from a relation of 20; "both" = Military alliances from 20 too. Without vassals the first game is exactly that of step 9c.
+
+| | Before | Now (50) | Easy (20) | Both easy |
+|---|---|---|---|---|
+| Countries with a protector on turn 50 | 0 | 19% | 75% | 68% |
+| Attacks on a small country in 100 years, alone / protected | 18 / – | 18 / 2.7 | 10 / 2.0 | 9 / 2.0 |
+| Small ones conquered in 100 years, alone / protected | 4.0 / – | 4.2 / 1.1 | 2.9 / 0.3 | 3.2 / 0.4 |
+| Small countries left (of 70) | 6 | 10 | 40 | 41 |
+| Countries left after 50 / 100 turns | 61 / 36 | 62 / 44 | 108 / 93 | 114 / 100 |
+| Most vassals of one country, average / worst game | – | 4 / 4 | 12 / 15 | 10 / 10 |
+| Largest country / with its vassals, share of GDP | 23 / 23% | 24 / 25% | 19 / 26% | 18 / 24% |
+| Largest with its military ally | 23% | 24% | 19% | 33% |
+| Vassalages ended because of the fee | – | 2 of 18 | 22 of 123 | 21 of 115 |
+| Wars declared / countries at war | 603 / 30% | 573 / 26% | 247 / 11% | 193 / 12% |
+| Empty years (boredom) | 5.2% | 5.1% | 5.2% | 6.2% |
+| Lead changes / different leaders (excitement) | 44 / 17 | 35 / 14 | 18 / 10 | 18 / 7 |
+| Small countries in the top 10 (fairness) | 3.0 | 3.8 | 5.3 | 3.5 |
+| World GDP, billion | 13,782 | 13,394 | 14,933 | 15,066 |
+
+- Part of the protection comes from who gets a protector: good relations and few wars. Once attacked, a protected small country is still conquered in 16% of the cases (easy; 29% alone); the main effect is that it is attacked less often.
+- Easy vassals make the world calmer and fairer, but the first place changes much less often. Lead changes now against before (35 and 44) are within the noise (7 to 75 in single games).
+- Nobody reaches a domination by vassals: at most 15 of 140 countries, and 29% of world GDP together.
+- Recommended: change nothing and set no limit on the number of vassals. In Phase 13, when the AI cares for its relations, more countries will reach 50; then measure lead changes again.
 
 Notes for later (owner, 25 December 2026):
 - **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
@@ -867,7 +903,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 10 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 11 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

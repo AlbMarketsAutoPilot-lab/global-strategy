@@ -15,6 +15,9 @@
 //   Everybody wants a Military alliance with its strongest neighbour, once a relation allows it, and renews it. The same without alliances:
 //   <name>:alliances.startRelation=100.
 //   Since step 9c a robot asks its ally before it attacks, counts half of the ally's army too, and attacks from the next year on.
+//   Since step 10 a country without ally, vassals and protector that a neighbour could attack (1.5 times its GDP and its army) asks the strongest neighbour it may for protection; everybody
+//   says yes and nobody ends it. A protector without a Military ally asks its strongest vassal to attack with it if it is too weak alone. Without vassals:
+//   <name>:vassals.startRelation=100.
 //   Since step 9b only one country can attack another at a time; as before: <name>:war.attackersAtOnce=99.
 // In all games with wars the robots know what a defeat costs (step 9b): while war.defeat.morale is above 0, a country that declared a war never proposes peace without
 // tribute, and nobody attacks a country whose land would go to somebody else.
@@ -36,6 +39,8 @@ import { loanPlan } from '../src/dev/loan-plan.ts';
 import { playedGame, testSeed, type TestOrders } from '../src/dev/planned-turn.ts';
 import { playerOrders } from '../src/dev/player.ts';
 import { allianceRefusal } from '../src/game/alliances.ts';
+import { protectorOf, vassalages, vassalsOf } from '../src/game/vassal-terms.ts';
+import { startRefusal } from '../src/game/vassals.ts';
 import { allyOf } from '../src/game/alliance-terms.ts';
 import { conquestRule, heirOf, regionsOf } from '../src/game/conquest-terms.ts';
 import { soldiersFor, totalPower, type Forces } from '../src/game/force-terms.ts';
@@ -44,7 +49,7 @@ import { ranking } from '../src/game/score.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { newGame, type GameState } from '../src/game/state.ts';
 import { frontsOf, helperOf, oldestWar, planProblem, supporterOf, warPlans, type WarPlan } from '../src/game/war-terms.ts';
-import { askRefusal } from '../src/game/war-questions.ts';
+import { askRefusal, type QuestionOrder } from '../src/game/war-questions.ts';
 import { battleStage, declareRefusal, warOrderStage, warRefusal } from '../src/game/wars.ts';
 import { systemKeys, type CountryState, type SubBranchKey } from '../src/game/world-turn1.ts';
 
@@ -202,6 +207,17 @@ function measure(job: Job): Result {
       };
     }
     if (blocks) {
+      own.vassals = (g) => {
+        const byId = new Map(g.countries.map((c) => [c.data.id, c]));
+        return (id) => {
+          if (allyOf(g, id, 'military') !== null || protectorOf(g, id) !== null || vassalsOf(g, id).length > 0) return null;
+          const c = byId.get(id) as CountryState;
+          const near = [...c.landNeighbours, ...c.seaNeighbours].map((x) => byId.get(x.id) as CountryState);
+          if (!near.some((x) => x.gdp >= 1.5 * c.gdp && x.military >= 1.5 * c.military)) return null;
+          const [best] = near.filter((x) => startRefusal(g, x.data.id, id) === '').sort((x, y) => y.military - x.military || (x.data.id < y.data.id ? -1 : 1));
+          return best === undefined ? null : { propose: [{ with: best.data.id, as: 'vassal' }] };
+        };
+      };
       own.alliances = (g) => {
         const byId = new Map(g.countries.map((c) => [c.data.id, c]));
         const free = (id: string): boolean => allyOf(g, id, 'military') === null;
@@ -210,7 +226,8 @@ function measure(job: Job): Result {
           const c = byId.get(id) as CountryState;
           const friend = allyOf(g, id, 'military');
           if (friend !== null) return allianceRefusal(g, id, 'accept', friend, 'military') === '' ? { accept: [friend] } : allianceRefusal(g, id, 'propose', friend, 'military') === '' ? { propose: [{ with: friend, type: 'military' }] } : {};
-          const near = [...c.landNeighbours, ...c.seaNeighbours].map((x) => x.id).filter(free);
+          if (protectorOf(g, id) !== null) return {};
+          const near = [...c.landNeighbours, ...c.seaNeighbours].map((x) => x.id).filter((x) => free(x) && protectorOf(g, x) === null);
           const [offer] = strongest(near.filter((x) => allianceRefusal(g, id, 'accept', x, 'military') === ''));
           if (offer !== undefined) return { accept: [offer] };
           const [wish] = strongest(near.filter((x) => allianceRefusal(g, id, 'propose', x, 'military') === ''));
@@ -223,9 +240,9 @@ function measure(job: Job): Result {
       own.repay = (g) => loans.repay(g);
       own.orders = (g) => loans.orders(g);
       // Questions come before the declarations of the same turn, so both are chosen here at once.
-      const questions = new Map<string, string>();
+      const questions = new Map<string, QuestionOrder>();
       let chosen: ((id: string) => string | null) | null = null;
-      own.questions = (g) => { chosen = choose(g); return (id) => { const ask = questions.get(id); return ask === undefined ? null : { ask }; }; };
+      own.questions = (g) => { chosen = choose(g); return (id) => questions.get(id) ?? null; };
       own.declare = () => chosen as (id: string) => string | null;
       const choose = (g: GameState): ((id: string) => string | null) => {
         questions.clear();
@@ -238,15 +255,21 @@ function measure(job: Job): Result {
             const fronts = frontsOf(g, c.data.id);
             const leads = fronts.filter((f) => f.side === 0).length;
             if (leads >= s.war.ownWars || fronts.length > leads) continue; // whoever is attacked or helps has enough to do
-            const meets = (x: CountryState): number => x.military / (frontsOf(g, x.data.id).length + 1) + (byId.get(allyOf(g, x.data.id, 'military') ?? '')?.military ?? 0) / 2;
+            const meets = (x: CountryState): number => x.military / (frontsOf(g, x.data.id).length + 1) + (byId.get(protectorOf(g, x.data.id) ?? allyOf(g, x.data.id, 'military') ?? '')?.military ?? 0) / 2;
             // Half of the army of its ally counts when that ally must be asked (step 9c); who has a yes keeps to it.
-            const with_ = (x: CountryState): string | null => allyToAsk(g, c.data.id, x.data.id);
+            // A vassal is only asked when the protector is too weak alone.
+            const strongest = vassalsOf(g, c.data.id).map((v) => byId.get(v) as CountryState).sort((x, y) => y.military - x.military || (x.data.id < y.data.id ? -1 : 1))[0]?.data.id ?? null;
+            const vassalFor = (x: CountryState): string | null => (strongest === null || allyToAsk(g, c.data.id, x.data.id) !== null || (!hasYes(g, c.data.id, strongest, x.data.id) && askRefusal(g, c.data.id, x.data.id, strongest) !== '') ? null : strongest);
+            const alone = (x: CountryState): boolean => meets(x) * 1.5 <= c.military / (leads + 1);
+            const with_ = (x: CountryState): string | null => allyToAsk(g, c.data.id, x.data.id) ?? (alone(x) ? null : vassalFor(x));
             const comes = (id: string | null): number => (id === null ? 0 : (byId.get(id) as CountryState).military / (frontsOf(g, id).length + 1) / 2);
             const yes = (x: CountryState): boolean => { const ally = with_(x); return ally !== null && hasYes(g, c.data.id, ally, x.data.id); };
             const [prey] = [...c.landNeighbours, ...c.seaNeighbours].map((n) => byId.get(n.id) as CountryState)
               .filter((x) => ((s.war.defeat.morale as number) === 0 || oldestWar(g, x.data.id) === null) && x.gdp * 1.5 <= c.gdp && meets(x) * 1.5 <= c.military / (leads + 1) + comes(with_(x)) && warRefusal(g, c.data.id, x.data.id) === '').sort((a, b) => Number(yes(b)) - Number(yes(a)) || meets(a) - meets(b) || a.gdp - b.gdp);
             if (prey === undefined) continue;
-            if (declareRefusal(g, c.data.id, prey.data.id) !== '') { if (askRefusal(g, c.data.id, prey.data.id) === '') questions.set(c.data.id, prey.data.id); continue; }
+            const vassal = allyToAsk(g, c.data.id, prey.data.id) === null && !alone(prey) && !yes(prey) ? vassalFor(prey) : null;
+            if (vassal !== null) { questions.set(c.data.id, { ask: prey.data.id, vassal }); continue; }
+            if (declareRefusal(g, c.data.id, prey.data.id) !== '') { if (askRefusal(g, c.data.id, prey.data.id) === '') questions.set(c.data.id, { ask: prey.data.id }); continue; }
             plan.set(c.data.id, prey.data.id);
             rounds++;
             continue;
@@ -286,7 +309,8 @@ function measure(job: Job): Result {
   const n: Numbers = { migrants: 0, turnedAway: 0, highestArrivals: 0, revolts: 0, ended: 0, byCapital: 0, tribute: 0, warYears: 0, conquerorRevolts: 0, slowest: 0, absorbed: 0, debts: 0, missedInstalments: 0, firstBomb: 0, owners50: 0, owners75: 0, owners: 0, everOwners: 0, strikes: 0, answers: 0, bombsFell: 0, bombDead: 0, bombDestroyed: 0, worstHarvest: 1, worstHunger: 0, bombWars: 0, bombWarsWon: 0, left25: 0, left50: 0, left75: 0 };
   let years = 0; // of all countries, from year 2
   // For blocks: years and attacks of small countries with [1] and without [0] a Military alliance, how their wars as the attacked ended, and the size of the wars.
-  const lived = [0, 0], attacked = [0, 0], defended = [0, 0], fell = [0, 0];
+  const lived = [0, 0, 0], attacked = [0, 0, 0], defended = [0, 0, 0], fell = [0, 0, 0]; // [2] = with a protector
+  Object.assign(n, { vassalsBegun: 0, vassalsUnpaid: 0, vassalsMost: 0, vassalYears: 0, fees: 0, vassalAttacks: 0 });
   const going = new Map<string, { defender: string; with: number; beside: number }>();
   Object.assign(n, { defeats: 0, lessons: 0, together: 0, landless: 0, gaveUp: 0, longWars: 0 });
   Object.assign(n, { mostEnemies: 0, atWar: 0, helpers: 0, biggest: 0, longest: 0, asked: 0, saidNo: 0, supported: 0, supportedWon: 0, smallWith: 0, smallWithWon: 0 });
@@ -297,14 +321,15 @@ function measure(job: Job): Result {
   for (let t = 1; t <= job.turns; t++) {
     const revolts = new Map(g.countries.map((c) => [c.data.id, c.revolt]));
     const started = performance.now();
-    const before = blocks ? new Set(g.countries.map((c) => c.data.id).filter((id) => allyOf(g, id, 'military') !== null)) : null;
+    const before = blocks ? new Map(g.countries.map((c) => [c.data.id, protectorOf(g, c.data.id) !== null ? 2 : allyOf(g, c.data.id, 'military') !== null ? 1 : 0])) : null;
     game.play();
     if (before !== null) {
-      for (const c of g.countries) if (small.has(c.data.id) && t >= s.war.firstTurn) lived[before.has(c.data.id) ? 1 : 0]++;
+      for (const c of g.countries) if (small.has(c.data.id) && t >= s.war.firstTurn) lived[before.get(c.data.id) ?? 0]++;
       for (const [key, w] of Object.entries(g.wars)) if (w.sinceTurn === t) {
         if (Object.values(g.wars).some((x) => x !== w && x.defender === w.defender)) n.together++;
-        const helped = w.helping;
-        n.helpers += helped;
+        const helped = w.helping === 1 ? before.get(w.defender) ?? 0 : 0;
+        n.helpers += w.helping;
+        if (w.supporting === 1 && before.get(w.supporter) === 2) n.vassalAttacks++;
         n.supported += w.supporting;
         if (small.has(w.defender)) n.smallWith += w.supporting;
         going.set(key, { defender: w.defender, with: helped, beside: w.supporting });
@@ -316,6 +341,12 @@ function measure(job: Job): Result {
         if (x.beside === 1 && taken?.turn === t && taken.byWar === 1) { n.supportedWon++; if (small.has(x.defender)) n.smallWithWon++; }
         if (small.has(x.defender)) { defended[x.with]++; if (g.conquered[x.defender]?.turn === t && g.conquered[x.defender].byWar === 1) fell[x.with]++; }
       }
+      for (const e of g.calcLog.entries) if (e.turn === t) {
+        if (e.rule === 'vassalAnswer' && e.result.agreed === 1) n.vassalsBegun++;
+        else if (e.rule === 'vassalFee') { n.vassalYears++; n.fees += e.result.paid; if (e.result.paid < e.result.due) n.vassalsUnpaid++; }
+      }
+      for (const c of g.countries) n.vassalsMost = Math.max(n.vassalsMost, vassalsOf(g, c.data.id).length);
+      if (t === job.turns >> 1) n.vassals50 = vassalages(g).length / g.countries.length;
       // Countries that fight in one connected war.
       const groups = new Map<string, Set<string>>();
       for (const w of Object.values(g.wars)) {
@@ -404,7 +435,9 @@ function measure(job: Job): Result {
     n.allies = g.countries.filter((c) => allyOf(g, c.data.id, 'military') !== null).length / g.countries.length;
     n.smallLeft = g.countries.filter((c) => small.has(c.data.id)).length;
     n.averageWar = n.warYears / Math.max(1, n.ended);
-    for (const i of [0, 1]) Object.assign(n, { [`lived${i}`]: lived[i] / Math.max(1, lived[0] + lived[1]), [`attacked${i}`]: (100 * attacked[i]) / Math.max(1, lived[i]), [`fell${i}`]: fell[i] / Math.max(1, defended[i]), [`lost${i}`]: (100 * fell[i]) / Math.max(1, lived[i]) });
+    n.bloc = Math.max(...g.countries.map((c) => c.gdp + vassalsOf(g, c.data.id).reduce((a, v) => a + (gdpOf.get(v) ?? 0), 0))) / all;
+    n.vassalsEnd = vassalages(g).length / g.countries.length;
+    for (const i of [0, 1, 2]) Object.assign(n, { [`lived${i}`]: lived[i] / Math.max(1, lived[0] + lived[1] + lived[2]), [`attacked${i}`]: (100 * attacked[i]) / Math.max(1, lived[i]), [`fell${i}`]: fell[i] / Math.max(1, defended[i]), [`lost${i}`]: (100 * fell[i]) / Math.max(1, lived[i]) });
   }
   n.everOwners = owners.size;
   n.bombWars = struck.size;
@@ -486,6 +519,8 @@ if (process.send !== undefined) {
     ['together', 'attacks on a country that another one attacks', whole], ['landless', 'conquered by one that holds no land', whole],
     ['allies50', 'countries with a Military alliance at half', share], ['allies', 'at the end', share], ['helpers', 'wars that a helper joined', whole], ['lived1', 'years of small countries with an ally', share],
     ['attacked0', 'attacks in 100 years, small, no ally', one], ['attacked1', 'the same, with an ally', one], ['fell0', 'small and attacked alone: conquered', share], ['fell1', 'small and helped: conquered', share], ['lost0', 'conquered in 100 years, small, no ally', (x) => x.toFixed(2)], ['lost1', 'the same, with an ally', (x) => x.toFixed(2)],
+    ['vassals50', 'countries with a protector at half', share], ['vassalsEnd', 'countries with a protector at the end', share], ['vassalsBegun', 'vassalages begun', whole], ['vassalYears', 'years of all vassalages', whole], ['vassalsUnpaid', 'ended because of the fee', whole], ['vassalsMost', 'most vassals of one country', whole], ['bloc', 'largest country with its vassals, share of GDP', share],
+    ['lived2', 'years of small countries with a protector', share], ['attacked2', 'attacks in 100 years, small, with a protector', one], ['fell2', 'small and protected: conquered', share], ['lost2', 'conquered in 100 years, small, with a protector', (x) => x.toFixed(2)], ['vassalAttacks', 'attacks of a protector with a vassal', whole], ['fees', 'fees, billion', (x) => one(x / 1e9)],
     ['asked', 'questions to an ally answered', whole], ['saidNo', 'of them with no', whole], ['supported', 'attacks of two allies', whole], ['supportedWon', 'of them conquered the country', whole], ['smallWith', 'attacks of two allies on a small country', whole], ['smallWithWon', 'of them conquered it', whole],
     ['small50', 'small countries left at half', whole], ['smallLeft', 'small countries left (of 70)', whole], ['averageWar', 'years of a war, average', one], ['longest', 'longest war', whole], ['atWar', 'countries at war, average', share], ['biggest', 'most countries in connected wars', whole], ['mostEnemies', 'most wars of one country', whole], ['pair', 'largest country with its ally, share of GDP', share],
   ];

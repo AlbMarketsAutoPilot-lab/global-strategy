@@ -574,13 +574,13 @@ It holds for military allies and for the protector of a vassal. It counts only w
 - The two that fight side by side cannot declare war on each other during that war, also when their alliance is over.
 - The attacker may declare war on the helper too, if nobody else attacks it already (section 48). That is a normal war, and the helper's own military ally then joins it.
 
-If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once. A Military alliance is the exception (25 December 2026): it stays, and you are not asked to join the attack. You defend the country that was attacked if your alliance with it is a Military alliance.
+If your ally attacks another ally or vassal of yours, your alliance with the attacker ends at once. A Military alliance is the exception (25 December 2026): it stays, and you are not asked to join the attack. You defend the country that was attacked if your alliance with it is a Military alliance. If it is your vassal, the Military alliance with the attacker ends too, and you defend your vassal (section 26).
 
 ### 24. Resources — Agreed
 
 A country never gives its resources away; export always means a sale. Every country uses its own resources first, and only its surplus can be sold. A trade ally or a protector can buy that surplus before others.
 
-### 25. Vassals: how it starts and ends — Agreed (built in the military phase)
+### 25. Vassals: how it starts and ends — Agreed and built (25 December 2026)
 
 - Only by agreement of both. The protector must be a neighbour of the vassal, so that it can really help, and stronger.
 - The relation between the two must be at least 50 first, as for an alliance. **As long as the vassalage lasts it never falls below 50**; it can still rise. When it ends, the relation moves by the normal rules again. So protection has to be prepared in time; it cannot be bought in the middle of a war.
@@ -589,7 +589,18 @@ A country never gives its resources away; export always means a sale. Every coun
 - War between the two is forbidden while it lasts. Either side can end it; then one full turn must pass before one can attack the other.
 - It suits small countries that have no money for an army.
 
-### 26. Vassals: what each side gets — Agreed (built in the military phase)
+**Details — approved by the owner, 25 December 2026 (values to test):**
+
+- **Stronger** = more units that have their soldiers, counted only at the start. A country without an army can protect nobody.
+- Either side proposes; the other answers in the same or the next year, and no answer is a no. Neither may be at war, and there may be no sanction between the two.
+- **A protector cannot become a vassal**; it must let its own vassals go first. There is no limit on the number of vassals.
+- **It has no end date.** Either side can end it in any year. If the vassal is attacked in that same year, the protector must still help until that war is over. After the end one full year must pass before one can attack the other (ended in year 20, war from year 22).
+- It also ends when the vassal cannot pay the full fee (section 26), when one of the two is conquered, and when one of them uses atomic bombs first (section 48).
+- The vassal's Military alliance ends when it becomes a vassal. The two cannot sanction each other. Everybody can see who protects whom.
+- The vassalage goes on when the two stop being neighbours or the vassal's army becomes the larger one.
+- Until the AI exists, a country without its own orders says yes as the protector; as the vassal only if another neighbour has at least twice its GDP. It never proposes and never ends one.
+
+### 26. Vassals: what each side gets — Agreed (fee, war and protection built on 25 December 2026; the rest of the table follows)
 
 | | Vassal | Protector |
 | --- | --- | --- |
@@ -600,7 +611,9 @@ A country never gives its resources away; export always means a sale. Every coun
 | Intelligence | Gets nothing from its protector | Always sees the vassal's full data without spying, and every report the vassal's spies get, in the same turn (section 49) |
 | Victory | — | Its vassals count for the Domination and the Diplomacy victory (section 54) |
 
-The loan and then a tribute come before the fee. If the rest of a vassal's budget is not enough for the full 25%, the protection ends. A vassal sets its own taxes, like every country.
+The loan and then a tribute come before the fee. If the rest of a vassal's budget is not enough for the full 25%, it pays nothing, keeps its money, and the protection ends at once, without a warning. The fee is 25% of the vassal's national income of that year, paid from the year after the start on, and it counts in the protector's next national income, like interest. A vassal sets its own taxes, like every country.
+
+**War (25 December 2026):** the protector helps by the same rules as a military ally (section 48, helpers). If its own military ally attacks its vassal, that alliance ends at once and the protector defends the vassal. If the protector is attacked, the vassal does not have to help. The protector can **ask** a vassal to attack together with it (section 48, "Allies in an attack"): it leads, and the vassal only sends units. The vassal may say no, and nothing happens to the protection; the protector can also attack without asking. If a military ally must be asked, it is asked, and no vassal.
 
 ### 27. Ways to conquer a country — Agreed (war is built; debt follows)
 
@@ -1187,7 +1200,7 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 - **No dice:** air defence stops 10% × its share, and the bomber is lost too; each military satellite of the target stops 5% of the rest, at most 25%. Then whole bombs arrive.
 - **Each bomb that arrives** takes, of what is still there: 30% of all forces with their soldiers; 10% of all workers outside farms and the army, with the people of working age who belong to them; 3% of the children and the elderly; 30% of all machines, mines and infrastructure. Nobody bombs farms: farmland, farmers and farm machines are not hit.
 - **Retaliation:** a standing order, "answer with up to N bombs". It starts in the same year, also if no bomb of the enemy arrives and even if the country is being destroyed. A country that strikes by order and is struck sends the larger number.
-- **The first user pays:** −100 in the relation target with every country for 30 turns, on top of the −50 for the war; −60 happiness for 15 turns, so nearly every country falls into revolt; all its alliances (and vassalages, once they exist) end at once; no Diplomacy and no Culture victory, for ever; and a huge loss of culture (owner, 25 December 2026; the number is set when culture is built). A second use starts the years again but adds nothing.
+- **The first user pays:** −100 in the relation target with every country for 30 turns, on top of the −50 for the war; −60 happiness for 15 turns, so nearly every country falls into revolt; all its alliances and vassalages end at once; no Diplomacy and no Culture victory, for ever; and a huge loss of culture (owner, 25 December 2026; the number is set when culture is built). A second use starts the years again but adds nothing.
 - **Sanctions of the world, automatic:** nobody trades with the first user for 10 turns, from the year of the strike on, old allies neither. Nobody orders or can lift them, and they add no −50 of their own. After them it never gets foreign uranium again.
 - **Caught while preparing:** when the spies of any country find that a country without atomic bombs has started its first one, nobody sells it uranium any more, for ever. With its own mines and what it has in store it can go on. The ban is public.
 - **Two uses without any price:** an answer to a strike of the same year; and the **last stand**: a country that was attacked and has only the wave of its capital left may use its bombs to survive, as long as that lasts. The attacker never has this right, also when its own capital is in danger.
