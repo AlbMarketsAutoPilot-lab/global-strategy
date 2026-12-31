@@ -15,6 +15,8 @@ import type { GameState } from '../game/state.ts';
 import { areNeighbours } from '../game/trade.ts';
 import { askRefusal } from '../game/war-questions.ts';
 import { questionOf } from '../game/question-terms.ts';
+import { protectorOf, vassalsOf } from '../game/vassal-terms.ts';
+import { startRefusal, type VassalRole } from '../game/vassals.ts';
 import { attackShares, enemiesOf, frontsOf, helperOf, supporterOf, landHolder, lastSplit, lastStand, moraleOf, moraleParts, offerIn, oldestWar, planNumber, planProblem, ready, seaWar, sentUnits, unitsAt, wearyPoints, warBetween, type Front } from '../game/war-terms.ts';
 import { allianceBetween, allianceTypes, allyOf } from '../game/alliance-terms.ts';
 import { allianceRefusal } from '../game/alliances.ts';
@@ -127,10 +129,11 @@ export function warViews(g: GameState, viewer: string | null = null): WarView[] 
 function warningBefore(g: GameState, id: string, target: string): string {
   const name = (x: string): string => g.countries.find((c) => c.data.id === x)?.data.name ?? x;
   const ally = allyOf(g, target, 'military');
-  const lost = [...new Set(allianceTypes.map((type) => allyOf(g, target, type)).filter((x): x is string => x !== null && (allianceBetween(g, id, x)?.type ?? 'military') !== 'military'))];
+  const protector = protectorOf(g, target);
+  const lost = [...new Set([protector, ...allianceTypes.map((type) => allyOf(g, target, type))].filter((x): x is string => x !== null && allianceBetween(g, id, x) !== null && (x === protector || allianceBetween(g, id, x)?.type !== 'military')))];
   const old = oldestWar(g, target);
   const first = old === null ? '' : `${name(old.attacker === target ? old.defender : old.attacker)} is in an older war with it and would get the whole country. We would get no land. Without a tribute we would count as the loser: ${Math.round(g.settings.war.defeat.morale * 100)}% less morale for ${g.settings.war.defeat.years} years.`;
-  return [first, ally !== null ? `${name(ally)} has a Military alliance with it and must fight against us.` : '', lost.length > 0 ? `Our alliance with ${lost.map(name).join(' and ')} ends.` : ''].filter((x) => x !== '').join(' ');
+  return [first, protector !== null ? `${name(protector)} protects it and must fight against us.` : '', ally !== null ? `${name(ally)} has a Military alliance with it and must fight against us.` : '', lost.length > 0 ? `Our alliance with ${lost.map(name).join(' and ')} ends.` : ''].filter((x) => x !== '').join(' ');
 }
 
 /** `ask`: the minister asks about the borders (ministerAsks in player.ts); `emergencies`: those of the Minister of Defence to show now (newEmergencies). */
@@ -144,6 +147,8 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
   const ally = allyOf(g, id, 'military');
   const asked = Object.entries(g.alliances).find(([, a]) => a.status === 1 && a.type === 'military' && a.proposedBy === id)?.[0].split('|').find((x) => x !== id) ?? '';
   const orbit = g.settings.civilSatellites;
+  const rounded = (text: string): string => text.replace(/-?\d+\.\d+/g, (n) => Number(n).toFixed(1));
+  const wishes = Object.values(g.vassals).filter((v) => v.status === 1 && (v.protector === id || v.vassal === id)).map((v) => ({ by: v.proposedBy, with: v.protector === id ? v.vassal : v.protector, as: (v.protector === id ? 'protector' : 'vassal') as VassalRole }));
   const last = g.turn > 1 ? yearlyReport(g, g.turn - 1, id) : null;
   const plan = (p: 'fastAttack' | 'bombing' | 'strongDefence'): string => planProblem(p, c.forces, g.settings);
   return {
@@ -164,6 +169,9 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     landGoesTo: Object.fromEntries(neighbours.flatMap((x) => { const w = oldestWar(g, x); return w === null || warBetween(g, id, x) !== null ? [] : [[x, w.attacker === x ? w.defender : w.attacker]]; })),
     questions: { problems: Object.fromEntries(neighbours.map((x) => [x, askRefusal(g, id, x)])), own: ((q) => (q === null ? null : { ally: q.ally, target: q.target, answer: (['open', 'yes', 'no'] as const)[q.status - 1] }))(questionOf(g, id)),
       asked: ((q) => (q === undefined ? null : { by: q.asker, target: q.target }))(Object.values(g.warQuestions).find((q) => q.ally === id && q.status === 1)) },
+    vassal: { protector: protectorOf(g, id) ?? '', vassals: vassalsOf(g, id), proposed: wishes.find((x) => x.by === id) ?? null, offers: wishes.filter((x) => x.by !== id).map(({ by, as }) => ({ by, as })), fee: g.settings.vassals.fee,
+      problems: { protector: Object.fromEntries(neighbours.map((x) => [x, rounded(startRefusal(g, id, x))])), vassal: Object.fromEntries(neighbours.map((x) => [x, rounded(startRefusal(g, x, id))])) },
+      askToAttack: Object.fromEntries(vassalsOf(g, id).map((v) => [v, Object.fromEntries(neighbours.map((x) => [x, askRefusal(g, id, x, v)]))])) },
     military: { ally: ally ?? '', left: ally === null ? 0 : (allianceBetween(g, id, ally)?.ends ?? g.turn) - g.turn, proposed: asked, problems: Object.fromEntries(neighbours.map((x) => [x, allianceRefusal(g, id, 'propose', x, 'military').replace(/-?\d+\.\d+/g, (n) => Number(n).toFixed(1))])) },
     plans: { fastAttack: plan('fastAttack'), bombing: plan('bombing'), strongDefence: plan('strongDefence') },
     missiles: warOrderRefusal(g, c, { plan: 'strongDefence', missiles: true }),
@@ -177,6 +185,6 @@ export function playerView(g: GameState, player: Player, ask = false, emergencie
     attackNeeds: fronts.every((f) => f.side >= 2) ? null : (({ food, oil }) => ({ food, oil, oilInStock: c.stocks.oilKbd }))(needOf(g, fronts.filter((f) => f.side < 2).map((f) => { const sea = seaWar(g, f.war); return { units: sentUnits(unitsAt(g, id, ready(g, c), f, split), lastShares(g, ''), sea), sea }; }))),
     defence: last === null ? [] : defenceReports(g, id, last), emergencies,
     refused: [...player.refused],
-    year: last === null ? null : { army: last.army, wars: last.wars, defeat: last.defeat, lessons: last.lessons, peaces: last.peaces, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, atomicBombs: last.atomicBombs, migration: last.migration, conquests: last.conquests, loans: last.loans, regions: last.regions },
+    year: last === null ? null : { army: last.army, wars: last.wars, defeat: last.defeat, lessons: last.lessons, peaces: last.peaces, vassalage: last.vassalage, warOrder: last.warOrder, spying: last.spying, supplies: last.supplies, oilForAttack: last.oilForAttack, satellites: last.satellites, civilSatellites: last.civilSatellites, atomicBombs: last.atomicBombs, migration: last.migration, conquests: last.conquests, loans: last.loans, regions: last.regions },
   };
 }

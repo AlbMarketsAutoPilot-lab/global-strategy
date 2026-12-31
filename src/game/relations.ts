@@ -13,6 +13,7 @@
 // relation before. For every spy caught this turn (Phase 11 step 2, spying.ts) R itself drops by settings.spying.caughtPenalty after its
 // normal step, twice if both caught the other's spies, never below −100. 
 // Satellites shared for free (Phase 12 step 5e-2, sharing.ts) add settings.satelliteSharing.relationGain while it lasts, once per pair.
+// Between a protector and its vassal (step 10, section 25) R never falls below settings.vassals.lowestRelation, whatever happens; the target stays the normal one.
 // A war (Phase 12 step 4) takes settings.war.relationPenalty the same way; with a sanction only the larger of the two counts. Culture comes
 // with its phase.
 import { userPenalty } from './bomb-terms.ts';
@@ -25,6 +26,7 @@ import { pairKey, tradeInTurn } from './diplomacy.ts';
 import { attemptIn } from './knowledge.ts';
 import { sanctionedPairs, warPairs } from './sanctions.ts';
 import { giftPairs } from './sharing.ts';
+import { vassalages } from './vassal-terms.ts';
 
 /** The relation of two countries now, −100 to +100. */
 export const relation = (state: GameState, a: string, b: string): number => state.relations[pairKey(a, b)] ?? 0;
@@ -104,6 +106,7 @@ export function relationsStage(state: GameState): void {
   const warring = warPairs(state);
   const caught = caughtSpies(state);
   const gifts = giftPairs(state);
+  const protectedPairs = new Set(vassalages(state).map((v) => pairKey(v.protector, v.vassal)));
   const ids = [...countries.keys()];
   const conquerors = new Map(ids.map((id): [string, number] => [id, conquestPenalty(state, id).points]).filter(([, points]) => points > 0));
   const bombers = new Map(ids.map((id): [string, number] => [id, userPenalty(state, id).relation]).filter(([, points]) => points > 0));
@@ -135,9 +138,10 @@ export function relationsStage(state: GameState): void {
     const target = diplomacy + tradePart + gift - penalty - conquest - bombs;
     const spies = caught.get(pair) ?? [];
     for (const spy of spies) inputs[`caughtSpy.${spy}`] = 1;
-    const after = afterCaught(nextRelation(before, target, s), spies.length, s);
+    const free = afterCaught(nextRelation(before, target, s), spies.length, s);
+    const after = protectedPairs.has(pair) ? Math.max(s.vassals.lowestRelation, free) : free;
     if (before === 0 && after === 0) continue;
-    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(gift > 0 ? { satellites: gift } : {}), ...(penalty > 0 ? { [war >= sanction ? 'war' : 'sanction']: -penalty } : {}), ...(conquest > 0 ? { conquest: -conquest } : {}), ...(bombs > 0 ? { atomicBombs: -bombs } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), relation: after },
+    calculate(state, { rule: 'relation', section: '49', subject: 'world', inputs, result: { diplomacy, trade: tradePart, ...(gift > 0 ? { satellites: gift } : {}), ...(penalty > 0 ? { [war >= sanction ? 'war' : 'sanction']: -penalty } : {}), ...(conquest > 0 ? { conquest: -conquest } : {}), ...(bombs > 0 ? { atomicBombs: -bombs } : {}), target, ...(spies.length > 0 ? { caught: -spies.length * s.spying.caughtPenalty } : {}), ...(after > free ? { vassalage: after } : {}), relation: after },
       note: `${a.data.id} and ${b.data.id}`, sets: [{ address: `world.relations.${pair}`, value: after }] });
   }
 }

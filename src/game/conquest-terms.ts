@@ -8,6 +8,7 @@
 //   loans not paid out yet. Not in the concept: a debt taken over starts with no missed instalments, because the winner has missed none; a
 //   borrower whose lender is conquered keeps its count.
 // - An absorbed country (after missed instalments) may be in a war with a third one: that war is over, and nobody won it. A war of the lender goes on.
+// - Its vassals are free, and so is a protector of its duty (step 10).
 // - Only a record stays (state.conquered): who has the region, who conquered it and when, and its share of the winner's people. When the winner
 //   is conquered too, its regions go on to the next one.
 import { countries140, type Country140 } from '../data/countries140.ts';
@@ -196,7 +197,7 @@ export function conquestSets(state: GameState, winner: string, loser: string): {
   for (const [k, q] of Object.entries(state.warQuestions)) if (its(k) || q.target === loser) sets.push({ address: `world.warQuestions.${k}`, value: 0 });
   for (const [k, r] of Object.entries(state.relations)) if (its(k)) set(`world.relations.${k}`, 0, r);
   for (const [k, d] of Object.entries(state.deals)) if (d.seller === loser || d.buyer === loser) sets.push({ address: `world.deals.${k}`, value: 0 });
-  for (const what of ['agreements', 'sanctions', 'satelliteShares', 'civilShares'] as const) for (const k of Object.keys(state[what])) if (its(k)) sets.push({ address: `world.${what}.${k}`, value: 0 });
+  for (const what of ['agreements', 'sanctions', 'vassals', 'satelliteShares', 'civilShares'] as const) for (const k of Object.keys(state[what])) if (its(k)) sets.push({ address: `world.${what}.${k}`, value: 0 });
   for (const [k, a] of Object.entries(state.alliances)) {
     if (!its(k)) continue;
     set(`world.alliances.${k}.ends`, 0, a.ends);

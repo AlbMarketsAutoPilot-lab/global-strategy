@@ -300,7 +300,7 @@ const names = (ids: readonly string[]): string => ids.map(nameOf).join(', ');
 /** Its wars and what ties it to others: public for everyone. */
 function drawKnown(c: CountryView): HTMLElement[] {
   const out: HTMLElement[] = [];
-  const { wars, peaces, alliances, tradeAgreements, sanctions, sanctionedBy } = c.known;
+  const { wars, peaces, alliances, protector, vassals, tradeAgreements, sanctions, sanctionedBy } = c.known;
   for (const w of wars) {
     const show = document.createElement('button');
     show.textContent = 'Show the war on the map';
@@ -316,6 +316,8 @@ function drawKnown(c: CountryView): HTMLElement[] {
   const ties: [string, string][] = [
     ...c.known.helps.map((x): [string, string] => [`${x.attacks ? 'Attacks with' : 'Helps'} ${nameOf(x.country)}`, `against ${nameOf(x.against)}, since turn ${x.sinceTurn}`]),
     ...peaces.map((x): [string, string] => [`Peace with ${nameOf(x.with)}`, `${x.left} turns left, ${x.payer === null ? 'no tribute' : `${nameOf(x.payer)} pays tribute`}`]),
+    ...(protector === '' ? [] : [['Protected by', nameOf(protector)] as [string, string]]),
+    ...(vassals.length === 0 ? [] : [['Protects', vassals.map(nameOf).join(', ')] as [string, string]]),
     ...alliances.map((x): [string, string] => [`${words(x.type)} alliance`, nameOf(x.with)]),
   ];
   if (c.known.defeatYears > 0) ties.push(['Lost a war that it declared', `less morale, ${plain(c.known.defeatYears)} more years`]);

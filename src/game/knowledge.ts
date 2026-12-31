@@ -1,6 +1,6 @@
 // What a country knows about another (Phase 11 step 2, sections 41 and 49; owner, 23 December 2026). It only reads, nothing here is a
 // rule that changes the game; hiding the rest from the player and the AI comes with Phases 13 and 15.
-// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, sanctions and trade agreements in force, wars with their front, peace after them with its tribute, every use of atomic bombs (step 8); not an offer of peace.
+// - Public for everyone: population, GDP, system of government, tax rate, relations, alliances, protectors and vassals, sanctions and trade agreements in force, wars with their front, peace after them with its tribute, every use of atomic bombs (step 8); not an offer of peace.
 // - Only with a spy report: the power of the five forces and the soldiers (Phase 12 step 2), this year's war plan (step 3) and which forces attack (step 5d), atomic bombs, those just started and the order for retaliation (step 8), science
 //   levels, happiness and the budget. A report is exact, shows the moment of stage 6 in which it was
 //   made (so this year's discoveries and new forces, but last year's happiness) and is valid in that turn and settings.spying.reportTurns more.
@@ -9,6 +9,7 @@
 // - Only with own military satellites (step 5e): the forces, satellites and atomic bombs (step 8; not whether new ones are started) of now, exact or rounded (satelliteView); nothing else. The same through the
 //   satellites of a country that shares or sells what they see (step 5e-2, sharing.ts), but not that country itself; it is not public who shares.
 // A report is kept only in the log, in the "spyingAttempt" calculation that made it (spying.ts): the log always keeps two turns.
+import { protectorOf, vassalsOf } from './vassal-terms.ts';
 import type { AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
 import { soldiersOf } from './force-terms.ts';
@@ -26,6 +27,9 @@ export interface PublicData {
   /** By the other country; missing = 0. */
   relations: Record<string, number>;
   alliances: { with: string; type: AllianceType }[];
+  /** Who protects it ('' = nobody), and whom it protects (step 10). */
+  protector: string;
+  vassals: string[];
   /** Countries it sanctions, and countries that sanction it. */
   sanctions: string[];
   sanctionedBy: string[];
@@ -204,6 +208,7 @@ export function publicData(state: GameState, id: string): PublicData {
     population: c.people.children + c.people.workingAge + c.people.elderly, gdp: c.gdp, system: c.system, taxRate: c.taxRate, bordersClosed: c.bordersClosed === 1,
     relations: Object.fromEntries(partners(state.relations, id)),
     alliances: partners(state.alliances, id).filter(([, a]) => a.status === 2).map(([other, a]) => ({ with: other, type: a.type })),
+    protector: protectorOf(state, id) ?? '', vassals: vassalsOf(state, id),
     sanctions: sanctions.filter((x) => x.by === id).map((x) => x.target),
     sanctionedBy: sanctions.filter((x) => x.target === id).map((x) => x.by),
     tradeAgreements: partners(state.agreements, id).filter(([, a]) => a.status === 2).map(([other]) => other),

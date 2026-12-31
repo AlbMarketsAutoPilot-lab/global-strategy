@@ -10,7 +10,7 @@ const atomic = (survival: boolean): PlayerView['atomic'] => ({ survival, surviva
 test('a first use shows its whole price with the numbers of the settings', () => {
   const w = bombWarning(atomic(false), 'France');
   const all = w.price.join('\n');
-  for (const part of ['trades with us for 12 years', 'foreign uranium', 'alliances end', '91 points, for 32 years', '63 points for 14 years', 'by diplomacy or by culture', 'strike back']) assert.ok(all.includes(part), part);
+  for (const part of ['trades with us for 12 years', 'foreign uranium', 'alliances end', 'Nobody protects us', '91 points, for 32 years', '63 points for 14 years', 'by diplomacy or by culture', 'strike back']) assert.ok(all.includes(part), part);
   assert.match(w.title, /France/);
   assert.match(w.question, /still sure/);
   assert.match(w.after, /Only an answer costs nothing/);

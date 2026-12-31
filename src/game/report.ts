@@ -15,6 +15,7 @@ import { upkeepRule } from './force-terms.ts';
 import { type MoraleParts, offerIn, planOf, wavesLost, type PeaceOffer, type WarPlan } from './war-terms.ts';
 import { conquestPenalty, conquestRule, heirOf, regionsOf } from './conquest-terms.ts';
 import { tributeRule } from './peace-terms.ts';
+import { feeRule } from './vassal-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
@@ -69,6 +70,8 @@ export interface YearlyReport {
   lessons: { from: string; levels: Record<string, number> }[];
   /** The peaces of the year after a war (peace.ts, section 48), with those that ended in it. */
   peaces: PeaceReport[];
+  /** Its protector ('' = none) and its vassals at the end of the year with the fee each paid; the fee it paid or could not pay itself, and what ended (vassals.ts, section 26). */
+  vassalage: { protector: string; fee: { to: string; due: number; paid: number } | null; vassals: { id: string; paid: number }[]; ended: string[] };
   /** The conquests of the year (conquest.ts, section 29): what came with each country. */
   conquests: { country: string; people: number; gdp: number; money: number; landKm2: number;
     /** By war, or after missed instalments; its debts and what others owed it, now ours; and what the two owed each other, which is gone (section 35.3). */
@@ -181,6 +184,13 @@ function sanctionAddresses(state: GameState, id: string): string[] {
   return [...keys].filter((k) => k.split('|').includes(id)).sort().map((k) => `world.sanctions.${k}`);
 }
 
+/** Every vassalage and proposal of this country, those that are over too. */
+function vassalAddresses(state: GameState, id: string): string[] {
+  const keys = new Set(Object.keys(state.vassals));
+  for (const e of state.calcLog.entries) if (e.rule.startsWith('vassal') || e.rule === conquestRule) for (const ch of e.changes) if (ch.address.startsWith('world.vassals.')) keys.add(ch.address.split('.')[2]);
+  return [...keys].filter((k) => k.split('|').includes(id)).sort().map((k) => `world.vassals.${k}`);
+}
+
 /** Every alliance and proposal of this country, those that are over too. */
 function allianceAddresses(state: GameState, id: string): string[] {
   const keys = new Set(Object.keys(state.alliances));
@@ -281,7 +291,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     throw new Error(`settings.significantChange must be a finite number, 0 or more: ${threshold}`);
   }
 
-  const addresses = [...countryAddresses(countryId), ...Object.keys(state.conquered).filter((k) => state.conquered[k].by === countryId).map((k) => `world.conquered.${k}`), ...allianceAddresses(state, countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId), ...[...satelliteShares(state, countryId).keys()].map((k) => `world.satelliteShares.${k}`), ...[...satelliteShares(state, countryId, 'civilShares').keys()].map((k) => `world.civilShares.${k}`), ...warAddresses(state, countryId)];
+  const addresses = [...countryAddresses(countryId), ...Object.keys(state.conquered).filter((k) => state.conquered[k].by === countryId).map((k) => `world.conquered.${k}`), ...allianceAddresses(state, countryId), ...vassalAddresses(state, countryId), ...sanctionAddresses(state, countryId), ...loanAddresses(state, countryId), ...[...satelliteShares(state, countryId).keys()].map((k) => `world.satelliteShares.${k}`), ...[...satelliteShares(state, countryId, 'civilShares').keys()].map((k) => `world.civilShares.${k}`), ...warAddresses(state, countryId)];
   const start = valuesAtStartOf(state, turn, addresses);
   const end = valuesAtStartOf(state, turn + 1, addresses);
 
@@ -421,6 +431,14 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     peaces.push({ with: first === countryId ? second : first, tribute: !tribute ? null : first === countryId ? 'we pay' : 'they pay', left: end[a], missed: end[`${a}.missed`],
       due: paid?.result.due ?? 0, paid: paid?.result[`paid.${second}`] ?? 0, broken: end[a] === 0 && paid !== undefined && paid.result[`full.${second}`] === 0 });
   }
+  const fee = logged(feeRule)[0];
+  const vassalage: YearlyReport['vassalage'] = { protector: '', fee: fee === undefined ? null : { to: (fee.note as string).slice('to '.length), due: fee.result.due, paid: fee.result.paid }, vassals: [], ended: [] };
+  for (const a of vassalAddresses(state, countryId)) {
+    const [protector, vassal] = a.slice('world.vassals.'.length).split('|');
+    if (end[a] === 2 && vassal === countryId) vassalage.protector = protector;
+    if (end[a] === 2 && protector === countryId) vassalage.vassals.push({ id: vassal, paid: [...entryById.values()].find((e) => e.rule === feeRule && e.subject === vassal && e.note === `to ${countryId}`)?.result.paid ?? 0 });
+    for (const e of entryById.values()) if (e.rule === 'vassalEnd' && e.changes[0].address === a) vassalage.ended.push(e.note as string);
+  }
   const warOrder: YearlyReport['warOrder'] = { plan: null, refused: '', bombersWithMissiles: 0, missilesCost: 0 };
   for (const e of entryById.values()) {
     if (e.subject !== countryId) continue;
@@ -502,7 +520,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
   const oil = mine.find((e) => e.rule === 'supplyPurchase');
   const supplies = used === undefined ? null : { soldiers: used.inputs.soldiers, food: used.inputs.food, oil: used.inputs.oil, oilShare: used.result.oilShare, foodShare: used.result.foodShare };
   const oilForAttack = { bought: oil?.result.oilKbdBought ?? 0, missing: oil === undefined ? 0 : oil.inputs.oilKbdAsked - oil.result.oilKbdBought };
-  return { satellites, civilSatellites, atomicBombs, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, defeat, lessons, peaces, conquests, loans, regions, warOrder };
+  return { satellites, civilSatellites, atomicBombs, supplies, oilForAttack, weariness, quality, migration, turn, countryId, threshold, significant, smallerChanges, spying, army, wars, defeat, lessons, peaces, vassalage, conquests, loans, regions, warOrder };
 }
 
 function num(n: number): string {
@@ -623,6 +641,10 @@ export function reportText(r: YearlyReport): string[] {
     const money = p.tribute === null ? 'no tribute' : `${p.tribute === 'we pay' ? 'we paid' : 'they paid'} ${num(p.paid)} of ${num(p.due)} tribute`;
     lines.push(`peace with ${p.with}: ${money}, ${p.broken ? 'broken: too many tributes were missed' : `${p.left} turns left`}${p.missed > 0 ? `, ${p.missed} missed in a row` : ''}`);
   }
+  if (r.vassalage.protector !== '') lines.push(`${r.vassalage.protector} protects us`);
+  if (r.vassalage.fee !== null) lines.push(`fee to ${r.vassalage.fee.to}: ${num(r.vassalage.fee.paid)} of ${num(r.vassalage.fee.due)} paid`);
+  for (const v of r.vassalage.vassals) lines.push(`we protect ${v.id}: it paid ${num(v.paid)}`);
+  lines.push(...r.vassalage.ended);
   if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
   return lines;
 }

@@ -30,6 +30,7 @@
 //   world.sanctions.<by>|<target>   (Phase 8 step 5; 1 = in force; missing = 0, set to 0 removes it)
 //   <country>.warPlan   <country>.warYears   <country>.defeatYears   world.wars.<attacker>|<defender>  .front  .winner  .offer  .helping  .supporting  .attacked   (Phase 12 steps 3, 4, 9, 9b and 9c; front from −1 to 1; missing = 0, set to 0 removes the war)
 //   world.warQuestions.<asker>|<ally>   (Phase 12 step 9c; 1 = open, 2 = yes, 3 = no; missing = 0, set to 0 removes it)
+//   world.vassals.<protector>|<vassal>   (Phase 12 step 10; 1 = proposed, 2 = in force, 3 = just over; missing = 0, set to 0 removes it)
 //   world.peaces.<country>|<country>  .missed   (Phase 12 step 4; the turns left; missing = 0, set to 0 removes the peace)
 //   world.conquered.<id>   (Phase 12 step 6; the region's share of the people; missing = 0)
 //   world.bombings.<turn>|<by>|<target>   <country>.atomicBombs  .atomicBombGoal  .retaliation  .embargoUntil  .uraniumBanSince  .harvest   (Phase 12 step 8; the bombs that started)
@@ -40,6 +41,7 @@ import type { CapitalKey, CountryState, DepartmentKey, FoodRecordKey, ForceKey, 
 import { capitalKeys, departmentKeys, foodRecordKeys, forceKeys, goodKeys, researchKeys, resourceKeys, subBranchKeys, systemKeys } from './world-turn1.ts';
 import { earlyPayment, loanAddress, loansOf, paymentOf, payoutMoves, repayMoves, type Payment } from './loan-terms.ts';
 import { tributeMoves, tributePlan, tributeRule } from './peace-terms.ts';
+import { feeMoves, feePlan, feeRule } from './vassal-terms.ts';
 import { totalPower, upkeepPlan, upkeepReason, upkeepRule } from './force-terms.ts';
 import { conquestMoves, conquestRule, heirOf, isAdded } from './conquest-terms.ts';
 import { satelliteKindKeys, satelliteKinds, satelliteUpkeepPlan } from './satellite-terms.ts';
@@ -177,6 +179,16 @@ function resolveValue(state: GameState, address: string): ValueSlot {
       if (v === 0) { delete state.warQuestions[p[2]]; return; }
       if (state.warQuestions[p[2]] === undefined) throw new Error(`No question to change: ${address}`);
       state.warQuestions[p[2]].status = v;
+    } };
+  }
+  if (p[0] === 'world' && p[1] === 'vassals' && p.length === 3) {
+    const parties = p[2].split('|');
+    if (parties.length !== 2 || parties[0] === parties[1]) throw new Error(`Unknown value address: ${address}`);
+    for (const x of parties) findCountry(state, x);
+    return { get: () => state.vassals[p[2]]?.status ?? 0, set: (v) => {
+      if (v === 0) { delete state.vassals[p[2]]; return; }
+      if (state.vassals[p[2]] === undefined) throw new Error(`No vassal or proposal to change: ${address}`);
+      state.vassals[p[2]].status = v;
     } };
   }
   if (p[0] === 'world' && p[1] === 'peaces' && (p.length === 3 || (p.length === 4 && p[3] === 'missed'))) {
@@ -322,7 +334,7 @@ export interface Calculation {
   inputs: Record<string, number>;
   result: Record<string, number>;
   /** Ledger moves to make; a move without a reason gets the rule's name. A payment from a country's money must name the
-   *  department that pays (except inflation on the reserve, payments of loans, tribute and the upkeep of the forces and satellites); what that department may still spend goes down by the same amount. */
+   *  department that pays (except inflation on the reserve, payments of loans, tribute, vassal fees and the upkeep of the forces and satellites); what that department may still spend goes down by the same amount. */
   moves?: { from: string; to: string; amount: number; reason?: string; department?: DepartmentKey }[];
   /** Other values to set, in order. Each new value must be a finite number, 0 or more; happiness and relations from −100 to 100, the front of a war from −1 to 1. */
   sets?: { address: string; value: number }[];
@@ -333,7 +345,7 @@ export interface Calculation {
 }
 
 /** Only these calculations may take money from a country without a department: inflation on the reserve, which is a loss and not a
- *  payment (Phase 6 step 5b, budget.ts), loans, tribute and the upkeep of the forces and satellites (below). */
+ *  payment (Phase 6 step 5b, budget.ts), loans, tribute, vassal fees and the upkeep of the forces and satellites (below). */
 export const inflationRule = 'reserveInflation';
 export const inflationReason = 'inflation on the reserve';
 
@@ -432,6 +444,16 @@ function tributeSets(state: GameState, calc: Calculation): { address: string; va
   });
 }
 
+/** Is this the yearly fee of a vassal (section 26: automatic, after loan and tribute)? Then its move must be exactly that of vassal-terms.ts. Nothing else to set. */
+function feeSets(state: GameState, calc: Calculation): { address: string; value: number }[] | null {
+  if (calc.rule !== feeRule) return null;
+  const plan = feePlan(state, findCountry(state, calc.subject));
+  if (plan === null) throw new Error(`${calc.subject} is no vassal and owes no fee`);
+  const right = feeMoves(plan);
+  if (JSON.stringify(calc.moves ?? []) !== JSON.stringify(right)) throw new Error(`${feeRule} of ${calc.subject} must make exactly these moves: ${JSON.stringify(right)}`);
+  return [];
+}
+
 /** Is this a conquest (section 29)? Then its moves must be exactly those of conquest-terms.ts: no department pays, and nothing is left behind. */
 function isConquest(state: GameState, calc: Calculation): boolean {
   if (calc.rule !== conquestRule) return false;
@@ -476,7 +498,7 @@ export function calculate(state: GameState, calc: Calculation): CalcEntry {
   checkNumbers('Inputs', calc.inputs);
   checkNumbers('Results', calc.result);
   const inflation = isInflation(calc) || isConquest(state, calc);
-  const loan = inflation ? null : loanSets(state, calc) ?? tributeSets(state, calc) ?? upkeepSets(state, calc) ?? satelliteSets(state, calc);
+  const loan = inflation ? null : loanSets(state, calc) ?? tributeSets(state, calc) ?? feeSets(state, calc) ?? upkeepSets(state, calc) ?? satelliteSets(state, calc);
   const sets = [...(calc.sets ?? []), ...(loan ?? []), ...(inflation || loan !== null ? [] : departmentSets(state, calc.moves ?? []))];
   const slots: ValueSlot[] = [];
   for (const s of sets) {
@@ -563,6 +585,7 @@ export function calcSnapshot(state: GameState): CalcSnapshot {
     for (const what of ['front', 'winner', 'offer', 'helping', 'supporting', 'attacked'] as const) v[`world.wars.${k}.${what}`] = w[what];
   }
   for (const [k, q] of Object.entries(state.warQuestions)) v[`world.warQuestions.${k}`] = q.status;
+  for (const [k, x] of Object.entries(state.vassals)) v[`world.vassals.${k}`] = x.status;
   for (const [k, p] of Object.entries(state.peaces)) {
     v[`world.peaces.${k}`] = p.left;
     v[`world.peaces.${k}.missed`] = p.missed;

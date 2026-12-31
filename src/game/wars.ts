@@ -16,6 +16,7 @@
 // - the military ally of an attacked country must join (callAlly). It has no front of its own: its troops stand beside those of the attacked country, by
 //   the plan of that country, with their own science and morale but without the bonus at home. They need no carriers to get there. Without its
 //   order they never cross into the attacker's land;
+// - the protector of a vassal joins in the same way and place (step 10; owner, 25 December 2026), and a vassal that said yes fights beside its protector's attack;
 // - the military ally of a country that wants to attack must be asked first (step 9c; war-questions.ts). If it said yes it fights beside the attacker (joinAttack): by
 //   the attacker's plan and shares, with its own science, morale and supplies, at the attacker's front. It never goes home before the war is over, gets no land, and
 //   gives up only with the attacker. Its years of weariness grow when its troops attack;
@@ -49,7 +50,8 @@ import { noForces, soldiersFor, soldiersOf, totalPower, type Forces } from './fo
 import { roundDown, skillKeys, splitAmount, unitOf } from './ledger.ts';
 import { endHelp, makePeace } from './peace.ts';
 import { peaceBetween } from './peace-terms.ts';
-import { allyToAsk, hasYes, sideBySide, waitsForAlly } from './question-terms.ts';
+import { allyToAsk, hasYes, sideBySide, vassalWithYes, waitsForAlly } from './question-terms.ts';
+import { protectorOf, restsAfter, vassalageBetween } from './vassal-terms.ts';
 import { basePrices } from './prices.ts';
 import { systemRules } from './systems.ts';
 import { areNeighbours, countryOf } from './trade.ts';
@@ -60,7 +62,7 @@ import { armySplit, attackers, atWar, bySea, enemiesOf, fight, fleetOf, frontsOf
 /** Why a country cannot declare war on another now, or ''. */
 export const declareRefusal = (state: GameState, id: string, target: string): string => warRefusal(state, id, target) || waitsForAlly(state, id, target);
 
-/** The same without the question to its military ally. */
+/** The same without the question to its military ally or a vassal. */
 export function warRefusal(state: GameState, id: string, target: string): string {
   if (target === id) return 'a country cannot declare war on itself';
   const [me, other] = [countryOf(state, id) as CountryState, countryOf(state, target)];
@@ -69,6 +71,9 @@ export function warRefusal(state: GameState, id: string, target: string): string
   if (state.turn < firstTurn) return `no war can be declared before turn ${firstTurn}`;
   if (!areNeighbours(me, other)) return 'only a neighbour can be attacked';
   if (allianceBetween(state, id, target) !== null) return 'they are allies: the alliance must end first';
+  if (vassalageBetween(state, id, target) !== null) return 'one of them protects the other: that must end first';
+  if (protectorOf(state, id) !== null) return 'a vassal cannot declare war';
+  if (restsAfter(state, id, target)) return 'one full turn must pass after the end of the protection between the two';
   if (systemRules(me, state.settings).warNeedsHappiness && !(me.happiness > 0)) return `a democracy needs happiness above 0 to declare war: ${me.happiness}`;
   if (willOf(moraleParts(me, false, state.settings)) < state.settings.war.morale.givesUpBelow) return 'the army is exhausted by war';
   if (warBetween(state, id, target) !== null) return `it is already at war with ${target}`;
@@ -92,8 +97,8 @@ export interface DeclareResult {
 /** The country to declare war on, or null; null for all until players and the AI exist. */
 export type DeclareOrdersOf = (countryId: string) => string | null;
 
-/** A country has been attacked (step 9; sections 22 and 23): its military ally joins, whether it wants or not, and a peace or tribute between that ally
- *  and the attacker is over; and every ally of the attacked country, of any type, is no longer an ally of the attacker. */
+/** A country has been attacked (steps 9 and 10; sections 22, 23 and 26): its protector or military ally joins, whether it wants or not; a peace or tribute and any alliance
+ *  between that country and the attacker are over; and every ally of the attacked country, of any type, is no longer an ally of the attacker. */
 function callAlly(state: GameState, war: War): void {
   const { attacker, defender, helper } = war;
   for (const type of allianceTypes) {
@@ -102,6 +107,7 @@ function callAlly(state: GameState, war: War): void {
     if (ally !== null && (allianceBetween(state, attacker, ally)?.type ?? 'military') !== 'military') endAlliance(state, pairKey(attacker, ally), `${attacker} has attacked ${defender}, an ally of ${ally}`);
   }
   if (helper === '') return;
+  if (allianceBetween(state, attacker, helper) !== null) endAlliance(state, pairKey(attacker, helper), `${attacker} has attacked ${defender}, which ${helper} protects`); // only a protector can have one, also a Military alliance
   const peace = peaceBetween(state, attacker, helper);
   const old = peace === null ? '' : `world.peaces.${peace.first}|${peace.second}`;
   calculate(state, { rule: 'warJoined', section: '23', subject: helper, inputs: { oldPeace: peace?.left ?? 0 }, result: { joined: 1 }, note: `${helper} must defend ${defender} against ${attacker}`,
@@ -117,7 +123,9 @@ function joinAttack(state: GameState, war: War): void {
     const ally = allyOf(state, defender, type);
     if (ally !== null && allianceBetween(state, supporter, ally) !== null) endAlliance(state, pairKey(supporter, ally), `${supporter} has attacked ${defender}, an ally of ${ally}`);
   }
-  const peace = helperOf(war) === '' ? null : peaceBetween(state, supporter, helperOf(war));
+  const helper = helperOf(war);
+  if (helper !== '' && allianceBetween(state, supporter, helper) !== null) endAlliance(state, pairKey(supporter, helper), `${supporter} has attacked ${defender}, which ${helper} protects`);
+  const peace = helper === '' ? null : peaceBetween(state, supporter, helper);
   const old = peace === null ? '' : `world.peaces.${peace.first}|${peace.second}`;
   calculate(state, { rule: 'warSupported', section: '48', subject: supporter, inputs: { oldPeace: peace?.left ?? 0 }, result: { joined: 1 }, note: `${supporter} attacks ${defender} together with ${attacker}`,
     sets: [{ address: `world.wars.${warKey(war)}.supporting`, value: 1 }, { address: `world.warQuestions.${attacker}|${supporter}`, value: 0 }, ...(peace === null ? [] : [...(peace.missed > 0 ? [{ address: `${old}.missed`, value: 0 }] : []), { address: old, value: 0 }])] });
@@ -141,7 +149,7 @@ export function declareStage(state: GameState, ordersOf: DeclareOrdersOf = () =>
     }
     const key = `${id}|${target}`;
     const ally = allyToAsk(state, id, target);
-    const war: War = { attacker: id, defender: target, sinceTurn: state.turn, status: 0, front: 0, winner: 0, offer: 0, helper: allyOf(state, target, 'military') ?? '', helping: 0, supporter: ally !== null && hasYes(state, id, ally, target) ? ally : '', supporting: 0, attacked: 0 }; // 0 until the calculation starts it
+    const war: War = { attacker: id, defender: target, sinceTurn: state.turn, status: 0, front: 0, winner: 0, offer: 0, helper: protectorOf(state, target) ?? allyOf(state, target, 'military') ?? '', helping: 0, supporter: ally !== null ? (hasYes(state, id, ally, target) ? ally : '') : vassalWithYes(state, id, target) ?? '', supporting: 0, attacked: 0 }; // 0 until the calculation starts it
     state.wars[key] = war;
     const e = calculate(state, { rule: 'warDeclared', section: '48', subject: id, inputs, result: { firstBattle: state.turn + 1, refused: 0 },
       note: `${id} declared war on ${target}`, sets: [{ address: `world.wars.${key}`, value: 1 }] });

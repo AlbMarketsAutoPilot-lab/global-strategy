@@ -19,6 +19,7 @@ import { defenceEmergencies, type Emergency } from '../game/generals.ts';
 import type { GameState } from '../game/state.ts';
 import { frontsOf, landHolder, offerIn, ownWavesLost, planProblem, warPlans } from '../game/war-terms.ts';
 import type { QuestionOrder } from '../game/war-questions.ts';
+import type { VassalOrder } from '../game/vassals.ts';
 import type { WarOrder } from '../game/wars.ts';
 import type { LoanPlan } from './loan-plan.ts';
 import type { TestOrders } from './planned-turn.ts';
@@ -30,6 +31,8 @@ export interface PlayerOrders {
   declare?: string;
   /** Proposes a Military alliance to a country, or ends it (step 9). */
   alliances?: AllianceOrder;
+  /** Offers or asks for protection, answers, or ends it (step 10). */
+  vassals?: VassalOrder;
   war?: WarOrder;
   /** Share of the money for defence, 0 to 0.5. */
   defence?: number;
@@ -187,6 +190,11 @@ export function playerOrders(player: Player, armed: boolean, loans: LoanPlan | n
     },
     // The other countries answer as without orders: they accept from a relation of 50.
     ...(player.id === null ? {} : { alliances: () => (id: string) => mine(id, player.orders.alliances) }),
+    vassals: () => (id) => (id === player.id ? player.orders.vassals ?? {} : null),
+    afterVassals: (s, results) => {
+      note(results);
+      for (const r of results) if (r.what === 'refuse' && r.with === player.id && r.refusal === '') player.refused.push(`${countryIn(s, r.countryId).data.name} said no to the protection`);
+    },
     questions: () => (id) => (id === player.id ? player.orders.questions ?? {} : null),
     afterQuestions: (_s, results) => note(results),
     declare: () => (id) => mine(id, player.orders.declare),

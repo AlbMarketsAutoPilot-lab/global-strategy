@@ -8,13 +8,16 @@
 // yes for another war; a yes ends when it can no longer count (the alliance is over, the two countries are at war or at peace, the ally and the
 // target became friends, or one of the three is no country any more).
 // Without its own orders a country never asks, and says yes if its relation with the one that asks is better than with the target (until the AI exists).
+// Step 10 (owner, 25 December 2026): a protector may ask one of its vassals in the same way when no military ally must be asked. A vassal may say no and
+// nothing happens; the protector can also attack without asking. It must only wait for an answer once it has asked.
 // The question is secret; spies of the target can find it (knowledge.ts).
 import { allyOf } from './alliance-terms.ts';
 import { end as endAlliance } from './alliances.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { peaceBetween } from './peace-terms.ts';
-import { allyToAsk, friends, hasYes, questionKey } from './question-terms.ts';
+import { allyToAsk, friends, hasYes, questionKey, questionOf, toVassal } from './question-terms.ts';
+import { protectorOf } from './vassal-terms.ts';
 import { relation } from './relations.ts';
 import type { GameState, WarQuestion } from './state.ts';
 import { countryOf } from './trade.ts';
@@ -23,9 +26,10 @@ import { warRefusal } from './wars.ts';
 
 /** One country's orders of a turn. */
 export interface QuestionOrder {
-  /** Asks its military ally to attack this country together. */
+  /** Asks its military ally to attack this country together, or the vassal named in `vassal`. */
   ask?: string;
-  /** Answers the question of its military ally: true = yes. */
+  vassal?: string;
+  /** Answers the question of its military ally or protector: true = yes. */
   answer?: boolean;
 }
 
@@ -40,10 +44,17 @@ export interface QuestionResult {
 
 const address = (q: WarQuestion): string => `world.warQuestions.${questionKey(q)}`;
 
-/** Why a country cannot ask its ally about an attack on `target` now, or ''. */
-export function askRefusal(state: GameState, id: string, target: string): string {
+/** Why a country cannot ask its ally, or this vassal, about an attack on `target` now, or ''. */
+export function askRefusal(state: GameState, id: string, target: string, vassal?: string): string {
   const problem = warRefusal(state, id, target);
   if (problem !== '') return problem;
+  if (vassal !== undefined) {
+    if (protectorOf(state, vassal) !== id) return `${String(vassal)} is not its vassal`;
+    const first = allyToAsk(state, id, target);
+    if (first !== null) return `its military ally ${first} must be asked`;
+    if (vassal === target || friends(state, vassal, target)) return `${vassal} is a friend of ${target}: it is not asked`;
+    return hasYes(state, id, vassal, target) ? `${vassal} has already said yes` : '';
+  }
   const military = allyOf(state, id, 'military');
   if (military === null) return 'it has no military ally';
   const ally = allyToAsk(state, id, target);
@@ -51,10 +62,13 @@ export function askRefusal(state: GameState, id: string, target: string): string
   return hasYes(state, id, ally, target) ? `${ally} has already said yes` : '';
 }
 
+/** Whether the two are still those who can ask each other: military allies, or protector and vassal. */
+const linked = (state: GameState, q: WarQuestion): boolean => allyOf(state, q.asker, 'military') === q.ally || toVassal(state, q);
+
 /** Why a question no longer counts, or ''. */
 function overBecause(state: GameState, q: WarQuestion): string {
   for (const id of [q.asker, q.ally, q.target]) if (countryOf(state, id) === null) return `${id} is no country any more`;
-  if (allyOf(state, q.asker, 'military') !== q.ally) return 'their Military alliance is over';
+  if (!linked(state, q)) return 'their link is over';
   if (warBetween(state, q.asker, q.target) !== null || peaceBetween(state, q.asker, q.target) !== null) return `${q.asker} and ${q.target} are at war or at peace`;
   return friends(state, q.ally, q.target) ? `${q.ally} is now a friend of ${q.target}` : '';
 }
@@ -63,7 +77,7 @@ function answer(state: GameState, q: WarQuestion, yes: boolean, why: string): Qu
   q.answeredTurn = state.turn;
   const e = calculate(state, { rule: 'warAnswer', section: '48', subject: q.ally, inputs: { withAsker: relation(state, q.ally, q.asker), withTarget: relation(state, q.ally, q.target) }, result: { yes: yes ? 1 : 0 },
     note: `${q.asker} asked to attack ${q.target} together: ${yes ? 'yes' : 'no'}${why}`, sets: [{ address: address(q), value: yes ? 2 : 3 }] });
-  if (!yes) endAlliance(state, pairKey(q.asker, q.ally), `${q.ally} does not fight with ${q.asker}`);
+  if (!yes && !toVassal(state, q)) endAlliance(state, pairKey(q.asker, q.ally), `${q.ally} does not fight with ${q.asker}`);
   return { countryId: q.ally, what: yes ? 'yes' : 'no', target: q.target, refusal: '', calcId: e.id };
 }
 
@@ -80,7 +94,7 @@ export function questionStage(state: GameState, ordersOf: QuestionOrdersOf = () 
   }
   const drop = (q: WarQuestion, why: string): void => void calculate(state, { rule: 'warQuestionEnds', section: '48', subject: q.asker, inputs: { before: q.status }, result: { status: 0 }, note: `${q.asker} and ${q.ally} against ${q.target}: ${why}`, sets: [{ address: address(q), value: 0 }] });
   // Two allies can ask each other in the same year; after a no of one of them no alliance is left for the other question.
-  const settle = (q: WarQuestion, yes: boolean, why: string): void => { if (allyOf(state, q.asker, 'military') === q.ally) out.push(answer(state, q, yes, why)); else drop(q, 'their Military alliance is over'); };
+  const settle = (q: WarQuestion, yes: boolean, why: string): void => { if (linked(state, q)) out.push(answer(state, q, yes, why)); else drop(q, 'their link is over'); };
   for (const q of Object.values(state.warQuestions)) {
     const why = q.status === 3 ? 'it was answered with no' : overBecause(state, q);
     if (why !== '') drop(q, why);
@@ -100,9 +114,9 @@ export function questionStage(state: GameState, ordersOf: QuestionOrdersOf = () 
   for (const [id, o] of own) {
     if (o.answer !== undefined && !answered.has(id)) refused(id, o.answer ? 'yes' : 'no', '', 'nobody has asked');
     if (o.ask === undefined) continue;
-    const refusal = askRefusal(state, id, o.ask);
+    const refusal = askRefusal(state, id, o.ask, o.vassal);
     if (refusal !== '') { refused(id, 'ask', String(o.ask), refusal); continue; }
-    const q: WarQuestion = { asker: id, ally: allyToAsk(state, id, o.ask) as string, target: o.ask, askedTurn: state.turn, answeredTurn: 0, status: 0 }; // 0 until the calculation opens it
+    const q: WarQuestion = { asker: id, ally: o.vassal ?? (allyToAsk(state, id, o.ask) as string), target: o.ask, askedTurn: state.turn, answeredTurn: 0, status: 0 }; // 0 until the calculation opens it
     const e = calculate(state, { rule: 'warQuestion', section: '48', subject: id, inputs: { relation: relation(state, id, q.ally) }, result: { refused: 0 }, note: `asked ${q.ally} to attack ${q.target} together`, sets: [{ address: put(state, q), value: 1 }] });
     out.push({ countryId: id, what: 'ask', target: q.target, refusal, calcId: e.id });
     asked.push(q);
@@ -113,8 +127,8 @@ export function questionStage(state: GameState, ordersOf: QuestionOrdersOf = () 
 
 /** Puts a new question in the place of an older yes. */
 function put(state: GameState, q: WarQuestion): string {
-  const old = state.warQuestions[questionKey(q)];
-  if (old !== undefined) calculate(state, { rule: 'warQuestionEnds', section: '48', subject: q.asker, inputs: { before: old.status }, result: { status: 0 }, note: `${q.asker} and ${q.ally} against ${old.target}: ${q.asker} now asks about ${q.target}`, sets: [{ address: address(old), value: 0 }] });
+  const old = questionOf(state, q.asker); // to the same country or, with vassals, to another one
+  if (old !== null) calculate(state, { rule: 'warQuestionEnds', section: '48', subject: q.asker, inputs: { before: old.status }, result: { status: 0 }, note: `${q.asker} and ${q.ally} against ${old.target}: ${q.asker} now asks about ${q.target}`, sets: [{ address: address(old), value: 0 }] });
   state.warQuestions[questionKey(q)] = q;
   return address(q);
 }

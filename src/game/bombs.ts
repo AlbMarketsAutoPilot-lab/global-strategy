@@ -19,6 +19,7 @@ import type { Bombing, GameState } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
 import type { Settings } from './settings.ts';
 import { endAlliancesOf } from './alliances.ts';
+import { endVassalagesOf } from './vassals.ts';
 import { leftAfter, strike, usableBombs, worldBombs, worldHarvest } from './bomb-terms.ts';
 import { calculate } from './calclog.ts';
 import { yearGroupSets } from './education.ts';
@@ -128,6 +129,7 @@ export function bombsFall(state: GameState, sides: ReadonlyMap<string, BombSide>
   for (const x of done) if (x.arrived > 0) damage(state, (sides.get(x.target) as BombSide).c, x.by, x.arrived);
   for (const by of new Set(done.filter((x) => x.ordered > 0 && !x.survival).map((x) => x.by))) {
     endAlliancesOf(state, by, `${by} has used atomic bombs`);
+    endVassalagesOf(state, by, `${by} has used atomic bombs`);
     for (const w of Object.values(state.wars)) if (w.defender === by) endHelp(state, w, `${by} has used atomic bombs first`);
   }
 }

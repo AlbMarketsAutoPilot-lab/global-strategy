@@ -18,6 +18,7 @@ import { diplomacyShareStage, diplomacyStage, type DiplomacyOrdersOf } from '../
 import { countShortage } from '../game/food.ts';
 import { tradeFood } from '../game/foodmarket.ts';
 import { loanPaymentStage, loanStage, type LoanOrdersOf, type LoanResult, type RepayOrdersOf } from '../game/loans.ts';
+import { feeStage, vassalStage, type VassalOrdersOf, type VassalResult } from '../game/vassals.ts';
 import { peaceStage, tributeStage, type PeaceOrdersOf, type PeaceResult } from '../game/peace.ts';
 import { publicInvestmentStage, type InvestmentOrder } from '../game/investment.ts';
 import { lastTurnInputs, populationStage } from '../game/population.ts';
@@ -78,6 +79,8 @@ export interface TestOrders {
   afterWarOrders?(state: GameState, results: WarOrderResult[]): void;
   peace?(state: GameState): PeaceOrdersOf;
   afterPeace?(state: GameState, results: PeaceResult[]): void;
+  vassals?(state: GameState): VassalOrdersOf;
+  afterVassals?(state: GameState, results: VassalResult[]): void;
   /** Phase 12 step 9c: questions to the military ally before an attack, and answers. */
   questions?(state: GameState): QuestionOrdersOf;
   afterQuestions?(state: GameState, results: QuestionResult[]): void;
@@ -130,6 +133,7 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       const paid = loanPaymentStage(s, loans?.repay(s));
       own?.afterPayments?.(s, paid);
       tributeStage(s);
+      feeStage(s);
       upkeepStage(s);
       satelliteUpkeepStage(s);
       const defence = own?.defence?.(s);
@@ -165,6 +169,8 @@ function plannedStages(state: GameState, withLoans: LoanChoice | TestOrders): Re
       const declared = declareStage(s, own?.declare?.(s));
       own?.afterDeclare?.(s, declared);
       diplomacyStage(s);
+      const bound = vassalStage(s, own?.vassals?.(s));
+      own?.afterVassals?.(s, bound);
       const allied = allianceStage(s, own?.alliances?.(s));
       own?.afterAlliances?.(s, allied);
       const shared = sharingStage(s, own?.sharing?.(s));

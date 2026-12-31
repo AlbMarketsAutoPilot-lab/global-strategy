@@ -1,6 +1,6 @@
 // The same seed and the same orders give the same game, checked once for the whole game (owner, 24 December 2026; before, each phase had its
 // own second game). Two games of 20 turns are played side by side, one with the whole log and one with two turns of it, with random orders for every tool: systems, taxes, borders, defence, forces,
-// satellites of both kinds, atomic bombs, sharing, wars, peace, sanctions, science, diplomacy, spying, alliances, agreements, deals and loans. After every
+// satellites of both kinds, atomic bombs, sharing, wars, peace, sanctions, science, diplomacy, spying, alliances, vassals, agreements, deals and loans. After every
 // turn the whole state and both logs must be equal. The second test makes sure that nothing is left out: every rule in src/game that writes to
 // the log must have run in this game, so a new rule needs orders here.
 import { test } from 'node:test';
@@ -12,6 +12,7 @@ import { calcSnapshot, checkCalcLog } from '../src/game/calclog.ts';
 import { checkLedger, snapshot } from '../src/game/ledger.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import type { GameState } from '../src/game/state.ts';
+import { vassalsOf } from '../src/game/vassal-terms.ts';
 import { enemiesOf, frontsOf } from '../src/game/war-terms.ts';
 import { systemKeys } from '../src/game/world-turn1.ts';
 
@@ -28,6 +29,8 @@ const pick = (turn: number, id: string, use: string): number => {
 const quick = (): Settings => {
   const s = structuredClone(settings) as unknown as Record<string, any>;
   s.war.firstTurn = 3;
+  s.vassals.startRelation = 5; // the lowest relation while it lasts too
+  s.vassals.lowestRelation = 5;
   s.war.weariness.slowYears = 2;
   s.atomicBombs.worldFrom = 1;
   for (const k of ['satellites', 'civilSatellites', 'atomicBombs']) {
@@ -78,7 +81,7 @@ function randomOrders(): TestOrders {
       return { plan: plan('plan'), missiles: when(g, id, 'missiles', 0.5), attack: { ground: pick(g.turn, id, 'ground') }, ...(when(g, id, 'fronts', 0.6) ? { fronts: single } : {}), ...(when(g, id, 'space', 0.5) ? { spaceAttack: { [target]: 1 } } : {}), ...(when(g, id, 'bomb', 0.4) ? { bombs: { [target]: 1 } } : {}) };
     },
     peace: (g) => (id) => { const w = Object.values(g.wars).find((x) => x.attacker === id || x.defender === id); return w === undefined || !when(g, id, 'peace', 0.15) ? null : { offer: [{ to: w.attacker === id ? w.defender : w.attacker, tribute: when(g, id, 'tribute', 0.5) }] }; },
-    questions: (g) => (id) => ({ ...(when(g, id, 'ask', 0.8) ? { ask: some(g, id, 'ask') } : {}), ...(when(g, id, 'no answer', 0.1) ? {} : { answer: when(g, id, 'yes', 0.9) }) }),
+    questions: (g) => (id) => ({ ...(when(g, id, 'ask', 0.8) ? { ask: some(g, id, 'ask'), ...(vassalsOf(g, id).length > 0 && when(g, id, 'my vassal', 0.5) ? { vassal: vassalsOf(g, id)[0] } : {}) } : {}), ...(when(g, id, 'no answer', 0.1) ? {} : { answer: when(g, id, 'yes', 0.9) }) }),
     declare: (g) => (id) => { const q = Object.values(g.warQuestions).find((x) => x.asker === id && x.status === 2); return q !== undefined ? q.target : when(g, id, 'declare', 0.1) ? some(g, id, 'declare') : null; },
     sanctions: (g) => (id) => (when(g, id, 'sanction', 0.03) ? { impose: [some(g, id, 'sanction')] } : when(g, id, 'lift', 0.05) ? { lift: near(g, id) } : null),
     science: (g) => (id) => (g.turn === 1 ? { space: 4, satellites: 4, semiconductors: 4, artificialIntelligence: 1, land: 1, air: 1 } : null),
@@ -86,6 +89,7 @@ function randomOrders(): TestOrders {
     spying: (g) => (id) => (when(g, id, 'spy', 0.2) ? { counterSpying: 1, actions: 3, [some(g, id, 'spy')]: 6 } : null),
     spyActions: (g) => (id) => { const on = Object.keys(g.countries.find((c) => c.data.id === id)?.spyingShares ?? {}).filter((x) => x !== 'counterSpying' && x !== 'actions'); return on.length === 0 ? null : { steal: [{ from: on[0], subBranch: 'space' as const }], unrest: { [on[0]]: 1 } }; },
     alliances: (g) => (id) => (when(g, id, 'ally', 0.3) ? { propose: near(g, id).map((x) => ({ with: x, type: (['research', 'trade', 'noSpying', 'military', 'military'] as const)[Math.floor(pick(g.turn, id, 'type') * 5)] })) } : null),
+    vassals: (g) => (id) => (when(g, id, 'vassal', 0.4) ? { propose: near(g, id).map((x) => ({ with: x, as: when(g, id, x, 0.5) ? 'protector' as const : 'vassal' as const })) } : when(g, id, 'free', 0.1) ? { cancel: near(g, id) } : null),
     agreements: (g) => (id) => (when(g, id, 'agreement', 0.2) ? { propose: near(g, id) } : null),
     deals: (g) => (id) => (when(g, id, 'deal', 0.2) ? { offers: [{ side: when(g, id, 'side', 0.2) ? 'sell' as const : 'buy' as const, with: some(g, id, 'deal'), resource: (['forestKm2', 'coalKt', 'oilKbd'] as const)[g.turn % 3], amount: 1000, percent: 100 + (g.turn % 3) * 20, standing: when(g, id, 'standing', 0.7) }] } : when(g, id, 'dealEnd', 0.05) ? { cancel: Object.entries(g.deals).filter(([, d]) => d.seller === id || d.buyer === id).map(([n]) => Number(n)) } : null),
   };

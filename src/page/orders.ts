@@ -103,7 +103,7 @@ function drawList(): void {
   box.hidden = shown === null;
   if (shown === null) return;
   const lines: [keyof PlayerOrders, string][] = [];
-  if (waiting.questions?.ask) lines.push(['questions', `Ask our ally to attack ${nameOf(waiting.questions.ask)} with us`]);
+  if (waiting.questions?.ask) lines.push(['questions', `Ask ${waiting.questions.vassal ? nameOf(waiting.questions.vassal) : 'our ally'} to attack ${nameOf(waiting.questions.ask)} with us`]);
   if (waiting.questions?.answer !== undefined) lines.push(['questions', `Answer ${waiting.questions.answer ? 'yes' : 'no'} to our ally`]);
   if (waiting.declare) lines.push(['declare', `Declare war on ${nameOf(waiting.declare)}`]);
   if (waiting.war) lines.push(['war', `War plan: ${planText()}`]);
@@ -112,6 +112,10 @@ function drawList(): void {
   const peace = [...offer.map((x) => `${offerText(p, ownWars(p).find((w) => w.enemy === x.to), x.tribute)}${several ? ` (${nameOf(x.to)})` : ''}`), ...accept.map((id) => `Yes to the peace${several ? ` with ${nameOf(id)}` : ''}`), ...refuse.map((id) => `No to the peace${several ? ` with ${nameOf(id)}` : ''}`)];
   if (peace.length > 0) lines.push(['peace', peace.join('; ')]);
   if (waiting.alliances) lines.push(['alliances', waiting.alliances.propose ? `Propose a Military alliance to ${nameOf(waiting.alliances.propose[0].with)}` : `End the Military alliance with ${nameOf(waiting.alliances.cancel?.[0] ?? '')}`]);
+  if (waiting.vassals) {
+    const { propose = [], accept = [], refuse = [], cancel = [] } = waiting.vassals;
+    lines.push(['vassals', [...propose.map((x) => (x.as === 'protector' ? `Offer protection to ${nameOf(x.with)}` : `Ask ${nameOf(x.with)} for protection`)), ...accept.map((x) => `Yes to the protection: ${nameOf(x)}`), ...refuse.map((x) => `No to the protection: ${nameOf(x)}`), ...cancel.map((x) => `End the protection: ${nameOf(x)}`)].join('; ')]);
+  }
   if (waiting.defence !== undefined) lines.push(['defence', `Defence: ${percent(waiting.defence)} of the money`]);
   if (waiting.satellites !== undefined) lines.push(['satellites', `Military satellites: ${waiting.satellites}`]);
   if (waiting.civilSatellites !== undefined) lines.push(['civilSatellites', `Civil satellites: ${waiting.civilSatellites}`]);
@@ -381,6 +385,8 @@ function lastYear(p: PlayerView): HTMLElement[] {
   if (m.left > 0) rows.push(['People who left', short(m.left)]);
   if (m.noPlace > 0) rows.push(['Wanted to leave, found no place', short(m.noPlace)]);
   for (const x of y.peaces) if (x.tribute !== null) rows.push([x.tribute === 'we pay' ? `Tribute to ${nameOf(x.with)}` : `Tribute from ${nameOf(x.with)}`, short(x.paid)]);
+  if (y.vassalage.fee !== null) rows.push([`Fee to ${nameOf(y.vassalage.fee.to)}`, y.vassalage.fee.paid < y.vassalage.fee.due ? 'not paid: the protection is over' : short(y.vassalage.fee.paid)]);
+  for (const x of y.vassalage.vassals) rows.push([`Fee from our vassal ${nameOf(x.id)}`, short(x.paid)]);
   if (y.spying.caught.length > 0) rows.push(['Foreign spies caught', y.spying.caught.map(nameOf).join(', ')]);
   if (y.spying.caughtBy.length > 0) rows.push(['Our spies were caught by', y.spying.caughtBy.map(nameOf).join(', ')]);
   if (rows.length > 0) out.push(table(rows));
@@ -457,17 +463,33 @@ export function drawTarget(p: PlayerView, target: string, names: NameOf): HTMLEl
   const order = { counterSpying: next.length > 0 ? 0.5 : 1, ...Object.fromEntries(next.map((k) => [k, 0.5 / next.length])) };
   const same = next.length === p.spiesOn.length && next.every((k) => p.spiesOn.includes(k));
   const q = p.questions;
-  const ask = q.own?.target === target ? [hint(q.own.answer === 'open' ? `${nameOf(q.own.ally)} has not answered yet.` : `${nameOf(q.own.ally)} said ${q.own.answer} to our attack.${q.own.answer === 'yes' ? ' If we declare war, it fights with us to the end.' : ' Our Military alliance is over.'}`)]
+  const ask = q.own?.target === target ? [hint(q.own.answer === 'open' ? `${nameOf(q.own.ally)} has not answered yet.` : `${nameOf(q.own.ally)} said ${q.own.answer} to our attack.${q.own.answer === 'yes' ? ' If we declare war, it fights with us to the end.' : p.vassal.vassals.includes(q.own.ally) ? '' : ' Our Military alliance is over.'}`)]
     : m.ally === '' || war ? [] : button(`Ask ${nameOf(m.ally)} to attack with us`, waiting.questions?.ask === target, q.problems[target] ?? 'only a neighbour can be attacked', () => {
       if (waiting.questions?.ask === target) delete waiting.questions; else waiting.questions = { ask: target };
       redraw();
     });
-  const asked = q.asked?.target === target ? [hint(`${nameOf(q.asked.by)} asks: will you attack ${nameOf(target)} with me? No answer is a no; after a no our Military alliance ends.`),
+  // With several vassals one of them can be asked; a military ally that must be asked comes first.
+  const withVassal = war || q.own?.target === target ? [] : Object.entries(p.vassal.askToAttack).filter(([v]) => v !== target).flatMap(([v, problems]) => {
+    const chosen = waiting.questions?.ask === target && waiting.questions.vassal === v;
+    return button(`Ask our vassal ${nameOf(v)} to attack with us`, chosen, problems[target] ?? 'only a neighbour can be attacked', () => { if (chosen) delete waiting.questions; else waiting.questions = { ask: target, vassal: v }; redraw(); });
+  });
+  const x = p.vassal;
+  const offered = x.offers.find((o) => o.by === target);
+  const says = (what: 'accept' | 'refuse' | 'cancel', text: string): HTMLElement[] => button(text, waiting.vassals?.[what]?.[0] === target, '', () => toggle('vassals', { [what]: [target] }, waiting.vassals?.[what]?.[0] === target));
+  const protection = x.protector === target ? [hint(`It protects us for ${percent(x.fee)} of our national income a year. We cannot declare war.`), ...says('cancel', 'End the protection')]
+    : x.vassals.includes(target) ? [hint(`We protect it. It pays us ${percent(x.fee)} of its national income a year, and we must fight when it is attacked.`), ...says('cancel', 'End the protection')]
+      : offered !== undefined ? [hint(offered.as === 'vassal' ? `It offers to protect us for ${percent(x.fee)} of our national income a year. No answer is a no.` : `It asks for our protection and would pay ${percent(x.fee)} of its national income a year. No answer is a no.`), ...says('accept', 'Yes'), ...says('refuse', 'No')]
+        : x.proposed?.with === target ? [hint('Our proposal about protection waits for an answer.')]
+          : x.problems.protector[target] === undefined ? [] : (['protector', 'vassal'] as const).flatMap((as) => {
+            const chosen = waiting.vassals?.propose?.some((o) => o.with === target && o.as === as) === true;
+            return button(as === 'protector' ? 'Offer our protection' : 'Ask for its protection', chosen, x.problems[as][target], () => toggle('vassals', { propose: [{ with: target, as }] }, chosen));
+          });
+  const asked = q.asked?.target === target ? [hint(`${nameOf(q.asked.by)} asks: will you attack ${nameOf(target)} with me? No answer is a no${p.vassal.protector === q.asked.by ? ', and a no costs nothing' : '; after a no our Military alliance ends'}.`),
     ...[true, false].flatMap((yes) => button(yes ? 'Yes, we fight with them' : 'No', waiting.questions?.answer === yes, '', () => { waiting.questions = { answer: yes }; redraw(); }))] : [];
-  return [group(...ask, ...asked, ...(war ? peaceButtons(p, war) : button('Declare war', declared, problem, () => {
+  return [group(...ask, ...withVassal, ...asked, ...(war ? peaceButtons(p, war) : button('Declare war', declared, problem, () => {
     const first = p.landGoesTo[target];
     if (declared || first === undefined) toggle('declare', target, declared);
     else askAttack(p.defeat, nameOf(target), nameOf(first), () => toggle('declare', target, declared), redraw);
-  })), ...(!war && problem === '' && warning !== '' ? [hint(warning, true)] : []), ...military,
+  })), ...(!war && problem === '' && warning !== '' ? [hint(warning, true)] : []), ...military, ...protection,
     ...button(spied ? 'Stop spying on this country' : 'Spy on this country', false, '', () => { if (same) delete waiting.spying; else waiting.spying = order; }), ...shareButtons(p, target, 'sharing'), ...shareButtons(p, target, 'civilSharing'))];
 }

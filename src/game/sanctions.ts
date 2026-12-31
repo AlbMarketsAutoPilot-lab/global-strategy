@@ -20,6 +20,7 @@ import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { countryOf } from './trade.ts';
+import { vassalageBetween } from './vassal-terms.ts';
 import { atWar, pairsOf } from './war-terms.ts';
 
 /** One country's orders of a turn; other countries by id. */
@@ -79,6 +80,7 @@ export function sanctionRefusal(state: GameState, id: string, what: 'lift' | 'im
   const there = state.sanctions[keyOf(id, target)] !== undefined;
   if (what === 'lift') return there ? '' : 'there is no such sanction to lift';
   if (there) return 'it is already under this sanction';
+  if (vassalageBetween(state, id, target) !== null) return 'one of them protects the other: that must end first';
   return allianceBetween(state, id, target) === null ? '' : 'they are allies: the alliance must end first';
 }
 

@@ -1,4 +1,5 @@
 // What the test page and the game beside it say to each other (Phase 8b).
+import type { VassalRole } from '../game/vassals.ts';
 import type { PlayerOrders } from '../dev/player.ts';
 import type { DefenceReport, Emergency } from '../game/generals.ts';
 import type { PublicData, SatelliteView, SpyReport } from '../game/knowledge.ts';
@@ -31,7 +32,7 @@ export interface CountryView {
   system: SystemKey;
   /** What the number of its people does to output per worker, 1 = nothing. */
   qualityOfLife: number;
-  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces' | 'defeatYears' | 'helps' | 'embargo' | 'uraniumBan'>;
+  known: Pick<PublicData, 'bordersClosed' | 'alliances' | 'protector' | 'vassals' | 'sanctions' | 'sanctionedBy' | 'tradeAgreements' | 'wars' | 'peaces' | 'defeatYears' | 'helps' | 'embargo' | 'uraniumBan'>;
   /** Only of the played country, or of all when nobody plays. */
   own: OwnView | null;
   /** The player's valid spy report on it. */
@@ -81,7 +82,7 @@ export interface PlayerView {
   /** Why a plan or missiles cannot be ordered next turn; '' = they can. */
   plans: Record<WarPlan, string>;
   missiles: string;
-  /** What to know before declaring war on a neighbour (step 9): the military ally that must defend it, our alliances that end, and who would get its land instead of us (step 9b); '' = nothing. */
+  /** What to know before declaring war on a neighbour (step 9): the protector or military ally that must defend it, our alliances that end, and who would get its land instead of us (step 9b); '' = nothing. */
   declareWarning: Record<string, string>;
   /** All fronts, the oldest war first (`key` as in war-terms.ts): the enemy, the ally beside which we fight there ('' = our own war; if `declared`, an attack of that ally), who fights beside the attacked country
    *  and beside the attacker, the open offer of peace, who stands on foreign land (null = nobody), and the share of our army there by the last split. */
@@ -93,6 +94,9 @@ export interface PlayerView {
   /** Our military ally with the turns left, our open proposal ('' = none), and why one cannot be proposed to each neighbour, '' = it can. */
   /** Common attacks (step 9c): why our ally cannot be asked about each neighbour ('' = it can), our question with its answer, and the one that waits for ours. */
   questions: { problems: Record<string, string>; own: { ally: string; target: string; answer: 'open' | 'yes' | 'no' } | null; asked: { by: string; target: string } | null };
+  /** Step 10: our protector ('' = none) and vassals, our open proposal and those of others (`as` = what we would be), why each neighbour cannot be our protector or our
+   *  vassal, the fee as a share, and by vassal and neighbour why that vassal cannot be asked to attack with us. '' = it can. */
+  vassal: { protector: string; vassals: string[]; proposed: { with: string; as: VassalRole } | null; offers: { by: string; as: VassalRole }[]; problems: Record<VassalRole, Record<string, string>>; fee: number; askToAttack: Record<string, Record<string, string>> };
   military: { ally: string; left: number; proposed: string; problems: Record<string, string> };
   /** Closed = no immigrants. ask = the minister asks now; freeShare and pointsPerPercent: what fast immigration costs. */
   /** After how many missed instalments in a row a lender takes the country. */
@@ -113,7 +117,7 @@ export interface PlayerView {
   emergencies: Emergency[];
   /** Orders of the last turn that were refused. */
   refused: string[];
-  year: Pick<YearlyReport, 'army' | 'wars' | 'defeat' | 'lessons' | 'peaces' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'atomicBombs' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
+  year: Pick<YearlyReport, 'army' | 'wars' | 'defeat' | 'lessons' | 'peaces' | 'vassalage' | 'warOrder' | 'spying' | 'supplies' | 'oilForAttack' | 'satellites' | 'civilSatellites' | 'atomicBombs' | 'migration' | 'conquests' | 'loans' | 'regions'> | null;
 }
 
 /** A war, as everyone sees it. */

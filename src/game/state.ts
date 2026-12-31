@@ -89,11 +89,11 @@ export interface War {
   /** The open offer of peace (peace.ts): 0 = none; 1 = the attacker, 2 = the defender, who pays tribute itself; 3 and 4 = the same two,
    *  nobody pays; 5 and 6 = the same two, the other side pays. */
   offer: number;
-  /** The military ally that had to join when the defender was attacked (step 9), a country id, or ''; never changes. */
+  /** The protector (step 10) or military ally (step 9) that had to join when the defender was attacked, a country id, or ''; never changes. */
   helper: string;
   /** 1 = it still helps; 0 = nobody does. */
   helping: number;
-  /** The military ally of the attacker that said yes to this attack (step 9c), a country id, or ''; never changes. */
+  /** The military ally (step 9c) or vassal (step 10) of the attacker that said yes to this attack, a country id, or ''; never changes. */
   supporter: string;
   /** 1 = it fights beside the attacker, to the end of the war; 0 = nobody does, or it is no country any more. */
   supporting: number;
@@ -101,7 +101,7 @@ export interface War {
   attacked: number;
 }
 
-/** A country asks its military ally to attack another country together (war-questions.ts, section 48), before it declares the war. */
+/** A country asks its military ally or a vassal to attack another country together (war-questions.ts, section 48), before it declares the war. */
 export interface WarQuestion {
   /** Country ids: who asks whom about an attack on whom. */
   asker: string;
@@ -111,6 +111,21 @@ export interface WarQuestion {
   /** 0 = not answered. */
   answeredTurn: number;
   /** 1 = open, 2 = yes, 3 = no (removed the next year); one that is over is removed. */
+  status: number;
+}
+
+/** One country protects another for a yearly fee (vassals.ts, sections 25 and 26). */
+export interface Vassalage {
+  /** Country ids. */
+  protector: string;
+  vassal: string;
+  proposedBy: string;
+  proposedTurn: number;
+  /** The turn it began; 0 while it is only proposed. */
+  sinceTurn: number;
+  /** The turn in which an earlier one of the same two ended; 0 = none. */
+  endedTurn: number;
+  /** 1 = proposed, 2 = in force, 3 = over, but too short ago for a war between the two. */
   status: number;
 }
 
@@ -208,6 +223,8 @@ export interface GameState extends WorldState {
   /** Questions to a military ally about a common attack by "<asker>|<ally>" (war-questions.ts). Empty at the start. Value addresses
    *  world.warQuestions.<key> = the status. */
   warQuestions: Record<string, WarQuestion>;
+  /** Vassals and proposals by "<protector>|<vassal>" (vassals.ts). Empty at the start. Value addresses world.vassals.<key> = the status. */
+  vassals: Record<string, Vassalage>;
   /** Peace after a war by "<first>|<second>", the oldest first (peace.ts). Empty at the start. Value addresses world.peaces.<key> = the turns
    *  left, and .missed. */
   peaces: Record<string, Peace>;
@@ -233,5 +250,5 @@ export function newGame(seed: number, s: Settings = defaultSettings, systems: St
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error(`Seed must be a whole number, 0 or more: ${seed}`);
   const world = buildTurn1World(s, systems);
   const random = newRandomState(seed);
-  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, warQuestions: {}, peaces: {}, conquered: {}, bombings: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
+  return { seed, random, discoveries: shuffledDiscoveries(random), ...world, relations: {}, deals: {}, agreements: {}, alliances: {}, satelliteShares: {}, civilShares: {}, sanctions: {}, wars: {}, warQuestions: {}, vassals: {}, peaces: {}, conquered: {}, bombings: {}, loans: {}, prices: startPrices(world), ledger: newLedger(), calcLog: newCalcLog() };
 }

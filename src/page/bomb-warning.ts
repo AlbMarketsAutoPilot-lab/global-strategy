@@ -25,6 +25,7 @@ export function bombWarning(a: Pick<PlayerView['atomic'], 'survival' | 'penalty'
       `Nobody trades with us for ${plain(p.sanctionTurns)} years, not even our old allies. We could run short of food.`,
       'We never get foreign uranium again.',
       `All our alliances end.${others.helpers.length > 0 ? ` ${others.helpers.join(' and ')} no longer ${others.helpers.length > 1 ? 'help' : 'helps'} us in this war.` : ''}`,
+      'Nobody protects us any more, and we protect nobody.',
       `Our relations with every country fall by up to ${plain(p.relation)} points, for ${plain(p.relationTurns)} years.`,
       `Our happiness falls by ${plain(p.happiness)} points for ${plain(p.happinessTurns)} years. Expect revolts and a large fall of our economy.`,
       'We can never win the game by diplomacy or by culture.',

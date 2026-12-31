@@ -177,6 +177,11 @@ export const settings = {
    *  sector and its demand limit by tradeBonus. A No spying alliance (Phase 11 step 3) raises the counter-spying of both by
    *  counterSpyingBonus. */
   alliances: { startRelation: 50, endRelation: 40, turns: 10, renewalTurns: 2, offerTurns: 1, researchBonus: 0.10, tradeTransportShare: 0, tradeBonus: 0.10, counterSpyingBonus: 0.10, militaryBonus: 0.50 },
+  /** OPEN — to test (sections 25 and 26, agreed; vassals.ts, Phase 12 step 10). A protector and its vassal need a relation of startRelation; while it lasts it is
+   *  never below lowestRelation. fee = share of the vassal's national income that it pays every turn. Not in the concept (owner, 25 December 2026): a
+   *  proposal lapses offerTurns turns after it was made; neither attacks the other in the restTurns full turns after the end; a country without its own orders becomes
+   *  a vassal only if another neighbour has at least threatGdp × its GDP. */
+  vassals: { startRelation: 50, lowestRelation: 50, fee: 0.25, offerTurns: 1, restTurns: 1, threatGdp: 2 },
   /** OPEN — to test (sections 17 and 49, agreed: the same as war). What a sanction takes from the relation target of every pair it
    *  hits, once whatever the number of sanctions. */
   sanctions: { relationPenalty: 50 },
