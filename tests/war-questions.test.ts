@@ -294,7 +294,7 @@ test('spies: only the target can learn of the question, only with spies stronger
     get(g, spy).spyingShares = { [spied]: 1 };
     spyingStage(g);
     const report = reportOn(g, spy, spied);
-    assert.deepEqual(report?.questions ?? [], seen ? [{ asker: 'germany', ally: 'italy', answer: 'open' }] : [], `${spy} ${spied} ${power}`);
+    assert.deepEqual(report?.questions ?? [], seen ? [{ asker: 'germany', ally: 'italy', target: spy, answer: 'open' }] : [], `${spy} ${spied} ${power}`);
     assert.equal(report !== null, power === 10);
     g.turn++;
     assert.deepEqual(warned(g, spy), seen ? [['germany', 'italy']] : []);

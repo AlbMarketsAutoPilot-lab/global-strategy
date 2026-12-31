@@ -180,8 +180,9 @@ export const settings = {
   /** OPEN — to test (sections 25 and 26, agreed; vassals.ts, Phase 12 step 10). A protector and its vassal need a relation of startRelation; while it lasts it is
    *  never below lowestRelation. fee = share of the vassal's national income that it pays every turn. Not in the concept (owner, 25 December 2026): a
    *  proposal lapses offerTurns turns after it was made; neither attacks the other in the restTurns full turns after the end; a country without its own orders becomes
-   *  a vassal only if another neighbour has at least threatGdp × its GDP. */
-  vassals: { startRelation: 50, lowestRelation: 50, fee: 0.25, offerTurns: 1, restTurns: 1, threatGdp: 2 },
+   *  a vassal only if another neighbour has at least threatGdp × its GDP. surplusPrice (section 26, agreed; step 11) = share of the world price that a protector
+   *  pays for the surplus of its vassal, without transport. */
+  vassals: { startRelation: 50, lowestRelation: 50, fee: 0.25, offerTurns: 1, restTurns: 1, threatGdp: 2, surplusPrice: 0.5 },
   /** OPEN — to test (sections 17 and 49, agreed: the same as war). What a sanction takes from the relation target of every pair it
    *  hits, once whatever the number of sanctions. */
   sanctions: { relationPenalty: 50 },

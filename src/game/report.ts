@@ -16,6 +16,7 @@ import { type MoraleParts, offerIn, planOf, wavesLost, type PeaceOffer, type War
 import { conquestPenalty, conquestRule, heirOf, regionsOf } from './conquest-terms.ts';
 import { tributeRule } from './peace-terms.ts';
 import { feeRule } from './vassal-terms.ts';
+import { allianceBetween } from './alliance-terms.ts';
 import { attemptIn, theftIn, unrestIn, type SpyReport } from './knowledge.ts';
 import { plainValueKeys, peopleKeys, valueAt } from './calclog.ts';
 
@@ -54,7 +55,7 @@ export interface YearlyReport {
   significant: ReportLine[];
   /** How many other values changed by less than the threshold. */
   smallerChanges: number;
-  /** Spying of the year (section 49): its reports, who caught its spies and whose spies it caught. A victim is not told of a success.
+  /** Spying of the year (section 49): its reports and those of its vassals' spies (`by`; step 11), who caught its spies and whose spies it caught. A victim is not told of a success.
    *  stolen and stirred: what its own agents did. unrest: happiness points it lost to foreign agents, without their names. */
   spying: { reports: SpyReport[]; caughtBy: string[]; caught: string[]; stolen: { from: string; subBranch: SubBranchKey; level: number }[]; stirred: { target: string; points: number }[]; unrest: number };
   /** The army of the year (forces.ts, section 48): power at its end; what was built and disbanded; the upkeep due and paid; money paid for new
@@ -70,8 +71,9 @@ export interface YearlyReport {
   lessons: { from: string; levels: Record<string, number> }[];
   /** The peaces of the year after a war (peace.ts, section 48), with those that ended in it. */
   peaces: PeaceReport[];
-  /** Its protector ('' = none) and its vassals at the end of the year with the fee each paid; the fee it paid or could not pay itself, and what ended (vassals.ts, section 26). */
-  vassalage: { protector: string; fee: { to: string; due: number; paid: number } | null; vassals: { id: string; paid: number }[]; ended: string[] };
+  /** Its protector ('' = none) and its vassals at the end of the year with the fee each paid; the fee it paid or could not pay itself, and what ended (vassals.ts, section 26);
+   *  surplus: what a protector bought from us, and we from our vassals, at less than the world price (trade.ts): the money paid and what it was worth. */
+  vassalage: { protector: string; fee: { to: string; due: number; paid: number } | null; vassals: { id: string; paid: number }[]; ended: string[]; surplus: { with: string; sold: boolean; paid: number; worth: number }[] };
   /** The conquests of the year (conquest.ts, section 29): what came with each country. */
   conquests: { country: string; people: number; gdp: number; money: number; landKm2: number;
     /** By war, or after missed instalments; its debts and what others owed it, now ours; and what the two owed each other, which is gone (section 35.3). */
@@ -345,7 +347,7 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
     }
     const attempt = attemptIn(e);
     if (attempt === null) continue;
-    if (attempt.spy === countryId && attempt.report !== null) spying.reports.push(attempt.report);
+    if ((attempt.spy === countryId || (end[`world.vassals.${countryId}|${attempt.spy}`] === 2 && allianceBetween(state, countryId, attempt.target)?.type !== 'noSpying')) && attempt.report !== null) spying.reports.push(attempt.report);
     if (attempt.spy === countryId && !attempt.success) spying.caughtBy.push(attempt.target);
     if (attempt.target === countryId && !attempt.success) spying.caught.push(attempt.spy);
   }
@@ -432,7 +434,18 @@ export function yearlyReport(state: GameState, turn: number, countryId: string):
       due: paid?.result.due ?? 0, paid: paid?.result[`paid.${second}`] ?? 0, broken: end[a] === 0 && paid !== undefined && paid.result[`full.${second}`] === 0 });
   }
   const fee = logged(feeRule)[0];
-  const vassalage: YearlyReport['vassalage'] = { protector: '', fee: fee === undefined ? null : { to: (fee.note as string).slice('to '.length), due: fee.result.due, paid: fee.result.paid }, vassals: [], ended: [] };
+  const vassalage: YearlyReport['vassalage'] = { protector: '', fee: fee === undefined ? null : { to: (fee.note as string).slice('to '.length), due: fee.result.due, paid: fee.result.paid }, vassals: [], ended: [], surplus: [] };
+  for (const e of entryById.values()) {
+    if (e.inputs.priceShare === undefined) continue;
+    const seller = /^bought from (\S+)/.exec(e.note as string)?.[1] as string;
+    const sold = seller === countryId;
+    if (!sold && e.subject !== countryId) continue;
+    const other = sold ? e.subject : seller;
+    let x = vassalage.surplus.find((y) => y.with === other && y.sold === sold);
+    if (x === undefined) vassalage.surplus.push(x = { with: other, sold, paid: 0, worth: 0 });
+    x.paid += e.result.paid;
+    x.worth += e.result.worldValue;
+  }
   for (const a of vassalAddresses(state, countryId)) {
     const [protector, vassal] = a.slice('world.vassals.'.length).split('|');
     if (end[a] === 2 && vassal === countryId) vassalage.protector = protector;
@@ -644,6 +657,7 @@ export function reportText(r: YearlyReport): string[] {
   if (r.vassalage.protector !== '') lines.push(`${r.vassalage.protector} protects us`);
   if (r.vassalage.fee !== null) lines.push(`fee to ${r.vassalage.fee.to}: ${num(r.vassalage.fee.paid)} of ${num(r.vassalage.fee.due)} paid`);
   for (const v of r.vassalage.vassals) lines.push(`we protect ${v.id}: it paid ${num(v.paid)}`);
+  for (const x of r.vassalage.surplus) lines.push(x.sold ? `${x.with} bought our surplus: ${num(x.paid)} for goods worth ${num(x.worth)}` : `we bought the surplus of ${x.with}: ${num(x.paid)} for goods worth ${num(x.worth)}`);
   lines.push(...r.vassalage.ended);
   if (r.smallerChanges > 0) lines.push(`Smaller changes: ${r.smallerChanges}`);
   return lines;

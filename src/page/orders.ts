@@ -387,6 +387,8 @@ function lastYear(p: PlayerView): HTMLElement[] {
   for (const x of y.peaces) if (x.tribute !== null) rows.push([x.tribute === 'we pay' ? `Tribute to ${nameOf(x.with)}` : `Tribute from ${nameOf(x.with)}`, short(x.paid)]);
   if (y.vassalage.fee !== null) rows.push([`Fee to ${nameOf(y.vassalage.fee.to)}`, y.vassalage.fee.paid < y.vassalage.fee.due ? 'not paid: the protection is over' : short(y.vassalage.fee.paid)]);
   for (const x of y.vassalage.vassals) rows.push([`Fee from our vassal ${nameOf(x.id)}`, short(x.paid)]);
+  for (const x of y.vassalage.surplus) rows.push([x.sold ? `Surplus sold to our protector ${nameOf(x.with)}` : `Surplus bought from our vassal ${nameOf(x.with)}`, `${short(x.paid)}, worth ${short(x.worth)}`]);
+  for (const x of y.spying.reports) if (x.by !== p.id) rows.push([`Report from the spies of our vassal ${nameOf(x.by)}`, nameOf(x.target)]);
   if (y.spying.caught.length > 0) rows.push(['Foreign spies caught', y.spying.caught.map(nameOf).join(', ')]);
   if (y.spying.caughtBy.length > 0) rows.push(['Our spies were caught by', y.spying.caughtBy.map(nameOf).join(', ')]);
   if (rows.length > 0) out.push(table(rows));

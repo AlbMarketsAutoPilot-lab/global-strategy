@@ -43,7 +43,7 @@ function countryView(g: GameState, c: CountryState, viewer: string | null, repor
   const { id, name } = c.data;
   const { population, gdp, taxRate, system, relations: _r, ...known } = publicData(g, id);
   return { id, name, population, gdp, gdpPerPerson: gdp / population, taxRate, system, known, qualityOfLife: c.qualityOfLife,
-    own: viewer === null || viewer === id ? ownView(c) : null, report: reports.get(id) ?? null, seen: viewer === null ? null : satelliteView(g, viewer, id) };
+    own: viewer === null || viewer === id ? ownView(c) : null, report: id === viewer ? null : reports.get(id) ?? null, seen: viewer === null ? null : satelliteView(g, viewer, id) };
 }
 
 /** All countries as `viewer` knows them; null = everything. */

@@ -44,7 +44,7 @@ function dice(t: number, i: number, k: number): number {
 }
 
 /** What the model knows of a country just before the spies are paid. */
-interface Before { money: number; budget: number; efficiency: number; income: number; people: number; perWorker: number; levels: Partial<Record<SubBranchKey, number>>; report: Omit<SpyReport, 'target' | 'turn'> }
+interface Before { money: number; budget: number; efficiency: number; income: number; people: number; perWorker: number; levels: Partial<Record<SubBranchKey, number>>; report: Omit<SpyReport, 'target' | 'turn' | 'by'> }
 interface Run {
   game: PlayedGame;
   start: { ledger: Snapshot; calc: CalcSnapshot };
@@ -181,7 +181,7 @@ function mixedGame(check: boolean): Run {
     for (const [spy, x] of now) for (const [k, power] of x.powers) {
       const success = power > (now.get(k) as { counter: number }).counter;
       tried.push({ spy, target: k, success });
-      if (success) { won.add(`${spy}>${k}`); reports.set(`${spy}>${k}`, { target: k, turn: t, ...(before.get(k) as Before).report, money: (now.get(k) as { money: number }).money }); count('successes'); } else {
+      if (success) { won.add(`${spy}>${k}`); reports.set(`${spy}>${k}`, { target: k, by: spy, turn: t, ...(before.get(k) as Before).report, money: (now.get(k) as { money: number }).money }); count('successes'); } else {
         caught.set(pairOf(spy, k), [...(caught.get(pairOf(spy, k)) ?? []), spy]);
         count('caught');
       }

@@ -8,9 +8,12 @@
 // report replaces the old one, a caught attempt does not end it; open proposals, loans and deals are not public.
 // - Only with own military satellites (step 5e): the forces, satellites and atomic bombs (step 8; not whether new ones are started) of now, exact or rounded (satelliteView); nothing else. The same through the
 //   satellites of a country that shares or sells what they see (step 5e-2, sharing.ts), but not that country itself; it is not public who shares.
+// - A protector (Phase 12 step 11, section 26) always knows its vassals as they are now, without spying, and has every report of their spies as long as they have it
+//   themselves, also one on itself; not on a country with which it has a No spying alliance. The vassal gets nothing back, what its satellites see is not passed
+//   on, and all of it ends with the vassalage. Nothing is stored or logged for it.
 // A report is kept only in the log, in the "spyingAttempt" calculation that made it (spying.ts): the log always keeps two turns.
 import { protectorOf, vassalsOf } from './vassal-terms.ts';
-import type { AllianceType } from './alliance-terms.ts';
+import { allianceBetween, type AllianceType } from './alliance-terms.ts';
 import type { CalcEntry } from './calclog.ts';
 import { soldiersOf } from './force-terms.ts';
 import type { GameState, War } from './state.ts';
@@ -75,12 +78,14 @@ export interface SecretData {
   attack: Partial<Record<ForceKey, number>>;
   /** With several fronts, or as a helper (step 9): by the key of the front (war-terms.ts) the share of the army there, and what the order says otherwise there. */
   fronts: Record<string, { army?: number; plan?: WarPlan; attack?: Partial<Record<ForceKey, number>> }>;
-  /** What one of the two asked the other about a common attack on the country of the spies (step 9c), and the answer so far. */
-  questions: { asker: string; ally: string; answer: 'open' | 'yes' | 'no' }[];
+  /** What one of the two asked the other about a common attack on the country of the spies (step 9c), and the answer so far; target = that country. */
+  questions: { asker: string; ally: string; target: string; answer: 'open' | 'yes' | 'no' }[];
 }
 
 export interface SpyReport extends SecretData {
   target: string;
+  /** Whose spies made it: the country itself, or its vassal. Its protector (or the country itself) when no spies were needed. */
+  by: string;
   /** The turn (year) in which it was made. */
   turn: number;
 }
@@ -114,7 +119,7 @@ export function secretNumbers(state: GameState, c: CountryState, spy = ''): Reco
   return out;
 }
 
-function secretData(n: Record<string, number>): SecretData {
+function secretData(n: Record<string, number>, spy: string): SecretData {
   const departmentShares = {} as Record<DepartmentKey, number>;
   const levels = {} as Record<SubBranchKey, number>;
   const forces = {} as Record<ForceKey, number>;
@@ -132,7 +137,7 @@ function secretData(n: Record<string, number>): SecretData {
     else if (what === 'plan') f.plan = planOf(v) as WarPlan;
     else (f.attack ??= {})[force as ForceKey] = v;
   }
-  const questions = Object.entries(n).filter(([k]) => k.startsWith('question.')).map(([k, v]): SecretData['questions'][number] => { const [asker, ally] = k.slice('question.'.length).split('|'); return { asker, ally, answer: (['open', 'yes', 'no'] as const)[v - 1] }; });
+  const questions = Object.entries(n).filter(([k]) => k.startsWith('question.')).map(([k, v]): SecretData['questions'][number] => { const [asker, ally] = k.slice('question.'.length).split('|'); return { asker, ally, target: spy, answer: (['open', 'yes', 'no'] as const)[v - 1] }; });
   return { fronts, questions, nationalIncome: n.nationalIncome, money: n.money, debt: n.debt, happiness: n.happiness, departmentShares, levels, forces, soldiers: n.soldiers ?? 0, satellites: n.satellites ?? 0, atomicBombs: n.atomicBombs ?? 0, bombsStarted: n.bombsStarted ?? 0, retaliation: n.retaliation ?? 0, warPlan: planOf(n.warPlan ?? 0), attack };
 }
 
@@ -142,7 +147,7 @@ export function attemptIn(e: CalcEntry): { spy: string; target: string; success:
   const key = Object.keys(e.result).find((k) => k.startsWith('success.')) as string;
   const target = key.slice('success.'.length);
   const success = e.result[key] === 1;
-  return { spy: e.subject, target, success, report: success ? { target, turn: e.turn, ...secretData(e.result) } : null };
+  return { spy: e.subject, target, success, report: success ? { target, by: e.subject, turn: e.turn, ...secretData(e.result, e.subject) } : null };
 }
 
 /** A theft that was done, from its log entry; null for any other entry. */
@@ -168,15 +173,29 @@ export function unrestNow(state: GameState): Map<string, number> {
   return out;
 }
 
-/** All reports of a country that are valid now, by target; only the newest on each, and none on a conquered country. */
+/** What a country is now, without spies: for itself and for its protector. */
+const fullReport = (state: GameState, viewer: string, c: CountryState): SpyReport => ({ target: c.data.id, by: viewer, turn: state.turn, ...secretData(secretNumbers(state, c, viewer), viewer) });
+
+/** All reports that a country has now, by target: those of its own spies and of its vassals', and its vassals themselves. Only the newest on each, its own
+ *  first; what a vassal's spies found in the same year about a common attack is added. None on a conquered country. */
 export function reportsOf(state: GameState, spy: string): Map<string, SpyReport> {
   const out = new Map<string, SpyReport>();
   const { entries } = state.calcLog;
   const oldest = state.turn - state.settings.spying.reportTurns;
+  const vassals = vassalsOf(state, spy);
+  for (const v of vassals) out.set(v, fullReport(state, spy, countryWith(state, v)));
   for (let i = entries.length - 1; i >= 0 && entries[i].turn >= oldest; i--) {
-    if (entries[i].subject !== spy) continue;
+    const by = entries[i].subject;
+    if (entries[i].rule !== 'spyingAttempt' || (by !== spy && !vassals.includes(by))) continue;
     const report = attemptIn(entries[i])?.report;
-    if (report && !out.has(report.target) && state.conquered[report.target] === undefined) out.set(report.target, report);
+    if (!report || vassals.includes(report.target) || state.conquered[report.target] !== undefined) continue;
+    if (by !== spy && allianceBetween(state, spy, report.target)?.type === 'noSpying') continue;
+    const has = out.get(report.target);
+    if (has === undefined) out.set(report.target, report);
+    else if (has.turn === report.turn) {
+      const [one, two] = by === spy ? [report, has] : [has, report];
+      out.set(report.target, { ...one, questions: [...one.questions, ...two.questions] });
+    }
   }
   return out;
 }
@@ -281,5 +300,5 @@ export function partnerTroops(state: GameState, viewer: string, war: War): { id:
 export function knownAbout(state: GameState, viewer: string, target: string): { public: PublicData; report: SpyReport | null; satellites: SatelliteView | null } {
   const [me, other] = [countryWith(state, viewer), countryWith(state, target)];
   return { public: publicData(state, target), satellites: satelliteView(state, viewer, target),
-    report: me === other ? { target, turn: state.turn, ...secretData(secretNumbers(state, me)) } : reportOn(state, viewer, target) };
+    report: me === other ? fullReport(state, viewer, me) : reportOn(state, viewer, target) };
 }

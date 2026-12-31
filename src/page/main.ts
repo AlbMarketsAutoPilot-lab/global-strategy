@@ -343,7 +343,7 @@ function drawReport(c: CountryView): HTMLElement[] {
   const r = c.report;
   if (r === null) return [];
   const above = (all: Record<string, number>): [string, string][] => Object.entries(all).filter(([, n]) => n > 0).map(([k, n]) => [words(k), plain(n)]);
-  return [heading(`Spy report of turn ${r.turn}`), table([
+  return [heading(r.by === now?.player?.id && c.known.protector === r.by ? 'Our vassal now' : r.by !== now?.player?.id ? `Report of the spies of our vassal ${nameOf(r.by)}, turn ${r.turn}` : `Spy report of turn ${r.turn}`), table([
     ['Happiness', plain(r.happiness, 1)], ['National income', short(r.nationalIncome)], ['Reserve', short(r.money)], ['Debt', short(r.debt)],
     ['Defence share', percent(r.departmentShares.defence)], ...above(r.forces), ...above({ milSatellites: r.satellites, atomicBombs: r.atomicBombs, bombsStarted: r.bombsStarted }), ...(r.retaliation > 0 ? [['Bombs that answer a strike', plain(r.retaliation)] satisfies [string, string]] : []), ['Soldiers', short(r.soldiers)],
     ['War plan', r.warPlan === null ? 'at peace' : words(r.warPlan)],

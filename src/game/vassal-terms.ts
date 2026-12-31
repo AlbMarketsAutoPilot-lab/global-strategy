@@ -25,6 +25,16 @@ export const vassalsOf = (state: GameState, protector: string): string[] => vass
 /** The vassalage between these two, whichever is the protector, or null. */
 export const vassalageBetween = (state: GameState, a: string, b: string): Vassalage | null => vassalages(state).find((v) => (v.protector === a && v.vassal === b) || (v.protector === b && v.vassal === a)) ?? null;
 
+/** Whether this buyer is the protector of this seller: it buys the surplus first, at half price and without transport (step 11, trade.ts). */
+export const hasFirstRight = (state: GameState, buyer: string, seller: string): boolean => state.vassals[`${buyer}|${seller}`]?.status === 2;
+
+/** The share of the world price that a buyer pays a seller, deals at an own price apart. */
+export function priceShareOf(state: GameState, buyer: string, seller: string): number {
+  const { surplusPrice } = state.settings.vassals;
+  if (!(surplusPrice > 0 && surplusPrice <= 1)) throw new Error(`vassals.surplusPrice must be above 0 and at most 1: ${surplusPrice}`);
+  return hasFirstRight(state, buyer, seller) ? surplusPrice : 1;
+}
+
 /** Whether their vassalage ended so short ago that one full turn has not passed yet: neither can attack the other. */
 export const restsAfter = (state: GameState, a: string, b: string): boolean =>
   [`${a}|${b}`, `${b}|${a}`].some((k) => { const v = state.vassals[k]; return v !== undefined && v.endedTurn > 0 && state.turn <= v.endedTurn + state.settings.vassals.restTurns; });

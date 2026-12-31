@@ -13,6 +13,9 @@
 // Between trade allies (Phase 9 step 2, alliance-terms.ts) transport is free, and on the market for resources and food each buys the
 // other's surplus first, up to what it ordered; what it still misses then shares equally with the others. Not for science metals: they
 // are bought before anyway. A buyer short of money keeps its ally's goods first when its orders are cut.
+// A protector (Phase 12 step 11, section 26) buys the surplus of its vassals before anybody else, at settings.vassals.surplusPrice of the world price and without
+// transport (firstRight below): in every group of purchases before the others of that group, and with its own orders even before the vassal's agreed deals.
+// From several vassals it takes in proportion to their surplus. A deal between the two keeps its own price. What it bought is its own and can be resold.
 // Food (Phase 5 step 4) uses the same market, but the people buy it, not the budget: foodmarket.ts.
 import type { Deal, GameState } from './state.ts';
 import { goodKeys, resourceKeys, type CountryState, type GoodKey, type ResourceKey } from './world-turn1.ts';
@@ -25,9 +28,10 @@ import { splitAmount, unitOf } from './ledger.ts';
 import { mostAlong, openShares, route } from './matching.ts';
 import { civilMaterialOrders, materialOrders } from './forces.ts';
 import { metalOrders } from './metals.ts';
-import { blockedGood, blockedPairs } from './sanctions.ts';
+import { blockedGood, blockedPairs, vassalPairs } from './sanctions.ts';
 import { supplyOrders, type SupplyOrder } from './supplies.ts';
 import { roundUp } from './use.ts';
+import { hasFirstRight, priceShareOf, vassalsOf } from './vassal-terms.ts';
 import { distanceKm } from '../maps/distance.ts';
 
 /** One buy order at the world price. */
@@ -57,7 +61,7 @@ export interface Trade {
   seller: string;
   resource: ResourceKey;
   amount: number;
-  /** Money to the seller: amount × world price. */
+  /** Money to the seller: amount × world price, or the share of it that a protector pays its vassal. */
   paid: number;
   /** Money for transport, rounded up to whole money once per trade. */
   transport: number;
@@ -78,7 +82,8 @@ export function areNeighbours(a: CountryState, b: CountryState): boolean {
 
 /** Transport cost as a share of the price (section 2): the base between neighbours. The buyer's
  *  science lowers the cost per km (section 47). With a trade agreement the two pay only a share of it, neighbours too
- *  (Phase 8 step 4, agreements.ts); with a Trade alliance nothing. The lower of the two counts. */
+ *  (Phase 8 step 4, agreements.ts); with a Trade alliance nothing. The lower of the two counts.
+ *  A protector pays nothing for what it buys from its vassal (Phase 12 step 11). */
 export function transportRate(state: GameState, buyer: CountryState, seller: CountryState): number {
   const s = state.settings;
   const t = s.transportCost;
@@ -86,6 +91,7 @@ export function transportRate(state: GameState, buyer: CountryState, seller: Cou
     if (!(Number.isFinite(n) && n >= 0)) throw new Error(`transportCost values must be numbers, 0 or more: ${n}`);
   }
   if (s.landlockedPays !== 'buyer' && s.landlockedPays !== 'either') throw new Error(`Unknown landlockedPays: ${String(s.landlockedPays)}`);
+  if (hasFirstRight(state, buyer.data.id, seller.data.id)) return 0;
   const agreement = state.agreements[pairKey(buyer.data.id, seller.data.id)]?.status === 2;
   const byAgreement: number = agreement ? s.tradeAgreements.transportShare : 1;
   if (!(byAgreement >= 0 && byAgreement <= 1)) throw new Error(`tradeAgreements.transportShare must be from 0 to 1: ${byAgreement}`);
@@ -298,14 +304,71 @@ function cutToMoney<T extends { keep: number }>(own: readonly T[], total: () => 
   return true;
 }
 
-/** Added to the note of a trade between trade allies. */
-export const allianceNote = (state: GameState, buyer: string, seller: string): string => (allyOf(state, buyer, 'trade') === seller ? ' (trade ally)' : '');
+/** Added to the note of a trade between a protector and its vassal, or between trade allies. */
+export const partnerNote = (state: GameState, buyer: string, seller: string): string => hasFirstRight(state, buyer, seller) ? ' (our vassal)' : (allyOf(state, buyer, 'trade') === seller ? ' (trade ally)' : '');
 
 /** Units one country sells to another. */
 export interface Sale {
   resource: GoodKey;
   pair: Pair;
   amount: number;
+}
+
+/** What a purchase at the world price costs: money to the seller, less from an own vassal, and transport. */
+export function costOf(state: GameState, r: GoodKey, amount: number, pair: Pair): { paid: number; transport: number; share: number } {
+  const unit = unitOf(state, 'money');
+  const share = priceShareOf(state, state.countries[pair.buyer].data.id, state.countries[pair.seller].data.id);
+  const full = amount * (state.prices[r] as number);
+  const paid = share === 1 ? full : roundUp(full * share, unit);
+  return { paid, transport: roundUp(paid * pair.rate, unit), share };
+}
+
+/** For the log of a trade with an own vassal: the share of the world price, and what the goods are worth at the full one (relations count that). */
+export const shareLog = (state: GameState, r: GoodKey, amount: number, share: number): { inputs: Record<string, number>; result: Record<string, number> } =>
+  share === 1 ? { inputs: {}, result: {} } : { inputs: { priceShare: share }, result: { worldValue: amount * (state.prices[r] as number) } };
+
+/**
+ * What the protectors among these buyers take from their vassals before anybody else, up to what they ordered; it lowers `purses` by what that costs. All goods
+ * left after `taken` are the surplus. A protector that cannot pay has all it would get from vassals cut alike, and leaves this market.
+ */
+export function firstRight(state: GameState, lines: readonly Line[], purses: number[], taken: readonly Sale[] = []): Sale[] {
+  const all = state.countries;
+  const out: Sale[] = [];
+  for (const b of [...new Set(lines.map((l) => l.buyer))]) {
+    const vassals = vassalsOf(state, all[b].data.id).map((v) => all.findIndex((c) => c.data.id === v)).sort((x, y) => x - y);
+    if (vassals.length === 0) continue;
+    const own = lines.filter((l) => l.buyer === b && l.open > 0).map((line) => {
+      const r = line.resource;
+      const have = vassals.map((v) => (blockedGood(state, all[b], all[v], r) ? 0 : all[v].stocks[r] - taken.reduce((n, t) => n + (t.resource === r && t.pair.seller === v ? t.amount : 0), 0)));
+      const total = have.reduce((n, x) => n + x, 0);
+      const keep = Math.min(line.open, total);
+      return { line, have, total, most: keep, keep };
+    }).filter((o) => o.keep > 0);
+    if (own.length === 0) continue;
+    const sales = (o: (typeof own)[number]): Sale[] => {
+      const parts = o.keep === o.total ? o.have : splitAmount(o.keep, o.have.map((n) => n / o.total), unitOf(state, o.line.resource));
+      return parts.map((amount, i) => ({ resource: o.line.resource, amount, pair: { buyer: b, seller: vassals[i], rate: transportRate(state, all[b], all[vassals[i]]), km: distanceKm(all[b].data.id, all[vassals[i]].data.id) } })).filter((x) => x.amount > 0);
+    };
+    const total = (): number => own.reduce((n, o) => n + sales(o).reduce((m, x) => { const c = costOf(state, x.resource, x.amount, x.pair); return m + c.paid + c.transport; }, 0), 0);
+    const cut = cutToMoney(own, total, purses[b], (o) => unitOf(state, o.line.resource), (o) => o.most);
+    purses[b] -= total();
+    for (const o of own) {
+      out.push(...sales(o));
+      o.line.open -= o.most;
+      o.line.bought += o.keep;
+      o.line.cutForMoney += o.most - o.keep;
+    }
+    if (cut) for (const l of lines) if (l.buyer === b) { l.cutForMoney += l.open; l.open = 0; }
+  }
+  return out;
+}
+
+/** One group of purchases: protectors from their vassals first, then the market for all. */
+export function planGroup(state: GameState, lines: Line[], purses: readonly number[], taken: readonly Sale[], alliesFirst: boolean): Sale[] {
+  if (lines.length === 0) return [];
+  const money = [...purses];
+  const first = firstRight(state, lines, money, taken);
+  return [...first, ...planMarket(state, lines, money, [...taken, ...first], alliesFirst)];
 }
 
 /**
@@ -318,7 +381,6 @@ export interface Sale {
 export function planMarket(state: GameState, lines: Line[], purses: readonly number[], taken: readonly Sale[] = [], alliesFirst = true): Sale[] {
   const s = state.settings;
   const all = state.countries;
-  const moneyUnit = unitOf(state, 'money');
   const money = [...purses];
   const out = new Set<number>();
   const supply: Partial<Record<GoodKey, number[]>> = {};
@@ -352,9 +414,8 @@ export function planMarket(state: GameState, lines: Line[], purses: readonly num
   }
 
   const cost = (r: GoodKey, lots: readonly Lot[]): number => {
-    const price = state.prices[r] as number;
     let n = 0;
-    for (const l of lots) n += l.amount * price + roundUp(l.amount * price * l.pair.rate, moneyUnit);
+    for (const l of lots) { const c = costOf(state, r, l.amount, l.pair); n += c.paid + c.transport; }
     return n;
   };
 
@@ -523,7 +584,7 @@ function carryOutDeal(state: GameState, p: DealPlan): DealDelivery {
   const e = calculate(state, { rule: 'dealTrade', section: '17', subject: buyer,
     inputs: { deal: id, [`${r}Agreed`]: p.deal.amount, price, percent, km: p.pair.km, transportRate: p.pair.rate },
     result: { [r]: p.keep, paid, transport, worldValue: p.keep * price, cutForMoney, notAvailable },
-    note: `bought from ${seller}${allianceNote(state, buyer, seller)} by ${standing ? 'standing' : 'one-time'} deal ${id}${why.length === 0 ? '' : `: ${why.join(', ')}`}`,
+    note: `bought from ${seller}${partnerNote(state, buyer, seller)} by ${standing ? 'standing' : 'one-time'} deal ${id}${why.length === 0 ? '' : `: ${why.join(', ')}`}`,
     moves, sets: standing ? [] : [{ address: `world.deals.${id}`, value: 0 }] });
   return { deal: { ...p.deal }, amount: p.keep, paid, transport, cutForMoney, notAvailable, calcId: e.id };
 }
@@ -533,7 +594,7 @@ function carryOutDeal(state: GameState, p: DealPlan): DealDelivery {
  * the reason ("tradeOrder"), as are all others with what they got; each trade is one calculation ("trade") with its
  * moves: goods, price, transport. `forceOrders` are those of the defence departments, right after the science ones ("materialPurchase"). `scienceOrders` are those of the science departments: they are planned and carried out first and
  * logged as "metalPurchase"; what they buy is not on offer to the others. `agreed` are the agreed deals; those between two countries under a sanction pause ("dealPaused", sanctions.ts). The other deals
- * come next (before them the economy department buys `civilOrders`, the materials of civil satellites, "civilPurchase"), then trade allies buy from each other and the world market shares out the rest (planMarket). Purchases are not demand or supply for the price formula (prices.ts).
+ * come next, after what protectors order from their vassals (before them the economy department buys `civilOrders`, the materials of civil satellites, "civilPurchase"), then trade allies buy from each other and the world market shares out the rest (planMarket). Purchases are not demand or supply for the price formula (prices.ts).
  */
 export function tradeResources(state: GameState, orders: readonly TradeOrder[], scienceOrders: readonly TradeOrder[] = [], agreed: readonly Deal[] = [], forceOrders: readonly TradeOrder[] = [], armyOil: readonly SupplyOrder[] = [], civilOrders: readonly TradeOrder[] = []): { orders: TradeOrderResult[]; trades: Trade[]; deals: DealDelivery[] } {
   const s = state.settings;
@@ -553,12 +614,12 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
   const lineFor = (o: TradeOrder): Line => ({ buyer: state.countries.findIndex((c) => c.data.id === o.countryId), resource: o.resource, asked: o.amount, open: o.amount, bought: 0, cutForMoney: 0 });
   const scienceLines = scienceOrders.map(lineFor);
   const forceLines = forceOrders.map(lineFor);
-  const forScience = scienceLines.length === 0 ? [] : planMarket(state, scienceLines, state.countries.map((c) => c.budget.science), [], false);
-  const forForces = forceLines.length === 0 ? [] : planMarket(state, forceLines, state.countries.map((c) => c.budget.defence), forScience, false);
+  const forScience = planGroup(state, scienceLines, state.countries.map((c) => c.budget.science), [], false);
+  const forForces = planGroup(state, forceLines, state.countries.map((c) => c.budget.defence), forScience, false);
   // Oil for next year's attacks (Phase 12 step 5d): the defence department pays, or the economy department if it has more left (supplies.ts).
   const spentOn = (sales: readonly Sale[]): number[] => {
     const out = state.countries.map(() => 0);
-    for (const t of sales) { const paid = t.amount * (state.prices[t.resource] as number); out[t.pair.buyer] += paid + roundUp(paid * t.pair.rate, unitOf(state, 'money')); }
+    for (const t of sales) { const c = costOf(state, t.resource, t.amount, t.pair); out[t.pair.buyer] += c.paid + c.transport; }
     return out;
   };
   const oilLines = armyOil.map(lineFor);
@@ -571,24 +632,25 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
     oilFrom.set(i, left >= enough || left >= c.budget.economy ? 'defence' : 'economy');
     return oilFrom.get(i) === 'defence' ? left : c.budget.economy;
   });
-  const forAttack = oilLines.length === 0 ? [] : planMarket(state, oilLines, oilPurses, [...forScience, ...forForces], false);
+  const forAttack = planGroup(state, oilLines, oilPurses, [...forScience, ...forForces], false);
   const spentOnOil = spentOn(forAttack);
   const purses = state.countries.map((c, i) => c.budget.economy - (oilFrom.get(i) === 'economy' ? spentOnOil[i] : 0));
   const civilLines = civilOrders.map(lineFor);
-  const forCivil = civilLines.length === 0 ? [] : planMarket(state, civilLines, purses, [...forScience, ...forForces, ...forAttack], false);
+  const forCivil = planGroup(state, civilLines, purses, [...forScience, ...forForces, ...forAttack], false);
   spentOn(forCivil).forEach((n, i) => { purses[i] -= n; });
   const bySelf = [...forScience, ...forForces, ...forAttack, ...forCivil];
   const isPaused = (d: Deal): boolean => blockedGood(state, countryOf(state, d.buyer) as CountryState, countryOf(state, d.seller) as CountryState, d.resource);
   const deals = agreed.filter((d) => !isPaused(d));
-  const dealPlans = planDeals(state, deals, purses, bySelf);
+  const fromVassals = firstRight(state, lines, purses, bySelf);
+  const dealPlans = planDeals(state, deals, purses, [...bySelf, ...fromVassals]);
   const dealMoney = purses.map(() => 0);
   for (const p of dealPlans) {
     const c = dealCost(state, p, p.keep);
     purses[p.pair.buyer] -= c.paid + c.transport;
     dealMoney[p.pair.buyer] += c.paid + c.transport;
   }
-  const sold = [...bySelf, ...dealPlans.map((p): Sale => ({ resource: p.deal.resource, pair: p.pair, amount: p.keep }))];
-  const planned = lines.length === 0 ? [] : planMarket(state, lines, purses, sold);
+  const sold = [...bySelf, ...fromVassals, ...dealPlans.map((p): Sale => ({ resource: p.deal.resource, pair: p.pair, amount: p.keep }))];
+  const planned = lines.length === 0 ? fromVassals : [...fromVassals, ...planMarket(state, lines, purses, sold)];
   for (const l of scienceLines) {
     const c = state.countries[l.buyer];
     calculate(state, { rule: 'metalPurchase', section: '47', subject: c.data.id,
@@ -613,7 +675,7 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
   }
 
   const results: TradeOrderResult[] = [];
-  const sanctioned = new Set([...blockedPairs(state)].flatMap((p) => p.split('|')));
+  const sanctioned = new Set([...blockedPairs(state), ...vassalPairs(state)].flatMap((p) => p.split('|')));
   for (let i = 0; i < orders.length; i++) {
     const o = orders[i];
     const line = lineOf[i];
@@ -640,8 +702,8 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
     const buyer = state.countries[t.pair.buyer].data.id;
     const seller = state.countries[t.pair.seller].data.id;
     const price = state.prices[r] as number;
-    const paid = t.amount * price;
-    const transport = roundUp(paid * t.pair.rate, unitOf(state, 'money'));
+    const { paid, transport, share } = costOf(state, r, t.amount, t.pair);
+    const more = shareLog(state, r, t.amount, share);
     const moves: Calculation['moves'] = [
       { from: `${seller}.stocks.${r}`, to: `${buyer}.stocks.${r}`, amount: t.amount, reason: `sold by ${seller} to ${buyer}` },
       { from: `${buyer}.money`, to: `${seller}.money`, amount: paid, reason: `${r} bought from ${seller}`, department },
@@ -650,7 +712,7 @@ export function tradeResources(state: GameState, orders: readonly TradeOrder[], 
       moves.push({ from: `${buyer}.money`, to: `outside.${s.transportMoneyTo}.money`, amount: transport, reason: `transport of ${r} from ${seller}`, department });
     }
     const e = calculate(state, { rule: 'trade', section: '53', subject: buyer,
-      inputs: { price, km: t.pair.km, transportRate: t.pair.rate }, result: { [r]: t.amount, paid, transport }, note: `bought from ${seller}${allianceNote(state, buyer, seller)}`, moves });
+      inputs: { price, ...more.inputs, km: t.pair.km, transportRate: t.pair.rate }, result: { [r]: t.amount, paid, transport, ...more.result }, note: `bought from ${seller}${partnerNote(state, buyer, seller)}`, moves });
     trades.push({ buyer, seller, resource: r, amount: t.amount, paid, transport, calcId: e.id });
   };
   for (const t of forScience) trade(t, 'science');

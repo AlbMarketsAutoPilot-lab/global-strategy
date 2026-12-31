@@ -13,6 +13,8 @@
 //   already pay the penalty for the bombs, so there is no second one;
 // - it also never gets foreign uranium again, nor does a country without atomic bombs that any spies find preparing its first one. Its own
 //   uranium and what it has in store stay, so it can go on.
+// A vassal (Phase 12 step 11, section 26) does not trade either with a country that its protector sanctions: everything here that is trade stops as with a
+// sanction of its own. Not the −50, its alliances, loans and default diplomacy money, because it was not its choice; it does not pass on to anybody else.
 // Countries without their own orders never sanction, so real games have none until players and the AI exist.
 import type { GameState, Sanction } from './state.ts';
 import type { CountryState } from './world-turn1.ts';
@@ -20,7 +22,7 @@ import { allianceBetween } from './alliance-terms.ts';
 import { calculate } from './calclog.ts';
 import { pairKey } from './diplomacy.ts';
 import { countryOf } from './trade.ts';
-import { vassalageBetween } from './vassal-terms.ts';
+import { protectorOf, vassalageBetween, vassalsOf } from './vassal-terms.ts';
 import { atWar, pairsOf } from './war-terms.ts';
 
 /** One country's orders of a turn; other countries by id. */
@@ -52,11 +54,27 @@ export const blockedGood = (state: GameState, buyer: CountryState, seller: Count
 export function blockReason(state: GameState, a: CountryState, b: CountryState): string {
   if (atWar(state, a.data.id, b.data.id)) return 'their war stops all trade between the two';
   if (embargo(state, a, b)) return 'the sanctions after the use of atomic bombs stop all trade between the two';
-  return blocked(state, a, b) ? 'a sanction stops all trade between the two' : '';
+  if (sanctionedApart(state, a, b)) return 'a sanction stops all trade between the two';
+  return byProtector(state, a.data.id, b.data.id) ? 'a protector sanctions the other country: its vassal does not trade with it either' : '';
 }
 
-/** Whether a sanction or a war stops all trade between these two countries now. */
-export function blocked(state: GameState, a: CountryState, b: CountryState): boolean {
+/** Whether the protector of one of these two sanctions the other. */
+function byProtector(state: GameState, a: string, b: string): boolean {
+  let any = false;
+  for (const _ in state.sanctions) { any = true; break; } // most games have none: then nothing is searched
+  if (!any) return false;
+  const [pa, pb] = [protectorOf(state, a), protectorOf(state, b)];
+  return (pa !== null && state.sanctions[keyOf(pa, b)] !== undefined) || (pb !== null && state.sanctions[keyOf(pb, a)] !== undefined);
+}
+
+/** The pairs of a vassal and a country that its protector sanctions now, by pairKey. */
+export const vassalPairs = (state: GameState): Set<string> => new Set(Object.values(state.sanctions).flatMap((x) => vassalsOf(state, x.by).map((v) => pairKey(v, x.target))));
+
+/** Whether anything stops all trade between these two countries now. */
+export const blocked = (state: GameState, a: CountryState, b: CountryState): boolean => sanctionedApart(state, a, b) || byProtector(state, a.data.id, b.data.id);
+
+/** Whether a sanction of one of the two, their war or atomic bombs stop all trade between them now; a sanction of a protector does not count. */
+export function sanctionedApart(state: GameState, a: CountryState, b: CountryState): boolean {
   return state.sanctions[keyOf(a.data.id, b.data.id)] !== undefined || state.sanctions[keyOf(b.data.id, a.data.id)] !== undefined || atWar(state, a.data.id, b.data.id) || embargo(state, a, b);
 }
 
@@ -66,7 +84,7 @@ export const sanctionedPairs = (state: GameState): Set<string> => new Set(Object
 /** The pairs at war with each other now, their allies too, by pairKey. */
 export const warPairs = (state: GameState): Set<string> => new Set(Object.values(state.wars).flatMap((w) => pairsOf(w).map(([a, b]) => pairKey(a, b))));
 
-/** The pairs that cannot trade now, by pairKey. */
+/** The pairs that cannot trade now, by pairKey, without those of vassalPairs. */
 export const blockedPairs = (state: GameState): Set<string> => {
   const out = new Set([...sanctionedPairs(state), ...warPairs(state)]);
   for (const c of state.countries) if (c.embargoUntil >= state.turn) for (const x of state.countries) if (x !== c) out.add(pairKey(c.data.id, x.data.id));

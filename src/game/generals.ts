@@ -305,9 +305,9 @@ export function defenceEmergencies(state: GameState, id: string, year?: YearlyRe
   // A strike is an emergency also when it ended the war; bombs that a country starts, also in
   // peace, and those the enemy has, only if our spies or satellites saw them.
   for (const x of atomicBombs.hits) out.push({ area: 'war', what: 'bombed', size: x.economyShare, about: x.by });
-  for (const r of reportsOf(state, id).values()) if (r.bombsStarted > 0) out.push({ area: 'war', what: 'bombsStarted', size: 1, about: r.target });
-  // A question about a common attack on us, also in peace, if our spies found it.
-  const plans = new Map([...reportsOf(state, id).values()].flatMap((r) => r.questions).filter((q) => state.conquered[q.asker] === undefined && state.wars[`${q.asker}|${id}`] === undefined).map((q) => [`${q.asker}|${q.ally}`, q]));
+  for (const r of reportsOf(state, id).values()) if (r.bombsStarted > 0 && r.target !== id) out.push({ area: 'war', what: 'bombsStarted', size: 1, about: r.target });
+  // A question about a common attack on us, also in peace, if our spies found it. (Those of a vassal can find one about it: then its report says so.)
+  const plans = new Map([...reportsOf(state, id).values()].flatMap((r) => r.questions).filter((q) => q.target === id && state.conquered[q.asker] === undefined && state.wars[`${q.asker}|${id}`] === undefined).map((q) => [`${q.asker}|${q.ally}`, q]));
   for (const q of plans.values()) out.push({ area: 'war', what: 'attackPlanned', size: 1, about: q.asker, ally: q.ally });
   const fronts = frontsOf(state, id);
   const going = fronts.length === 0 ? [] : wars.filter((x) => x.end === '');
