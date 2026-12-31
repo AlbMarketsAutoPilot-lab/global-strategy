@@ -193,7 +193,7 @@ export function reportsOf(state: GameState, spy: string): Map<string, SpyReport>
     const has = out.get(report.target);
     if (has === undefined) out.set(report.target, report);
     else if (has.turn === report.turn) {
-      const [one, two] = by === spy ? [report, has] : [has, report];
+      const [one, two] = by === spy && has.by !== spy ? [report, has] : [has, report];
       out.set(report.target, { ...one, questions: [...one.questions, ...two.questions] });
     }
   }

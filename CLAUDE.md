@@ -360,7 +360,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 9b | One attacker at a time; a failed attacker loses morale, the defender learns (added by the owner, 25 December 2026) | 23, 45, 48 | morale, levels | high | Done |
 | 9c | Allies support an attack (added by the owner, 25 December 2026) | 22, 23, 48, 49 | — | high | Done |
 | 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | Done |
-| 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | |
+| 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | Done |
 | 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | |
 | 13 | Acceptance check, trial 4, `docs/phase12-summary.md` | Part XIII | — | medium | |
 
@@ -784,7 +784,6 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Log: `vassalOffer`, `vassalAnswer`, `vassalCancel`, `vassalEnd`, `vassalRest`, `vassalFee`. Yearly report: `vassalage`. Orders of a test game: `vassals` in `TestOrders` (`{ propose: [{ with, as }], accept, refuse, cancel }`). Page: buttons in the window of another country, a warning before a war on a vassal.
 - The four known games are exactly as after step 9c with `settings.vassals` and `state.vassals` taken out; now the fingerprints are b06f2e2967bd7c7c with the plan, 2160fab78d63b632 without orders, 0e1b6ba7fb13c088 with loans, 63272366c5b0908d with disasters. Compare step 11 with these.
 - Tests: `tests/vassals.test.ts` (each rule), `tests/vassals-game.test.ts` (16 turns against a separate model), `tests/same-game.test.ts` (random orders); 66 rules broken on purpose, 65 caught, the last changes nothing. Full suite: 802 tests, about 8 minutes; the usual games of `docs/measured.md` are exactly the same; all testing of the step, trials included, about 35 minutes.
-- **For step 11:** the protector buys before a trade ally (`planMarket` in `trade.ts`); its sanctions also block its vassals (`blocked` in `sanctions.ts`), but take no −50 from the vassal; one-way reports are read in `knowledge.ts`.
 
 **Trial of step 10 (no value changed): vassals protect small countries well, but at a relation of 50 few get a protector; and nobody collects too many.** `node scripts/measure.ts` with `blocks` (constant wars, 100 turns, average of 6 games). Robots: a weak country asks its strongest possible neighbour, everybody says yes, nobody ends it. "Easy" = vassals from a relation of 20; "both" = Military alliances from 20 too. Without vassals the first game is exactly that of step 9c.
 
@@ -809,6 +808,36 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - Easy vassals make the world calmer and fairer, but the first place changes much less often. Lead changes now against before (35 and 44) are within the noise (7 to 75 in single games).
 - Nobody reaches a domination by vassals: at most 15 of 140 countries, and 29% of world GDP together.
 - Recommended: change nothing and set no limit on the number of vassals. In Phase 13, when the AI cares for its relations, more countries will reach 50; then measure lead changes again.
+
+**Step 11 (built):** `hasFirstRight` and `priceShareOf` in `vassal-terms.ts`, `firstRight` and `planGroup` in `trade.ts`, `byProtector` in `sanctions.ts`, `reportsOf` in `knowledge.ts`; setting `vassals.surplusPrice` 0.5; no new state field. Rules in sections 26 and 49. Owner, 31 December 2026:
+- Order of the market: purchases of science, army and civil satellites (in each group the protector first), the protector's own orders from its vassals, deals, then the rest as before. The food market: the protector's people first. Half price and no transport everywhere, except a deal's own price.
+- Several vassals: in proportion to their surplus. Short of money: everything ordered from vassals is cut alike, and nothing else is bought. The money set aside for metals is unchanged (full price).
+- Log: sales at half price have the input `priceShare` and the result `worldValue` (relations count this; GDP and resource sales what was paid), note "(our vassal)". Yearly report: `vassalage.surplus`.
+- `blocked` = own sanction, war, embargo or the protector's sanction; `sanctionedApart` = without the last. Use `sanctionedApart` for what is no trade (alliances) and `blockedPairs` for the default diplomacy and the −50.
+- `SpyReport.by` = whose spies; a vassal's own report is `by` the protector and always of this turn. `questions[].target` says who would be attacked, so the minister of the protector does not take it for an attack on himself. Buying actions still needs an own success.
+- The four known games are exactly as after step 10 with `vassals.surplusPrice` taken out; now the fingerprints are b787295883e88232 with the plan, 4fb0602d7eb78610 without orders, 1f1d85700e7d7bb1 with loans, 6a70937ea8d1268f with disasters. Compare step 12 with these.
+- Tests: `tests/vassal-rights.test.ts` (each rule), `tests/vassal-rights-game.test.ts` (11 turns against a separate model); 56 rules broken on purpose, 55 caught, some only after new tests; the last changes nothing. Full suite: 823 tests, about 6 minutes; all testing of the step, trials included, about 40 minutes.
+
+**Trial of step 11 (no value changed): being a vassal is still worth it for a small country in danger, not for a safe one; the protector hardly gains by the half price.** Usual games: the same numbers. Constant wars (`blocks`, 100 turns, average of 6 games; "easy" = vassals from a relation of 20; "resale" = robots that buy all the surplus their money allows and sell it next year):
+
+| | Step 10 | Now | Now, resale | Step 10, easy | Easy | Easy, resale |
+|---|---|---|---|---|---|---|
+| Half price costs the vassals, share of their national income | – | 7.0% | 10.2% | – | 1.8% | 3.3% |
+| Half price for food, share of their GDP (paid by the farmers) | – | 3.3% | 2.9% | – | 0.8% | 0.8% |
+| It gives the protectors, share of their national income | – | 0.6% | 1.0% | – | 0.7% | 1.4% |
+| Small ones conquered in 100 years, alone / protected | 4.2 / 1.1 | 4.0 / 0.7 | 3.9 / 0.6 | 2.9 / 0.3 | 3.0 / 0.3 | 2.7 / 0.4 |
+| Small countries left (of 70) | 10 | 11 | 11 | 40 | 42 | 40 |
+| Most vassals of one country | 4 | 4 | 4 | 12 | 12 | 12 |
+| Largest country / with its vassals, share of GDP | 24 / 25% | 25 / 26% | 24 / 25% | 19 / 26% | 19 / 26% | 20 / 27% |
+| Empty years (boredom) | 5.1% | 4.9% | 5.2% | 5.2% | 5.1% | 5.2% |
+| Lead changes / different leaders (excitement) | 35 / 14 | 29 / 12 | 34 / 13 | 18 / 10 | 26 / 11 | 34 / 12 |
+| Small countries in the top 10 (fairness) | 3.8 | 4.2 | 4.0 | 5.3 | 4.8 | 4.7 |
+| World GDP, billion | 13,394 | 13,110 | 13,430 | 14,933 | 14,820 | 14,990 |
+
+- The fee (25%) is the real price of protection. Without the half price (`vassals.surplusPrice=1`) the wars look the same.
+- In peace (4 games of 40 turns, about 97 vassals; GDP of the middle vassal against the same game without vassals): −5% with the fee alone, −8% with step 11, −6% with resale; protectors 0, −2 and −2%; world −2, −4 and −3%. Differences of 2 to 3% are noise, but nobody clearly gains money by a vassalage.
+- The middle vassal loses about 0.5% of its income by the half price (1% with resale). Exporters of raw materials lose much more: Australia 33 to 41%, with resale also Chile 37 to 51% and Kazakhstan and the Gulf States about 20%, on top of the fee. They can end the vassalage in any year.
+- Recommended: keep half the price and no limit on resale. For Phase 13: the AI must count the half price before it becomes a vassal, not only the fee.
 
 Notes for later (owner, 25 December 2026):
 - **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
@@ -903,7 +932,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 11 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 12 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
