@@ -254,6 +254,8 @@ const actions: Record<string, Action> = {
       const dead = forceKeys.reduce((n, k) => n + (e.result[`${k}Lost`] ?? 0) * SOLDIERS[k], 0);
       close(e.result.dead, dead, 'dead soldiers', 0.001);
       assert.ok(e.result.dead > 1000 && people(c) < people(idle), 'fewer people');
+      const gone = e.changes.find((x) => x.address === `${A}.people.workingAge`);
+      assert.equal((gone?.before ?? 0) - (gone?.after ?? 0), e.result.dead, 'the dead are gone from the people');
     } },
   'a bombing campaign': {
     prepare: atWar, both: [{ war: { [A]: attack } }], action: [{ war: { [A]: { plan: 'bombing' } } }], rules: ['bombingDamage'],
@@ -322,7 +324,8 @@ const actions: Record<string, Action> = {
     } },
   'an answer to a strike': {
     prepare: (g) => { atWar(g); for (const id of [A, B]) { get(g, id).atomicBombs = 1; get(g, id).atomicBombGoal = 1; } arm(g, A, { airDefence: 0 }); }, both: [{ war: { [B]: { plan: 'strongDefence', bombs: 1 } } }], action: [{ retaliation: { [A]: 1 } }], rules: ['retaliation'],
-    cost: (w, o) => { assert.deepEqual([get(w.g, A).atomicBombs, get(o.g, A).atomicBombs, get(w.g, A).embargoUntil], [0, 1, 0], 'its bomb, but no penalty of the world'); assert.ok(get(w.g, B).embargoUntil > 0); } },
+    cost: (w, o) => { assert.deepEqual([get(w.g, A).atomicBombs, get(o.g, A).atomicBombs, get(w.g, A).embargoUntil], [0, 1, 0], 'its bomb, but no penalty of the world'); assert.ok(get(w.g, B).embargoUntil > 0);
+      assert.deepEqual([stands(w, A, 'atomicBombs') || 0, stands(w, B, 'atomicBombs')], [0, 60], 'only the first user makes its people unhappy'); } },
   'a question to the ally, who says yes': {
     prepare: (g) => { for (const id of [A, B, D]) arm(g, id, id === D ? { ground: 5_000 } : army); ally(g, A, D); }, action: [{ questions: { [A]: { ask: B } }, declare: { [A]: B } }, { declare: { [A]: B } }], rules: ['warQuestion', 'warAnswer', 'warSupported'],
     cost: (w) => {

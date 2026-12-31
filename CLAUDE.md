@@ -362,7 +362,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | Done |
 | 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | Done |
 | 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | Done |
-| 13 | Acceptance check, trial 4, `docs/phase12-summary.md` | Part XIII | — | medium | |
+| 13 | Acceptance check, trial 4, `docs/phase12-summary.md` | Part XIII | — | medium | Done |
 
 One new session per step. Only the touched test files while working, the full suite once at the end of each step.
 
@@ -873,6 +873,16 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - With only 25 wars from turn 11 (40 turns) there is now no uprising at all (2 per game with the first values), and the game is as before step 12.
 - A conqueror with a happiness of 0 or more never has an uprising, so good government is a real choice.
 
+**Step 13 (built):** no game rule changed; fingerprints as after step 12. `tests/phase12.test.ts` (no starting military; 26 actions, each in the same year played with and without it, with the cost worked out again; every military rule in the log must be in this list or in `follows` with a reason; impossible orders) and `tests/phase12-game.test.ts` (24 turns with all tools, separate books of every army). `randomOrders` of `same-game.test.ts` is now in `tests/random-orders.ts`; a new military tool needs its orders there and its cost in `phase12.test.ts`. No action without a cost was found. 28 rules broken on purpose were all caught, two of them only after the tests were made stricter. Full suite: 864 tests, about 7 minutes; all testing of the step, trial included, about 35 minutes.
+
+**Trial 4 (no value changed; `docs/phase12-summary.md`):** kind `all` in `scripts/measure.ts` (`--mean` = averages): everything together, robots that attack whenever they can; 6 games of 40 turns each, and 2 of 100.
+- Countries left on turn 40: 81, without alliances, vassals and uprisings 60; small ones 25 and 14 (of 70). After 100 turns 54 and 14.
+- Big ones still crush small ones: 87% of the conquests are by a country with at least twice the GDP, half with five times. But mostly medium-sized neighbours; the 10 largest take only 6 of the 45 lost small ones, and the largest country has 19% with and without war.
+- Empty years 4.0%, lead changes 12 (29 without the three), small countries in the top 10 5 (after 100 turns 1 or 2).
+- Uprisings win only 27% in 100 turns: a conqueror's Land science counts, the fighters have none. Look again in Phase 13.
+- Bombs from turn 63 on, never used. Diplomacy victory: 94 countries are too many when only 50 to 58 are left (Phase 14).
+- European Union: 14 of 24 left, only 3 of the 10 lost ones to outsiders. Recommended: no trial with a united one now; look again in Phase 13b if small countries still fall too often. The owner decides.
+
 Notes for later (owner, 25 December 2026):
 - **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
 - **Phase 13, AI:** it never starts a fake war (a war declared only to protect a friend from others), and normally does not attack a country that another one attacked first.
@@ -966,7 +976,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 13 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 13, the AI (Part XIII; what it must decide is in `docs/phase12-summary.md`); no plan is approved yet.
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
