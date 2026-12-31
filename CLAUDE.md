@@ -848,7 +848,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - **Loans:** a running loan whose key names the freed country gets the key `<lender>|<borrower>|<turn>` and stays with the conqueror; so keys can have three parts.
 - Public: in which regions people fight (`publicData.uprisings`); the numbers only in the own yearly report (`uprisings`) and on the page. The page has no field for the split yet, only the engine; the Minister of Defence says nothing about uprisings yet.
 - The four known games: with the plan, without orders and with loans exactly as after step 11 with `war.uprising` and `state.uprisings` taken out; with disasters too when uprisings are switched off, otherwise its absorbed countries rise. Now the fingerprints are 05ff7d076173bff5 with the plan, 9dde4bacd35113bb without orders, 7f76113d063846ae with loans, 8b007de069a60b8c with disasters. Compare step 13 with these.
-- Tests: `tests/uprisings.test.ts` (each rule by hand; 26 turns with many conquests against a separate model), `tests/same-game.test.ts` (random orders). Older games with their own models switch uprisings off (`tests/calm.ts`). 53 rules broken on purpose were all caught, two of them only after a new test. Full suite: 833 tests, about 6 minutes; all testing of the step, trials included, about 50 minutes.
+- Tests: `tests/uprisings.test.ts` (each rule by hand; 26 turns with many conquests against a separate model), `tests/same-game.test.ts` (random orders). Older games with their own models switch uprisings off (`tests/calm.ts`). 53 rules broken on purpose were all caught, two of them only after a new test. Full suite: 833 tests, about 6 minutes; all testing of the step, trials included, about 70 minutes.
 - Found by the long game: soldiers who fell in an uprising were taken only from the conqueror's own people, so a tiny conqueror of a huge country could end with fewer than none.
 
 **Trial 3: with the first values (−30, 100 fighters a unit) uprisings started too often and were too weak; the owner chose −40 and 20 fighters a unit (31 December 2026).** Now they are rarer but dangerous, and slow down conquest. The usual games stay the same. Constant wars (`rounds`, 100 turns, average of 6 games):
@@ -869,7 +869,8 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 | World GDP, billion | 13,431 | 13,731 | 15,407 | 14,729 |
 
 - Other versions (2 games each): start below −40 with 100 a unit: 286 uprisings, 24% won; below −50: 101, 25%; −30 with 10 a unit: 339, 69% won, 100 countries left.
-- With alliances and vassals (`blocks`, before / now): countries left after 50 / 100 turns 63 / 44 → 79 / 62, small countries left 11 → 20 (of 70), largest country 25 → 23%, empty years 4.9 → 4.8%, lead changes 29 → 28, small countries in the top 10 4.2 → 5.7, world GDP 13,106 → 14,159 billion; 439 uprisings, 79 won.
+- With alliances and vassals (`blocks`, before / first values / now): countries left after 50 / 100 turns 63 / 44 → 79 / 62 → 88 / 72, small countries left 11 → 20 → 24 (of 70), largest country 25 → 23 → 21%, empty years 4.9 → 4.8 → 4.4%, lead changes 29 → 28 → 30, small countries in the top 10 4.2 → 5.7 → 6.3, world GDP 13,106 → 14,159 → 14,965 billion; now 166 uprisings, 110 won.
+- With only 25 wars from turn 11 (40 turns) there is now no uprising at all (2 per game with the first values), and the game is as before step 12.
 - A conqueror with a happiness of 0 or more never has an uprising, so good government is a real choice.
 
 Notes for later (owner, 25 December 2026):
