@@ -110,7 +110,7 @@ export const settings = {
     missiles: { spaceLevel: 3, price: 20_000, damage: 0.50 },
     tributeFromWaves: 2, weariness: { slowYears: 5, slowPoints: 1, steepPoints: 4, highestYears: 15, fade: 0.5 }, relationPenalty: 50, outputPerWave: 0.10, economy: { perBomber: 100_000, highest: 0.10 }, peace: { turns: 10, tributeShare: 0.10, breaksAfter: 3 },
     conquest: { regionUnhappiness: 40, relationPenalty: 5, penaltyTurns: 10 },
-    uprising: { startBelow: -30, startTurns: 2, fighterShare: 0.5, fightersPerUnit: 100, morale: 2, startFront: 0.5, longestYears: 5, restTurns: 10, relation: -50 },
+    uprising: { startBelow: -40, startTurns: 2, fighterShare: 0.5, fightersPerUnit: 20, morale: 2, startFront: 0.5, longestYears: 5, restTurns: 10, relation: -50 },
     helper: { leastShare: 0.50 }, ownWars: 1, attackersAtOnce: 1, defeat: { morale: 0.10, years: 10, levels: 1 },
   },
   /** OPEN — to test, not in the concept (sections 45 and 48; owner, 24 December 2026, Phase 12 step 5f). The Minister of Defence only informs; no rule

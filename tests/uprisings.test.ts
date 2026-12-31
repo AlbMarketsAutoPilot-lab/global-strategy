@@ -59,22 +59,22 @@ function occupied(change?: (s: any) => void): GameState {
 /** Sets France's happiness so that its regions stand at `mood`. */
 const setMood = (g: GameState, mood: number): void => { get(g, 'france').happiness = mood + 40 - 40 * Object.values(g.conquered).filter((x) => x.by === 'france').reduce((n, x) => n + x.share, 0); };
 
-test('a region rises after two years in a row below −30, with half of its unhappiness as fighters', () => {
+test('a region rises after two years in a row below −40, with half of its unhappiness as fighters', () => {
   const g = occupied();
   const w = get(g, 'france').workforce * g.conquered.spain.share;
-  setMood(g, -30);
-  checked(g, () => uprisingStage(g));
-  assert.deepEqual(g.uprisings, {}, 'exactly −30 is not below');
   setMood(g, -40);
+  checked(g, () => uprisingStage(g));
+  assert.deepEqual(g.uprisings, {}, 'exactly −40 is not below');
+  setMood(g, -40.1);
   checked(g, () => uprisingStage(g));
   assert.deepEqual(g.uprisings.spain, { ...NONE, angry: 1 });
-  setMood(g, -20);
+  setMood(g, -35);
   checked(g, () => uprisingStage(g));
   assert.deepEqual(g.uprisings, {}, 'one better year and the count begins again');
-  setMood(g, -40);
+  setMood(g, -50);
   uprisingStage(g);
   checked(g, () => uprisingStage(g));
-  assert.deepEqual(g.uprisings.spain, { angry: 2, fighters: Math.floor(w * 0.2 + 1e-6), front: 0.5, years: 0, rest: 0, army: 0 });
+  assert.deepEqual(g.uprisings.spain, { angry: 2, fighters: Math.floor(w * 0.25 + 1e-6), front: 0.5, years: 0, rest: 0, army: 0 });
   // Very unhappy: −100 is the lowest, so at most half of the workforce.
   const h = occupied();
   get(h, 'france').happiness = -100;
@@ -94,7 +94,7 @@ test('one battle by hand: strengths, the front, and the fallen of both sides', (
   c.forces.ground = 20_000;
   c.military = 20_000;
   c.jobs.unskilled.military = 400_000; c.jobs.unskilled.services -= 400_000;
-  riseAt(g, 'spain', { angry: 2, fighters: 1 * million, front: 0.5 }); // 10,000 units × 2 = 20,000
+  riseAt(g, 'spain', { angry: 2, fighters: 200_000, front: 0.5 }); // 10,000 units × 2 = 20,000
   const before = structuredClone(g);
   checked(g, () => uprisingOrderStage(g));
   assert.equal(g.uprisings.spain.army, 1);
@@ -104,8 +104,8 @@ test('one battle by hand: strengths, the front, and the fallen of both sides', (
   const share = theirs / (ours + theirs);
   near(g.uprisings.spain.front, 0.5 + 4 * (share - 0.5));
   const units = Math.round(20_000 * 0.3 * share);
-  const fighters = Math.round(million * 0.3 * (1 - share));
-  assert.deepEqual([c.forces.ground, c.military, g.uprisings.spain.fighters, g.uprisings.spain.years], [20_000 - units, 20_000 - units, million - fighters, 1]);
+  const fighters = Math.round(200_000 * 0.3 * (1 - share));
+  assert.deepEqual([c.forces.ground, c.military, g.uprisings.spain.fighters, g.uprisings.spain.years], [20_000 - units, 20_000 - units, 200_000 - fighters, 1]);
   assert.equal(before.countries.find((x) => x.data.id === 'france')!.jobs.unskilled.military - c.jobs.unskilled.military, units * 10);
   const old = get(before, 'france');
   assert.equal(people(c), people(old) - fighters - 10 * units);
@@ -154,8 +154,8 @@ test('the ground forces are split by the enemies, or by order; what fights at ho
   c.forces.ground = 10_000; c.forces.bombers = 500; c.military = 10_500;
   de.forces.ground = 40_100; de.military = 40_100;
   for (const x of [c, de]) { x.jobs.unskilled.military = 5 * million; x.jobs.unskilled.services -= 5 * million; }
-  riseAt(g, 'spain', { angry: 2, fighters: 1_510_000, front: 0.5 }); // 30,200 → 30,000
-  riseAt(g, 'portugal', { angry: 2, fighters: 500_000, front: 0.5 }); // 10,000
+  riseAt(g, 'spain', { angry: 2, fighters: 302_000, front: 0.5 }); // 30,200 → 30,000
+  riseAt(g, 'portugal', { angry: 2, fighters: 100_000, front: 0.5 }); // 10,000
   g.wars['germany|france'] = { attacker: 'germany', defender: 'france', sinceTurn: 19, status: 1, front: 0, winner: 0, offer: 0, helper: '', helping: 0, supporter: '', supporting: 0, attacked: 0 };
   c.warPlan = 3; de.warPlan = 1;
   const order = (o: UprisingOrder | null): (number | string)[] => { const [r] = uprisingOrderStage(g, (id) => (id === 'france' ? o : null)); return [r?.refusal ?? '', g.uprisings.spain.army, g.uprisings.portugal.army]; };
@@ -322,6 +322,7 @@ test('a game with many conquests, orders and loans follows a model written here,
   const s = structuredClone(settings) as any;
   s.war.uprising.longestYears = 2;
   s.war.uprising.restTurns = 4;
+  s.war.uprising.startBelow = -30; // so that many rise, also a second time
   s.war.uprising.fightersPerUnit = 40; // so that both sides win often
   const loans = loanPlan(testSeed);
   const seen = { started: 0, won: 0, lost: 0, tooLong: 0, orders: 0, refused: 0, twice: 0, again: 0, busy: 0 };

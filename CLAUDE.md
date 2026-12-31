@@ -839,7 +839,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - The middle vassal loses about 0.5% of its income by the half price (1% with resale). Exporters of raw materials lose much more: Australia 33 to 41%, with resale also Chile 37 to 51% and Kazakhstan and the Gulf States about 20%, on top of the fee. They can end the vassalage in any year.
 - Recommended: keep half the price and no limit on resale. For Phase 13: the AI must count the half price before it becomes a vassal, not only the fee.
 
-**Step 12 (built):** `src/game/uprising-terms.ts` (sums; only type imports) and `uprisings.ts` (`uprisingOrderStage`, `garrisons`, `uprisingBattleStage`, `uprisingStage`, `setFree`); setting `war.uprising` (`startBelow` −30, `startTurns` 2, `fighterShare` 0.5, `fightersPerUnit` 100, `morale` 2, `startFront` 0.5, `longestYears` 5, `restTurns` 10, `relation` −50; `startBelow=-200` switches uprisings off). State: `state.uprisings` by region (`angry`, `fighters`, `front` = share held by the fighters, `years`, `rest`, `army`), removed when all are 0; value address `world.uprisings.<id>.<field>`. Rules in section 48. Owner, 31 December 2026:
+**Step 12 (built):** `src/game/uprising-terms.ts` (sums; only type imports) and `uprisings.ts` (`uprisingOrderStage`, `garrisons`, `uprisingBattleStage`, `uprisingStage`, `setFree`); setting `war.uprising` (`startBelow` −40, `startTurns` 2, `fighterShare` 0.5, `fightersPerUnit` 20, `morale` 2, `startFront` 0.5, `longestYears` 5, `restTurns` 10, `relation` −50; `startBelow=-200` switches uprisings off). State: `state.uprisings` by region (`angry`, `fighters`, `front` = share held by the fighters, `years`, `rest`, `army`), removed when all are 0; value address `world.uprisings.<id>.<field>`. Rules in section 48. Owner, 31 December 2026:
 - Order in a turn: the split of the ground forces last in stage 2; the battles in stage 6 right after those of the wars; victories, defeats and new uprisings in stage 9 after the relations and before the conquests. The first battle is a year after the start.
 - ★ Every region can rise, after a war or a debt, several at once; the rest of 10 turns counts per region. ★ Fighters are counted once. ★ The split follows the enemies' strength (first digit), or `uprisings` in `TestOrders`; units sent there are missing at the fronts (`awayShare` in `unitsAt`). ★ No home bonus, plan, supplies, weariness, helpers or bombs.
 - The fighters' work is lost like a strike (`fightingShare` in `atWork`, input `uprising` of `production`). The share of a region falls by its dead.
@@ -847,13 +847,13 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - `setFree` (rule `freedom`, subject = the old conqueror): `newCountry` in `world-turn1.ts` gives an empty country, everything it gets goes through one calculation, and it stands in its old place in `state.countries`. **So a country can now come back: never keep a list or map of countries over several turns.** A person who played it has still lost.
 - **Loans:** a running loan whose key names the freed country gets the key `<lender>|<borrower>|<turn>` and stays with the conqueror; so keys can have three parts.
 - Public: in which regions people fight (`publicData.uprisings`); the numbers only in the own yearly report (`uprisings`) and on the page. The page has no field for the split yet, only the engine; the Minister of Defence says nothing about uprisings yet.
-- The four known games: with the plan, without orders and with loans exactly as after step 11 with `war.uprising` and `state.uprisings` taken out; with disasters too when uprisings are switched off, otherwise its absorbed countries rise. Now the fingerprints are 897bdab3b88a9965 with the plan, 48f8a606dc2053fc without orders, 07fd8aaa90f32893 with loans, 123be3dee7d6f8d1 with disasters. Compare step 13 with these.
+- The four known games: with the plan, without orders and with loans exactly as after step 11 with `war.uprising` and `state.uprisings` taken out; with disasters too when uprisings are switched off, otherwise its absorbed countries rise. Now the fingerprints are 05ff7d076173bff5 with the plan, 9dde4bacd35113bb without orders, 7f76113d063846ae with loans, 8b007de069a60b8c with disasters. Compare step 13 with these.
 - Tests: `tests/uprisings.test.ts` (each rule by hand; 26 turns with many conquests against a separate model), `tests/same-game.test.ts` (random orders). Older games with their own models switch uprisings off (`tests/calm.ts`). 53 rules broken on purpose were all caught, two of them only after a new test. Full suite: 833 tests, about 6 minutes; all testing of the step, trials included, about 50 minutes.
 - Found by the long game: soldiers who fell in an uprising were taken only from the conqueror's own people, so a tiny conqueror of a huge country could end with fewer than none.
 
-**Trial 3 (no value changed; the decision is open): as agreed, uprisings start too often and are too weak, but they already slow down conquest.** The usual games stay the same. Constant wars (`rounds`, 100 turns, average of 6 games):
+**Trial 3: with the first values (−30, 100 fighters a unit) uprisings started too often and were too weak; the owner chose −40 and 20 fighters a unit (31 December 2026).** Now they are rarer but dangerous, and slow down conquest. The usual games stay the same. Constant wars (`rounds`, 100 turns, average of 6 games):
 
-| | Before | Now (−30, 100 fighters a unit) | −30, 20 a unit | −40, 20 a unit |
+| | Before | −30, 100 a unit (first values) | −30, 20 a unit | **−40, 20 a unit (now)** |
 |---|---|---|---|---|
 | Uprisings / won | – | 491 / 74 (15%) | 368 / 195 (53%) | 221 / 137 (62%) |
 | Share of the regions that fight, average | – | 11% | 15% | 6% |
@@ -870,7 +870,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 
 - Other versions (2 games each): start below −40 with 100 a unit: 286 uprisings, 24% won; below −50: 101, 25%; −30 with 10 a unit: 339, 69% won, 100 countries left.
 - With alliances and vassals (`blocks`, before / now): countries left after 50 / 100 turns 63 / 44 → 79 / 62, small countries left 11 → 20 (of 70), largest country 25 → 23%, empty years 4.9 → 4.8%, lead changes 29 → 28, small countries in the top 10 4.2 → 5.7, world GDP 13,106 → 14,159 billion; 439 uprisings, 79 won.
-- Recommended: start below −40 and 20 fighters a unit. Then an uprising is rarer but dangerous, and a conqueror with a happiness of 0 or more never has one, so good government is a real choice.
+- A conqueror with a happiness of 0 or more never has an uprising, so good government is a real choice.
 
 Notes for later (owner, 25 December 2026):
 - **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
