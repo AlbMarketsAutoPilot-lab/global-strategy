@@ -361,7 +361,7 @@ Acceptance test (Part XIII): no starting military; every action has a measurable
 | 9c | Allies support an attack (added by the owner, 25 December 2026) | 22, 23, 48, 49 | — | high | Done |
 | 10 | Vassals 1: start, end, 25% fee, protection, relation of at least 50 | 20, 25, 26 | fee | high | Done |
 | 11 | Vassals 2: first right to surplus, protector's sanctions, one-way reports | 24, 26, 49 | — | medium | Done |
-| 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | |
+| 12 | Uprisings; trial 3 | 28, 29, 48 | start, fighters, morale | high | Done |
 | 13 | Acceptance check, trial 4, `docs/phase12-summary.md` | Part XIII | — | medium | |
 
 One new session per step. Only the touched test files while working, the full suite once at the end of each step.
@@ -611,7 +611,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
   Conquest changes little, because these games have only one round of wars. How fast one country swallows others is trial 2, after step 7.
 
 **Step 7 (built):** `absorbed` conquests in `conquest.ts` (`dueLoan`, first in `conquestStage`), `loansAfter` in `conquest-terms.ts`, `loansOf` and `keyOf` in `loan-terms.ts`; no new setting and no new state field. Rules in sections 31 and 35.3. Owner, 24 December 2026:
-- ★ A loan keeps its key `<lender>|<borrower>` for ever: it names the two that made it. Only `lender` and `borrower` change. So always read these two, never the key; `checkLoans` compares them through `heirOf`. Step 12 (uprisings) must solve one case: a freed country could make a loan with the same key as an old one that still runs.
+- ★ A loan keeps its key `<lender>|<borrower>` for ever: it names the two that made it. Only `lender` and `borrower` change. So always read these two, never the key; `checkLoans` compares them through `heirOf`. Since step 12 a freed country's old loans get a key with the turn at the end.
 - `openLoanOf` gives the oldest loan, `loansOf` all of them, the oldest first (turn of the offer). A loan calculation names its loan with `loan: <key>` when the country has several.
 - ★ The oldest loan is paid first and in full, then the next; early repayments too. ★ Until all are repaid the country neither borrows nor lends.
 - ★ A debt taken over starts with 0 missed instalments; a borrower whose lender is conquered keeps its count. ★ Offers and loans not paid out yet lapse.
@@ -839,6 +839,39 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - The middle vassal loses about 0.5% of its income by the half price (1% with resale). Exporters of raw materials lose much more: Australia 33 to 41%, with resale also Chile 37 to 51% and Kazakhstan and the Gulf States about 20%, on top of the fee. They can end the vassalage in any year.
 - Recommended: keep half the price and no limit on resale. For Phase 13: the AI must count the half price before it becomes a vassal, not only the fee.
 
+**Step 12 (built):** `src/game/uprising-terms.ts` (sums; only type imports) and `uprisings.ts` (`uprisingOrderStage`, `garrisons`, `uprisingBattleStage`, `uprisingStage`, `setFree`); setting `war.uprising` (`startBelow` −30, `startTurns` 2, `fighterShare` 0.5, `fightersPerUnit` 100, `morale` 2, `startFront` 0.5, `longestYears` 5, `restTurns` 10, `relation` −50; `startBelow=-200` switches uprisings off). State: `state.uprisings` by region (`angry`, `fighters`, `front` = share held by the fighters, `years`, `rest`, `army`), removed when all are 0; value address `world.uprisings.<id>.<field>`. Rules in section 48. Owner, 31 December 2026:
+- Order in a turn: the split of the ground forces last in stage 2; the battles in stage 6 right after those of the wars; victories, defeats and new uprisings in stage 9 after the relations and before the conquests. The first battle is a year after the start.
+- ★ Every region can rise, after a war or a debt, several at once; the rest of 10 turns counts per region. ★ Fighters are counted once. ★ The split follows the enemies' strength (first digit), or `uprisings` in `TestOrders`; units sent there are missing at the fronts (`awayShare` in `unitsAt`). ★ No home bonus, plan, supplies, weariness, helpers or bombs.
+- The fighters' work is lost like a strike (`fightingShare` in `atWork`, input `uprising` of `production`). The share of a region falls by its dead.
+- ★ When the conqueror is conquered, its uprisings end and the 2 years start again.
+- `setFree` (rule `freedom`, subject = the old conqueror): `newCountry` in `world-turn1.ts` gives an empty country, everything it gets goes through one calculation, and it stands in its old place in `state.countries`. **So a country can now come back: never keep a list or map of countries over several turns.** A person who played it has still lost.
+- **Loans:** a running loan whose key names the freed country gets the key `<lender>|<borrower>|<turn>` and stays with the conqueror; so keys can have three parts.
+- Public: in which regions people fight (`publicData.uprisings`); the numbers only in the own yearly report (`uprisings`) and on the page. The page has no field for the split yet, only the engine; the Minister of Defence says nothing about uprisings yet.
+- The four known games: with the plan, without orders and with loans exactly as after step 11 with `war.uprising` and `state.uprisings` taken out; with disasters too when uprisings are switched off, otherwise its absorbed countries rise. Now the fingerprints are 897bdab3b88a9965 with the plan, 48f8a606dc2053fc without orders, 07fd8aaa90f32893 with loans, 123be3dee7d6f8d1 with disasters. Compare step 13 with these.
+- Tests: `tests/uprisings.test.ts` (each rule by hand; 26 turns with many conquests against a separate model), `tests/same-game.test.ts` (random orders). Older games with their own models switch uprisings off (`tests/calm.ts`). 53 rules broken on purpose were all caught, two of them only after a new test.
+- Found by the long game: soldiers who fell in an uprising were taken only from the conqueror's own people, so a tiny conqueror of a huge country could end with fewer than none.
+
+**Trial 3 (no value changed; the decision is open): as agreed, uprisings start too often and are too weak, but they already slow down conquest.** The usual games stay the same. Constant wars (`rounds`, 100 turns, average of 6 games):
+
+| | Before | Now (−30, 100 fighters a unit) | −30, 20 a unit | −40, 20 a unit |
+|---|---|---|---|---|
+| Uprisings / won | – | 491 / 74 (15%) | 368 / 195 (53%) | 221 / 137 (62%) |
+| Share of the regions that fight, average | – | 11% | 15% | 6% |
+| Killed in uprisings, million | – | 325 | 319 | 223 |
+| Conquered countries in the whole game | 103 | 159 | 249 | 208 |
+| Countries left after 50 / 100 turns | 59 / 37 | 75 / 55 | 101 / 86 | 86 / 69 |
+| Largest country, average / worst game | 26 / 31% | 24 / 28% | 19 / 22% | 22 / 25% |
+| Most regions of one country | 17 | 12 | 8 | 10 |
+| Revolts, of them conquerors | 58, 46 | 87, 62 | 84, 47 | 112, 73 |
+| Empty years (boredom) | 4.7% | 4.0% | 3.3% | 3.8% |
+| Lead changes / different leaders (excitement) | 56 / 22 | 53 / 21 | 47 / 20 | 52 / 22 |
+| Small countries in the top 10 (fairness) | 2.3 | 4.7 | 4.8 | 5.2 |
+| World GDP, billion | 13,431 | 13,731 | 15,407 | 14,729 |
+
+- Other versions (2 games each): start below −40 with 100 a unit: 286 uprisings, 24% won; below −50: 101, 25%; −30 with 10 a unit: 339, 69% won, 100 countries left.
+- With alliances and vassals (`blocks`, before / now): countries left after 50 / 100 turns 63 / 44 → 79 / 62, small countries left 11 → 20 (of 70), largest country 25 → 23%, empty years 4.9 → 4.8%, lead changes 29 → 28, small countries in the top 10 4.2 → 5.7, world GDP 13,106 → 14,159 billion; 439 uprisings, 79 won.
+- Recommended: start below −40 and 20 fighters a unit. Then an uprising is rarer but dangerous, and a conqueror with a happiness of 0 or more never has one, so good government is a real choice.
+
 Notes for later (owner, 25 December 2026):
 - **Culture phase:** the loser of a war (step 9b) also loses a percentage of its culture for 10 years (the number is open).
 - **Phase 13, AI:** it never starts a fake war (a war declared only to protect a friend from others), and normally does not attack a country that another one attacked first.
@@ -932,7 +965,7 @@ Right after the first version of the AI (Phase 13) and before the real interface
 
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 12 (section 6l).
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12, step 13 (section 6l).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.
