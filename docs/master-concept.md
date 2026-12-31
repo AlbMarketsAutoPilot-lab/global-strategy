@@ -600,7 +600,7 @@ A country never gives its resources away; export always means a sale. Every coun
 - The vassalage goes on when the two stop being neighbours or the vassal's army becomes the larger one.
 - Until the AI exists, a country without its own orders says yes as the protector; as the vassal only if another neighbour has at least twice its GDP. It never proposes and never ends one.
 
-### 26. Vassals: what each side gets — Agreed (fee, war and protection built on 25 December 2026; the rest of the table follows)
+### 26. Vassals: what each side gets — Agreed (built on 25 and 31 December 2026, except the victory)
 
 | | Vassal | Protector |
 | --- | --- | --- |
@@ -614,6 +614,15 @@ A country never gives its resources away; export always means a sale. Every coun
 The loan and then a tribute come before the fee. If the rest of a vassal's budget is not enough for the full 25%, it pays nothing, keeps its money, and the protection ends at once, without a warning. The fee is 25% of the vassal's national income of that year, paid from the year after the start on, and it counts in the protector's next national income, like interest. A vassal sets its own taxes, like every country.
 
 **War (25 December 2026):** the protector helps by the same rules as a military ally (section 48, helpers). If its own military ally attacks its vassal, that alliance ends at once and the protector defends the vassal. If the protector is attacked, the vassal does not have to help. The protector can **ask** a vassal to attack together with it (section 48, "Allies in an attack"): it leads, and the vassal only sends units. The vassal may say no, and nothing happens to the protection; the protector can also attack without asking. If a military ally must be asked, it is asked, and no vassal.
+
+**First right to the surplus (31 December 2026):**
+- Half the world price and no transport cost hold for everything the protector buys from its vassal: its own orders, the food of its people, and the automatic purchases of science, the army and civil satellites. Only a deal at an own price between the two keeps the agreed price, also without transport.
+- The protector comes before the vassal's trade ally and before the vassal's deals with others. Only the automatic purchases of science and the army, of all countries, come earlier; among these the protector is served first as well.
+- With several vassals it takes from each in proportion to its surplus: 70 ordered, one has 80 and the other 60, so 40 and 30.
+- It may sell again what it bought, as every country may, in the next year.
+- The vassal's GDP and income count the half price it really got; the relation counts the full world price.
+
+**The protector's sanctions (31 December 2026):** all trade between the vassal and the sanctioned country stops, in both directions: deals pause, a trade agreement and shared satellite images end. Alliances, loans and diplomacy go on. It does not pass on further, and a war of the protector alone stops nothing for the vassal; the protector can sanction its enemy as well.
 
 ### 27. Ways to conquer a country — Agreed (war is built; debt follows)
 
@@ -1298,7 +1307,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 Countries with a No spying alliance do not spy on each other (section 22).
 
-**Vassals share intelligence one way — Agreed on 23 December 2026 (built in the military phase).** The protector sees its vassal's full data and all reports of the vassal's spies; the vassal gets nothing back. Only information is shared, never money, spying power or counter-spying, and the protector cannot buy actions with the vassal's success. The protector does not get reports on a country with which it has a No spying alliance itself. The sharing ends with the vassalage.
+**Vassals share intelligence one way — Agreed on 23 December 2026 (built on 31 December 2026).** The protector sees its vassal's full data and all reports of the vassal's spies; the vassal gets nothing back. Only information is shared, never money, spying power or counter-spying, and the protector cannot buy actions with the vassal's success. The protector does not get reports on a country with which it has a No spying alliance itself. The sharing ends with the vassalage. The protector sees a report as long as the vassal does, this year and the next, and loses all of them at once when the vassalage ends; if both have a report on a country, the newest counts. If the vassal's spies have success against the protector itself, the protector finds out by the same way, without a penalty. It does not see through the vassal's satellites.
 
 Example, diplomacy: A spends 0.5 million on B (B's budget 100 million) for a diplomacy score of 20; trade 5% of the smaller GDP gives 15; A's culture at 60% of the world's highest gives 12. Target 47; R moves from 10 to 17.4 next turn.
 
