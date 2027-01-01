@@ -371,7 +371,7 @@ Rules (the war itself is in section 48 and not repeated here):
 - **War:** ★ none before turn 11; ★ first battle one turn after the declaration. ★ A caught spy still costs 10 in a war. ★ Without its own orders a country never declares war, chooses strong defence and accepts every peace. Trade stops as with a sanction (reuse `blocked`).
 - **Payment order:** loan, tribute, vassal fee, upkeep. ★ Tribute and fees received count in the next national income, like interest.
 - **Conquest:** ★ everything is merged into the winner; only a small record stays (territory, share of the people). ★ One place for every conquest: the end of the turn, absorptions first. ★ The winner keeps its own science levels. Alliances, agreements, deals, sanctions, missions, reports and wars of the loser end; its vassals are free. ★ A winner can have several debts, also two to the same lender and to countries that are not neighbours; debts between winner and loser are gone; what others owed the loser, they owe the winner.
-- **Military alliance:** ★ the ally that is behind in a military science gets +50% research points there until it catches up; no free levels. ★ The duty to defend cannot be refused and lasts until that war ends, even if the alliance ends. ★ A helper needs no border with the attacker; without forces it does not fight and cannot be conquered in this war. ★ An ally that attacks another ally or vassal of yours loses its alliance with you, and you defend the victim.
+- **Military alliance:** ★ the ally that is behind in a military science gets +50% research points there until it catches up; no free levels. ★ The duty to defend cannot be refused and lasts until that war ends, even if the alliance ends. ★ A helper needs no border with the attacker; without forces it does not fight and cannot be conquered in this war. ★ An ally that attacks another ally of yours loses its alliance with you, except a Military alliance, which stays (since step 9c); one that attacks your vassal always loses it. You defend the victim.
 - **Vassals:** ★ "stronger" = greater military strength, checked only at the start. ★ No start during a war; a Military alliance ends when a country becomes a vassal. ★ The protector buys before a trade ally. ★ Alliances and vassalages go on when the two stop being neighbours; renewing an alliance needs a border. One-way reports are read in `knowledge.ts`, nothing is stored twice.
 - **Uprisings:** ★ only ground forces fight; old debts stay with the conqueror; the freed country gets the conqueror's science levels.
 
@@ -670,7 +670,7 @@ Measured before the plan: of 491 neighbour pairs 107 have at least 10 times the 
 - `frontsOf(state, id)` gives all fronts of a country with `side` 0 attacker, 1 attacked, 2 helper. The `key` of a front is the enemy's id, for a helper `<attacker>|<defender>`. Never look for "the" war of a country; use `inWar`, `atWar`, `enemiesOf`, `lostShare`, `hasFallen`, `ownWavesLost`.
 - Order of a turn: `callAlly` right after each declaration (stage 6, before the alliances are renewed), so an alliance that ends this turn still counts. ★ An older peace or tribute with the attacker ends. ★ The help goes on when the alliance ends; it stops with the war, when the helper's army gives up, when the attacked country uses bombs first, or when one of the three is conquered. ★ The attacker and the helper then have 10 turns without war.
 - ★ Added while building: two that fight side by side cannot declare war on each other, also when their alliance is over.
-- ★ An ally that attacks another ally of mine loses its alliance with me, whatever the types.
+- ★ An ally that attacks another ally of mine loses its alliance with me (since step 9c a Military alliance stays).
 - Split (`armySplit`): ★ by the enemies' armies in round numbers, or `fronts.<key>.army` of the order; ★ a helper without a war of its own sends at least half. Ships go to sea fronts only. A plan per front: `fronts.<key>.plan`; a helper crosses only with `fronts.<key>.attack`, and only where the attacked country attacks. ★ No home bonus for helpers. With several enemies `bombs` and `spaceAttack` must name the target.
 - ★ The lost shares of all fronts are added (output, capital, last stand). ★ Bombing at most 10% a year from all together. ★ Weariness at most one year a year.
 - Conquest (`nextFallen`): ★ who lost more falls first, if equal the one that declared the war; ★ the enemy with most of it gets it, if equal the older war; never the helper.
@@ -974,9 +974,37 @@ Right after the first version of the AI (Phase 13) and before the real interface
 - **Second trial (same copy and method): half the happiness effect (10 × the change in output: Iceland +5, India −3), at most 3% immigrants a year (the rest stay home), and 5 happiness points less for that year for each percent above 1%.** Normal play against today's rules: lead changes 19 and 15 (4 and 4), leaders 12 and 8 (2), small countries in the top 10 7 and 6 (3 to 4), good play gains 36 to 49 places (31 to 38), world GDP −5 to −7%, 69 to 72 countries above +20 happiness (12), no revolts, India first in both games. Most of the higher happiness comes from the higher income per person in small countries (47 to 53 above +20 without any direct effect).
 - Borders, mixed systems and taxes, 35 small countries with open doors, at most 1% a year, or closed; the 16 cases that took in 5% or more in 40 turns: best place with open / limited / closed borders 9 / 2 / 5, happiest 3 / 3 / 10, richest per person 4 / 4 / 8. Open gives 4 to 7 better places on average and more total GDP; the differences in happiness are very small. "Limited" is rarely best. A strain that fades by half each year instead of ending after one year changes little.
 
+## 6n. Phase 12b — Changes before the AI, and the order of work (approved by the owner, 1 January 2027)
+
+Order: 12b (below) → 12c culture → 13 AI → 13b fun check (section 6m) → 14 victory → 15 interface. One new session per step; each step starts with a short plan for the owner and no code before the OK. The rules stand in the concept, marked "not built yet"; remove the mark and the old rule when a step is built.
+
+| Step | Task | Concept | Effort | Status |
+|---|---|---|---|---|
+| 1 | Decisions and old text in the documents, no code | — | low | Done |
+| 2 | Submarines instead of battleships, cruise missiles on destroyers, drones on land, at sea and in the sky; trial | 48, 53, 11 | high | |
+| 3 | Several wars declared by one country, a year of weariness more for each further one; trial with 1, 2 and unlimited | 48 | high | |
+| 4 | Trade agreements: no cheaper transport, +5 relation, first choice of scarce metals | 17, 49 | medium | |
+| 5 | Phosphate and gold | 53, 4.2, 6 | high | |
+
+**Step 2, what the trial must show:** no force wins alone; submarines protect coasts but landings stay possible with enough money; few drones are almost useless, very many useful, always far below missiles; the results to keep of section 6l. To ask the owner: whether destroyers can hit submarines weakly (recommended, otherwise only submarines stop them); whether drones also hit bombers. Battleships had: price 200,000, 6 soldiers, strength at sea 1, guns like bombers until the first wave has fallen.
+
+**Step 3:** `war.ownWars` is 1 now. An older trial with 3 linked up to 57 countries, but then several could attack one target. Watch how many small countries survive. One Military ally that joins several attacks of its partner sends half of its army for all of them together (to approve in the step). The defeat (10 points) still does not add up.
+
+**Step 4:** setting `tradeAgreements.transportShare`. The Trade alliance keeps its free transport. +5 alone cannot keep an agreement alive, because it ends below 10.
+
+**Step 5:** checked on 1 January 2027: all 24 phosphate and 13 gold producers of the USGS 2026 file are on our map (Israel and Syria are both in `levant`); for gold use table 8 of https://pubs.usgs.gov/myb/vol1/2022/myb1-2022-gold.pdf (kilograms, 2022, about 90 producers) and show doubtful values to the owner. All known games change here; measure before and after. `stockCarryOver` is 0 for all resources now; gold needs its own rule, and demand for it, or its price stays at the minimum.
+
+**Phase 12c, culture (plan to be proposed in its first session; concept 51, 52, 46):** 1 department, points, effects on relations, happiness, tourism, morale; 2 wonders, great people, golden and dark ages; 3 branches and popularity abroad; 4 language; 5 influence, slow assimilation, stronger uprisings; 6 culture lost after a lost war or a first atomic bomb; 7 referendum; 8 elections, then cultural revolts; 9 acceptance check and trials. Steps 7 and 8 only if 1 to 6 measure well, because countries can disappear there without a war. After it, measure again how many pairs reach a relation of 50; only then, if too few small countries find allies, try an easier rule that is the same for all (for example 35 if a neighbour has twice the GDP).
+
+**Phase 13, AI:** draft plan in `docs/phase13-plan.md`, not approved as a whole; update it after 12c. Decided: no second conquest within 10 turns for any model; weaker theft and the limits of contact are built there; loans in a war need no new rule, only a new measurement.
+
+**Phase 14, victory:** the changes of section 54 (500 turns, two thirds of the countries left, 30% of world GDP for any country, one score with six parts). Test GDP per person of 2 times the world average for 10 years.
+
+**Phase 15:** one general counselor from turn 1, special ministers from stage 3.
+
 ## 6-next. Phase 8b — Test page (approved plan, 22 December 2026): done
 
-A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 13, the AI (Part XIII; what it must decide is in `docs/phase12-summary.md`); no plan is approved yet.
+A simple page on GitHub Pages with the map, a "next turn" button and each country's numbers; not the real interface (Phase 15), not announced. Details and measurements: `docs/phase8b-summary.md`. Next: Phase 12b (section 6n).
 
 What later sessions must know:
 - The test plan is now `src/dev/dev-plan.ts` (`tests/dev-plan.ts` in the tables above); `src/dev/planned-turn.ts` plays a game with it. `src/game` never imports `src/dev`.

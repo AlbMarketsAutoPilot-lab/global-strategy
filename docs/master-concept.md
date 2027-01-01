@@ -48,7 +48,7 @@ Geography can make things possible or cheaper (a coastline allows maritime acces
 
 **Geography costs — Agreed (values to test).** Geography never gives a direct production bonus; it changes only costs and what is possible.
 
-1. **Trade transport cost**, added to the price of what is bought: 2% + 0.001% per km between area centres. Neighbours pay a flat 2%. Landlocked countries pay +5% on trade with non-neighbours. Transport and logistics and Space and satellites research lower it.
+1. **Trade transport cost**, added to the price of what is bought: 2% + 0.001% per km between area centres. Neighbours pay a flat 2%. Landlocked countries pay +5% on trade with non-neighbours. Transport and logistics and Civil satellites research lower it.
 2. **Infrastructure cost multiplier** = 0.75 + 0.25 × (area per person ÷ world average area per person), between 0.75 and 2.
 3. **Coast** makes possible the fish resource, the sea war domain, and trade without transit cost.
 4. **Neighbours** come from the map. Coastal areas whose nearest coasts are within **800 km** across sea are sea neighbours, so islands have neighbours (owner, 17 December 2026: measured coast to coast, not centre to centre; France and the Netherlands count only their European coasts; New Zealand–Australia added by hand; Georgia–Iran, Georgia–Kazakhstan, Jordan–Turkey, Kazakhstan–Turkey and Greece–Russia dropped because land lies between the coasts). Trade distances stay between area centres. List: `docs/sea140.md`.
@@ -311,7 +311,7 @@ Employed workers = the smaller of workforce and available jobs (jobs come from t
 | Skilled | All of the above, administration, teachers for the skilled course | ×2 |
 | Expert | Everything, including scientists, engineers, teachers for the expert course | ×3 |
 
-A higher level can fill a lower job, but its extra productivity is wasted. Every country starts with 89% unskilled, 10% skilled and 1% expert workers, so that education has teachers from turn 1.
+A higher level can fill a lower job and keeps its productivity: skilled ×2 and expert ×3 count in every sector. Every country starts with 89% unskilled, 10% skilled and 1% expert workers, so that education has teachers from turn 1.
 
 | Course | Students | Length | Cost per student per turn | Teachers |
 | --- | --- | --- | --- | --- |
@@ -333,7 +333,7 @@ Personnel of the forces is set in the budget rules (section 11); automation is s
 
 ### 9. Budget allocation
 
-The player splits the national budget between departments (economy, education, science, infrastructure, defense, culture, diplomacy, other), then splits each department's budget between its branches. Branch percentages apply to the department's budget, not to the national budget. Example: 30% to science, then science divided between AI, medicine, robotics, energy, aerospace, materials and computing.
+The player splits the national budget between the departments of section 11 (economy, education, science, infrastructure, health, defense, culture, diplomacy, spying), then splits each department's budget between its branches. Branch percentages apply to the department's budget, not to the national budget. Example: 30% to science, then science divided between AI, medicine, robotics, energy, aerospace, materials and computing.
 
 ### 10. Money is not capability
 
@@ -347,7 +347,7 @@ The engine keeps these values separate: GDP, government revenue, tax revenue, av
 
 | Step | What happens |
 | --- | --- |
-| 1. Income | National budget = tax rate × last turn's GDP + interest received on loans + vassal fees received + tribute received |
+| 1. Income | National budget = tax rate × last turn's GDP + interest received on loans + vassal fees received + tribute received + last turn's resource sales and tourist fees |
 | 2. Loan instalment, automatic | Always first, before everything else |
 | 3. Other fixed payments, automatic, in this order | Tribute paid, vassal fee (25% of the national budget, section 26), military upkeep |
 | 4. Available money | National budget − fixed payments + reserve + any new loan received |
@@ -384,9 +384,9 @@ Allocations change once per turn; cutting a department is allowed, and its formu
 
 | Military cost | Value |
 | --- | --- |
-| One unit of power | 100 × A = 100,000 money units, drones and air defence 50,000 |
+| One unit of power | 100 × A = 100,000 money units; drones and air defence 50,000; the largest ships 200,000 (section 48) |
 | Upkeep | 10% of the price per turn, automatic; what cannot be paid is disbanded |
-| Personnel | 10 workers per unit of ground forces, 3 of the others, from the workforce |
+| Personnel | 10 workers per unit of ground forces, 6 per carrier (and battleship, until it is replaced), 3 of the others, from the workforce |
 
 Example, a protected vassal: national budget 1,032 million (tax 1,022 + interest received 10); loan instalment −15; vassal fee 25% = −258; reserve +20; available 779 million; 701 million effective at 90% efficiency.
 
@@ -482,9 +482,9 @@ Science starts at 0. There is no technology tree and players never choose a tech
 
 | Branch | Sub-branches |
 | --- | --- |
-| Military (4) | Land, Sea, Air, Space |
+| Military (4) | Land, Sea, Air, Military space |
 | Economy (6) | Agriculture, Mining, Energy, Industry, Manufacturing, Services |
-| Technology (8) | Robotics, Semiconductors, Artificial intelligence, Computing and networks, Materials science, Renewable energy, Space and satellites, Transport and logistics |
+| Technology (8) | Robotics, Semiconductors, Artificial intelligence, Computing and networks, Materials science, Renewable energy, Civil satellites, Transport and logistics |
 | Health (5) | Medicine, Public health, Biotechnology, Longevity, Wellbeing |
 
 Effects of each sub-branch are in section 47.
@@ -493,7 +493,7 @@ A technology is a permission to build something, not the thing itself. Using a s
 
 ### 15. Military
 
-Military power starts at 0 and is built from money, personnel, training, technology, equipment, industry and logistics. The player is the head of state, not the general: nobody moves single units. The defence budget builds **five forces** (ground forces, bombers, drones, air defence, navy), each held as a power value (section 48).
+Military power starts at 0 and is built from money, personnel, training, technology, equipment, industry and logistics. The player is the head of state, not the general: nobody moves single units. The defence budget builds **seven forces** (ground forces, bombers, drones, air defence and three kinds of ships), each held as a power value (section 48).
 
 The player's part in a war is what was built before it, one war plan a year, and spying on the enemy's plan. The war is seen on the map: the enemy country is lost wave by wave, and the last wave is its capital. Winning a battle does not mean holding the territory: a wave is only taken with enough ground forces.
 
@@ -512,6 +512,14 @@ Imports, exports, resources, manufactured goods, trade agreements, international
 - **Standing orders:** a trade can repeat every turn until cancelled.
 - The buyer pays transport. Unsold surplus is not stored: mines simply produce less.
 - **Trade alliances and vassals** have a first right to surplus (sections 22 and 26).
+
+**Deals and trade agreements.** A country without its own orders refuses deals below a relation of −20. A trade agreement needs a relation of 20 and the consent of both; it ends below 10 or when either side cancels it.
+
+**What a trade agreement gives — Agreed (1 January 2027, not built yet; today it halves the transport cost instead).**
+
+- It no longer changes the transport cost, because the distance stays the same. Only the Trade alliance removes it (section 22).
+- +5 in the relation target of the two while it lasts (section 49), so it is a step towards an alliance.
+- First choice of scarce metals (iron ore, copper, bauxite, rare earths, lithium): agreement partners buy after protectors and trade allies and before the world market, at the world price.
 
 **Sanctions — Agreed (23 December 2026).** Every country decides for itself to sanction another country. While a sanction lasts there is no trade at all between the two, and relations take −50, the same as war; two sanctions both ways count once. The country that imposed it can lift it at any time. All other countries are unaffected, except the vassals of the country that imposed it, which stop trading with the sanctioned country too (section 26). Allies must end their alliance before one sanctions the other. Only for atomic bombs the world sanctions a country automatically (section 48).
 
@@ -536,7 +544,7 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | Loan | The borrower pays it back before anything else; after 3 missed instalments in a row the lender absorbs it (Part VIII) |
 | Conquest | The country becomes part of the winner; only its memory stays, for a possible uprising |
 
-**No link ever joins countries in their decisions — Agreed.** Taxes, budget, workforce, science, trade, sanctions, diplomacy, spying and war stay with each single country. There is no leader, no common budget, no contribution and no shared colour on the map. The only limits are the vassal's: it cannot declare war, and it does not trade with a country its protector sanctions (section 26).
+**No link ever joins countries in their decisions — Agreed.** Taxes, budget, workforce, science, trade, sanctions, diplomacy, spying and war stay with each single country. There is no leader, no common budget, no contribution and no shared colour on the map. The choice is made when the link is signed: whoever signs a Military alliance has accepted the duty to defend, and whoever says yes to a common attack fights to its end; after that an ally has no separate say in the war plan or the peace (section 48). The only other limits are the vassal's: it cannot declare war, and it does not trade with a country its protector sanctions (section 26).
 
 ### 21. Alliances: the rules — Agreed
 
@@ -556,7 +564,7 @@ Decided by the owner on 23 December 2026. It replaces the old alliances with a l
 | Research | +10% research points | Phase 9 |
 | Trade | No transport cost between the two; each can buy the other's surplus, food included, after agreed deals and before the world market; +10% output of the trade sector and its demand limit (to test) | Phase 9 |
 | No spying | Neither spies on the other; missions already running stop at once, their money stays in the reserve, and they do not start again when the alliance ends; +10% counter-spying, each on its own money (to test) | Phase 11 |
-| Military | The ally that is behind in Land, Sea, Air or Space gets +50% on the points it spends there itself, until it has caught up (to test); and each defends the other when it is attacked (section 23); before one attacks somebody, it asks the other to join (section 48) | Phase 12 |
+| Military | The ally that is behind in Land, Sea, Air or Military space gets +50% on the points it spends there itself, until it has caught up (to test); and each defends the other when it is attacked (section 23); before one attacks somebody, it asks the other to join (section 48) | Phase 12 |
 
 Research: the 10% is added to the research speed of the system and of artificial intelligence; the top speed stays and no more metals are needed. Trade: neighbours pay only 2% transport, so without the sector bonus the alliance would hardly be worth having (23 December 2026). Military: each of the four sciences counts by itself; the top speed stays, no level is given away, and the extra points never go to another science (25 December 2026).
 
@@ -790,7 +798,7 @@ The AI weighs available money, workforce, resources, existing capabilities, cost
 | Protect a vassal (proposal) | If the fee, the first right to its surplus and its value for the Diplomacy victory outweigh the risk of war |
 | Diplomacy money | To neighbours and trade partners, by their trade value and the chance of an alliance |
 | Spying | Only on threatening neighbours or war targets, when estimated spying power beats estimated counter-spying |
-| Declare war | Only if its system allows it; own strength at least 1.5× the target's with a spy report, 2× without; count the target's allies and protector; no second conquest within 10 turns unless a Military model |
+| Declare war | Only if its system allows it; own strength at least 1.5× the target's with a spy report, 2× without; count the target's allies and protector; no second conquest within 10 turns, for every model (owner, 1 January 2027) |
 | Ask for peace | Forces below 30% of the war's start and the enemy stronger |
 | Accept peace | If the war would cost more than the tribute brings |
 
@@ -817,12 +825,12 @@ Conquest is not required. Proposed rankings: economic power, science, military, 
 1. National report: population, happiness, economy, resources, workforce, debt, capabilities.
 2. Taxes and budget allocation to departments and branches.
 3. Workforce allocation.
-4. National development: production, consumption, investment, research, infrastructure, population, happiness.
+4. National development: production, consumption, investment, research, infrastructure, population.
 5. Empty. Absorption after 3 missed instalments in a row happens at the end of the turn, like every conquest (from the military phase). The instalments themselves are paid in stage 2, before the departments share out the money (section 11).
 6. International actions: diplomacy, trade, loans, intelligence, alliances, sanctions, permitted military actions.
 7. AI decisions.
 8. World simulation: trade, diplomacy, military interactions.
-9. Annual results, explaining why each significant change happened.
+9. Annual results: GDP, new prices, happiness, relations and conquests, explaining why each significant change happened.
 
 The exact order may change to avoid calculation dependencies and unfair timing.
 
@@ -853,7 +861,7 @@ The game starts in a neutral present day, shown as Year 1: modern technology, eq
 | --- | --- | --- |
 | Left, the big map (as in KAJ) | Own country and neighbours, with their capitals. Changes as borders change. In a war: the waves (section 48) and one army marker per side at the front line, which moves when the turn ends; the marker shows Land, Air, Sea and Space, of an attacking army only the forces at the front; the enemy's numbers only with a spy report. | Click a neighbour: alliance, trade, loan, spying, war. Click the enemy: this year's war plan. Only neighbours can be attacked. |
 | Top right, the world map | Whole world, without capitals; can go full screen | Contact and trade with any country, from stage 3 |
-| Bottom right, the capital | A view of the capital with the palace and a building for each ministry | Click a building: its data and decisions. Palace: budget, taxes, system of government; Defence: the five forces; the others: their departments |
+| Bottom right, the capital | A view of the capital with the palace and a building for each ministry | Click a building: its data and decisions. Palace: budget, taxes, system of government; Defence: the seven forces; the others: their departments |
 
 The view of the capital is a menu: the player places no buildings (section 3). On a phone one part is shown at a time.
 
@@ -869,21 +877,23 @@ The view of the capital is a menu: the player places no buildings (section 3). O
 
 | Stage | Budget per person | Unlocks |
 | --- | --- | --- |
-| 1. Kingdom (start) | \~100 | Taxes; budget for Economy, Education (skilled course), Health, Defense, Diplomacy and Spying; workforce; trade and contact with immediate neighbours only (land or sea); war with neighbours; alliances and vassalage |
-| 2 | 200 | Science research, culture and generic wonders, loans; trade and contact with every country on the same continent |
-| 3 | 400 | Ministries and ministers' reports, graphs and data; trade and contact with any country in the world |
+| 1. Kingdom (start) | \~100 | Taxes; budget for Economy, Education (skilled course), Health, Defense, Diplomacy and Spying; workforce; the world market; contact and deals with immediate neighbours only (land or sea); war with neighbours; alliances and vassalage |
+| 2 | 200 | Science research, culture and generic wonders, loans; contact and deals with every country on the same continent |
+| 3 | 400 | Ministries and ministers' reports, graphs and data; contact and deals with any country in the world |
 | 4 | 800 | Expert education course, spy actions, advanced system-of-government rules |
 | 5 | 1,600 | World Wonder and "Discovery of eternal life" (each also keeps its own conditions) |
 
-Once unlocked, always unlocked. The same thresholds apply to the AI. With 3–5% growth, stage 3 comes around turn 35, stage 4 around turn 55 and stage 5 around turn 75.
+Once unlocked, always unlocked. The same thresholds apply to the AI. Exception: one general counselor advises on everything from turn 1; the special ministers come with stage 3 (section 45). With 3–5% growth, stage 3 comes around turn 35, stage 4 around turn 55 and stage 5 around turn 75.
 
-**Reach of contact by stage — Agreed (owner, 17 December 2026).** In stage 1 the map is greyed out and a player can communicate only with its immediate neighbours, land or sea (as KAJ's walking moves). In stage 2 a player can communicate with every country on the same continent (continents split as in KAJ). Only in stage 3 can a player communicate with any country in the world, for trade and everything else.
+**Reach of contact by stage — Agreed (owner, 17 December 2026).** In stage 1 the map is greyed out and a player can communicate only with its immediate neighbours, land or sea (as KAJ's walking moves). In stage 2 a player can communicate with every country on the same continent (continents split as in KAJ). Only in stage 3 can a player communicate with any country in the world.
+
+**What the reach limits (changed by the owner, 1 January 2027, not built yet).** It is a real rule of the game, the same for the player and the AI, and it limits only direct actions: deals, trade agreements, diplomacy money, spying. The world market stays open to everybody from turn 1 ("merchants bring goods from far away"), because most trade is food. To be tested with the AI.
 
 **Data and graphs.** Every turn is recorded (needed anyway for explainable results), so players get Capitalism Lab-style graphs and tables to manage by data.
 
 ### 45. Ministers
 
-Each country has a minister per ministry (science, military, culture and others) who reports and recommends, which also serves as a guide. The reports also give advice on alliances and vassalage. Recommendations are probability-based. The AI uses the same recommendation math.
+Each country has a minister per ministry (science, military, culture and others) who reports and recommends, which also serves as a guide. Until stage 3 one general counselor does this for all areas, crises and wars included (owner, 1 January 2027); then the special ministers take over (section 44). The reports also give advice on alliances and vassalage. Recommendations are probability-based. The AI uses the same recommendation math.
 
 **Popups only in a crisis (owner, 24 December 2026).** Normal reports never open a popup: the player reads them by clicking a ministry in the capital, at the bottom right (section 44). Only a crisis opens one. Then the minister or counsellor (the title depends on the system of government) says what is wrong and suggests solutions; the player decides. The AI uses the same calculation. In AI Technocracy the suggestions are applied automatically.
 
@@ -924,10 +934,10 @@ At the start every player either picks a premade system or builds **My own syste
 | Single-Party State | Premade rules |
 | Military Rule | Premade rules |
 | Autocracy | Premade rules |
-| AI Technocracy | Rules to be decided |
+| AI Technocracy | Premade rules |
 | My own system | Player picks every rule; can change any rule at any time |
 
-Systems use generic names; no real country is named as an example. A premade system can be changed only after a revolt. The rule list for each system is open.
+Systems use generic names; no real country is named as an example. A premade system can be changed only after a revolt. Open: the range of each rule in My own system.
 
 **Rules of the premade systems — Agreed (values to test).** "My own system" sets each of the same eight rules within a range.
 
@@ -965,7 +975,7 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Sub-branch | Effect per level | Trade-off or use |
 | --- | --- | --- |
 | Land, Sea, Air | +10% strength of their forces (section 48) | Air counts for bombers, drones and air defence |
-| Military space (called Space elsewhere) | Missiles (level 3), military satellites (level 3, with Semiconductors 2), atomic bombs (level 8, with Air 8); a higher level wins in space | It has no force of its own |
+| Military space | Missiles (level 3), military satellites (level 3, with Semiconductors 2), atomic bombs (level 8, with Air 8); a higher level wins in space | It has no force of its own |
 | Agriculture, Mining, Energy, Industry, Manufacturing, Services | +10% output of that sector | — |
 | Robotics | +10% output per worker in mining, industry, manufacturing | Fewer jobs, possible unemployment |
 | Semiconductors | +10% manufacturing output, +3% air strength | Needs rare earths |
@@ -973,12 +983,12 @@ Research takes years. Many projects can run at once if the budget allows, but no
 | Computing and networks | +10% services, trade and finance output, +5% counter-spying | Helps service economies, not industry |
 | Materials science | Capital wear lowered by 0.2 points per level, wonders 3% cheaper | Slow but lasting |
 | Renewable energy | +10% energy output from lithium and capital, no oil, gas or coal needed | Frees countries without oil; needs lithium |
-| Civil satellites (called Space and satellites elsewhere) | +5% spying power, −3% transport cost per km; from level 3, with Semiconductors 2, civil satellites can be built (section 48), whose benefits are added to these effects | Expensive early levels |
-| Transport and logistics | −5% transport cost per km, +5% new military power per budget | Favours far-trading countries |
-| Medicine | −10% deaths in all age groups | Faster population growth |
-| Public health | −10% child deaths, +1.5 points to the services input of happiness | Happier, younger population |
+| Civil satellites | +5% spying power; transport cost per km ÷ (1 + 0.03 × level), added to Transport and logistics; from level 3, with Semiconductors 2, civil satellites can be built (section 48), whose benefits are added to these effects | Expensive early levels |
+| Transport and logistics | Transport cost per km ÷ (1 + 0.05 × level), +5% new military power per budget | Favours far-trading countries |
+| Medicine | Fewer deaths in all age groups: ÷ (1 + 0.1 × level) | Faster population growth |
+| Public health | Fewer child deaths (added to Medicine in the same formula), +1.5 points to the services input of happiness | Happier, younger population |
 | Biotechnology | +10% food per farmland | For countries short of farmland |
-| Longevity | −10% elderly deaths; fewer people move from working age to elderly | More workers, more elderly |
+| Longevity | Fewer elderly deaths (added to Medicine in the same formula); fewer people move from working age to elderly | More workers, more elderly |
 | Wellbeing | +1 happiness point | Stability without more services spending |
 
 ```latex
@@ -993,7 +1003,7 @@ Research takes years. Many projects can run at once if the budget allows, but no
 \text{Cost}_n = 500 \times 1.3^{\,n-1} \qquad \text{Minimum time}_n = 2 + \lceil n/2 \rceil \text{ turns}
 ```
 
-**Land, Sea, Air and Space** get points only when the country's own order names them: without an order the points go equally to the 19 civil sub-branches, and points that the others cannot take never go to these four. They count for the 300 levels of the Science victory, and a country without a coast may research Sea (Agreed, 23 December 2026).
+**Land, Sea, Air and Military space** get points only when the country's own order names them: without an order the points go equally to the 19 civil sub-branches, and points that the others cannot take never go to these four. They count for the 300 levels of the Science victory, and a country without a coast may research Sea (Agreed, 23 December 2026).
 
 Points per turn can never exceed cost ÷ minimum time; anything above is wasted. This is the rule that research cannot be sped up.
 
@@ -1029,7 +1039,21 @@ Changed by the owner on 23 December 2026: seven forces (three of them ships), wa
 
 Ships need a coast.
 
-Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, a battleship or carrier 6, one of the others 3. Space level 3 opens missiles: bombers do 50% more damage for one year, for 20,000 per bomber.
+**Submarines instead of battleships, and a new role for drones — Agreed (owner, 1 January 2027, not built yet; the table above is the game as it is now).** Battleships are obsolete. There are still seven forces. The values come from a trial.
+
+| Force | Hits | Is hit by |
+| --- | --- | --- |
+| Submarines (sea only) | All ships, other submarines too | Submarines |
+| Destroyers | Ships at sea; with cruise missiles also ground forces near the coast | Submarines, drones, destroyers |
+| Carriers | Little; they bring ground forces and planes across the sea | Submarines, destroyers |
+| Drones (land, sea and sky) | Ground forces; at sea only destroyers, never submarines; in the sky other drones | Air defence, drones |
+
+- **Submarines cannot open the way for a landing.** They only sink ships, so they are a good defence for small coastal countries, by the same rule for all.
+- **Cruise missiles** of destroyers take the place of the guns of battleships: about half the effect of a bomber (to test), and only until the first wave has fallen.
+- **Drones are cheap to build and weak.** Few of them achieve almost nothing on land, at sea or in the sky; only very many together raise their success, and their damage stays far below that of missiles and cruise missiles. Each drone fights in one place a year; they are split by the enemy's forces or by order.
+- Open, decided with the trial: whether destroyers can hit submarines weakly (otherwise only submarines stop submarines), whether drones also hit bombers, and all prices.
+
+Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, a battleship or carrier 6, one of the others 3. Military space level 3 opens missiles: bombers do 50% more damage for one year, for 20,000 per bomber.
 
 **Military satellites — Agreed (24 December 2026, values to test).** They are no force like the others but a few single objects with a very high price, so only strong countries can have them.
 
@@ -1128,7 +1152,7 @@ Across the sea (ships do nothing in a war on land):
 3. The front moves by 4 × (own share of the strength of both sides − 50%) of the country, so a strong army takes several waves in a year. If both sides have nothing, it does not move.
 4. To hold a wave the winner needs ground forces: 1 unit per 2,000 people for the whole country, a quarter of that per wave.
 5. An army that is pushed back stops at the border for that year. The next year the attacked side can cross it, and then the waves of the attacker's own country fall.
-6. **When the fourth wave falls, the capital is lost and the country is conquered** (section 29).
+6. **When the fourth wave falls, the capital is lost and the country is conquered** (section 29). Debt can also end a country (section 27).
 7. Each lost wave costs the country 10% of its output while it is red. It works like a strike: every sector stands still by that share from the next year, and those workers are not unemployed.
 8. With several enemies each has its own front (see below).
 9. Between sea neighbours the front starts at the nearest coast.
@@ -1165,10 +1189,11 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 
 - **Only one country can attack another at a time (Agreed, 25 December 2026; built).** Whoever comes later is told: "Austria is already attacked by Germany". Such a refusal costs nothing. When that war is over, the next one may attack.
 - If two countries that are not allies declare war on the same country in the same year, the one whose capital is nearer to the capital of the target gets the war; the other is refused.
-- A country that attacks somebody can be attacked itself, so nobody is safe because of a war of its own. A country leads only one war that it declared itself (to test). So a country has several enemies only when it attacks one and another attacks it, or when it helps an ally.
+- A country that attacks somebody can be attacked itself, so nobody is safe because of a war of its own. A country may attack as many neighbours as it wants; the limit is on the target, not on the attacker (owner, 1 January 2027, not built yet: today it leads only one war that it declared itself; 1, 2 and unlimited are compared first). So a country has several enemies when it attacks several, when another attacks it, or when it or an ally of its enemy has to help.
+- An ally that said yes to several attacks of the same partner splits its army over them like its own fronts; the least part of one half then counts for all of them together (proposal, 1 January 2027).
 - Its forces are split over its fronts in proportion to the armies of the enemies there, seen in round numbers (the first digit), or by its own order. Ships only go to wars across the sea. One plan counts for all fronts, or a different one for each enemy.
 - Every front has its own waves, its own winner of last year and its own peace. The lost shares of all fronts are added: for the lost output (10% per wave) and for the fall of the capital.
-- Supplies come from one stock and are short everywhere alike. War weariness grows by one year at most in a year, the war counts once for happiness, and all enemies together bomb at most 10% of the economy in a year.
+- Supplies come from one stock and are short everywhere alike. War weariness grows by one year at most in a year; new (agreed 1 January 2027, not built yet): every further war that the country declared itself adds another year, but not wars in which it is attacked or helps an ally. The war counts once for happiness, and all enemies together bomb at most 10% of the economy in a year.
 - **Who gets a fallen country:** the enemy in its oldest war gets everything, however much land others hold, also when that enemy holds none (changed on 25 December 2026). If that war ends before, the next oldest counts. A helper never gets it. If two countries fall in the same year, the one that lost more falls first, if equal the one that declared the war; what it had taken is saved.
 
 **Winner and loser (Agreed, 25 December 2026; built, values to test):**
@@ -1182,7 +1207,7 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 **Allies in an attack (Agreed, 25 December 2026; built).** Example: Germany wants to attack Austria, and Italy is its military ally.
 
 - **Ask first.** Germany must ask Italy and wait for the answer. Until then it cannot declare the war, so it always knows who fights before it decides.
-- **Yes:** if Germany starts the war, Italy fights in it to the end. Neither can leave early; they win or lose together. If they lose, both armies get the 10 points less morale. Only Germany gets the land.
+- **Yes:** if Germany starts the war, Italy fights in it to the end. Neither can choose to leave early (only an army that gives up goes home); they win or lose together. If they lose, both armies get the 10 points less morale. Only Germany gets the land.
 - **No, or no answer:** the Military alliance ends; alliances of other types go on. Germany then decides: attack alone, or not at all.
 - **Italy cannot attack a friend.** If it has a peace or an alliance with Austria, it is not asked, and the alliance with Germany stays. Germany can still attack alone.
 - **Germany leads.** Its war plan counts for both armies. Italy sends at least half of its army and pays for its own food and oil. It has no war of its own and needs no border with Austria. The map shows only Germany, with both armies together.
@@ -1220,7 +1245,7 @@ With twice the strength an attacker wins in about 2 years, with three times in 1
 - **With helpers (Agreed, 25 December 2026; built):** each side may bomb any country of the other side, a helper too, always at the full price of a first use. When one of two partners is struck, both may answer without a price, up to the number in their standing order for each country that strikes, as far as their bombs go. The last stand counts the waves of all wars in which the country was attacked, and only against those that attacked it; a helper never has it. If the attacked country uses bombs first, its helper goes home and the popup says so.
 - **The AI (owner, 25 December 2026)** strikes first only in its last stand; it may always answer a strike.
 
-**Conquest and peace — Agreed.** A country is conquered only when its capital falls. A war settled by a peace agreement means no conquest: the loser stays independent.
+**Conquest and peace — Agreed.** In a war a country is conquered only when its capital falls. The only other way is absorption after 3 missed loan instalments in a row (section 27). A war settled by a peace agreement means no conquest: the loser stays independent.
 
 **Conquest penalty.** A country that conquers another through war gets −5 points in the relation target with every other country for 10 turns. Two or more conquests within 10 turns make the penalty permanent. Each conquest adds its own −5, also on top of the −50 for a war or a sanction (24 December 2026, to test). Absorption after missed loan instalments is not war and carries no penalty.
 
@@ -1265,6 +1290,7 @@ Both exist from the start. Each budget is spread across chosen countries: for ex
 | Diplomacy score | 4,000 × (diplomacy money spent on that country ÷ its national budget) | 40 |
 | Trade score | 300 × (trade between the two ÷ the smaller GDP of the two) | 30 |
 | Culture score | 20 × (own culture ÷ the world's highest culture) | 20 |
+| Trade agreement | 5 while it lasts (agreed 1 January 2027, not built yet) | 5 |
 | Shared satellites | 10 while one of the two shares a military satellite's view or the help of a civil satellite for free (section 48); once per pair, both kinds together, nothing for a sale | 10 |
 | Penalties | War −50 while it lasts; spying caught: R itself drops by 10 at once and recovers by the normal 20% a turn (about 1 point is left after 10 turns); sanction −50 while it lasts; first use of atomic bombs −100 for 30 turns (section 48); conquest penalty −5 | — |
 
@@ -1273,7 +1299,7 @@ Money is measured against the target's budget, so the same effort works on big a
 **Spying.**
 
 ```latex
-\text{Spying power} = \text{spying money spent on the target} \times (1 + 0.05 \times \text{Space and satellites level})
+\text{Spying power} = \text{spying money spent on the target} \times (1 + 0.05 \times \text{Civil satellites level})
 ```
 
 ```latex
@@ -1289,6 +1315,7 @@ Counter-spying protects the whole country against all spies. Each turn, for each
 
 - **Raise unhappiness:** the target loses 1,000 × (money spent ÷ target's budget) happiness points for one turn, at most 10 per target and turn from all spies together.
 - **Steal technology:** +1 level in a sub-branch where the target is ahead, for half the research price in money, at most once per target every 5 turns and at most one stolen level a turn per country. It is always the next level; points already collected for it are lost.
+- **Weaker theft (agreed 1 January 2027, not built yet):** a theft gives only half of the points of the next level, and only if the target is at least 2 levels ahead. Why: theft brought far more than the same money in science, and a higher price hardly changed that.
 - Without a success only public data is visible: population, GDP, alliances, relations, system of government, tax rate, sanctions (also those for atomic bombs) and trade agreements. Military strength stays hidden, except from military satellites, own ones or those of a country that shares or sells what they see (section 48).
 
 **Agreed on 23 December 2026 (values to test):**
@@ -1317,7 +1344,7 @@ Countries with a No spying alliance do not spy on each other (section 22).
 
 Example, diplomacy: A spends 0.5 million on B (B's budget 100 million) for a diplomacy score of 20; trade 5% of the smaller GDP gives 15; A's culture at 60% of the world's highest gives 12. Target 47; R moves from 10 to 17.4 next turn.
 
-Example, spying: A spends 2 million with satellites level 4 (power 2.4 million) against B's counter-spying of 3 million. A is caught: −10 relation.
+Example, spying: A spends 2 million with Civil satellites level 4 (power 2.4 million) against B's counter-spying of 3 million. A is caught: −10 relation.
 
 ### 50. Who decides what — Agreed (23 December 2026)
 
@@ -1340,30 +1367,28 @@ Great people appear at random times (seeded), not in historical order. Only peop
 | --- | --- | --- |
 | Artist | 10 turns | +20% culture points |
 | Great scientist | 5 turns | +20% research points in all sub-branches (the speed cap still applies) |
-| National hero | 10 turns | +20% research points in Land, Sea, Air and Space |
+| National hero | 10 turns | +20% research points in Land, Sea, Air and Military space |
 
 **First version (agreed):** the mechanic only, with generic announcements such as "A great scientist appears in Albania", and generic wonders only (no KAJ wonders). Real names for great people come later as a content pack.
 
-**Culture points formula — Agreed (values to test).** Culture is a stock that fades 5% per turn, so a country must keep investing.
+**Culture points formula — corrected (owner, 1 January 2027; values to test).** Culture is a stock that fades 5% per turn, so a country must keep investing.
 
 ```latex
 \text{Culture}_{t} = \text{Culture}_{t-1} \times 95\% + \text{new points}
 ```
 
 ```latex
-\text{New points} = \left( \frac{\text{culture budget}}{1{,}000 \times \text{GDP per worker}} + 15 \times \text{wonders owned} \right) \times (1 + \text{boosts})
+\text{New points} = \left( 45 \times \frac{\text{culture budget} \times \text{efficiency}}{1\% \text{ of last turn's GDP}} + 15 \times \text{wonders owned} \right) \times (1 + \text{boosts})
 ```
 
-- Dividing by GDP per worker gives every country the same culture for the same share of its economy.
-- **Generic wonders:** each buildable once in the world; first to finish owns it. Cost 50,000 × GDP per worker, at least 5 turns. Each gives +15 points every turn, forever.
-- **Boosts, added together:** active artist +20% for 10 turns; top-country bonus +2% (top 20 by budget), +5% (top 7), +3% (top 3 by army); golden age +5%, dark age −5%.
-- Culture feeds relations (20 × own culture ÷ world's highest) and the happiness culture input (culture per person against the world average).
+- **The size of a country does not count:** the same share of its own GDP gives every country the same culture, and wonders cost a share of the own GDP. The first formula divided by GDP per worker and favoured big countries: on turn 20, 1% of GDP gave India 6,611 points and Iceland 1.8, and the World Wonder cost India 0.15% of one year's GDP and Iceland 5.7 years of it.
+- **Generic wonders:** each buildable once in the world; first to finish owns it. Cost about 1% of a year's GDP, at least 5 turns. Each gives +15 points every turn, forever.
+- **Boosts, added together:** active artist +20% for 10 turns; golden age +5%, dark age −5%. The bonus for the top countries by budget and army is dropped (1 January 2027), because it rewards the biggest.
+- Culture feeds relations (20 × own culture ÷ world's highest), the happiness culture input and tourism. Since culture no longer grows with size, these two must compare it with the average country, not per person as sections 6 and 13 say (to check in the first culture step).
 - Culture is national and never pooled.
-- **World Wonder:** can start when culture is at least 80% of the world's highest; pauses below it. Cost 1,000,000 × GDP per worker, at least 20 turns.
+- **World Wonder:** can start when culture is at least 80% of the world's highest; pauses below it. Cost about 22% of a year's GDP (to test), at least 20 turns.
 
-Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 points; with one wonder 59.6; with an active artist 71.5 per turn. Kept steady, culture settles near 1,430. The World Wonder would cost this country 1.12 billion, about a full year of its budget.
-
-**Top-country culture bonus** (small, added together): top 20 by budget +2%, top 7 by budget +5%, top 3 by army power +3%.
+The numbers 45, 1% and 22% are what the first formula gave to a country of average size. Example: 1% of GDP gives 45 points; with one wonder 60; with an active artist 72 per turn. Kept steady, culture settles near 1,440.
 
 **New ideas for culture (owner, 24 December 2026; direction agreed, nothing decided in detail; more to be discussed).**
 
@@ -1388,7 +1413,8 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
   - Force works once and ends the protests for some turns, but influence rises sharply; at the next revolt the country is assimilated. If force always lost the country at once, nobody would choose it.
   - Brake: at least 10 turns (to test) between two countries won by the same neighbour, and new regions keep their own culture at first.
   - Whether this balances the systems must be measured: games with every system, with and without a strong democracy next door.
-- **To decide:** the list of branches; real languages or one own language per country at the start (real ones favour countries that share a language); a brake, because language helps the branches and the branches help the language; how fast assimilation goes; the numbers of the referendum.
+- **Languages (1 January 2027):** every country starts with one own language; real ones would favour countries that share one.
+- **To decide:** the list of branches; a brake, because language helps the branches and the branches help the language; how fast assimilation goes; the numbers of the referendum.
 
 ### 52. Golden and dark ages
 
@@ -1456,7 +1482,8 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 | Energy | Fuel 1: oil, gas or coal; or uranium 0.1; or lithium 0.2 with Renewable energy |
 | Industry | Iron 1, copper 0.3, bauxite 0.3, timber 0.3, energy 1 |
 | Manufacturing | Rare earths 0.1, lithium 0.1, energy 0.5 |
-| Services, tourism, trade, finance | Energy 0.2 |
+| Tourism, trade, finance | Energy 0.2 |
+| Services | Nothing |
 
 | Other use | Needs |
 | --- | --- |
@@ -1467,6 +1494,15 @@ Example: GDP per worker 1,120 and a culture budget of 50 million give 44.6 point
 | Soldier on the attack, per year | Food 1, oil 5; across the sea twice as much (section 48) |
 | Research, per 100 points | Rare earths 0.1, lithium 0.1, copper 0.2 |
 | One generic wonder | 500 iron or timber |
+
+**Phosphate and gold — Agreed (owner, 1 January 2027, not built yet; built before culture).** Two more resources, 15 in all. As with every other one, only countries with real production can mine them, up to a yearly limit; the others can only buy. No nickel: iron and lithium already stand for steel and batteries.
+
+| | Phosphate | Gold |
+| --- | --- | --- |
+| Use | Fertiliser: up to +20% food per farmland (to test). Today's harvest counts as the one without it, so nobody goes hungry on turn 1 | A reserve that inflation does not touch; also a little for manufacturing and for wonders (to test), so that it has a price |
+| Storage | As the others | The only resource that can be kept for years, worth at most 10% of a year's GDP (to test) |
+| In GDP | As the others | Owning it adds nothing; selling it counts like any resource |
+| Data | USGS Mineral Commodity Summaries 2026 (the file already used), 2024: 24 producers; 0.3% of the world not named | USGS Minerals Yearbook 2022, table 8, 2022: about 90 producers, because the 2026 summary names only 13 and leaves out 31% of the world. Doubtful values, such as Togo (mostly transit), are shown to the owner first |
 
 Energy units are the energy sector's output ÷ 1,000. Real resource data is converted into these units in Phase 1.
 
@@ -1509,24 +1545,26 @@ The game is open-ended with five victory targets. The first country to reach one
 | Victory | Condition | Winner |
 | --- | --- | --- |
 | Domination | The country, the countries it has conquered and its vassals are 90% of the 140 countries (126) | Country |
-| Diplomacy | A relation of 50 or more with 94 countries (two thirds), and no conquered country; its vassals always count, because their relation never falls below 50 | Country |
-| Economy | The player's own country holds 30% of world GDP | Country |
+| Diplomacy | A relation of 50 or more with two thirds of the countries that still exist, and no conquered country; never for a country that has used atomic bombs first (section 48) | Country |
+| Economy | Any country that holds 30% of world GDP | Country |
 | Science | Finish the ultimate project "Discovery of eternal life" | Country |
 | Culture | Finish the World Wonder | Country |
 | Score (fallback) | No target reached by the turn limit | Highest final score |
 
 - **Domination:** vassals count, so nobody has to start a war only to win. A vassal counts together with the countries it has conquered itself.
-- **Diplomacy:** the number of 94 countries is to be tested, because a high relation costs diplomacy money for every single country.
+- **Diplomacy (changed by the owner, 1 January 2027, to test):** two thirds of the countries that still exist, rounded, but never fewer than 30. No war declared in the last 50 turns. Vassals count, because their relation never falls below 50, but fill at most a quarter of the number. A high relation costs diplomacy money for every single country, so test it again after culture.
+- **Economy, second way (to test, 1 January 2027):** a GDP per person of 2 times the world average, held for 10 years, because small countries can practically never hold 30% of world GDP. Measured with the test plan: 1.85 times at most on turn 40, so 3 times is out of reach.
 - **Science:** The project can start only after reaching level 20 in all 5 health sub-branches and 300 total levels across all sub-branches (of 460 possible). It needs 300,000 research points and at least 20 turns. It is very expensive in money, scientists and rare resources, takes many turns and cannot be sped up. "Colonize space" is one of the normal discoveries, not a victory.
 - **Culture:** one World Wonder, open to every country, built by a country (culture is a country responsibility). A country that has used atomic bombs first can never win this way (section 48). It can start only when the country's culture is above a high threshold; if culture falls below it, building pauses. Very expensive, many turns, cannot be sped up.
-- **Turn limit:** 250 turns as a starting value, open for testing; the player can switch it off for an endless game. At the limit the final score decides: each country gets 0–100 in each ranking (economy, science, military, culture, diplomacy, happiness), scaled against the world's best; the score is the average, equal weights.
+- **Turn limit:** 500 turns (owner, 1 January 2027); the player can switch it off for an endless game. Level 20 in a science needs at least 150 turns and the project 20 more, so Science cannot win before about turn 170. At the limit the final score decides: each country gets 0–100 in each ranking (economy, science, military, culture, diplomacy, happiness), scaled against the world's best; the score is the average, equal weights.
+- **One score (direction agreed, 1 January 2027; decided in Phase 14):** these six parts with the definitions of the fair score below; the military part counts half the whole army and half the army per person, and must not reward only big warmongers.
 - **Fair score (owner, 24 December 2026; shown as a ranking on the test page, decides no victory yet).** Economy counts total GDP and GDP per person half each, so that a small country can lead too; science counts the sum of all levels; relations count the countries with a relation of 50 or more. Below 0 counts as 0. Military and culture join in their phases.
 
 The percentages (90%, two thirds, 30%) and the thresholds for the two projects are starting values, set by testing.
 
 ## Part XIII — Development roadmap
 
-Fifteen phases, each designed, built and tested before the next. The economy is tested for at least 20 simulated years before warfare is added.
+Fifteen phases and some added ones, each designed, built and tested before the next. The economy is tested for at least 20 simulated years before warfare is added.
 
 | Phase | Content | Acceptance test |
 | --- | --- | --- |
@@ -1542,7 +1580,9 @@ Fifteen phases, each designed, built and tested before the next. The economy is 
 | 9. Alliances (new, 23 December 2026) | Agreements between two countries: Research and Trade alliances | Every country keeps all its own decisions, money and resources; an alliance gives only its bonus |
 | 10. Loans and debt | Lending rules, fixed rate, one open loan, missed instalments, warnings | Every loan, payment and missed instalment resolves consistently |
 | 11. Intelligence | Investment, personnel, accuracy, operations, risk, detection, No spying alliances | Effectiveness depends only on developed capability |
-| 12. Military | Five forces, personnel, equipment, war plans, the front in waves, atomic bombs, conquest (also after 3 missed instalments), uprisings, vassals, Military alliances | No starting military; every action has a measurable cost |
+| 12. Military | Seven forces, personnel, equipment, war plans, the front in waves, atomic bombs, conquest (also after 3 missed instalments), uprisings, vassals, Military alliances | No starting military; every action has a measurable cost |
+| 12b. Changes before the AI (added by the owner, 1 January 2027) | Submarines, destroyers, drones; several wars at once with more weariness; trade agreements; phosphate and gold | Each change is measured before and after; same rules for every country |
+| 12c. Culture (own phase, 1 January 2027) | Culture points, wonders, great people, golden and dark ages; branches and language; influence and assimilation; referendum, elections and cultural revolts only if the rest measures well | Size gives no advantage in culture; every effect comes from a formula |
 | 13. AI | Same rules as player, random models, decisions on budget, taxes, workforce, trade, loans, alliances, vassals, war | Identical treatment, varied outcomes, reproducible by seed |
 | 13b. Fun check (added by the owner, 24 December 2026) | Many AI-only games measured with the standards of KAJ: empty turns, lead changes, close finishes, fairness, skill, no stuck countries, every tool used | Every target is met, or the owner accepts the result; a missed target means changing rules before the real interface is built |
 | 14. Rankings and victory | Ranking formulas, periods, tie-breaks, history | Every ranking comes from game data |
@@ -1576,7 +1616,7 @@ These must be decided before the system they belong to is built. Most urgent fir
 | 18 | War | Decided (section 48); strength of the forces, plans and front to set by testing |
 | 19 | Victory | Decided (section 54); turn limit, percentages and project thresholds to set by testing |
 | 20 | Randomness | Decided (section 53.1) |
-| 21 | Elections | Decided (section 46). Open: the three thresholds and how economy and culture are measured, the budget limits, the damage of riots when happiness is not below 0, elections in "My own system", and the phase (culture has none yet) |
+| 21 | Elections | Decided (section 46). Open: the three thresholds and how economy and culture are measured, the budget limits, the damage of riots when happiness is not below 0, elections in "My own system", and the phase (culture is Phase 12c) |
 | 22 | View of the capital | Open: decided in the design step before Phase 15; ideas in section 44 |
 
 Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
@@ -1600,7 +1640,7 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 | Population vs workforce | Separate |
 | Taxes | Set by the player |
 | Happiness | Calculated from many inputs; high taxes alone do not cause revolt |
-| Revolts | Possible below zero happiness; damage the economy in every direction |
+| Revolts | Possible below the threshold of the system of government (0, −10, −20 or −30); damage the economy in every direction |
 | Science | Unlocks real capabilities |
 | Military, intelligence, culture | Start at 0 |
 | Alliances | Agreements between two independent neighbours: Research, Trade, Military, No spying; no leader, no common budget (23 December 2026) |
@@ -1619,24 +1659,27 @@ Data sources for Phase 1: agreed on 16 December 2026 (section 4.2).
 
 Also agreed (Part VIII): loans run independently of war and politics; the winner takes over a conquered country's debt and cannot refuse.
 
-Also agreed on 16 December 2026 (Part XII-B, sections 43–54): Year 1 neutral present day, 100 turns; KAJ-style start popup with guide; left map for military, right map for world trade; attack only neighbours, sea neighbours for islands; borrowing only from neighbours; all tasks done before ending a turn; step-by-step unlock by budget; graphs and data; ministers; premade systems or My own system, open to all from the start; science by investment with announced discoveries, no tree, no speed-up; five forces (23 December 2026); spying and counter-spying; wonders and great people; golden and dark ages; conquest penalty; resources with yearly output limits, farmland and food, scarcity prices and distance costs; final score as the average of six rankings.
+Also agreed on 16 December 2026 (Part XII-B, sections 43–54): Year 1 neutral present day; KAJ-style start popup with guide; a screen in three parts: the big map, the world map and the capital (section 44); attack only neighbours, sea neighbours for islands; borrowing only from neighbours; all tasks done before ending a turn; step-by-step unlock by budget; graphs and data; ministers; premade systems or My own system, open to all from the start; science by investment with announced discoveries, no tree, no speed-up; seven forces (23 December 2026); spying and counter-spying; wonders and great people; golden and dark ages; conquest penalty; resources with yearly output limits, farmland and food, scarcity prices and distance costs; final score as the average of six rankings.
 
 Also agreed: one turn = one year; a vassal pays 25% of its national budget.
 
 Also agreed: AI uses seven development models (A to G) combined with a random system of government; the economy is tested for at least 20 simulated years before warfare is added.
 
-Also agreed: victory model of section 54 (domination 90% with conquered countries and vassals, diplomacy a relation of 50 with two thirds of the countries, economy 30% of world GDP by own country, science "Discovery of eternal life", culture World Wonder, score at the turn limit); the winner is always a country; generic wonders only, no KAJ wonders.
+Also agreed: victory model of section 54 (domination 90% with conquered countries and vassals, diplomacy a relation of 50 with two thirds of the countries that still exist, economy 30% of world GDP by any country, science "Discovery of eternal life", culture World Wonder, score at the turn limit of 500 turns); the winner is always a country; generic wonders only, no KAJ wonders.
 
 Also agreed: one tax rate; loan terms (7%, 10 turns, payments every turn, maximum 30% of GDP); resources never given free; war on a front in four waves without a fixed end, peace with 10-turn tribute (23 December 2026); premade system rules; 13 resources; randomness rules.
+
+Also agreed on 1 January 2027 (built in Phases 12b, 12c and 13): submarines instead of battleships, cruise missiles on destroyers, cheap and weak drones on land, at sea and in the sky (section 48); a country may attack several neighbours, each further war that it declared adds a year of weariness (section 48); trade agreements give +5 relation and first choice of scarce metals, not cheaper transport (section 17); phosphate and gold (section 53); culture without an advantage for size (section 51); weaker theft (section 49); limits of contact for player and AI alike, with an open world market (section 44); no second conquest within 10 turns for any AI (section 37); alliances stay at a relation of 50.
+
+Rejected on 25 December 2026 and 1 January 2027: a stronger home defence, or an easier relation for alliances, only for small countries (all countries follow the same rules); more unhappiness in conquered regions (did not slow conquest and cost 15 to 23% of world GDP); nickel; a special war loan.
 
 ### Proposals (not final)
 
 | Subject | Proposal |
 | --- | --- |
-| Happiness formula | Inputs, weights, revolt threshold and damage (section 13), to be tested |
 | Starting economy fallback | Same budget per person for every country (section 7) |
 
-Also proposed, open to testing: the happiness formula, weights, revolt threshold and damage (section 13); the equal-budget-per-person fallback for the starting economy (section 7).
+Also proposed, open to testing: the equal-budget-per-person fallback for the starting economy (section 7).
 
 ### Open
 
