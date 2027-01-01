@@ -1043,15 +1043,17 @@ Ships need a coast.
 
 | Force | Hits | Is hit by |
 | --- | --- | --- |
-| Submarines (sea only) | All ships, other submarines too | Submarines |
-| Destroyers | Ships at sea; with cruise missiles also ground forces near the coast | Submarines, drones, destroyers |
+| Submarines (sea only) | All ships, other submarines too | Submarines; destroyers, but only weakly |
+| Destroyers | Ships at sea, submarines only weakly; with cruise missiles also ground forces near the coast | Submarines, drones, destroyers |
 | Carriers | Little; they bring ground forces and planes across the sea | Submarines, destroyers |
-| Drones (land, sea and sky) | Ground forces; at sea only destroyers, never submarines; in the sky other drones | Air defence, drones |
+| Drones (land, sea and sky) | Ground forces; at sea only destroyers, never submarines; in the sky only other drones, never bombers | Air defence, drones |
 
 - **Submarines cannot open the way for a landing.** They only sink ships, so they are a good defence for small coastal countries, by the same rule for all.
 - **Cruise missiles** of destroyers take the place of the guns of battleships: about half the effect of a bomber (to test), and only until the first wave has fallen.
 - **Drones are cheap to build and weak.** Few of them achieve almost nothing on land, at sea or in the sky; only very many together raise their success, and their damage stays far below that of missiles and cruise missiles. Each drone fights in one place a year; they are split by the enemy's forces or by order.
-- Open, decided with the trial: whether destroyers can hit submarines weakly (otherwise only submarines stop submarines), whether drones also hit bombers, and all prices.
+- **Destroyers hit submarines weakly**, so that a country with many submarines cannot block every landing for ever. In a fight between the two the submarine has the advantage.
+- **Drones never hit bombers:** cheap drones must not stop expensive planes. That stays the job of air defence.
+- Open, decided with the trial: all prices and how strong each effect is.
 
 Upkeep is 10% of the price a year. One unit of ground forces needs 10 soldiers, a battleship or carrier 6, one of the others 3. Military space level 3 opens missiles: bombers do 50% more damage for one year, for 20,000 per bomber.
 

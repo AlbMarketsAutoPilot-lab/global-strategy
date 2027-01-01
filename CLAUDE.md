@@ -986,7 +986,7 @@ Order: 12b (below) → 12c culture → 13 AI → 13b fun check (section 6m) → 
 | 4 | Trade agreements: no cheaper transport, +5 relation, first choice of scarce metals | 17, 49 | medium | |
 | 5 | Phosphate and gold | 53, 4.2, 6 | high | |
 
-**Step 2, what the trial must show:** no force wins alone; submarines protect coasts but landings stay possible with enough money; few drones are almost useless, very many useful, always far below missiles; the results to keep of section 6l. To ask the owner: whether destroyers can hit submarines weakly (recommended, otherwise only submarines stop them); whether drones also hit bombers. Battleships had: price 200,000, 6 soldiers, strength at sea 1, guns like bombers until the first wave has fallen.
+**Step 2, what the trial must show:** no force wins alone; submarines protect coasts but landings stay possible with enough money; few drones are almost useless, very many useful, always far below missiles; the results to keep of section 6l. Decided (owner, 1 January 2027): destroyers hit submarines, but only weakly; drones never hit bombers or submarines. Battleships had: price 200,000, 6 soldiers, strength at sea 1, guns like bombers until the first wave has fallen.
 
 **Step 3:** `war.ownWars` is 1 now. An older trial with 3 linked up to 57 countries, but then several could attack one target. Watch how many small countries survive. One Military ally that joins several attacks of its partner sends half of its army for all of them together (to approve in the step). The defeat (10 points) still does not add up.
 
