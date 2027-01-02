@@ -56,7 +56,7 @@ import { allyOf } from '../src/game/alliance-terms.ts';
 import { conquestRule, heirOf, regionsOf } from '../src/game/conquest-terms.ts';
 import { soldiersFor, totalPower, type Forces } from '../src/game/force-terms.ts';
 import { allyToAsk, hasYes } from '../src/game/question-terms.ts';
-import { ranking } from '../src/game/score.ts';
+import { relativePlace, trialRanking, TrialHistory } from './measurement.ts';
 import { settings, type Settings } from '../src/game/settings.ts';
 import { newGame, type GameState } from '../src/game/state.ts';
 import { frontsOf, helperOf, lastStand, oldestWar, planProblem, supporterOf, warPlans, type WarPlan } from '../src/game/war-terms.ts';
@@ -107,6 +107,7 @@ function dice(...words: (string | number)[]): () => number {
 /** Rank correlation of two lists of places. */
 function link(a: readonly number[], b: readonly number[]): number {
   const n = a.length;
+  if (n < 2) return NaN;
   return 1 - (6 * a.reduce((sum, x, i) => sum + (x - b[i]) * (x - b[i]), 0)) / (n * (n * n - 1));
 }
 /** Places from 1, the highest value first. */
@@ -189,7 +190,7 @@ function measure(job: Job): Result {
   const blocks = job.kind === 'blocks' || job.kind === 'resale' || all;
   const constant = job.kind === 'rounds' || blocks || atomic;
   const armed = job.kind === 'wars' || constant ? playerOrders({ id: null, orders: {}, refused: [] }, true) : null;
-  let rounds = 0; // wars declared in `rounds`
+  const history = new TrialHistory();
   const inWar = new Map<string, string>(); // attacker by attacker and enemy by enemy
   const own: TestOrders = {
     ...armed,
@@ -356,7 +357,6 @@ function measure(job: Job): Result {
             if (vassal !== null) { questions.set(c.data.id, { ask: prey.data.id, vassal }); continue; }
             if (declareRefusal(g, c.data.id, prey.data.id) !== '') { if (askRefusal(g, c.data.id, prey.data.id) === '') questions.set(c.data.id, { ask: prey.data.id }); continue; }
             plan.set(c.data.id, prey.data.id);
-            rounds++;
             continue;
           }
           if (taken.has(c.data.id)) continue;
@@ -365,7 +365,6 @@ function measure(job: Job): Result {
           if (target === undefined) continue;
           plan.set(c.data.id, target.data.id);
           taken.add(c.data.id).add(target.data.id);
-          rounds++;
         }
         return (id) => plan.get(id) ?? null;
       };
@@ -418,17 +417,18 @@ function measure(job: Job): Result {
     const started = performance.now();
     const before = blocks ? new Map(g.countries.map((c) => [c.data.id, protectorOf(g, c.data.id) !== null ? 2 : allyOf(g, c.data.id, 'military') !== null ? 1 : 0])) : null;
     game.play();
+    history.observe(t, g);
     if (before !== null) {
-      for (const c of g.countries) if (small.has(c.data.id) && t >= s.war.firstTurn) lived[before.get(c.data.id) ?? 0]++;
+      if (t >= s.war.firstTurn) for (const [id, status] of before) if (small.has(id)) lived[status]++;
       for (const [key, w] of Object.entries(g.wars)) if (w.sinceTurn === t) {
         if (Object.values(g.wars).some((x) => x !== w && x.defender === w.defender)) n.together++;
-        const helped = w.helping === 1 ? before.get(w.defender) ?? 0 : 0;
+        const status = before.get(w.defender) ?? 0;
         n.helpers += w.helping;
         if (w.supporting === 1 && before.get(w.supporter) === 2) n.vassalAttacks++;
         n.supported += w.supporting;
         if (small.has(w.defender)) n.smallWith += w.supporting;
-        going.set(key, { defender: w.defender, with: helped, beside: w.supporting });
-        if (small.has(w.defender)) attacked[helped]++;
+        going.set(key, { defender: w.defender, with: status, beside: w.supporting });
+        if (small.has(w.defender)) attacked[status]++;
       }
       for (const [key, x] of [...going]) if (g.wars[key] === undefined) {
         going.delete(key);
@@ -452,7 +452,6 @@ function measure(job: Job): Result {
       for (const w of Object.values(g.wars)) {
         const all = new Set([w.attacker, w.defender, helperOf(w), supporterOf(w)].filter((x) => x !== '').flatMap((x) => [x, ...(groups.get(x) ?? [])]));
         for (const x of all) groups.set(x, all);
-        n.longest = Math.max(n.longest, t - w.sinceTurn);
       }
       n.biggest = Math.max(n.biggest, ...[...groups.values()].map((x) => x.size));
       n.atWar += groups.size / g.countries.length / job.turns;
@@ -477,9 +476,6 @@ function measure(job: Job): Result {
       else if (e.rule === 'uprisingBattle') { n.uprisingYears++; n.uprisingDead += e.result.fightersLost + e.result.dead; n.unitsLostAtHome += e.result.unitsLost; } else if (e.rule === 'freedom') n.freed++;
       else if (e.rule === conquestRule && e.inputs.missed !== undefined) n.absorbed++;
       else if (e.rule === 'peace' || e.rule === conquestRule) {
-        n.ended++;
-        n.warYears += e.turn - e.inputs.sinceTurn;
-        if (e.turn - e.inputs.sinceTurn > 5) n.longWars++;
         if (e.rule === conquestRule && Math.abs(e.inputs.front ?? 1) < 0.01) n.landless++;
         if (e.rule === conquestRule) n.byCapital++;
         else if (e.result.tribute === 1) n.tribute++;
@@ -521,7 +517,7 @@ function measure(job: Job): Result {
     if (t === job.turns >> 2) n.left25 = g.countries.length;
     if (t === job.turns >> 1) n.left50 = g.countries.length;
     if (t === (3 * job.turns) >> 2) n.left75 = g.countries.length;
-    const ranks = ranking(g);
+    const ranks = trialRanking(g);
     const byScore = ids.map(() => 0);
     for (const x of ranks) byScore[ids.indexOf(x.id)] = x.place;
     const byGdp = ids.map(() => 0); // 0 = conquered
@@ -543,6 +539,13 @@ function measure(job: Job): Result {
     }
     for (const c of g.countries) science[ids.indexOf(c.data.id)] = c.science;
   }
+  Object.assign(n, {
+    wars: history.accepted, refusedWars: history.refused, attempts: history.accepted + history.refused,
+    longest: history.longest, ended: history.ended, warYears: history.years, longWars: history.overFive,
+    lost: history.losses(job.turns), smallLost: history.losses(job.turns, small),
+    lost49: history.losses(49), smallLost49: history.losses(49, small),
+    lost50: history.losses(50), smallLost50: history.losses(50, small),
+  });
   if (blocks) {
     const gdpOf = new Map(g.countries.map((c) => [c.data.id, c.gdp]));
     const all = g.countries.reduce((a, c) => a + c.gdp, 0);
@@ -559,7 +562,7 @@ function measure(job: Job): Result {
     for (const i of [0, 1, 2]) Object.assign(n, { [`lived${i}`]: lived[i] / Math.max(1, lived[0] + lived[1] + lived[2]), [`attacked${i}`]: (100 * attacked[i]) / Math.max(1, lived[i]), [`fell${i}`]: fell[i] / Math.max(1, defended[i]), [`lost${i}`]: (100 * fell[i]) / Math.max(1, lived[i]) });
   }
   if (all) {
-    const at = new Map(ranking(g).map((x) => [x.id, x.place]));
+    const at = new Map(trialRanking(g).map((x) => [x.id, x.place]));
     const here = (list: readonly string[]): number => list.filter((id) => at.has(id)).length;
     Object.assign(n, { lost100large: (100 * taken[0]) / Math.max(1, age[0]), lost100small: (100 * taken[1]) / Math.max(1, age[1]), smallHere: here([...small]), smallShare: shareOf([...small]), largeHere: here(large10), largeShare: shareOf(large10),
       unionHere: here(union), unionShare: shareOf(union), unionByOthers: union.filter((id) => g.conquered[id] !== undefined && !union.includes(g.conquered[id].by)).length,
@@ -568,7 +571,7 @@ function measure(job: Job): Result {
       const mine = ids.filter((_, j) => j % 6 === i);
       const left = mine.filter((id) => at.has(id));
       n[`left${k}`] = left.length / mine.length;
-      n[`place${k}`] = left.reduce((a, id) => a + (at.get(id) as number), 0) / Math.max(1, left.length) / g.countries.length;
+      n[`place${k}`] = relativePlace(left, at);
     });
   }
   n.everOwners = owners.size;
@@ -588,7 +591,7 @@ function measure(job: Job): Result {
   Object.assign(n, { world, population: g.countries.reduce((a, c) => a + people(c), 0), largest: Math.max(...gdp) / world, happy: mood.filter((h) => h > 20).length, lowest: mood[0], middle: (mood[(mood.length - 1) >> 1] + mood[mood.length >> 1]) / 2, highest: mood[mood.length - 1],
     conquerors: conquerors.length, mostRegions: Math.max(0, ...conquerors.map((c) => regionsOf(g, c.data.id).length)), conquerorMood: conquerors.reduce((a, c) => a + c.happiness, 0) / Math.max(1, conquerors.length),
     overshadowed: g.countries.filter((c) => [...c.landNeighbours, ...c.seaNeighbours].some((x) => (g.countries.find((o) => o.data.id === x.id) as CountryState).gdp >= 2 * c.gdp)).length,
-    wars: inWar.size + rounds, left: g.countries.length, people: Math.max(...g.countries.map(people)) / g.countries.reduce((a, c) => a + people(c), 0), stillFighting: Object.keys(g.wars).length, foughtGdp: g.countries.filter((c) => fought.includes(c.data.id)).reduce((a, c) => a + c.gdp, 0) / world });
+    left: g.countries.length, people: Math.max(...g.countries.map(people)) / g.countries.reduce((a, c) => a + people(c), 0), stillFighting: Object.keys(g.wars).length, foughtGdp: g.countries.filter((c) => fought.includes(c.data.id)).reduce((a, c) => a + c.gdp, 0) / world });
   if (job.kind === 'normal') for (const ratio of [1, 1.5, 2]) n[`single${ratio}`] = singleWars(g, ratio);
   return { numbers: n, places: Object.fromEntries(ids.map((id, i) => [id, lists.score.before[i]])) };
 }
@@ -648,13 +651,19 @@ if (process.send !== undefined) {
   const uprisingRows = (kind: 'wars' | 'rounds'): typeof rows => [[kind, 'uprisings', `${kind}: uprisings`, whole], [kind, 'freed', `${kind}: of them won (a free country again)`, whole], [kind, 'uprisingsLost', `${kind}: of them lost`, whole], [kind, 'uprisingYears', `${kind}: years of all uprisings`, whole],
     [kind, 'risingShare', `${kind}: share of the regions that fight, average`, share], [kind, 'mostRising', `${kind}: most uprisings in one country at once`, whole], [kind, 'uprisingDead', `${kind}: killed in uprisings, million`, (x) => one(x / 1e6)]];
   rows.push(...defeatRows('wars'), ...defeatRows('rounds'), ...uprisingRows('wars'), ...uprisingRows('rounds'));
+  for (const kind of ['wars', 'rounds'] as const) {
+    rows.push([kind, 'attempts', `${kind}: declaration orders`, whole], [kind, 'refusedWars', `${kind}: declarations refused`, whole],
+      [kind, 'lost', `${kind}: distinct countries ever conquered`, whole], [kind, 'smallLost', `${kind}: of them small`, whole]);
+    for (const t of [49, 50]) if (turns >= t) rows.push([kind, `lost${t}`, `${kind}: distinct losses through turn ${t}`, whole],
+      [kind, `smallLost${t}`, `${kind}: small losses through turn ${t}`, whole]);
+  }
   const forRounds = rows.filter(([kind]) => kind === 'rounds');
   const blockRows: [string, string, (x: number) => string][] = [
     ['together', 'attacks on a country that another one attacks', whole], ['landless', 'conquered by one that holds no land', whole],
     ['allies50', 'countries with a Military alliance at half', share], ['allies', 'at the end', share], ['helpers', 'wars that a helper joined', whole], ['lived1', 'years of small countries with an ally', share],
-    ['attacked0', 'attacks in 100 years, small, no ally', one], ['attacked1', 'the same, with an ally', one], ['fell0', 'small and attacked alone: conquered', share], ['fell1', 'small and helped: conquered', share], ['lost0', 'conquered in 100 years, small, no ally', (x) => x.toFixed(2)], ['lost1', 'the same, with an ally', (x) => x.toFixed(2)],
+    ['attacked0', 'attacks in 100 years, small, no ally', one], ['attacked1', 'the same, with an ally', one], ['fell0', 'small with no protection at start: conquered', share], ['fell1', 'small with ally at start: conquered', share], ['lost0', 'conquered in 100 years, small, no ally', (x) => x.toFixed(2)], ['lost1', 'the same, with an ally', (x) => x.toFixed(2)],
     ['vassals50', 'countries with a protector at half', share], ['vassalsEnd', 'countries with a protector at the end', share], ['vassalsBegun', 'vassalages begun', whole], ['vassalYears', 'years of all vassalages', whole], ['vassalsUnpaid', 'ended because of the fee', whole], ['vassalsMost', 'most vassals of one country', whole], ['bloc', 'largest country with its vassals, share of GDP', share],
-    ['lived2', 'years of small countries with a protector', share], ['attacked2', 'attacks in 100 years, small, with a protector', one], ['fell2', 'small and protected: conquered', share], ['lost2', 'conquered in 100 years, small, with a protector', (x) => x.toFixed(2)], ['vassalAttacks', 'attacks of a protector with a vassal', whole], ['fees', 'fees, billion', (x) => one(x / 1e9)], ['feeShare', 'fees, share of the national income of the vassals', share],
+    ['lived2', 'years of small countries with a protector', share], ['attacked2', 'attacks in 100 years, small, with a protector', one], ['fell2', 'small with protector at start: conquered', share], ['lost2', 'conquered in 100 years, small, with a protector', (x) => x.toFixed(2)], ['vassalAttacks', 'attacks of a protector with a vassal', whole], ['fees', 'fees, billion', (x) => one(x / 1e9)], ['feeShare', 'fees, share of the national income of the vassals', share],
     ['surplusWorth', 'surplus bought by protectors, at the world price, billion', (x) => one(x / 1e9)], ['lostSales', 'half price: cost of the vassals, share of their national income', share], ['savedSales', 'the same, share of the national income of the protectors', share], ['lostFood', 'half price for food: share of the GDP of the vassals', share],
     ['asked', 'questions to an ally answered', whole], ['saidNo', 'of them with no', whole], ['supported', 'attacks of two allies', whole], ['supportedWon', 'of them conquered the country', whole], ['smallWith', 'attacks of two allies on a small country', whole], ['smallWithWon', 'of them conquered it', whole],
     ['small50', 'small countries left at half', whole], ['smallLeft', 'small countries left (of 70)', whole], ['averageWar', 'years of a war, average', one], ['longest', 'longest war', whole], ['atWar', 'countries at war, average', share], ['biggest', 'most countries in connected wars', whole], ['mostEnemies', 'most wars of one country', whole], ['pair', 'largest country with its ally, share of GDP', share],
@@ -687,7 +696,7 @@ if (process.send !== undefined) {
   console.log(`|---|${versions.map(() => '---|').join('')}`);
   for (const [kind, key, name, text] of rows) {
     if (!only.includes(kind) || (key === 'gains' && !only.includes('normal'))) continue;
-    const cells = versions.map((v) => jobs.filter((j) => j.version === v && j.kind === kind).map((j) => (results.get(j) as Result).numbers[key])).map((list) => (mean && list.length > 1 ? `${text(list.reduce((a, b) => a + b, 0) / list.length)} (${text(Math.min(...list))} to ${text(Math.max(...list))})` : list.map(text).join(' / ')));
+    const cells = versions.map((v) => jobs.filter((j) => j.version === v && j.kind === kind).map((j) => (results.get(j) as Result).numbers[key])).map((list) => (list.some((x) => !Number.isFinite(x)) && mean ? 'n/a' : mean && list.length > 1 ? `${text(list.reduce((a, b) => a + b, 0) / list.length)} (${text(Math.min(...list))} to ${text(Math.max(...list))})` : list.map((x) => Number.isFinite(x) ? text(x) : 'n/a').join(' / ')));
     console.log(`| ${name} | ${cells.join(' | ')} |`);
   }
 }

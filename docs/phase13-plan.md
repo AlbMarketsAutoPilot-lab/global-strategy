@@ -11,6 +11,10 @@ phosphate, gold and culture. All numbers are start values, to test. ★ = not in
 - The test plan cannot be copied as it is: it reads the stocks of other countries (hidden) in `purchases`, and keeps its memory (`filled`, `production`, `gdp`) outside the game state,
   so a saved game could not continue in the same way.
 
+## Occupation decision in step 11
+
+Use the Phase 12b step 6 trial in [the work plan](../CLAUDE.md#6n-phase-12b--changes-before-the-ai-and-the-order-of-work-approved-by-the-owner-1-january-2027). Compare the ten-year cost of holding the target with peace, trade and defence. Record the expected net gain and any credible threat, scarce resource or decisive domination opportunity. Test whether the draft GDP floor and gain requirement below would wrongly exclude these cases. Keep the same cost and information rules for human and AI players.
+
 ## When the AI attacks: all of these must be true
 
 | Condition | Start value |

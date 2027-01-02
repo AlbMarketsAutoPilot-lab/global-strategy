@@ -3,7 +3,13 @@
 The "before" numbers for the next rule change (section 4b of `CLAUDE.md`). Replace them after every change of a game rule.
 The first lines of `scripts/measure.ts` explain every number.
 
-State: after Phase 12 step 13 (31 December 2026), which changed no rule and only added trial 4 at the end; the numbers are those of step 12: uprisings. The usual games without wars are the same as before; all tables are with the values the owner chose (start below −40, 20 fighters a unit).
+Baseline after Phase 12 step 13, remeasured before Phase 12b step 2. The measurement code changed. The simulation rules did not. The previous tables are available in commit b9dd5cb.
+
+- Wars declared counts accepted orders. Declaration orders include refusals. Rounded averages need not add up exactly. War lengths use elapsed turns, including the closing interval and simultaneous closures. Longest includes active wars.
+- A distinct loss is the first end-of-turn conquest or absorption of a starting country. Liberation never erases it. Turn 49 measures losses before turn 50. Counts on turn 50 include that turn. Countries left measures current independence.
+- Small means the 70 least populous starts. Protection exposure uses status before the turn, including the year of loss. Outcomes are grouped by protection when attacked, regardless of help actually sent. A zero rate with no exposure provides no evidence.
+- Strong relations count from 50 in all trial rankings. Population correlation and government placement cover survivors. Relative place runs from 0% to 100%. A group with no survivor has no average rank. Empty years and lead changes are ranking indicators only.
+- Runs share the engine seed. Tax and scenario choices vary. The aggressive scripts give a stress baseline for first losses, not a forecast of ordinary human play.
 
 ## Usual games: `node scripts/measure.ts now`
 
@@ -50,7 +56,7 @@ State: after Phase 12 step 13 (31 December 2026), which changed no rule and only
 | wars: happiness of conquerors at the end | 3.1 / 3.6 |
 | wars: revolts | 0 / 1 |
 | wars: revolts of conquerors | 0 / 1 |
-| wars: slowest turn, ms | 2385 / 2287 |
+| wars: slowest turn, ms | 2309 / 2109 |
 | wars: declared | 25 / 25 |
 | wars: ended by a capital | 8 / 5 |
 | wars: with tribute | 16 / 19 |
@@ -70,6 +76,10 @@ State: after Phase 12 step 13 (31 December 2026), which changed no rule and only
 | wars: share of the regions that fight, average | 0.0% / 0.0% |
 | wars: most uprisings in one country at once | 0 / 0 |
 | wars: killed in uprisings, million | 0.0 / 0.0 |
+| wars: declaration orders | 25 / 25 |
+| wars: declarations refused | 0 / 0 |
+| wars: distinct countries ever conquered | 8 / 5 |
+| wars: of them small | 3 / 3 |
 
 ## Constant wars: `node scripts/measure.ts now --only=rounds --turns=100 --runs=6`
 
@@ -110,6 +120,14 @@ State: after Phase 12 step 13 (31 December 2026), which changed no rule and only
 | rounds: share of the regions that fight, average | 5.4% / 5.2% / 6.3% / 6.0% / 4.7% / 5.1% |
 | rounds: most uprisings in one country at once | 7 / 7 / 7 / 10 / 9 / 7 |
 | rounds: killed in uprisings, million | 285.3 / 279.0 / 315.6 / 167.5 / 155.0 / 136.9 |
+| rounds: declaration orders | 760 / 787 / 802 / 811 / 784 / 821 |
+| rounds: declarations refused | 0 / 0 / 0 / 0 / 0 / 0 |
+| rounds: distinct countries ever conquered | 103 / 93 / 92 / 91 / 87 / 86 |
+| rounds: of them small | 68 / 64 / 59 / 58 / 57 / 56 |
+| rounds: distinct losses through turn 49 | 81 / 73 / 77 / 73 / 71 / 73 |
+| rounds: small losses through turn 49 | 57 / 51 / 53 / 51 / 49 / 52 |
+| rounds: distinct losses through turn 50 | 81 / 73 / 77 / 73 / 72 / 74 |
+| rounds: small losses through turn 50 | 57 / 51 / 53 / 51 / 49 / 52 |
 
 ## Constant wars with Military alliances and vassals: `node scripts/measure.ts now easy:vassals.startRelation=20,vassals.lowestRelation=20 both:vassals.startRelation=20,vassals.lowestRelation=20,alliances.startRelation=20,alliances.endRelation=10 --only=blocks --turns=100 --runs=6`
 
@@ -123,13 +141,13 @@ the averages before step 10 are in `CLAUDE.md`, section 6l.
 | blocks: countries with a Military alliance at half | 7.2% / 4.6% / 4.9% / 2.0% / 4.4% / 4.7% | 1.8% / 3.3% / 0.0% / 1.8% / 6.6% / 0.0% | 21.7% / 19.3% / 17.9% / 17.1% / 21.4% / 23.3% |
 | blocks: at the end | 0.0% / 0.0% / 2.7% / 0.0% / 5.5% / 2.6% | 0.0% / 5.4% / 5.1% / 0.0% / 5.3% / 0.0% | 22.6% / 19.3% / 19.3% / 21.4% / 19.2% / 25.7% |
 | blocks: wars that a helper joined | 17 / 27 / 20 / 17 / 19 / 15 | 119 / 140 / 115 / 120 / 136 / 124 | 103 / 105 / 82 / 97 / 127 / 142 |
-| blocks: years of small countries with an ally | 3.3% / 4.6% / 2.4% / 3.2% / 2.3% / 1.7% | 1.1% / 1.7% / 1.0% / 0.3% / 1.3% / 0.2% | 9.7% / 8.8% / 7.6% / 8.9% / 7.5% / 11.4% |
-| blocks: attacks in 100 years, small, no ally | 17.3 / 17.4 / 17.3 / 17.0 / 17.0 / 16.8 | 11.5 / 11.2 / 8.9 / 9.7 / 6.9 / 9.4 | 10.9 / 11.5 / 8.5 / 8.6 / 9.3 / 10.5 |
-| blocks: the same, with an ally | 7.0 / 5.8 / 3.0 / 0.0 / 1.4 / 3.7 | 0.0 / 4.8 / 0.0 / 6.3 / 13.2 / 10.0 | 1.1 / 4.8 / 2.9 / 1.5 / 2.0 / 3.2 |
-| blocks: small and attacked alone: conquered | 24.1% / 28.4% / 30.9% / 27.8% / 28.3% / 23.8% | 30.7% / 37.3% / 32.5% / 29.6% / 41.9% / 39.3% | 34.8% / 33.3% / 39.0% / 37.3% / 53.5% / 27.0% |
-| blocks: small and helped: conquered | 14.3% / 0.0% / 0.0% / 0.0% / 0.0% / 0.0% | 0.0% / 0.0% / 0.0% / 0.0% / 0.0% / 0.0% | 0.0% / 26.3% / 9.1% / 16.7% / 14.3% / 0.0% |
-| blocks: conquered in 100 years, small, no ally | 4.09 / 4.93 / 5.25 / 4.65 / 4.76 / 3.93 | 3.44 / 4.07 / 2.75 / 2.83 / 2.84 / 3.71 | 3.53 / 3.82 / 3.27 / 3.20 / 4.56 / 2.84 |
-| blocks: the same, with an ally | 1.00 / 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00 / 1.15 / 0.26 / 0.25 / 0.29 / 0.00 |
+| blocks: years of small countries with an ally | 3.3% / 4.6% / 2.4% / 3.1% / 2.3% / 1.8% | 1.1% / 1.7% / 1.0% / 0.3% / 1.3% / 0.2% | 9.7% / 8.9% / 7.6% / 8.9% / 7.5% / 11.3% |
+| blocks: attacks in 100 years, small, no ally | 17.0 / 17.1 / 17.0 / 16.6 / 16.7 / 16.5 | 10.2 / 10.5 / 8.6 / 8.6 / 6.7 / 8.5 | 9.9 / 11.1 / 8.2 / 7.8 / 8.0 / 9.5 |
+| blocks: the same, with an ally | 6.9 / 5.8 / 3.0 / 0.0 / 1.4 / 3.6 | 0.0 / 4.8 / 0.0 / 6.3 / 13.2 / 10.0 | 1.1 / 4.8 / 2.9 / 1.5 / 2.0 / 3.2 |
+| blocks: small with no protection at start: conquered | 24.1% / 28.4% / 30.9% / 27.9% / 28.3% / 23.6% | 32.5% / 39.4% / 33.3% / 29.7% / 42.6% / 40.3% | 31.7% / 32.8% / 36.8% / 34.0% / 54.1% / 29.8% |
+| blocks: small with ally at start: conquered | 14.3% / 0.0% / 0.0% / 0.0% / 0.0% / 0.0% | 0.0% / 0.0% / 0.0% / 0.0% / 0.0% / 0.0% | 0.0% / 26.3% / 9.1% / 16.7% / 14.3% / 0.0% |
+| blocks: conquered in 100 years, small, no ally | 4.03 / 4.83 / 5.16 / 4.55 / 4.67 / 3.83 | 3.24 / 4.03 / 2.72 / 2.52 / 2.82 / 3.41 | 2.92 / 3.63 / 2.96 / 2.64 / 3.91 / 2.82 |
+| blocks: the same, with an ally | 0.99 / 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00 / 1.14 / 0.26 / 0.25 / 0.29 / 0.00 |
 | blocks: countries with a protector at half | 15.7% / 16.1% / 18.3% / 15.0% / 16.7% / 16.3% | 71.4% / 70.8% / 75.0% / 73.4% / 72.7% / 66.1% | 68.3% / 68.4% / 67.5% / 70.9% / 70.5% / 65.8% |
 | blocks: countries with a protector at the end | 15.8% / 18.2% / 17.8% / 23.4% / 20.5% / 20.8% | 72.4% / 71.2% / 68.4% / 76.4% / 70.8% / 77.2% | 62.6% / 71.1% / 68.4% / 68.9% / 62.5% / 62.4% |
 | blocks: vassalages begun | 21 / 19 / 21 / 22 / 21 / 24 | 127 / 133 / 134 / 128 / 124 / 123 | 119 / 124 / 121 / 123 / 123 / 127 |
@@ -137,10 +155,10 @@ the averages before step 10 are in `CLAUDE.md`, section 6l.
 | blocks: ended because of the fee | 3 / 3 / 2 / 4 / 4 / 4 | 23 / 27 / 27 / 16 / 19 / 20 | 16 / 24 / 25 / 25 / 22 / 31 |
 | blocks: most vassals of one country | 4 / 4 / 4 / 4 / 4 / 4 | 11 / 13 / 13 / 17 / 15 / 11 | 11 / 11 / 10 / 9 / 9 / 11 |
 | blocks: largest country with its vassals, share of GDP | 22.0% / 21.2% / 24.4% / 23.1% / 23.5% / 22.5% | 24.7% / 24.2% / 23.2% / 27.9% / 29.2% / 26.3% | 25.9% / 23.3% / 22.0% / 21.6% / 28.1% / 24.2% |
-| blocks: years of small countries with a protector | 13.1% / 19.1% / 15.5% / 15.1% / 16.5% / 16.7% | 81.6% / 84.2% / 79.1% / 83.9% / 80.6% / 80.5% | 75.6% / 78.9% / 78.5% / 78.0% / 81.7% / 76.7% |
-| blocks: attacks in 100 years, small, with a protector | 0.8 / 2.3 / 2.1 / 1.8 / 2.5 / 2.3 | 2.3 / 2.2 / 2.1 / 2.3 / 2.3 / 2.6 | 1.9 / 1.5 / 1.0 / 1.9 / 2.1 / 2.3 |
-| blocks: small and protected: conquered | 100.0% / 15.4% / 44.4% / 12.5% / 7.7% / 25.0% | 13.4% / 13.8% / 12.3% / 11.0% / 12.0% / 11.5% | 21.9% / 17.9% / 24.3% / 21.5% / 19.2% / 14.0% |
-| blocks: conquered in 100 years, small, with a protector | 0.77 / 0.35 / 0.93 / 0.23 / 0.19 / 0.57 | 0.30 / 0.29 / 0.26 / 0.25 / 0.27 / 0.30 | 0.40 / 0.26 / 0.23 / 0.40 / 0.40 / 0.31 |
+| blocks: years of small countries with a protector | 13.0% / 18.8% / 15.4% / 14.9% / 16.3% / 16.5% | 81.3% / 84.1% / 79.0% / 83.8% / 80.5% / 80.3% | 75.6% / 78.8% / 78.4% / 77.8% / 81.6% / 76.7% |
+| blocks: attacks in 100 years, small, with a protector | 0.8 / 2.3 / 2.1 / 2.1 / 2.5 / 2.5 | 2.5 / 2.3 / 2.1 / 2.5 / 2.3 / 2.8 | 2.0 / 1.5 / 1.1 / 2.0 / 2.2 / 2.4 |
+| blocks: small with protector at start: conquered | 100.0% / 15.4% / 44.4% / 11.1% / 7.7% / 30.8% | 13.3% / 13.2% / 12.0% / 12.2% / 11.8% / 12.6% | 25.7% / 19.0% / 28.2% / 24.6% / 21.4% / 13.0% |
+| blocks: conquered in 100 years, small, with a protector | 0.76 / 0.35 / 0.92 / 0.23 / 0.19 / 0.76 | 0.32 / 0.29 / 0.25 / 0.30 / 0.27 / 0.35 | 0.51 / 0.28 / 0.28 / 0.48 / 0.47 / 0.31 |
 | blocks: attacks of a protector with a vassal | 1 / 4 / 1 / 2 / 4 / 1 | 35 / 22 / 26 / 36 / 28 / 25 | 7 / 12 / 7 / 4 / 7 / 6 |
 | blocks: fees, billion | 3388.4 / 3619.8 / 4844.6 / 4550.3 / 4158.5 / 2572.9 | 19415.3 / 17928.2 / 18260.4 / 16798.8 / 15826.7 / 13518.9 | 18939.4 / 16246.7 / 14699.2 / 14557.2 / 14321.3 / 11807.2 |
 | blocks: fees, share of the national income of the vassals | 24.8% / 24.7% / 24.8% / 24.7% / 24.7% / 24.7% | 24.8% / 24.8% / 24.8% / 24.8% / 24.7% / 24.8% | 24.8% / 24.8% / 24.8% / 24.8% / 24.8% / 24.8% |
@@ -157,12 +175,12 @@ the averages before step 10 are in `CLAUDE.md`, section 6l.
 | blocks: small countries left at half | 30 / 35 / 26 / 44 / 36 / 33 | 49 / 55 / 55 / 49 / 56 / 54 | 51 / 51 / 56 / 50 / 51 / 56 |
 | blocks: small countries left (of 70) | 30 / 21 / 24 / 19 / 24 / 28 | 41 / 52 / 52 / 49 / 52 / 41 | 49 / 52 / 53 / 41 / 46 / 53 |
 | blocks: years of a war, average | 2.0 / 2.0 / 2.1 / 2.0 / 2.2 / 2.1 | 2.3 / 2.2 / 2.6 / 2.4 / 2.4 / 2.4 | 2.6 / 2.6 / 2.9 / 2.6 / 2.5 / 2.7 |
-| blocks: longest war | 7 / 6 / 7 / 7 / 7 / 6 | 10 / 8 / 9 / 7 / 7 / 9 | 10 / 8 / 9 / 9 / 6 / 8 |
+| blocks: longest war | 8 / 7 / 8 / 8 / 8 / 7 | 11 / 9 / 10 / 8 / 8 / 10 | 11 / 9 / 10 / 10 / 7 / 9 |
 | blocks: countries at war, average | 29.6% / 30.2% / 29.7% / 27.5% / 29.1% / 29.4% | 13.0% / 12.3% / 12.7% / 12.1% / 12.3% / 12.8% | 11.7% / 10.7% / 9.4% / 10.1% / 12.0% / 14.0% |
 | blocks: most countries in connected wars | 6 / 5 / 6 / 5 / 5 / 8 | 7 / 9 / 9 / 9 / 9 / 8 | 9 / 9 / 15 / 8 / 10 / 11 |
 | blocks: most wars of one country | 2 / 2 / 2 / 2 / 2 / 2 | 2 / 2 / 2 / 2 / 2 / 2 | 2 / 2 / 2 / 2 / 2 / 2 |
 | blocks: largest country with its ally, share of GDP | 21.8% / 18.8% / 20.7% / 20.2% / 21.0% / 20.3% | 17.4% / 20.7% / 20.2% / 19.3% / 18.4% / 20.4% | 21.0% / 34.5% / 33.1% / 31.5% / 23.1% / 21.6% |
-| blocks: wars declared | 863 / 891 / 843 / 826 / 837 / 855 | 297 / 322 / 283 / 274 / 270 / 296 | 222 / 193 / 166 / 170 / 207 / 243 |
+| blocks: wars declared | 664 / 673 / 634 / 637 / 631 / 648 | 269 / 284 / 247 / 248 / 245 / 266 | 198 / 182 / 154 / 159 / 194 / 225 |
 | blocks: conquered | 175 / 173 / 186 / 177 / 192 / 169 | 58 / 66 / 60 / 55 / 56 / 74 | 50 / 49 / 44 / 46 / 59 / 48 |
 | blocks: peace with tribute | 375 / 409 / 338 / 350 / 348 / 377 | 171 / 158 / 155 / 162 / 151 / 157 | 117 / 116 / 92 / 100 / 105 / 150 |
 | blocks: missed instalments | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 |
@@ -179,11 +197,11 @@ the averages before step 10 are in `CLAUDE.md`, section 6l.
 | blocks: happiness of conquerors at the end | -4.4 / -5.6 / -3.2 / -4.8 / -2.9 / -7.6 | 3.7 / -0.6 / 2.5 / 5.2 / 2.2 / -1.8 | 2.9 / 2.5 / 5.4 / 0.6 / -0.3 / 2.2 |
 | blocks: revolts | 109 / 99 / 87 / 109 / 103 / 98 | 28 / 45 / 42 / 29 / 22 / 41 | 24 / 23 / 26 / 22 / 43 / 30 |
 | blocks: revolts of conquerors | 69 / 56 / 57 / 70 / 70 / 65 | 20 / 27 / 27 / 15 / 14 / 28 | 13 / 16 / 14 / 14 / 21 / 12 |
-| blocks: empty years | 4.0% / 4.6% / 4.6% / 4.3% / 4.2% / 4.4% | 4.1% / 4.7% / 5.5% / 4.8% / 4.2% / 5.2% | 5.8% / 7.1% / 7.2% / 7.0% / 4.8% / 5.6% |
-| blocks: lead changes | 75 / 24 / 15 / 25 / 18 / 21 | 64 / 9 / 13 / 16 / 25 / 18 | 52 / 3 / 10 / 26 / 25 / 27 |
-| blocks: different leaders | 29 / 10 / 6 / 10 / 8 / 10 | 25 / 7 / 6 / 7 / 10 / 9 | 18 / 3 / 4 / 4 / 8 / 6 |
-| blocks: small countries in the top 10 | 9 / 6 / 6 / 5 / 6 / 6 | 4 / 5 / 4 / 7 / 3 / 3 | 6 / 7 / 4 / 5 / 5 / 6 |
-| blocks: link population and place | -0.06 / 0.01 / -0.04 / 0.08 / -0.09 / -0.17 | -0.09 / 0.03 / 0.05 / -0.22 / -0.09 / -0.09 | -0.03 / -0.09 / -0.11 / -0.15 / 0.12 / 0.08 |
+| blocks: empty years | 4.0% / 4.6% / 4.6% / 4.3% / 4.2% / 4.4% | 4.1% / 4.7% / 5.5% / 4.8% / 4.2% / 5.2% | 6.2% / 7.6% / 6.9% / 7.9% / 4.5% / 5.8% |
+| blocks: lead changes | 75 / 24 / 15 / 25 / 18 / 21 | 64 / 9 / 13 / 16 / 25 / 18 | 40 / 4 / 16 / 22 / 24 / 19 |
+| blocks: different leaders | 29 / 10 / 6 / 10 / 8 / 10 | 25 / 7 / 6 / 7 / 10 / 9 | 17 / 5 / 6 / 7 / 12 / 7 |
+| blocks: small countries in the top 10 | 9 / 6 / 6 / 5 / 6 / 6 | 4 / 5 / 4 / 7 / 3 / 3 | 7 / 8 / 4 / 7 / 7 / 6 |
+| blocks: link population and place | -0.06 / 0.01 / -0.04 / 0.08 / -0.09 / -0.17 | -0.09 / 0.03 / 0.05 / -0.22 / -0.09 / -0.09 | -0.18 / -0.20 / -0.15 / -0.24 / 0.06 / -0.04 |
 | blocks: world GDP, billion | 13229 / 14992 / 15970 / 15132 / 15013 / 15452 | 14396 / 14887 / 15390 / 15645 / 15827 / 14836 | 15286 / 15700 / 14956 / 14610 / 15181 / 14722 |
 | blocks: population, million | 10425 / 11259 / 11479 / 11543 / 11513 / 11323 | 11007 / 11656 / 11668 / 11694 / 11588 / 11596 | 11301 / 12163 / 12129 / 12027 / 11600 / 11516 |
 | blocks: lost by the attacker | 456 / 475 / 428 / 436 / 433 / 462 | 224 / 235 / 203 / 211 / 212 / 197 | 186 / 175 / 133 / 159 / 182 / 234 |
@@ -197,6 +215,14 @@ the averages before step 10 are in `CLAUDE.md`, section 6l.
 | blocks: share of the regions that fight, average | 4.4% / 4.9% / 4.0% / 3.7% / 4.8% / 4.3% | 2.1% / 3.1% / 2.7% / 1.4% / 2.4% / 2.8% | 1.5% / 1.6% / 1.2% / 0.7% / 1.6% / 1.0% |
 | blocks: most uprisings in one country at once | 11 / 6 / 8 / 6 / 12 / 8 | 5 / 4 / 5 / 10 / 9 / 8 | 5 / 4 / 5 / 2 / 8 / 8 |
 | blocks: killed in uprisings, million | 296.8 / 243.6 / 175.5 / 144.8 / 170.6 / 172.0 | 60.7 / 51.7 / 70.3 / 30.1 / 69.8 / 69.9 | 17.6 / 10.4 / 4.6 / 5.7 / 27.0 / 8.4 |
+| blocks: declaration orders | 863 / 891 / 843 / 826 / 837 / 855 | 297 / 322 / 283 / 274 / 270 / 296 | 222 / 193 / 166 / 170 / 207 / 243 |
+| blocks: declarations refused | 199 / 218 / 209 / 189 / 206 / 207 | 28 / 38 / 36 / 26 / 25 / 30 | 24 / 11 / 12 / 11 / 13 / 18 |
+| blocks: distinct countries ever conquered | 88 / 84 / 94 / 91 / 80 / 86 | 49 / 42 / 41 / 42 / 38 / 52 | 41 / 37 / 34 / 39 / 49 / 43 |
+| blocks: of them small | 54 / 54 / 60 / 57 / 51 / 53 | 32 / 25 / 26 / 25 / 24 / 30 | 31 / 27 / 23 / 30 / 30 / 25 |
+| blocks: distinct losses through turn 49 | 70 / 66 / 74 / 68 / 70 / 69 | 32 / 30 / 33 / 34 / 29 / 33 | 24 / 29 / 24 / 27 / 33 / 21 |
+| blocks: small losses through turn 49 | 49 / 46 / 51 / 45 / 47 / 47 | 22 / 21 / 22 / 22 / 20 / 21 | 20 / 21 / 20 / 22 / 23 / 15 |
+| blocks: distinct losses through turn 50 | 70 / 66 / 74 / 68 / 71 / 70 | 32 / 30 / 33 / 34 / 29 / 34 | 25 / 30 / 24 / 27 / 35 / 21 |
+| blocks: small losses through turn 50 | 49 / 46 / 51 / 45 / 47 / 47 | 22 / 21 / 22 / 22 / 20 / 21 | 21 / 22 / 20 / 22 / 24 / 15 |
 
 ## Trial 4, everything together: `node scripts/measure.ts now peace:war.firstTurn=1000 bare:alliances.startRelation=100,vassals.startRelation=100,war.uprising.startBelow=-200 --only=all --runs=6 --mean`
 
@@ -210,13 +236,13 @@ Nobody had an atomic bomb within 40 turns. The robots attack whenever they can, 
 | all: countries with a Military alliance at half | 13.1% (10.3% to 16.7%) | 1.0% (0.0% to 1.4%) | 0.0% (0.0% to 0.0%) |
 | all: at the end | 3.7% (2.4% to 5.1%) | 2.4% (0.0% to 4.3%) | 0.0% (0.0% to 0.0%) |
 | all: wars that a helper joined | 8 (4 to 10) | 0 (0 to 0) | 0 (0 to 0) |
-| all: years of small countries with an ally | 7.3% (4.6% to 9.4%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
-| all: attacks in 100 years, small, no ally | 17.1 (16.7 to 17.7) | 0.0 (0.0 to 0.0) | 19.0 (17.9 to 20.3) |
-| all: the same, with an ally | 3.5 (1.7 to 6.1) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
-| all: small and attacked alone: conquered | 36.3% (34.4% to 38.0%) | 0.0% (0.0% to 0.0%) | 34.9% (33.1% to 38.5%) |
-| all: small and helped: conquered | 9.7% (0.0% to 33.3%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
-| all: conquered in 100 years, small, no ally | 5.96 (5.62 to 6.27) | 0.00 (0.00 to 0.00) | 6.49 (6.04 to 7.19) |
-| all: the same, with an ally | 0.44 (0.00 to 1.52) | 0.00 (0.00 to 0.00) | 0.00 (0.00 to 0.00) |
+| all: years of small countries with an ally | 7.1% (4.5% to 9.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
+| all: attacks in 100 years, small, no ally | 16.4 (16.1 to 16.9) | 0.0 (0.0 to 0.0) | 17.9 (16.7 to 18.9) |
+| all: the same, with an ally | 3.5 (1.7 to 6.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| all: small with no protection at start: conquered | 36.3% (34.4% to 38.0%) | 0.0% (0.0% to 0.0%) | 34.9% (33.1% to 38.5%) |
+| all: small with ally at start: conquered | 9.7% (0.0% to 33.3%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
+| all: conquered in 100 years, small, no ally | 5.70 (5.37 to 6.00) | 0.00 (0.00 to 0.00) | 6.09 (5.69 to 6.71) |
+| all: the same, with an ally | 0.43 (0.00 to 1.49) | 0.00 (0.00 to 0.00) | 0.00 (0.00 to 0.00) |
 | all: countries with a protector at half | 5.9% (4.2% to 7.4%) | 13.1% (11.4% to 15.0%) | 0.0% (0.0% to 0.0%) |
 | all: countries with a protector at the end | 8.3% (6.3% to 9.6%) | 16.0% (14.3% to 17.1%) | 0.0% (0.0% to 0.0%) |
 | all: vassalages begun | 9 (7 to 10) | 25 (22 to 26) | 0 (0 to 0) |
@@ -225,9 +251,9 @@ Nobody had an atomic bomb within 40 turns. The robots attack whenever they can, 
 | all: most vassals of one country | 2 (2 to 3) | 3 (3 to 4) | 0 (0 to 0) |
 | all: largest country with its vassals, share of GDP | 19.6% (16.9% to 22.5%) | 18.8% (17.8% to 20.0%) | 20.3% (17.8% to 23.7%) |
 | all: years of small countries with a protector | 0.6% (0.4% to 1.1%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
-| all: attacks in 100 years, small, with a protector | 19.0 (9.1 to 25.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
-| all: small and protected: conquered | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
-| all: conquered in 100 years, small, with a protector | 19.02 (9.09 to 25.00) | 0.00 (0.00 to 0.00) | 0.00 (0.00 to 0.00) |
+| all: attacks in 100 years, small, with a protector | 18.1 (8.3 to 20.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| all: small with protector at start: conquered | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
+| all: conquered in 100 years, small, with a protector | 18.06 (8.33 to 20.00) | 0.00 (0.00 to 0.00) | 0.00 (0.00 to 0.00) |
 | all: attacks of a protector with a vassal | 0 (0 to 1) | 0 (0 to 0) | 0 (0 to 0) |
 | all: fees, billion | 527.8 (412.3 to 636.9) | 905.1 (782.6 to 984.5) | 0.0 (0.0 to 0.0) |
 | all: fees, share of the national income of the vassals | 24.2% (23.9% to 24.3%) | 24.1% (24.1% to 24.2%) | 0.0% (0.0% to 0.0%) |
@@ -244,12 +270,12 @@ Nobody had an atomic bomb within 40 turns. The robots attack whenever they can, 
 | all: small countries left at half | 35 (32 to 37) | 70 (70 to 70) | 31 (28 to 33) |
 | all: small countries left (of 70) | 25 (21 to 28) | 70 (70 to 70) | 14 (13 to 17) |
 | all: years of a war, average | 2.6 (2.5 to 2.7) | 0.0 (0.0 to 0.0) | 2.5 (2.5 to 2.6) |
-| all: longest war | 10 (9 to 10) | 0 (0 to 0) | 10 (9 to 10) |
+| all: longest war | 11 (10 to 11) | 0 (0 to 0) | 11 (10 to 11) |
 | all: countries at war, average | 32.1% (31.5% to 33.1%) | 0.0% (0.0% to 0.0%) | 33.3% (32.9% to 33.9%) |
 | all: most countries in connected wars | 6 (4 to 7) | 0 (0 to 0) | 3 (3 to 4) |
 | all: most wars of one country | 2 (2 to 2) | 0 (0 to 0) | 2 (2 to 2) |
 | all: largest country with its ally, share of GDP | 18.7% (16.6% to 21.2%) | 19.1% (17.6% to 21.2%) | 20.3% (17.8% to 23.7%) |
-| all: wars declared | 350 (331 to 365) | 0 (0 to 0) | 373 (358 to 399) |
+| all: wars declared | 247 (237 to 255) | 0 (0 to 0) | 256 (247 to 272) |
 | all: conquered | 81 (75 to 85) | 0 (0 to 0) | 80 (77 to 84) |
 | all: peace with tribute | 123 (114 to 132) | 0 (0 to 0) | 120 (109 to 129) |
 | all: missed instalments | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
@@ -266,11 +292,11 @@ Nobody had an atomic bomb within 40 turns. The robots attack whenever they can, 
 | all: happiness of conquerors at the end | -1.2 (-3.3 to 1.2) | 0.0 (0.0 to 0.0) | -6.3 (-7.7 to -4.0) |
 | all: revolts | 35 (32 to 38) | 0 (0 to 1) | 33 (27 to 41) |
 | all: revolts of conquerors | 25 (23 to 27) | 0 (0 to 0) | 27 (22 to 34) |
-| all: empty years | 4.0% (3.8% to 4.7%) | 6.8% (6.3% to 7.3%) | 4.3% (4.0% to 4.7%) |
-| all: lead changes | 12 (7 to 17) | 9 (7 to 15) | 29 (26 to 32) |
-| all: different leaders | 8 (6 to 12) | 5 (3 to 7) | 15 (14 to 17) |
-| all: small countries in the top 10 | 5 (4 to 6) | 5 (3 to 6) | 6 (4 to 8) |
-| all: link population and place | -0.18 (-0.29 to -0.10) | -0.02 (-0.08 to 0.02) | -0.33 (-0.51 to -0.11) |
+| all: empty years | 4.0% (3.8% to 4.7%) | 6.8% (6.3% to 7.3%) | 3.9% (3.7% to 4.2%) |
+| all: lead changes | 12 (7 to 17) | 9 (7 to 15) | 22 (19 to 27) |
+| all: different leaders | 8 (6 to 12) | 5 (3 to 7) | 13 (11 to 14) |
+| all: small countries in the top 10 | 5 (4 to 6) | 5 (3 to 6) | 4 (3 to 5) |
+| all: link population and place | -0.18 (-0.29 to -0.10) | -0.02 (-0.08 to 0.02) | -0.19 (-0.35 to 0.04) |
 | all: world GDP, billion | 10341 (10193 to 10459) | 10555 (10319 to 10890) | 9901 (9771 to 10082) |
 | all: population, million | 9362 (9273 to 9410) | 9522 (9463 to 9583) | 9325 (9251 to 9367) |
 | all: lost by the attacker | 146 (141 to 153) | 0 (0 to 0) | 141 (125 to 151) |
@@ -284,6 +310,10 @@ Nobody had an atomic bomb within 40 turns. The robots attack whenever they can, 
 | all: share of the regions that fight, average | 3.0% (2.4% to 3.8%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
 | all: most uprisings in one country at once | 5 (3 to 6) | 0 (0 to 0) | 0 (0 to 0) |
 | all: killed in uprisings, million | 22.2 (13.4 to 28.7) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| all: declaration orders | 350 (331 to 365) | 0 (0 to 0) | 373 (358 to 399) |
+| all: declarations refused | 104 (90 to 123) | 0 (0 to 0) | 118 (110 to 127) |
+| all: distinct countries ever conquered | 68 (66 to 71) | 0 (0 to 0) | 80 (77 to 84) |
+| all: of them small | 51 (49 to 53) | 0 (0 to 0) | 56 (53 to 57) |
 | all: conquests by war | 81 (75 to 85) | 0 (0 to 0) | 80 (77 to 84) |
 | all: of them by a country with at least twice the GDP | 70 (65 to 74) | 0 (0 to 0) | 70 (67 to 74) |
 | all: at least five times | 42 (37 to 46) | 0 (0 to 0) | 42 (36 to 45) |
@@ -305,21 +335,32 @@ Nobody had an atomic bomb within 40 turns. The robots attack whenever they can, 
 | all: countries with a Research or Trade alliance at the end | 14.7% (11.4% to 16.9%) | 28.5% (25.7% to 31.4%) | 0.0% (0.0% to 0.0%) |
 | all: countries with military satellites | 8 (5 to 9) | 7 (5 to 8) | 8 (6 to 10) |
 | all: with civil satellites | 24 (15 to 32) | 21 (13 to 27) | 22 (12 to 27) |
+| all: strikes as a last stand | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
 | all: marketDemocracy: countries left | 73.6% (66.7% to 79.2%) | 100.0% (100.0% to 100.0%) | 66.0% (58.3% to 75.0%) |
-| all: marketDemocracy: average place, 0% = first | 47.7% (43.5% to 51.9%) | 38.0% (34.3% to 42.7%) | 42.1% (37.2% to 46.8%) |
+| all: marketDemocracy: average place, 0% = first | 47.0% (42.8% to 51.2%) | 37.6% (33.9% to 42.3%) | 41.9% (37.1% to 47.2%) |
 | all: socialDemocracy: countries left | 47.9% (41.7% to 54.2%) | 100.0% (100.0% to 100.0%) | 34.7% (20.8% to 41.7%) |
-| all: socialDemocracy: average place, 0% = first | 43.9% (35.1% to 53.8%) | 33.4% (29.9% to 35.8%) | 43.7% (34.9% to 51.4%) |
+| all: socialDemocracy: average place, 0% = first | 43.2% (34.2% to 53.2%) | 33.0% (29.3% to 35.3%) | 44.3% (33.0% to 55.6%) |
 | all: singlePartyState: countries left | 48.6% (39.1% to 56.5%) | 100.0% (100.0% to 100.0%) | 28.3% (21.7% to 39.1%) |
-| all: singlePartyState: average place, 0% = first | 58.8% (52.1% to 65.1%) | 66.3% (62.5% to 71.6%) | 62.5% (54.4% to 77.8%) |
+| all: singlePartyState: average place, 0% = first | 58.2% (51.5% to 64.7%) | 66.1% (62.2% to 71.4%) | 64.2% (49.4% to 81.0%) |
 | all: militaryRule: countries left | 51.4% (47.8% to 56.5%) | 100.0% (100.0% to 100.0%) | 42.0% (39.1% to 47.8%) |
-| all: militaryRule: average place, 0% = first | 58.2% (51.2% to 64.8%) | 64.9% (63.0% to 68.8%) | 60.4% (55.9% to 68.3%) |
+| all: militaryRule: average place, 0% = first | 57.7% (50.6% to 64.3%) | 64.6% (62.7% to 68.6%) | 57.8% (53.1% to 64.4%) |
 | all: autocracy: countries left | 58.7% (52.2% to 60.9%) | 100.0% (100.0% to 100.0%) | 41.3% (39.1% to 43.5%) |
-| all: autocracy: average place, 0% = first | 53.3% (43.3% to 58.7%) | 55.3% (52.2% to 57.7%) | 65.6% (60.6% to 72.6%) |
+| all: autocracy: average place, 0% = first | 52.7% (42.6% to 58.2%) | 55.0% (51.9% to 57.4%) | 60.9% (56.1% to 66.7%) |
 | all: aiTechnocracy: countries left | 64.5% (56.5% to 73.9%) | 100.0% (100.0% to 100.0%) | 43.5% (39.1% to 47.8%) |
-| all: aiTechnocracy: average place, 0% = first | 45.2% (40.5% to 50.6%) | 45.5% (42.9% to 48.9%) | 41.1% (31.0% to 52.9%) |
+| all: aiTechnocracy: average place, 0% = first | 44.6% (39.7% to 50.0%) | 45.1% (42.4% to 48.6%) | 41.6% (31.3% to 56.5%) |
+| all: first bomb in turn (0 = never) | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: countries with bombs at half | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
 | all: at three quarters | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
 | all: at the end | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
 | all: countries that ever had one | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: first strikes | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: answers | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: bombs that arrived | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: wars with a strike | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: of them conquered by the first striker | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: killed by bombs, million | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| all: machines destroyed, billion | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| all: worst harvest of the world | 100.0% (100.0% to 100.0%) | 100.0% (100.0% to 100.0%) | 100.0% (100.0% to 100.0%) |
 | all: most food missing in the world | 2.36% (1.49% to 3.16%) | 0.17% (0.08% to 0.39%) | 3.62% (2.78% to 4.98%) |
 
 The same, `now --only=all --turns=100 --runs=2`:
@@ -331,12 +372,12 @@ The same, `now --only=all --turns=100 --runs=2`:
 | all: countries with a Military alliance at half | 8.1% / 0.0% |
 | all: at the end | 3.4% / 0.0% |
 | all: wars that a helper joined | 5 / 9 |
-| all: years of small countries with an ally | 3.1% / 5.3% |
-| all: attacks in 100 years, small, no ally | 16.9 / 17.0 |
+| all: years of small countries with an ally | 3.0% / 5.2% |
+| all: attacks in 100 years, small, no ally | 16.5 / 16.5 |
 | all: the same, with an ally | 1.7 / 3.7 |
-| all: small and attacked alone: conquered | 23.7% / 25.2% |
-| all: small and helped: conquered | 0.0% / 0.0% |
-| all: conquered in 100 years, small, no ally | 3.94 / 4.23 |
+| all: small with no protection at start: conquered | 23.7% / 25.2% |
+| all: small with ally at start: conquered | 0.0% / 0.0% |
+| all: conquered in 100 years, small, no ally | 3.83 / 4.11 |
 | all: the same, with an ally | 0.00 / 0.00 |
 | all: countries with a protector at half | 8.1% / 9.9% |
 | all: countries with a protector at the end | 6.9% / 12.0% |
@@ -346,9 +387,9 @@ The same, `now --only=all --turns=100 --runs=2`:
 | all: most vassals of one country | 2 / 2 |
 | all: largest country with its vassals, share of GDP | 21.5% / 22.3% |
 | all: years of small countries with a protector | 0.2% / 0.2% |
-| all: attacks in 100 years, small, with a protector | 25.0 / 20.0 |
-| all: small and protected: conquered | 100.0% / 100.0% |
-| all: conquered in 100 years, small, with a protector | 25.00 / 20.00 |
+| all: attacks in 100 years, small, with a protector | 20.0 / 20.0 |
+| all: small with protector at start: conquered | 100.0% / 100.0% |
+| all: conquered in 100 years, small, with a protector | 20.00 / 20.00 |
 | all: attacks of a protector with a vassal | 0 / 1 |
 | all: fees, billion | 1571.0 / 2411.9 |
 | all: fees, share of the national income of the vassals | 24.8% / 24.8% |
@@ -365,12 +406,12 @@ The same, `now --only=all --turns=100 --runs=2`:
 | all: small countries left at half | 18 / 19 |
 | all: small countries left (of 70) | 15 / 12 |
 | all: years of a war, average | 2.2 / 2.2 |
-| all: longest war | 10 / 10 |
+| all: longest war | 11 / 11 |
 | all: countries at war, average | 28.0% / 28.9% |
 | all: most countries in connected wars | 4 / 6 |
 | all: most wars of one country | 2 / 2 |
 | all: largest country with its ally, share of GDP | 21.3% / 20.5% |
-| all: wars declared | 676 / 648 |
+| all: wars declared | 517 / 518 |
 | all: conquered | 114 / 125 |
 | all: peace with tribute | 315 / 316 |
 | all: missed instalments | 0 / 0 |
@@ -405,6 +446,14 @@ The same, `now --only=all --turns=100 --runs=2`:
 | all: share of the regions that fight, average | 2.9% / 2.5% |
 | all: most uprisings in one country at once | 8 / 7 |
 | all: killed in uprisings, million | 108.7 / 131.4 |
+| all: declaration orders | 676 / 648 |
+| all: declarations refused | 159 / 130 |
+| all: distinct countries ever conquered | 89 / 95 |
+| all: of them small | 59 / 61 |
+| all: distinct losses through turn 49 | 72 / 73 |
+| all: small losses through turn 49 | 55 / 55 |
+| all: distinct losses through turn 50 | 72 / 73 |
+| all: small losses through turn 50 | 55 / 55 |
 | all: conquests by war | 114 / 125 |
 | all: of them by a country with at least twice the GDP | 94 / 106 |
 | all: at least five times | 57 / 64 |
@@ -428,17 +477,17 @@ The same, `now --only=all --turns=100 --runs=2`:
 | all: with civil satellites | 36 / 32 |
 | all: strikes as a last stand | 0 / 0 |
 | all: marketDemocracy: countries left | 50.0% / 45.8% |
-| all: marketDemocracy: average place, 0% = first | 46.1% / 51.6% |
+| all: marketDemocracy: average place, 0% = first | 45.2% / 50.6% |
 | all: socialDemocracy: countries left | 37.5% / 29.2% |
-| all: socialDemocracy: average place, 0% = first | 53.8% / 66.9% |
+| all: socialDemocracy: average place, 0% = first | 53.0% / 66.2% |
 | all: singlePartyState: countries left | 30.4% / 21.7% |
-| all: singlePartyState: average place, 0% = first | 59.4% / 67.6% |
+| all: singlePartyState: average place, 0% = first | 58.6% / 66.9% |
 | all: militaryRule: countries left | 30.4% / 39.1% |
-| all: militaryRule: average place, 0% = first | 76.6% / 53.6% |
+| all: militaryRule: average place, 0% = first | 76.2% / 52.6% |
 | all: autocracy: countries left | 47.8% / 43.5% |
-| all: autocracy: average place, 0% = first | 44.5% / 34.4% |
+| all: autocracy: average place, 0% = first | 43.5% / 33.1% |
 | all: aiTechnocracy: countries left | 52.2% / 34.8% |
-| all: aiTechnocracy: average place, 0% = first | 39.2% / 43.8% |
+| all: aiTechnocracy: average place, 0% = first | 38.2% / 42.6% |
 | all: first bomb in turn (0 = never) | 63 / 64 |
 | all: countries with bombs at half | 0 / 0 |
 | all: at three quarters | 3 / 2 |

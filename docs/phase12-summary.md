@@ -58,18 +58,24 @@ The full table with the lowest and highest game is in `docs/measured.md`.
 | Uprisings / won | 41 / 21 | – | – | 125 / 34 |
 | World GDP, billion | 10,341 | 10,555 | 9,901 | 13,880 |
 
+### Measurement correction before Phase 12b step 2
+
+The six aggressive games averaged 350 declaration orders and 247 actual declarations over 40 turns. The two 100-turn runs had 517 and 518 accepted declarations from 676 and 648 orders. The longest observed war lasted 11 turn intervals in both runs. All score comparisons below use 50 for strong relations, even when alliance eligibility changes.
+
+**First loss matters to a human player.** By turn 49, 72 and 73 different countries had fallen, including 55 of 70 small countries in each game. The counts were unchanged on turn 50. By turn 100 the counts were 89 and 95, including 59 and 61 small countries. A freed country can reappear in the ranking, but its original player has already lost. These are stress tests with scripted opponents.
+
 ### Boredom, excitement and fairness
 
 | | Usual games (`docs/measured.md`) | Usual, 25 wars | Everything | Without war | War without the three | Everything, 100 turns |
 | --- | --- | --- | --- | --- | --- | --- |
-| Empty years (boredom) | 5.9% | 6.6% | 4.0% | 6.8% | 4.3% | 4.9% |
-| Lead changes / leaders (excitement) | 16 / 7 | 13 / 8 | 12 / 8 | 9 / 5 | 29 / 15 | 32 / 11 |
-| Small countries in the top 10 (fairness) | 6 | 6.5 | 5 | 5 | 6 | 1.5 |
-| Link between population and place (0 = fair) | −0.10 | −0.22 | −0.18 | −0.02 | −0.33 | −0.03 |
+| Empty years (boredom) | 5.9% | 6.6% | 4.0% | 6.8% | 3.9% | 4.9% |
+| Lead changes / leaders (excitement) | 16 / 7 | 13 / 8 | 12 / 8 | 9 / 5 | 22 / 13 | 32 / 11 |
+| Small countries in the top 10 (fairness) | 6 | 6.5 | 5 | 5 | 4 | 1.5 |
+| Link between population and place (0 = fair) | −0.10 | −0.22 | −0.18 | −0.02 | −0.19 | −0.03 |
 
-- **Boredom is low** and war lowers it further.
+- **Empty years are uncommon** under this rank-based measure. Human boredom and the availability of meaningful choices have yet to be tested.
 - **Excitement:** 12 lead changes in 40 turns are above the target (at least 10 in 100). Alliances, vassals and uprisings make the first place calmer
-  (29 → 12; the games of the two versions do not overlap).
+  (22 → 12; the games of the two versions do not overlap).
 - **Fairness:** until turn 40 small countries that survive do well. After 100 turns of constant war only 1 or 2 are in the top 10.
 
 ### What else it shows
@@ -83,7 +89,7 @@ The full table with the lowest and highest game is in `docs/measured.md`.
 - **Atomic bombs:** the first on turn 63 or 64; 4 and 7 countries ever had one; none was used in 200 years. With "only as a last stand" bombs do not decide games.
 - **Systems of government:** on turn 40 between 48% (social democracy, single-party state) and 74% (market democracy) of their countries are left. Without
   war the average place is best for social democracy (33% from the top) and market democracy (38%), worst for the single-party state (66%) and military rule (65%). War brings
-  them closer together (44% to 59%). Each system had the same countries in every game, so part of this is the countries, not the system.
+  them closer together (43% to 58%). Each system had the same countries in every game, so part of this is the countries, not the system.
 - **Loans:** nobody missed an instalment, so there were no absorptions in this trial.
 
 ## Do big countries still crush small ones?
